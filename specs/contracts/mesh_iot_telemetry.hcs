@@ -1,0 +1,24 @@
+// =============================================================================
+// Normative HCS v3.0 Contract: Offline-First BLE Mesh & Columnar IoT Telemetry
+// =============================================================================
+contract io.hyperii.telemetry
+version "3.0.0"
+
+struct SensorTensorBatch {
+  1: device_hgei bytes32
+  2: sample_count u32
+  3: timestamps_ns tensor<i64>
+  4: vibration_xyz tensor<f32>
+}
+
+entity MeshTelemetryNode {
+  get watch WatchNodeHealth(node_id: bytes32) -> SensorTensorBatch {
+    @capability("telemetry:health:watch")
+  }
+
+  flow StreamVibrationTensor(stream_in: SensorTensorBatch) -> SensorTensorBatch {
+    @capability("telemetry:tensor:stream")
+  }
+
+  signal BroadcastProximityBeacon(beacon: SensorTensorBatch);
+}

@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/hyperii-crypto",
+    "crates/hyperii-hes",
+    "crates/hyperii-hnx",
+    "crates/hyperii-hds-hnr",
+    "crates/hyperii-hcs",
+    "crates/hyperii-ffi",
+    "crates/hyperii-bridge",
+    "crates/hyperii-sim",
+    "crates/hyperii-cli",
+]
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+authors = ["HyperII Architecture Working Group"]
+repository = "https://github.com/hyperii/hyperii"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"

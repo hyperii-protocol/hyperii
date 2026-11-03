@@ -1,0 +1,46 @@
+(* ========================================================================= *)
+(* HyperII Contract Specification (HCS v3.0) — Normative ISO/IEC 14977 EBNF  *)
+(* Unified Syntax matching Chapter 9.5 & Appendix B of Master Specification  *)
+(* ========================================================================= *)
+
+hcs_file           = contract_decl , version_decl , { import_decl } ,
+                     { type_or_entity_decl } ;
+
+contract_decl      = "contract" , qualified_ident , ";" ;
+version_decl       = "version" , string_literal , ";" ;
+import_decl        = "import" , string_literal , [ "as" , ident ] , ";" ;
+
+type_or_entity_decl = record_decl
+                    | enum_decl
+                    | entity_decl ;
+
+record_decl        = { annotation } , "record" , ident , "{" ,
+                     { field_decl } , [ reserved_decl ] , "}" ;
+
+field_decl         = { annotation } , field_tag , ":" , ident , type_ref , ";" ;
+field_tag          = unsigned_int ; (* 1 .. 536870911, strictly monotonic in source *)
+
+reserved_decl      = "reserved" , tag_range_list , ";" ;
+tag_range_list     = tag_range , { "," , tag_range } ;
+tag_range          = field_tag , [ ".." , field_tag ] ;
+
+enum_decl          = { annotation } , "enum" , ident , "{" ,
+                     enum_variant , { "," , enum_variant } , [ "," ] , "}" ;
+enum_variant       = ident , "=" , unsigned_int ;
+
+entity_decl        = { annotation } , "entity" , ident , "{" ,
+                     { operation_decl } , "}" ;
+
+operation_decl     = { annotation } , hcs_verb_clause , ident ,
+                     "(" , [ param_list ] , ")" , "->" , return_spec ,
+                     [ throws_clause ] , ";" ;
+
+hcs_verb_clause    = "get" , [ "(" , "watch" , ")" ]
+                   | "act" , [ "(" , "idempotent" | "task" , ")" ]
+                   | "flow" , [ "(" , "bidirectional" | "unidirectional" , ")" ]
+                   | "signal" , [ "(" , "reliable" | "unreliable" , ")" ]
+                   | "sync" , "(" , crdt_strategy , ")" ;
+
+crdt_strategy      = "lww_element_set" | "or_set" | "pn_counter" | "rga_sequence" ;
+
+annotation         = "@" , ident , [ "(" , [ arg_list ] , ")" ] ;

@@ -1,0 +1,23 @@
+[package]
+name = "hyperii-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified HyperII v3 Developer Toolchain CLI (contract lint/compile, verify-vectors, bench, bridge, sim)"
+
+[[bin]]
+name = "hyperii"
+path = "src/main.rs"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+hyperii-hds-hnr = { path = "../hyperii-hds-hnr" }
+hyperii-hcs = { path = "../hyperii-hcs" }
+hyperii-ffi = { path = "../hyperii-ffi" }
+hyperii-bridge = { path = "../hyperii-bridge" }
+hyperii-sim = { path = "../hyperii-sim" }
+
+[lints]
+workspace = true

@@ -1,0 +1,68 @@
+/*
+ * HyperII v3.0 — Symbolic Cryptographic Verification Model (Tamarin Prover)
+ * Models:
+ *   1. Noise_XXhfs & Noise_IKhfs with Transcript-Bound X-Wing (X25519 + ML-KEM-768)
+ *   2. Tree-KES Forward-Secure Operational Key Evolution & FROST KEL Checkpoints (ADR-302)
+ *   3. Hardware VM-GenID Snapshot Rollback Ratchet Recovery (ADR-303)
+ *   4. Holder-of-Key HCAP v3 Capability Binding (ADR-011 / ADR-319)
+ */
+
+theory HyperII_v3_Handshake_and_Identity
+begin
+
+builtins: diffie-hellman, hashing, signing, symmetric-encryption
+
+functions:
+  xwing_combine/7,
+  blake3_derive/2,
+  mahe_bao_root/2,
+  tree_kes_pk/2,
+  hcap_bind/3
+
+rule Register_Genesis_HGEI:
+  [ Fr(~sk_root), Fr(~kes_seed), Fr(~nonce) ]
+  --[ GenesisCreated($Entity, blake3_derive('hyperii_hgei_v3_genesis_id', <pk(~sk_root), ~kes_seed, ~nonce>)) ]->
+  [ !EntityIdentity($Entity, ~sk_root, ~kes_seed, blake3_derive('hyperii_hgei_v3_genesis_id', <pk(~sk_root), ~kes_seed, ~nonce>)),
+    Out(<$Entity, pk(~sk_root), blake3_derive('hyperii_hgei_v3_genesis_id', <pk(~sk_root), ~kes_seed, ~nonce>)>) ]
+
+rule Initiator_Send_InitHello_MAHE:
+  let
+    e_I_pub = 'g'^~e_I
+    bao_root = mahe_bao_root(e_I_pub, ~ct_pq)
+  in
+  [ Fr(~e_I), Fr(~ct_pq), !EntityIdentity($I, ~sk_I, ~kes_I, hgei_I) ]
+  --[ InitFlightSent($I, $R, e_I_pub, bao_root) ]->
+  [ InitState1($I, $R, ~e_I, ~ct_pq, hgei_I),
+    Out(<'MAHE_INIT', e_I_pub, ~ct_pq, bao_root>) ]
+
+rule Responder_Verify_MAHE_and_Reply:
+  let
+    ss_dh = e_I_pub^~e_R
+    ss_hybrid = xwing_combine('xwing_v3', ~ss_pq, ss_dh, ct_pq, pk(~sk_R), e_I_pub, 'g'^~e_R)
+    k_sess = blake3_derive('hyperii_hts_v3_session_key', ss_hybrid)
+    cert_sig = sign(<'hyperii_hts_v3_transport_cert', hgei_R, 'g'^~e_R>, ~sk_R)
+  in
+  [ In(<'MAHE_INIT', e_I_pub, ct_pq, mahe_bao_root(e_I_pub, ct_pq)>),
+    Fr(~e_R), Fr(~ss_pq), !EntityIdentity($R, ~sk_R, ~kes_R, hgei_R) ]
+  --[ MaheVerified($R, mahe_bao_root(e_I_pub, ct_pq)),
+      ResponderSessionEstablished($R, $I, hgei_R, k_sess) ]->
+  [ RespSession($R, $I, hgei_R, k_sess, 'epoch_0'),
+    Out(<'MAHE_RESP', 'g'^~e_R, senc(<hgei_R, cert_sig>, k_sess)>) ]
+
+rule VM_Snapshot_Rollback_Reseed_ADR303:
+  let
+    k_reseeded = blake3_derive('hyperii_hss_v3_vm_fork_ratchet', <k_sess, ~new_vm_gen_id, ~hw_rng>)
+  in
+  [ RespSession($R, $I, hgei_R, k_sess, epoch), Fr(~new_vm_gen_id), Fr(~hw_rng) ]
+  --[ VmRollbackRatcheted($R, ~new_vm_gen_id, k_reseeded) ]->
+  [ RespSession($R, $I, hgei_R, k_reseeded, <epoch, ~new_vm_gen_id>) ]
+
+lemma MAHE_Rejects_Unverified_Chunks:
+  "All R root #i. MaheVerified(R, root) @ #i ==> Ex e_pub ct #j. root = mahe_bao_root(e_pub, ct)"
+
+lemma VM_Fork_Branches_Have_Distinct_Keys:
+  "All R gen1 gen2 k1 k2 #i #j.
+     VmRollbackRatcheted(R, gen1, k1) @ #i & VmRollbackRatcheted(R, gen2, k2) @ #j & not(#i = #j)
+     ==> not(k1 = k2)"
+
+end

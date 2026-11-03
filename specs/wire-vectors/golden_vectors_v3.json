@@ -1,0 +1,50 @@
+{
+  "spec_version": "3.0.0-FINAL",
+  "vectors": [
+    {
+      "id": "TV-1",
+      "name": "HGEI v3 Pure 256-Bit (32-Byte) Genesis Identity & Bech32m Encoding",
+      "domain_context": "hyperii.hgei.v3.genesis.id",
+      "input_ascii": "hyperii-kel/3.0:genesis:tv1",
+      "binary_bytes": 32,
+      "magic_prefix_bytes": 0,
+      "expected_hgei_bin_256_hex": "eb21d5a6578977532181220eac7d18b1cd4adb4a1889401079f0532c5712c4d8",
+      "expected_bech32m": "hgei1avsatfjh39m4xgvpyg82clgck8x54k62rzy5qyre7pfjc4cjcnvqt6hcaf",
+      "notes": "Unified Chapter 4.2 & Chapter 13.1: pure 32-byte BLAKE3 derive_key output with zero binary prefix bytes; 'hgei1' HRP used exclusively in text encoding."
+    },
+    {
+      "id": "TV-2",
+      "name": "HNX v3 16-Byte Short Header & Per-Path AEAD Nonce Reconstruction",
+      "flags_u8": "0x49",
+      "traffic_class": "POOL_1_REALTIME_RPC (0b01)",
+      "path_id_u8": 2,
+      "key_epoch_lo_u16": 7,
+      "dcid_u64_hex": "a1b2c3d4e5f60718",
+      "truncated_pn_u32_hex": "000186a0",
+      "expected_wire_header_16b_hex": "49020007a1b2c3d4e5f60718000186a0",
+      "aead_tag_bytes": 16,
+      "total_short_packet_framing_overhead_bytes": 32
+    },
+    {
+      "id": "TV-3",
+      "name": "HES-Aligned v3 Zero-Copy Struct View & Monotonic Forward-Only Verifier",
+      "presence_mask_u64_le_hex": "0300000000000000",
+      "field_0_rel_offset_u32": 8,
+      "field_0_byte_len_u32": 19,
+      "payload_utf8": "HyperII-Zero-Copy!!",
+      "expected_high_water_mark": 35
+    },
+    {
+      "id": "TV-4",
+      "name": "Cross-Domain Trace Forking via Keyed BLAKE3 (ADR-319)",
+      "domain_context": "hyperii.obs.v3.trace.fork",
+      "inbound_trace_id_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inbound_span_id_hex": "bbbbbbbbbbbbbbbb",
+      "node_trace_secret_hex": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "sender_hgei_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "peer_hgei_hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "expected_forked_trace_id_hex": "2f47dd40eebf65392864d5ec3780aafa",
+      "parent_trace_link_on_untrusted_boundary": null
+    }
+  ]
+}

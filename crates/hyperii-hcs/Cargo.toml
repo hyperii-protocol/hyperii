@@ -1,0 +1,14 @@
+[package]
+name = "hyperii-hcs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Contract System (HCS v3 EBNF Parser, Linter, Differ, Multi-Target Compiler, BADP Pipelining & AI Taint Governance)"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+
+[lints]
+workspace = true

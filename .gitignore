@@ -1,0 +1,16 @@
+/target
+**/*.rs.bk
+*.pdb
+*.dll
+*.so
+*.dylib
+*.exe
+*.o
+*.a
+node_modules/
+__pycache__/
+*.pyc
+.vs/
+bin/
+obj/
+~$*

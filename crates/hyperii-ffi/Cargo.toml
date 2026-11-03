@@ -1,0 +1,17 @@
+[package]
+name = "hyperii-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Safe C-ABI (hyperii_v3.h), Lock-Free Atomic Slab Buffer (hyperii_arc_buf_t), 3-Arg N-API Finalizer & Sans-IO Connection Engine"
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+
+[lints]
+workspace = true

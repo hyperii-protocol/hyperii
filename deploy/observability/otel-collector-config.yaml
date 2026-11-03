@@ -1,0 +1,32 @@
+# =============================================================================
+# OpenTelemetry Collector Pipeline for HyperII v3 Keyed BLAKE3 Trace Forking
+# Preserves ADR-319 Trust-Boundary Privacy while Exporting Internal Spans
+# =============================================================================
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    timeout: 1s
+    send_batch_size: 1024
+  attributes/hyperii_adr319:
+    actions:
+      - key: hyperii.protocol.version
+        value: "3.0.0-FINAL"
+        action: upsert
+
+exporters:
+  otlp:
+    endpoint: "otel-backend.internal:4317"
+    tls:
+      insecure: false
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/hyperii_adr319, batch]
+      exporters: [otlp]

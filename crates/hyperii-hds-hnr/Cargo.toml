@@ -1,0 +1,13 @@
+[package]
+name = "hyperii-hds-hnr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Discovery & Native Routing (Signed Locators, BLE 5.4 PAwR, RFC 5780 NAT Matrix, 1 KiB DRR Relay & GP-GFR Mesh)"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+
+[lints]
+workspace = true

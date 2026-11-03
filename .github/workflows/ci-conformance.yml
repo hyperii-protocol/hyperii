@@ -1,0 +1,46 @@
+name: HyperII v3.0 — Conformance, Chaos Simulation & Polyglot SDK CI
+
+on:
+  push:
+    branches: [ main, "release/*" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-workspace-and-golden-vectors:
+    name: Rust Workspace (#![forbid(unsafe_code)]) & Golden Vectors (TV-1..TV-4)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Workspace Unit & Integration Tests
+        run: cargo test --workspace --locked
+      - name: Verify Golden Conformance Vectors (TV-1..TV-4)
+        run: cargo run --release --bin hyperii -- verify-vectors
+      - name: Lint & Compile Normative HCS v3 Contracts
+        run: |
+          cargo run --release --bin hyperii -- contract compile specs/contracts/commerce_and_agent.hcs
+          cargo run --release --bin hyperii -- contract lint specs/contracts/mesh_iot_telemetry.hcs
+          cargo run --release --bin hyperii -- contract lint specs/contracts/financial_settlement.hcs
+      - name: Run Seeded Deterministic Chaos Simulation
+        run: cargo run --release --bin hyperii -- sim 42 5000
+
+  polyglot-c-abi-and-sdks:
+    name: Polyglot Zero-Copy SDK Verification (C99, Node.js, Python 3.13)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Native hyperii_ffi Shared Library
+        run: cargo build --release -p hyperii-ffi
+      - name: Run Node.js / TypeScript Zero-Copy SDK Suite
+        run: node sdks/typescript/test.mjs
+      - name: Run Python 3.13 Native ctypes SDK Suite
+        run: python sdks/python/test_sdk.py

@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hyperii-v3-edge-gateway
+  namespace: hyperii-system
+  labels:
+    app.kubernetes.io/name: hyperii-gateway
+    app.kubernetes.io/version: "3.0.0-final"
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hyperii-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hyperii-gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hyperii-gateway
+          image: ghcr.io/hyperii-protocol/hyperii:3.0.0-final
+          ports:
+            - name: hnx-quic-udp
+              containerPort: 4433
+              protocol: UDP
+            - name: hnx-tcp-fallback
+              containerPort: 4433
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "128Mi"
+            limits:
+              cpu: "2000m"
+              memory: "512Mi"

@@ -1,0 +1,9 @@
+[package]
+name = "hyperii-crypto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Cryptographic Identity (HGEI v3), Tree-KES, FROST Checkpoints, X-Wing Combiner, MAHE Bao Merkle Proofs, VM-GenID Ratchet & HCAP Capabilities"
+
+[lints]
+workspace = true

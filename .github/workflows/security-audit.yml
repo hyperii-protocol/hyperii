@@ -1,0 +1,26 @@
+name: HyperII v3.0 — Supply-Chain Audit, Fuzzing & Formal Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  cargo-deny-and-unsafe-gate:
+    name: Supply-Chain Gate (cargo-deny & forbid(unsafe_code))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Verify #![forbid(unsafe_code)] in all 8 non-FFI crates
+        run: |
+          for crate in hyperii-crypto hyperii-hes hyperii-hnx hyperii-hds-hnr hyperii-hcs hyperii-bridge hyperii-sim hyperii-cli; do
+            grep -q '#!\[forbid(unsafe_code)\]' "crates/$crate/src/lib.rs" || grep -q '#!\[forbid(unsafe_code)\]' "crates/$crate/src/main.rs"
+          done

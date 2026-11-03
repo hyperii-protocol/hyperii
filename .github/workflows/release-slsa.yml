@@ -1,0 +1,26 @@
+name: HyperII v3.0 — Reproducible Release & SLSA Level 3 Provenance
+
+on:
+  push:
+    tags:
+      - 'v3.*'
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build-and-attest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Reproducible Release Artifacts
+        run: cargo build --release --workspace
+      - name: Verify Golden Vectors Prior to Attestation
+        run: ./target/release/hyperii verify-vectors
+      - name: Generate Artifact Build Provenance (SLSA v1.0)
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: 'target/release/hyperii'

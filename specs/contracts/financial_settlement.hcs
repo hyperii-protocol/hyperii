@@ -1,0 +1,32 @@
+// =============================================================================
+// Normative HCS v3.0 Contract: High-Frequency Zero-Copy Financial Settlement
+// =============================================================================
+contract org.hyperii.finance
+version "3.0.0"
+
+struct SettlementInstruction {
+  1: settlement_id uuid
+  2: debitor_hgei bytes32
+  3: creditor_hgei bytes32
+  4: amount_minor_units i64
+  5: currency_iso3 string
+  6: flip_fencing_token u64
+}
+
+entity RealTimeGrossSettlement {
+  get GetPosition(account_hgei: bytes32) -> SettlementInstruction {
+    @capability("rtgs:position:read")
+  }
+
+  act ExecuteAtomicTransfer(req: SettlementInstruction) -> SettlementReceipt {
+    @capability("rtgs:transfer:execute")
+  }
+
+  act EmergencyLiquidityInjection(req: SettlementInstruction) -> SettlementReceipt {
+    @capability("rtgs:liquidity:override")
+    @ai_tool(
+      description = "Inject emergency liquidity into RTGS settlement account",
+      approval = HUMAN_ENCLAVE_SIGNATURE
+    )
+  }
+}

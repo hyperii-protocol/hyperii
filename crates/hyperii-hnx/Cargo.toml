@@ -1,0 +1,13 @@
+[package]
+name = "hyperii-hnx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Native Exchange Transport (16B Short Header, Per-Path PN Spaces, 4-Pool CPCP, FLIP Fencing, Dual-Clock & HCache)"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+
+[lints]
+workspace = true

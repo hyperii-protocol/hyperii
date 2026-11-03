@@ -1,0 +1,15 @@
+[package]
+name = "hyperii-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Bidirectional Legacy Gateways (REST/OpenAPI, GraphQL, gRPC, SOAP, WebSocket, Webhooks, MCP & A2A)"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+hyperii-hcs = { path = "../hyperii-hcs" }
+
+[lints]
+workspace = true

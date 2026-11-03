@@ -1,0 +1,7 @@
+# HyperII v3.0 — Reproducible Workspace Build Configuration
+[build]
+rustflags = ["-D", "warnings"]
+
+[term]
+verbose = false
+color = "auto"

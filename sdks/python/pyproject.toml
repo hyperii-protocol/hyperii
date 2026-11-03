@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hyperii-sdk"
+version = "3.0.0"
+description = "HyperII v3.0 Official Zero-Copy Python SDK (Native ctypes C-ABI Slab, HNX v3 & ADR-014 Tainted[T])"
+readme = "../../README.md"
+license = "Apache-2.0 OR MIT"
+requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
+    "Topic :: System :: Networking",
+]

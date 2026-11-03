@@ -1,0 +1,9 @@
+[package]
+name = "hyperii-hes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Wire Encoding System (HES-Compact, HES-Aligned Zero-Copy, HES-Deterministic, HES-Text & 64B SoA Columns)"
+
+[lints]
+workspace = true

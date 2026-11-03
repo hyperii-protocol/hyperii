@@ -1,0 +1,78 @@
+// ============================================================================
+// Normative HCS v3 Contract Specification (commerce_and_agent.hcs)
+// Matches Chapter 9.5 & Appendix B EBNF of the HyperII v3.0 Master Specification
+// ============================================================================
+
+contract com.acme.commerce @version("3.0.0")
+                           @owner(hgei186d8cs0s9z63je830g98cc4t78fkttgq9svw0v5s2ha9ee26l9w7k2)
+                           @residency(allowed = ["EU", "CH", "US"])
+
+type OrderStatus enum {
+    PENDING_PAYMENT = 1;
+    PAID            = 2;
+    SHIPPED         = 3;
+    CANCELLED       = 4;
+}
+
+type OrderSummary struct {
+    1: order_id     uuid
+    2: buyer_hgei   hgei
+    3: total_amount decimal(18, 2)
+    4: status       OrderStatus
+    5: updated_hlc  timestamp
+    6: invoice_blob content_id @link(InvoiceStore.GetInvoice, key = this.invoice_blob)
+    reserved 7, 8;
+}
+
+entity OrderService {
+
+    // 1. GET (QUERY): Safe, replay-safe (0-RTT eligible), HCache enabled, bitmask selectable
+    get GetOrder(order_id: uuid) -> OrderSummary
+        @capability("commerce.order.read")
+        @replay_safe(true)
+        @cacheable(max_age = 30s, scope = private)
+        @selectable(max_depth = 2)
+        @cost(base = 2)
+        errors { NOT_FOUND }
+
+    // 2. GET ... WATCH: Live differential binary delta stream with HLC cursor resumption
+    get watch WatchOrderBook(market_id: u32) -> OrderBookSnapshot delta OrderBookPatch
+        @capability("commerce.market.watch")
+        @delivery(RELIABLE)
+
+    // 3. ACT (COMMAND): Fenced Lease-Idempotency (FLIP), signed receipt, saga compensation
+    act PlaceOrder(cart_id: uuid, payment_ref: uuid) -> OrderSummary
+        @capability("commerce.order.create")
+        @idempotent(protocol = FLIP, lease_ttl = 15s, retention = 24h)
+        @receipt(signed = true)
+        @compensate_with(CancelOrder)
+        @budget(default_us = 2000000)
+        errors { INSUFFICIENT_FUNDS, INVENTORY_EXHAUSTED, CONFLICT }
+
+    // 4. ACT ... TASK: Durable long-running job returning resumable TaskHandle
+    act task GenerateAnnualAudit(year: u16) -> AuditArchive progress AuditProgress
+        @capability("commerce.audit.export")
+        @residency(required = "EU")
+
+    // 5. FLOW (STREAM): Columnar Arrow/SoA telemetry stream with DEADLINE partial reliability
+    flow TelemetryIngest(device_id: hgei) -> stream<columnar<SensorBatch>>
+        @capability("iot.telemetry.write")
+        @delivery(DEADLINE, budget_us = 250000)
+
+    // 6. SIGNAL (EVENT): Durable consent-based event stream with HLC replay window
+    signal OrderShipped { order: OrderSummary, carrier_tracking: tainted<text> }
+        @partition_key(order.order_id)
+        @delivery(DURABLE, retention = 7d)
+
+    // 7. AI-NATIVE TOOL: Taint-aware, cost-capped, hardware Human-in-the-Loop approval gate
+    act RefundCustomer(order_id: uuid, amount: decimal(18, 2), reason: tainted<text>) -> OrderSummary
+        @capability("commerce.order.refund")
+        @idempotent(protocol = FLIP, lease_ttl = 15s, retention = 7d)
+        @ai_tool(
+            description = "Issues a monetary refund to a customer order.",
+            risk_class  = HIGH,
+            reversible  = false,
+            approval    = HUMAN_ENCLAVE_SIGNATURE,
+            max_rate    = "5/minute"
+        )
+}

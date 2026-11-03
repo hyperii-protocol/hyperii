@@ -1,0 +1,16 @@
+[package]
+name = "hyperii-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HyperII v3 Seeded Deterministic Simulation Test Runner (FoundationDB-style Network, Loss, NAT, VM-Rollback & Partition Simulator)"
+
+[dependencies]
+hyperii-crypto = { path = "../hyperii-crypto" }
+hyperii-hes = { path = "../hyperii-hes" }
+hyperii-hnx = { path = "../hyperii-hnx" }
+hyperii-hds-hnr = { path = "../hyperii-hds-hnr" }
+hyperii-hcs = { path = "../hyperii-hcs" }
+
+[lints]
+workspace = true
