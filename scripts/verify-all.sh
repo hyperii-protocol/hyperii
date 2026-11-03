@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
 # HyperII v3.0 — Cross-Platform POSIX (Linux / macOS) Verification Script
+# Works from ANY working directory (root or scripts/).
 # =============================================================================
 set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
 
 echo "[1/8] Checking Rust Formatting..."
 cargo fmt --all -- --check
