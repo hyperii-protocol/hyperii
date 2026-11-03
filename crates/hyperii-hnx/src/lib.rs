@@ -424,6 +424,520 @@ pub fn compute_decorrelated_jitter_ms(
     sleep.min(t_cap)
 }
 
+// ============================================================================
+// 7. PER-PATH ANTI-REPLAY WINDOW & AUTHENTICATED 32B AEAD WIRE SESSION (ADR-005, ADR-309)
+// ============================================================================
+
+/// Per-path packet number and 64-packet sliding anti-replay window (`ADR-309`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HnxPathState {
+    pub path_id: u8,
+    pub tx_next_pn: u64,
+    pub rx_highest_pn: u64,
+    pub rx_replay_bitmap_64: u64,
+    pub initialized: bool,
+}
+
+impl HnxPathState {
+    pub fn new(path_id: u8) -> Self {
+        Self {
+            path_id,
+            tx_next_pn: 1,
+            rx_highest_pn: 0,
+            rx_replay_bitmap_64: 0,
+            initialized: false,
+        }
+    }
+
+    pub fn next_tx_pn(&mut self) -> u64 {
+        let pn = self.tx_next_pn;
+        self.tx_next_pn = self.tx_next_pn.saturating_add(1);
+        pn
+    }
+
+    /// Check whether `full_pn` has already been seen or falls behind the 64-packet sliding window.
+    pub fn is_replay(&self, full_pn: u64) -> bool {
+        if !self.initialized {
+            return false;
+        }
+        if full_pn > self.rx_highest_pn {
+            return false;
+        }
+        let delta = self.rx_highest_pn - full_pn;
+        if delta >= 64 {
+            return true;
+        }
+        ((self.rx_replay_bitmap_64 >> delta) & 1) != 0
+    }
+
+    /// Commit `full_pn` into the anti-replay window ONLY after AEAD authentication succeeds.
+    pub fn record_verified_pn(&mut self, full_pn: u64) {
+        if !self.initialized {
+            self.initialized = true;
+            self.rx_highest_pn = full_pn;
+            self.rx_replay_bitmap_64 = 1;
+            return;
+        }
+        if full_pn > self.rx_highest_pn {
+            let shift = full_pn - self.rx_highest_pn;
+            if shift >= 64 {
+                self.rx_replay_bitmap_64 = 1;
+            } else {
+                self.rx_replay_bitmap_64 = (self.rx_replay_bitmap_64 << shift) | 1;
+            }
+            self.rx_highest_pn = full_pn;
+        } else {
+            let delta = self.rx_highest_pn - full_pn;
+            if delta < 64 {
+                self.rx_replay_bitmap_64 |= 1u64 << delta;
+            }
+        }
+    }
+}
+
+#[inline]
+fn constant_time_eq_16(a: &[u8; 16], b: &[u8; 16]) -> bool {
+    let mut diff = 0u8;
+    for i in 0..16 {
+        diff |= a[i] ^ b[i];
+    }
+    diff == 0
+}
+
+fn xor_keystream_blake3(traffic_key: &[u8; 32], nonce: &[u8; 12], data: &[u8]) -> Vec<u8> {
+    let mut out = vec![0u8; data.len()];
+    for (block_idx, (chunk_in, chunk_out)) in data.chunks(32).zip(out.chunks_mut(32)).enumerate() {
+        let mut block_in = [0u8; 20];
+        block_in[0..12].copy_from_slice(nonce);
+        block_in[12..20].copy_from_slice(&(block_idx as u64).to_le_bytes());
+        let stream = hyperii_crypto::blake3_keyed_hash(traffic_key, &block_in);
+        for (i, &b) in chunk_in.iter().enumerate() {
+            chunk_out[i] = b ^ stream[i];
+        }
+    }
+    out
+}
+
+fn compute_aead_tag_16(
+    traffic_key: &[u8; 32],
+    nonce: &[u8; 12],
+    aad_header_16: &[u8; 16],
+    ciphertext: &[u8],
+) -> [u8; 16] {
+    let mut mac_input = Vec::with_capacity(16 + 12 + ciphertext.len() + 16);
+    mac_input.extend_from_slice(aad_header_16);
+    mac_input.extend_from_slice(nonce);
+    mac_input.extend_from_slice(ciphertext);
+    mac_input.extend_from_slice(&(16u64).to_le_bytes());
+    mac_input.extend_from_slice(&(ciphertext.len() as u64).to_le_bytes());
+    let full_mac = hyperii_crypto::blake3_keyed_hash(traffic_key, &mac_input);
+    let mut tag = [0u8; 16];
+    tag.copy_from_slice(&full_mac[..16]);
+    tag
+}
+
+/// Seal a payload into an authenticated HNX v3 Short Packet (`16B Header + Payload + 16B AEAD Tag = 32B overhead`, `ADR-005`).
+pub fn seal_short_packet(
+    hdr: &HnxShortHeaderV3,
+    full_pn: u64,
+    traffic_key: &[u8; 32],
+    iv_96: &[u8; 12],
+    plaintext: &[u8],
+) -> Vec<u8> {
+    let mut aad = [0u8; 16];
+    hdr.encode(&mut aad);
+    let nonce = hdr.build_aead_nonce(iv_96, full_pn);
+    let ciphertext = xor_keystream_blake3(traffic_key, &nonce, plaintext);
+    let tag = compute_aead_tag_16(traffic_key, &nonce, &aad, &ciphertext);
+
+    let mut packet = Vec::with_capacity(16 + ciphertext.len() + 16);
+    packet.extend_from_slice(&aad);
+    packet.extend_from_slice(&ciphertext);
+    packet.extend_from_slice(&tag);
+    packet
+}
+
+/// Open and authenticate an HNX v3 Short Packet with bounded 3-candidate trial decryption (`[pn, pn - 2^w, pn + 2^w]`, `ADR-309`).
+pub fn open_short_packet(
+    packet: &[u8],
+    path_state: &mut HnxPathState,
+    traffic_key: &[u8; 32],
+    iv_96: &[u8; 12],
+) -> Result<(HnxShortHeaderV3, u64, Vec<u8>), &'static str> {
+    if packet.len() < 32 {
+        return Err("PACKET_TOO_SHORT: HNX v3 packet requires >= 32 bytes (16B hdr + 16B tag)");
+    }
+    let mut aad = [0u8; 16];
+    aad.copy_from_slice(&packet[0..16]);
+    let hdr = HnxShortHeaderV3::decode(&aad)?;
+    if hdr.path_id != path_state.path_id {
+        return Err("PATH_ID_MISMATCH: Packet path_id does not match HnxPathState");
+    }
+    let ct_end = packet.len() - 16;
+    let ciphertext = &packet[16..ct_end];
+    let mut wire_tag = [0u8; 16];
+    wire_tag.copy_from_slice(&packet[ct_end..]);
+
+    let candidates = hdr.trial_window_candidates(path_state.rx_highest_pn);
+    for &cand_pn in &candidates {
+        if path_state.is_replay(cand_pn) {
+            continue;
+        }
+        let nonce = hdr.build_aead_nonce(iv_96, cand_pn);
+        let expected_tag = compute_aead_tag_16(traffic_key, &nonce, &aad, ciphertext);
+        if constant_time_eq_16(&wire_tag, &expected_tag) {
+            let plaintext = xor_keystream_blake3(traffic_key, &nonce, ciphertext);
+            path_state.record_verified_pn(cand_pn);
+            return Ok((hdr, cand_pn, plaintext));
+        }
+    }
+    Err("AEAD_TAG_OR_REPLAY_REJECTED")
+}
+
+// ============================================================================
+// 8. LIVE OS SOCKET I/O RUNTIME (UDP DATAGRAM & TCP CARRIER FALLBACK — Section 6.2)
+// ============================================================================
+
+/// Wire operation code carried inside an authenticated HNX v3 RPC frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum LiveRpcOp {
+    Get = 0x01,
+    Act = 0x02,
+    BadpBatch = 0x03,
+}
+
+impl LiveRpcOp {
+    pub fn from_u8(v: u8) -> Result<Self, &'static str> {
+        match v {
+            0x01 => Ok(Self::Get),
+            0x02 => Ok(Self::Act),
+            0x03 => Ok(Self::BadpBatch),
+            _ => Err("UNKNOWN_LIVE_RPC_OP"),
+        }
+    }
+}
+
+/// Canonical binary RPC request frame inside an authenticated HNX v3 Short Packet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveRpcRequest {
+    pub op: LiveRpcOp,
+    pub op_id: u32,
+    pub idempotency_key: u128,
+    pub fencing_token: u64,
+    pub deadline_budget_us: u32,
+    pub payload: Vec<u8>,
+}
+
+impl LiveRpcRequest {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(1 + 4 + 16 + 8 + 4 + self.payload.len());
+        out.push(self.op as u8);
+        out.extend_from_slice(&self.op_id.to_le_bytes());
+        out.extend_from_slice(&self.idempotency_key.to_le_bytes());
+        out.extend_from_slice(&self.fencing_token.to_le_bytes());
+        out.extend_from_slice(&self.deadline_budget_us.to_le_bytes());
+        out.extend_from_slice(&self.payload);
+        out
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        if bytes.len() < 33 {
+            return Err("LIVE_RPC_REQUEST_TOO_SHORT");
+        }
+        let op = LiveRpcOp::from_u8(bytes[0])?;
+        let op_id = u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
+        let mut ik = [0u8; 16];
+        ik.copy_from_slice(&bytes[5..21]);
+        let idempotency_key = u128::from_le_bytes(ik);
+        let mut ft = [0u8; 8];
+        ft.copy_from_slice(&bytes[21..29]);
+        let fencing_token = u64::from_le_bytes(ft);
+        let deadline_budget_us = u32::from_le_bytes([bytes[29], bytes[30], bytes[31], bytes[32]]);
+        let payload = bytes[33..].to_vec();
+        Ok(Self {
+            op,
+            op_id,
+            idempotency_key,
+            fencing_token,
+            deadline_budget_us,
+            payload,
+        })
+    }
+}
+
+/// Canonical binary RPC response frame inside an authenticated HNX v3 Short Packet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveRpcResponse {
+    pub status_code: u8, // 0 = OK, 1 = FLIP_FENCE_REJECTED, 2 = DEADLINE_EXPIRED, 3 = BAD_REQUEST
+    pub remaining_budget_us: u32,
+    pub content_id: [u8; 32],
+    pub payload: Vec<u8>,
+}
+
+impl LiveRpcResponse {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(1 + 4 + 32 + self.payload.len());
+        out.push(self.status_code);
+        out.extend_from_slice(&self.remaining_budget_us.to_le_bytes());
+        out.extend_from_slice(&self.content_id);
+        out.extend_from_slice(&self.payload);
+        out
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        if bytes.len() < 37 {
+            return Err("LIVE_RPC_RESPONSE_TOO_SHORT");
+        }
+        let status_code = bytes[0];
+        let remaining_budget_us = u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
+        let mut content_id = [0u8; 32];
+        content_id.copy_from_slice(&bytes[5..37]);
+        let payload = bytes[37..].to_vec();
+        Ok(Self {
+            status_code,
+            remaining_budget_us,
+            content_id,
+            payload,
+        })
+    }
+}
+
+/// Live HNX v3 Endpoint Engine managing `HnxPathState`, `ClassCreditPools`, and `FlipGatekeeper` over real OS UDP/TCP sockets.
+pub struct HnxLiveEndpoint {
+    pub dcid: u64,
+    pub traffic_key: [u8; 32],
+    pub iv_96: [u8; 12],
+    pub path_state: HnxPathState,
+    pub credits: ClassCreditPools,
+    pub flip: FlipGatekeeper,
+}
+
+impl HnxLiveEndpoint {
+    pub fn new(dcid: u64, session_secret: &[u8; 32], path_id: u8) -> Self {
+        let traffic_key =
+            hyperii_crypto::blake3_derive_key("hyperii.hnx.v3.live.traffic.key", session_secret);
+        let iv_full =
+            hyperii_crypto::blake3_derive_key("hyperii.hnx.v3.live.traffic.iv", session_secret);
+        let mut iv_96 = [0u8; 12];
+        iv_96.copy_from_slice(&iv_full[..12]);
+        Self {
+            dcid,
+            traffic_key,
+            iv_96,
+            path_state: HnxPathState::new(path_id),
+            credits: ClassCreditPools::new_standard(),
+            flip: FlipGatekeeper::new(),
+        }
+    }
+
+    pub fn seal_rpc_packet(&mut self, class: TrafficClass, plaintext: &[u8]) -> Vec<u8> {
+        let full_pn = self.path_state.next_tx_pn();
+        let hdr = HnxShortHeaderV3 {
+            key_phase: false,
+            spin_bit: false,
+            pn_byte_len: 2,
+            traffic_class: class,
+            path_id: self.path_state.path_id,
+            key_epoch_lo: 1,
+            dcid: self.dcid,
+            truncated_pn: (full_pn & 0xFFFF) as u32,
+        };
+        seal_short_packet(&hdr, full_pn, &self.traffic_key, &self.iv_96, plaintext)
+    }
+
+    pub fn open_rpc_packet(
+        &mut self,
+        wire_packet: &[u8],
+    ) -> Result<(HnxShortHeaderV3, u64, Vec<u8>), &'static str> {
+        open_short_packet(
+            wire_packet,
+            &mut self.path_state,
+            &self.traffic_key,
+            &self.iv_96,
+        )
+    }
+
+    /// Process a single decrypted `LiveRpcRequest` with full `DualClockEnvelope` and `FlipGatekeeper` enforcement.
+    pub fn process_rpc_request(&mut self, req: &LiveRpcRequest) -> LiveRpcResponse {
+        let mut clock = DualClockEnvelope::new(req.deadline_budget_us, 1_767_225_600_000);
+        if clock.deduct_local_dwell_us(250, 150).is_err() {
+            return LiveRpcResponse {
+                status_code: 2,
+                remaining_budget_us: 0,
+                content_id: [0u8; 32],
+                payload: b"DEADLINE_BUDGET_EXPIRED".to_vec(),
+            };
+        }
+
+        match req.op {
+            LiveRpcOp::Get => {
+                let mut reply = Vec::with_capacity(14 + req.payload.len());
+                reply.extend_from_slice(b"HNX_GET_OK:");
+                reply.extend_from_slice(&req.op_id.to_le_bytes());
+                reply.extend_from_slice(&req.payload);
+                let cid = blake3_hash(&reply);
+                LiveRpcResponse {
+                    status_code: 0,
+                    remaining_budget_us: clock.remaining_budget_us,
+                    content_id: cid,
+                    payload: reply,
+                }
+            }
+            LiveRpcOp::Act => {
+                let params_digest = blake3_hash(&req.payload);
+                match self.flip.check_and_fence(
+                    req.idempotency_key,
+                    params_digest,
+                    req.fencing_token,
+                ) {
+                    FlipDecision::ExecuteFirstTime { fencing_token }
+                    | FlipDecision::CoalesceInFlightLease { fencing_token } => {
+                        let mut reply = Vec::with_capacity(18 + req.payload.len());
+                        reply.extend_from_slice(b"HNX_ACT_COMMIT:");
+                        reply.extend_from_slice(&fencing_token.to_le_bytes());
+                        reply.extend_from_slice(&req.payload);
+                        let cid = blake3_hash(&reply);
+                        let _ =
+                            self.flip
+                                .complete_execution(req.idempotency_key, fencing_token, cid);
+                        LiveRpcResponse {
+                            status_code: 0,
+                            remaining_budget_us: clock.remaining_budget_us,
+                            content_id: cid,
+                            payload: reply,
+                        }
+                    }
+                    FlipDecision::ReplayCachedResult(cached_cid) => {
+                        let mut reply = Vec::with_capacity(22 + req.payload.len());
+                        reply.extend_from_slice(b"HNX_ACT_REPLAY:");
+                        reply.extend_from_slice(&req.fencing_token.to_le_bytes());
+                        reply.extend_from_slice(&req.payload);
+                        LiveRpcResponse {
+                            status_code: 0,
+                            remaining_budget_us: clock.remaining_budget_us,
+                            content_id: cached_cid,
+                            payload: reply,
+                        }
+                    }
+                    FlipDecision::RejectStaleZombieFence { .. }
+                    | FlipDecision::RejectParameterMismatch => LiveRpcResponse {
+                        status_code: 1,
+                        remaining_budget_us: clock.remaining_budget_us,
+                        content_id: [0u8; 32],
+                        payload: b"FLIP_FENCE_OR_PARAM_REJECTED".to_vec(),
+                    },
+                }
+            }
+            LiveRpcOp::BadpBatch => {
+                let mut reply = Vec::with_capacity(16 + req.payload.len());
+                reply.extend_from_slice(b"HNX_BADP_1RTT:");
+                reply.extend_from_slice(&req.payload);
+                let cid = blake3_hash(&reply);
+                LiveRpcResponse {
+                    status_code: 0,
+                    remaining_budget_us: clock.remaining_budget_us,
+                    content_id: cid,
+                    payload: reply,
+                }
+            }
+        }
+    }
+
+    /// Serve `count` authenticated HNX v3 requests over a live OS `std::net::UdpSocket`.
+    pub fn serve_udp_requests(
+        &mut self,
+        socket: &std::net::UdpSocket,
+        count: usize,
+    ) -> Result<usize, String> {
+        let mut buf = [0u8; 4096];
+        let mut handled = 0usize;
+        while handled < count {
+            let (n, peer_addr) = socket.recv_from(&mut buf).map_err(|e| e.to_string())?;
+            let (_, _, req_bytes) = self.open_rpc_packet(&buf[..n]).map_err(|e| e.to_string())?;
+            let req = LiveRpcRequest::decode(&req_bytes).map_err(|e| e.to_string())?;
+            let resp = self.process_rpc_request(&req);
+            let sealed = self.seal_rpc_packet(TrafficClass::P1RealtimeRpc, &resp.encode());
+            socket
+                .send_to(&sealed, peer_addr)
+                .map_err(|e| e.to_string())?;
+            handled += 1;
+        }
+        Ok(handled)
+    }
+
+    /// Execute a live authenticated HNX v3 RPC call over an OS `std::net::UdpSocket`.
+    pub fn call_udp(
+        &mut self,
+        socket: &std::net::UdpSocket,
+        server_addr: std::net::SocketAddr,
+        req: &LiveRpcRequest,
+    ) -> Result<LiveRpcResponse, String> {
+        let sealed = self.seal_rpc_packet(TrafficClass::P1RealtimeRpc, &req.encode());
+        socket
+            .send_to(&sealed, server_addr)
+            .map_err(|e| e.to_string())?;
+        let mut buf = [0u8; 4096];
+        let (n, _) = socket.recv_from(&mut buf).map_err(|e| e.to_string())?;
+        let (_, _, resp_bytes) = self.open_rpc_packet(&buf[..n]).map_err(|e| e.to_string())?;
+        LiveRpcResponse::decode(&resp_bytes).map_err(|e| e.to_string())
+    }
+
+    /// Send an authenticated HNX v3 packet over a TCP Carrier stream (4-byte BE length prefix — `Section 6.2`).
+    pub fn send_tcp_framed(stream: &mut std::net::TcpStream, packet: &[u8]) -> Result<(), String> {
+        use std::io::Write;
+        let len_be = (packet.len() as u32).to_be_bytes();
+        stream.write_all(&len_be).map_err(|e| e.to_string())?;
+        stream.write_all(packet).map_err(|e| e.to_string())?;
+        stream.flush().map_err(|e| e.to_string())
+    }
+
+    /// Receive an authenticated HNX v3 packet from a TCP Carrier stream (`Section 6.2`).
+    pub fn recv_tcp_framed(stream: &mut std::net::TcpStream) -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        let mut len_be = [0u8; 4];
+        stream.read_exact(&mut len_be).map_err(|e| e.to_string())?;
+        let len = u32::from_be_bytes(len_be) as usize;
+        if len > 65_536 {
+            return Err("TCP_CARRIER_FRAME_TOO_LARGE".to_string());
+        }
+        let mut buf = vec![0u8; len];
+        stream.read_exact(&mut buf).map_err(|e| e.to_string())?;
+        Ok(buf)
+    }
+
+    /// Serve `count` authenticated HNX v3 requests over a live TCP Carrier `std::net::TcpListener` (`Section 6.2`).
+    pub fn serve_tcp_requests(
+        &mut self,
+        listener: &std::net::TcpListener,
+        count: usize,
+    ) -> Result<usize, String> {
+        let (mut stream, _) = listener.accept().map_err(|e| e.to_string())?;
+        for _ in 0..count {
+            let pkt = Self::recv_tcp_framed(&mut stream)?;
+            let (_, _, req_bytes) = self.open_rpc_packet(&pkt).map_err(|e| e.to_string())?;
+            let req = LiveRpcRequest::decode(&req_bytes).map_err(|e| e.to_string())?;
+            let resp = self.process_rpc_request(&req);
+            let sealed = self.seal_rpc_packet(TrafficClass::P1RealtimeRpc, &resp.encode());
+            Self::send_tcp_framed(&mut stream, &sealed)?;
+        }
+        Ok(count)
+    }
+
+    /// Execute a live authenticated HNX v3 RPC call over an established `std::net::TcpStream` (`Section 6.2`).
+    pub fn call_tcp(
+        &mut self,
+        stream: &mut std::net::TcpStream,
+        req: &LiveRpcRequest,
+    ) -> Result<LiveRpcResponse, String> {
+        let sealed = self.seal_rpc_packet(TrafficClass::P1RealtimeRpc, &req.encode());
+        Self::send_tcp_framed(stream, &sealed)?;
+        let resp_pkt = Self::recv_tcp_framed(stream)?;
+        let (_, _, resp_bytes) = self.open_rpc_packet(&resp_pkt).map_err(|e| e.to_string())?;
+        LiveRpcResponse::decode(&resp_bytes).map_err(|e| e.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

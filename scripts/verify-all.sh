@@ -17,14 +17,17 @@ echo "[4/8] Building Release Artifacts & Verifying Golden Vectors (TV-1..TV-4)..
 cargo build --release --workspace --locked
 ./target/release/hyperii verify-vectors
 
-echo "[5/8] Linting & Compiling All 3 Normative HCS v3 Contracts..."
+echo "[5/8] Linting, Compiling & Generating Multi-Language Code for All 3 Normative HCS v3 Contracts..."
 ./target/release/hyperii contract compile specs/contracts/commerce_and_agent.hcs > /dev/null
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs rust > /dev/null
 ./target/release/hyperii contract lint specs/contracts/mesh_iot_telemetry.hcs
 ./target/release/hyperii contract lint specs/contracts/financial_settlement.hcs
 
-echo "[6/8] Running End-to-End Session Example & Chaos Simulator..."
+echo "[6/8] Running End-to-End Session Example, Live UDP/HTTP Test, Chaos Simulator & Fuzzer..."
 cargo run --example end_to_end_session --locked
+./target/release/hyperii live-test
 ./target/release/hyperii sim 42 5000
+./target/release/hyperii fuzz 2026 5000
 
 echo "[7/8] Running C99 Native ABI Test..."
 cc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -ldl -o target/release/test_c_abi

@@ -351,6 +351,12 @@ pub fn decode_hes_record(
 ) -> Result<Vec<HesField>, HesV3Error> {
     let (count, used) = decode_varint(buf)?;
     buf = &buf[used..];
+    if count > (buf.len() / 2) as u64 {
+        return Err(HesV3Error::BufferTooSmall {
+            needed: buf.len().saturating_add(1),
+            actual: buf.len(),
+        });
+    }
     let mut out = Vec::with_capacity(count as usize);
     let mut cur_tag = 0u32;
     for idx in 0..count {
@@ -399,13 +405,13 @@ pub fn decode_hes_record(
             0x05 => {
                 let (len, u) = decode_varint(buf)?;
                 buf = &buf[u..];
-                let len = len as usize;
-                if buf.len() < len {
+                if len > buf.len() as u64 {
                     return Err(HesV3Error::BufferTooSmall {
-                        needed: len,
+                        needed: buf.len().saturating_add(1),
                         actual: buf.len(),
                     });
                 }
+                let len = len as usize;
                 let s = std::str::from_utf8(&buf[..len])
                     .map_err(|_| HesV3Error::InvalidUtf8)?
                     .to_string();
@@ -415,13 +421,13 @@ pub fn decode_hes_record(
             0x06 => {
                 let (len, u) = decode_varint(buf)?;
                 buf = &buf[u..];
-                let len = len as usize;
-                if buf.len() < len {
+                if len > buf.len() as u64 {
                     return Err(HesV3Error::BufferTooSmall {
-                        needed: len,
+                        needed: buf.len().saturating_add(1),
                         actual: buf.len(),
                     });
                 }
+                let len = len as usize;
                 let b = buf[..len].to_vec();
                 buf = &buf[len..];
                 HesValue::Bytes(b)

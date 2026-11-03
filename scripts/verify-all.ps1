@@ -27,14 +27,21 @@ Write-Host "`n[5/9] Building Optimized Release Artifacts and Verifying Golden Ve
 cargo build --release --workspace --locked
 .\target\release\hyperii.exe verify-vectors
 
-Write-Host "`n[6/9] Compiling and Linting All 3 Normative HCS v3 Contracts..." -ForegroundColor Yellow
+Write-Host "`n[6/9] Compiling, Linting and Generating Multi-Language Code for All 3 HCS v3 Contracts..." -ForegroundColor Yellow
 .\target\release\hyperii.exe contract compile specs/contracts/commerce_and_agent.hcs | Out-Null
+.\target\release\hyperii.exe contract codegen specs/contracts/commerce_and_agent.hcs rust | Out-Null
+.\target\release\hyperii.exe contract codegen specs/contracts/commerce_and_agent.hcs ts | Out-Null
+.\target\release\hyperii.exe contract codegen specs/contracts/commerce_and_agent.hcs python | Out-Null
+.\target\release\hyperii.exe contract codegen specs/contracts/commerce_and_agent.hcs csharp | Out-Null
+.\target\release\hyperii.exe contract codegen specs/contracts/commerce_and_agent.hcs c99 | Out-Null
 .\target\release\hyperii.exe contract lint specs/contracts/mesh_iot_telemetry.hcs
 .\target\release\hyperii.exe contract lint specs/contracts/financial_settlement.hcs
 
-Write-Host "`n[7/9] Running End-to-End 6-Layer Session Example and Chaos Simulator..." -ForegroundColor Yellow
+Write-Host "`n[7/9] Running End-to-End Session, Live UDP/HTTP Gateway Test, Chaos Simulator and Fuzzer..." -ForegroundColor Yellow
 cargo run --example end_to_end_session --locked --quiet
+.\target\release\hyperii.exe live-test
 .\target\release\hyperii.exe sim 42 5000
+.\target\release\hyperii.exe fuzz 2026 5000
 
 Write-Host "`n[8/9] Verifying C99 Native ABI, TypeScript/Node.js SDK and Python 3 SDK..." -ForegroundColor Yellow
 gcc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -o target/release/test_c_abi.exe

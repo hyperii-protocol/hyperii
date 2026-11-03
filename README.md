@@ -6,6 +6,9 @@
 
 ---
 
+[![Gemini-Generated-Image-6b4nfw6b4nfw6b4n.jpg](https://i.postimg.cc/pXLx3cPZ/Gemini-Generated-Image-6b4nfw6b4nfw6b4n.jpg)](https://postimg.cc/6TgDv022)
+
+---
 ## 1. Enterprise & Standards-Verified Repository Architecture
 
 ```text
@@ -134,27 +137,35 @@ cargo run --example end_to_end_session
 cargo run --release --bin hyperii -- verify-vectors
 ```
 
-### 2.4 Compile & Lint All 3 Normative `.hcs` Contracts
+### 2.4 Compile, Lint & Generate Multi-Language Zero-Copy Bindings for `.hcs` Contracts
 ```powershell
 cargo run --release --bin hyperii -- contract compile specs/contracts/commerce_and_agent.hcs
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs rust
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs ts
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs python
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs csharp
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs c99
 cargo run --release --bin hyperii -- contract lint specs/contracts/mesh_iot_telemetry.hcs
 cargo run --release --bin hyperii -- contract lint specs/contracts/financial_settlement.hcs
 ```
 
-### 2.5 Run Seeded Deterministic Chaos Simulation
+### 2.5 Run Live Loopback UDP/TCP HNX v3 Session & 8-Protocol HTTP/1.1 Gateway Test
 ```powershell
-cargo run --release --bin hyperii -- sim 42 5000
+cargo run --release --bin hyperii -- live-test
 ```
 
-### 2.6 Run Hardware Nanosecond Benchmarks
+### 2.6 Run Seeded Deterministic Chaos Simulation & In-Process Fuzzing Campaign
+```powershell
+cargo run --release --bin hyperii -- sim 42 5000
+cargo run --release --bin hyperii -- fuzz 2026 5000
+```
+
+### 2.7 Run Hardware Nanosecond Benchmarks
 ```powershell
 cargo run --release --bin hyperii -- bench
 ```
 
-### 2.7 Run Polyglot Zero-Copy SDK Verification Suites (C99, Node.js, Python 3.13)
+### 2.8 Run Full 9-Gate Enterprise Verification Pipeline (Rust, C99, Node.js, Python 3, .NET 9)
 ```powershell
-gcc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -o target/release/test_c_abi.exe
-.\target\release\test_c_abi.exe
-node sdks/typescript/test.mjs
-python sdks/python/test_sdk.py
+powershell -ExecutionPolicy Bypass -File .\scripts\verify-all.ps1
 ```

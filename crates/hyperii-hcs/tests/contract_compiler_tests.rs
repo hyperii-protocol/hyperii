@@ -3,8 +3,9 @@
 
 use hyperii_crypto::{DomainContext, HgeiV3};
 use hyperii_hcs::{
-    diff_hcs_contracts, lint_hcs_contract, parse_hcs_contract, validate_badp_pipeline,
-    verify_ai_human_hitl_gate, PipeRef, PipelineSlot, Tainted,
+    diff_hcs_contracts, generate_contract_code, lint_hcs_contract, parse_hcs_contract,
+    validate_badp_pipeline, verify_ai_human_hitl_gate, CodegenTarget, PipeRef, PipelineSlot,
+    Tainted,
 };
 
 #[test]
@@ -20,6 +21,18 @@ fn integration_compile_all_three_normative_contracts() {
         let ast = parse_hcs_contract(&src).unwrap();
         let _warnings = lint_hcs_contract(&ast).unwrap();
         assert!(diff_hcs_contracts(&ast, &ast).unwrap().is_empty());
+
+        for target in [
+            CodegenTarget::Rust,
+            CodegenTarget::TypeScript,
+            CodegenTarget::Python,
+            CodegenTarget::CSharp,
+            CodegenTarget::C99,
+        ] {
+            let code = generate_contract_code(&ast, target);
+            assert!(code.contains(&ast.contract_name) || code.contains("HYPERII_SCHEMA_ID_HEX"));
+            assert!(!code.is_empty());
+        }
     }
 }
 
