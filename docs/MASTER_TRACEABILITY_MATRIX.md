@@ -1,0 +1,36 @@
+# HyperII v3.0 (`v3.0.0-FINAL`) — Master Architectural & Audit Traceability Matrix
+
+> **Audit Status:** 100% Complete across all 19 Implementation & Ecosystem Stages (`v3.0.0-FINAL`)  
+> **Normative Spec:** [`docs/HyperII_Master_Final_Architecture_and_Specification.docx`](./HyperII_Master_Final_Architecture_and_Specification.docx) & [`specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`](../specs/ietf-drafts/draft-hyperii-core-protocol-03.txt)
+
+---
+
+## 1. Specification Chapter-to-Crate Traceability Matrix
+
+| Spec Chapter | Architectural Layer | Governing ADRs | Implementation Crate / File | Automated Conformance Gate |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ch. 1–2** | Architecture & Core Design Principles | `ADR-001` | [`Cargo.toml`](../Cargo.toml), [`specs/adr/ADR-INDEX.md`](../specs/adr/ADR-INDEX.md) | Gate `[1/9]`–`[3/9]` |
+| **Ch. 3–4** | `HGEI v3` (32B), `Tree-KES`, 172B `FROST` KEL & 9-Domain Separation | `ADR-002`, `ADR-302`, `ADR-304` | [`crates/hyperii-crypto/src/lib.rs`](../crates/hyperii-crypto/src/lib.rs) | `TV-1`, `CONF-001..003` |
+| **Ch. 5** | `HTS` Handshake, `X-Wing` PQ Combiner, `MAHE` Bao Chunks & `VM-GenID` | `ADR-301`, `ADR-303` | [`crates/hyperii-crypto/src/lib.rs`](../crates/hyperii-crypto/src/lib.rs) | `CONF-004..005` |
+| **Ch. 6** | `HNX v3` 16B Short Header, 32B AEAD, `CPCP`, `FLIP`, `DualClock`, `HCache` | `ADR-005`, `ADR-012`, `ADR-309..311`, `ADR-320..321` | [`crates/hyperii-hnx/src/lib.rs`](../crates/hyperii-hnx/src/lib.rs) | `TV-2`, `CONF-006..009` |
+| **Ch. 7** | `HDS` / `HNR`, BLE 5.4 `PAwR`, RFC 5780 Matrix, 1 KiB `DRR` & `GP-GFR` | `ADR-305..308` | [`crates/hyperii-hds-hnr/src/lib.rs`](../crates/hyperii-hds-hnr/src/lib.rs) | `CONF-010` |
+| **Ch. 8** | `HES-Compact`, `HES-Aligned v3`, `HesArenaVerifier` & 64B `SoA` | `ADR-315..317` | [`crates/hyperii-hes/src/lib.rs`](../crates/hyperii-hes/src/lib.rs) | `TV-3`, `CONF-011` |
+| **Ch. 9** | `HCS v3` Compiler/Codegen, `BADP` 1-RTT DAG, `Tainted<T>` & `HITL` | `ADR-014`, `ADR-318` | [`crates/hyperii-hcs/src/lib.rs`](../crates/hyperii-hcs/src/lib.rs) | `CONF-012..013`, Gate `[6/9]` |
+| **Ch. 10** | Normative C-ABI (`hyperii_v3.h`), `LockFreeSlabPool` & Poison Latch | `ADR-312..314` | [`crates/hyperii-ffi/src/lib.rs`](../crates/hyperii-ffi/src/lib.rs) | Gate `[8/9]` & `[9/9]` |
+| **Ch. 11** | `HCAP v3`, `CCBF` Revocation, Keyed BLAKE3 Trace Forking & 8-Protocol Bridge | `ADR-319` | [`crates/hyperii-bridge/src/lib.rs`](../crates/hyperii-bridge/src/lib.rs) | `TV-4`, Gate `[7/9]` |
+| **Ch. 12–13** | Tamarin, TLA+, Kani, Seeded Chaos Sim & In-Process Fuzzer | All ADRs | [`crates/hyperii-sim/src/lib.rs`](../crates/hyperii-sim/src/lib.rs), [`specs/`](../specs) | Gate `[7/9]` |
+
+---
+
+## 2. Polyglot SDK Verification Matrix
+
+| Language / Runtime | SDK Directory | Zero-Copy Mechanism | Verification Command |
+| :--- | :--- | :--- | :--- |
+| **Rust (Core & CLI)** | [`crates/`](../crates) | `HesStructView` + `HesArenaVerifier` (`1.55 ns/op`) | `cargo test --workspace --locked` |
+| **C99 / C++20** | [`sdks/c-cpp/`](../sdks/c-cpp) | `hyperii_arc_buf_t*` + C++20 `std::span` RAII | `.\target\release\test_c_abi.exe` |
+| **TypeScript / Node.js** | [`sdks/typescript/`](../sdks/typescript) | `DataView` over `Uint8Array` + 3-arg N-API finalizer | `node sdks/typescript/test.mjs` |
+| **Python 3.11+** | [`sdks/python/`](../sdks/python) | `ctypes` + `memoryview` over `hyperii_ffi.dll` | `python sdks/python/test_sdk.py` |
+| **.NET 9 / C#** | [`sdks/dotnet/`](../sdks/dotnet) | `LibraryImport` + `SafeHandle` + `ReadOnlySpan<byte>` | `dotnet run --project sdks/dotnet/HyperII.Sdk.csproj` |
+| **Go 1.22+** | [`sdks/go/`](../sdks/go) | `cgo` + `unsafe.Slice` + `runtime.SetFinalizer` | [`sdks/go/hyperii.go`](../sdks/go/hyperii.go) |
+| **Java 22+ / Kotlin** | [`sdks/java-kotlin/`](../sdks/java-kotlin) | Project Panama `MemorySegment` + `Arena` | [`sdks/java-kotlin/HyperIIPanamaBinding.java`](../sdks/java-kotlin/HyperIIPanamaBinding.java) |
+| **Swift (iOS / macOS)** | [`sdks/swift-mobile/`](../sdks/swift-mobile) | `UnsafeRawBufferPointer` + `Data(bytesNoCopy:)` | [`sdks/swift-mobile/HyperIISwift.swift`](../sdks/swift-mobile/HyperIISwift.swift) |

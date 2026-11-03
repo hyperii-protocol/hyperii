@@ -36,7 +36,8 @@ HyperII_API/
 ├── docs/
 │   ├── HyperII_Master_Final_Architecture_and_Specification.docx  # 13-Chapter Master Spec
 │   ├── DEVELOPER_QUICKSTART.md                                   # 5-Minute Polyglot Developer Guide
-│   └── ARCHITECTURE_COMPARISON_WHITEPAPER.md                     # Head-to-Head vs. All 8 Legacy APIs
+│   ├── ARCHITECTURE_COMPARISON_WHITEPAPER.md                     # Head-to-Head vs. All 8 Legacy APIs
+│   └── MASTER_TRACEABILITY_MATRIX.md                             # 1-to-1 Chapter, ADR, Crate & SDK Matrix
 │
 ├── specs/                                          # Normative Specifications & Formal Proofs
 │   ├── ietf-drafts/

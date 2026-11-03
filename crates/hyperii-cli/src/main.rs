@@ -1,7 +1,10 @@
 #![forbid(unsafe_code)]
 //! # `hyperii` — Unified Developer CLI Toolchain (Chapter 11.3)
 
-use hyperii_bridge::{export_legacy_bridge_manifest, handle_http_gateway_request};
+use hyperii_bridge::{
+    export_legacy_bridge_manifest, handle_http_gateway_request, serve_http_gateway_forever,
+    serve_http_gateway_requests,
+};
 use hyperii_crypto::{
     blake3_hash, resolve_outbound_trace_id, DomainContext, HgeiV3, MaheChunkPacket, TreeKesEngine,
     VmGenIdRatchetGuard,
@@ -26,7 +29,7 @@ use hyperii_sim::{run_deterministic_simulation, run_in_process_fuzz_campaign};
 use std::env;
 use std::fs;
 use std::hint::black_box;
-use std::net::UdpSocket;
+use std::net::{TcpListener, UdpSocket};
 use std::thread;
 use std::time::Instant;
 
@@ -674,6 +677,23 @@ fn main() {
                 ok_rest.etag_hcache, blocked_mcp.status_code, blocked_mcp.status_text
             );
         }
+        "studio" | "serve" => {
+            print_banner();
+            let bind_addr = args.get(2).map(|s| s.as_str()).unwrap_or("127.0.0.1:8080");
+            let max_reqs = args.get(3).and_then(|s| s.parse::<usize>().ok());
+            let listener =
+                TcpListener::bind(bind_addr).expect("Failed to bind HyperII Studio TCP listener");
+            let local = listener.local_addr().unwrap();
+            println!("HyperII v3.0 Interactive Studio & 8-Protocol Gateway listening on:");
+            println!("  • Web Studio UI : http://{}/v3/studio", local);
+            println!("  • Health Probe  : http://{}/v3/health", local);
+            println!("  • OTel Metrics  : http://{}/v3/metrics", local);
+            if let Some(n) = max_reqs {
+                serve_http_gateway_requests(&listener, n).expect("Studio server error");
+            } else {
+                serve_http_gateway_forever(&listener).expect("Studio server error");
+            }
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -691,6 +711,9 @@ fn main() {
             );
             println!(
                 "  hyperii live-test                             Run live UDP/HTTP socket verification"
+            );
+            println!(
+                "  hyperii studio [bind_addr]                    Launch interactive Web Studio & Gateway (default 127.0.0.1:8080)"
             );
             println!(
                 "  hyperii sim [seed] [iterations]               Run deterministic chaos simulation"

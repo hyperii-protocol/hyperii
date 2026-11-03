@@ -66,8 +66,9 @@ try {
     Invoke-Step { node sdks/typescript/test.mjs }
     Invoke-Step { python sdks/python/test_sdk.py }
 
-    Write-Host "`n[9/9] Building and Packaging .NET 9 C# Zero-Copy SafeHandle SDK (NuGet)..." -ForegroundColor Yellow
-    Invoke-Step { dotnet pack sdks/dotnet/HyperII.Sdk.csproj --nologo -v q -o "$RepoRoot\target\release\nupkg" }
+    Write-Host "`n[9/9] Building, Executing and Packaging .NET 9 C# Zero-Copy SafeHandle SDK (NuGet)..." -ForegroundColor Yellow
+    Invoke-Step { dotnet run --project sdks/dotnet/HyperII.Sdk.csproj -c Release --nologo }
+    Invoke-Step { dotnet pack sdks/dotnet/HyperII.Sdk.csproj -c Release --nologo -v q -o "$RepoRoot\target\release\nupkg" }
 
     Write-Host "`n================================================================================" -ForegroundColor Green
     Write-Host "  ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!" -ForegroundColor Green
