@@ -27,11 +27,13 @@ echo "[5/8] Linting, Compiling & Generating Multi-Language Code for All 3 Normat
 ./target/release/hyperii contract lint specs/contracts/mesh_iot_telemetry.hcs
 ./target/release/hyperii contract lint specs/contracts/financial_settlement.hcs
 
-echo "[6/8] Running End-to-End Session Example, Live UDP/HTTP Test, Chaos Simulator & Fuzzer..."
+echo "[6/8] Running End-to-End Session, 8-in-1 Paradigm Showcase, Live UDP/HTTP Test, Chaos Simulator, Fuzzer & Benchmark Comparison..."
 cargo run --example end_to_end_session --locked
+cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii live-test
 ./target/release/hyperii sim 42 5000
 ./target/release/hyperii fuzz 2026 5000
+./target/release/hyperii bench-compare
 
 echo "[7/8] Running C99 Native ABI Test..."
 cc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -ldl -o target/release/test_c_abi

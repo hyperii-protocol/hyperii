@@ -51,11 +51,13 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract lint specs/contracts/mesh_iot_telemetry.hcs }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract lint specs/contracts/financial_settlement.hcs }
 
-    Write-Host "`n[7/9] Running End-to-End Session, Live UDP/HTTP Gateway Test, Chaos Simulator and Fuzzer..." -ForegroundColor Yellow
+    Write-Host "`n[7/9] Running End-to-End Session, 8-in-1 Paradigm Showcase, Live UDP/HTTP Test, Chaos Sim, Fuzzer & Head-to-Head Benchmark..." -ForegroundColor Yellow
     Invoke-Step { cargo run --example end_to_end_session --locked --quiet }
+    Invoke-Step { cargo run --example full_stack_8_paradigms --locked --quiet }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" live-test }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" sim 42 5000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" fuzz 2026 5000 }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" bench-compare }
 
     Write-Host "`n[8/9] Verifying C99 Native ABI, TypeScript/Node.js SDK and Python 3 SDK..." -ForegroundColor Yellow
     Invoke-Step { gcc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -o "$RepoRoot\target\release\test_c_abi.exe" }
@@ -63,8 +65,8 @@ try {
     Invoke-Step { node sdks/typescript/test.mjs }
     Invoke-Step { python sdks/python/test_sdk.py }
 
-    Write-Host "`n[9/9] Building .NET 9 C# Zero-Copy SafeHandle SDK..." -ForegroundColor Yellow
-    Invoke-Step { dotnet build sdks/dotnet/HyperII.Sdk.csproj --nologo -v q }
+    Write-Host "`n[9/9] Building and Packaging .NET 9 C# Zero-Copy SafeHandle SDK (NuGet)..." -ForegroundColor Yellow
+    Invoke-Step { dotnet pack sdks/dotnet/HyperII.Sdk.csproj --nologo -v q -o "$RepoRoot\target\release\nupkg" }
 
     Write-Host "`n================================================================================" -ForegroundColor Green
     Write-Host "  ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!" -ForegroundColor Green
