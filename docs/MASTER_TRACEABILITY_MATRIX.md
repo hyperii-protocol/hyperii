@@ -1,6 +1,6 @@
 # HyperII v3.0 (`v3.0.0-FINAL`) — Master Architectural & Audit Traceability Matrix
 
-> **Audit Status:** 100% Complete across all 19 Implementation & Ecosystem Stages (`v3.0.0-FINAL`)  
+> **Audit Status:** 100% Complete across all Implementation, Polyglot SDK, Conformance & Interactive Studio Stages (`v3.0.0-FINAL`)  
 > **Normative Spec:** [`docs/HyperII_Master_Final_Architecture_and_Specification.docx`](./HyperII_Master_Final_Architecture_and_Specification.docx) & [`specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`](../specs/ietf-drafts/draft-hyperii-core-protocol-03.txt)
 
 ---
@@ -17,7 +17,7 @@
 | **Ch. 8** | `HES-Compact`, `HES-Aligned v3`, `HesArenaVerifier` & 64B `SoA` | `ADR-315..317` | [`crates/hyperii-hes/src/lib.rs`](../crates/hyperii-hes/src/lib.rs) | `TV-3`, `CONF-011` |
 | **Ch. 9** | `HCS v3` Compiler/Codegen, `BADP` 1-RTT DAG, `Tainted<T>` & `HITL` | `ADR-014`, `ADR-318` | [`crates/hyperii-hcs/src/lib.rs`](../crates/hyperii-hcs/src/lib.rs) | `CONF-012..013`, Gate `[6/9]` |
 | **Ch. 10** | Normative C-ABI (`hyperii_v3.h`), `LockFreeSlabPool` & Poison Latch | `ADR-312..314` | [`crates/hyperii-ffi/src/lib.rs`](../crates/hyperii-ffi/src/lib.rs) | Gate `[8/9]` & `[9/9]` |
-| **Ch. 11** | `HCAP v3`, `CCBF` Revocation, Keyed BLAKE3 Trace Forking & 8-Protocol Bridge | `ADR-319` | [`crates/hyperii-bridge/src/lib.rs`](../crates/hyperii-bridge/src/lib.rs) | `TV-4`, Gate `[7/9]` |
+| **Ch. 11** | `HCAP v3`, `CCBF` Revocation, Keyed BLAKE3 Trace Forking & 8-Protocol Bridge | `ADR-319` | [`crates/hyperii-bridge/src/lib.rs`](../crates/hyperii-bridge/src/lib.rs), [`studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | `TV-4`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 12–13** | Tamarin, TLA+, Kani, Seeded Chaos Sim & In-Process Fuzzer | All ADRs | [`crates/hyperii-sim/src/lib.rs`](../crates/hyperii-sim/src/lib.rs), [`specs/`](../specs) | Gate `[7/9]` |
 
 ---
@@ -34,3 +34,14 @@
 | **Go 1.22+** | [`sdks/go/`](../sdks/go) | `cgo` + `unsafe.Slice` + `runtime.SetFinalizer` | [`sdks/go/hyperii.go`](../sdks/go/hyperii.go) |
 | **Java 22+ / Kotlin** | [`sdks/java-kotlin/`](../sdks/java-kotlin) | Project Panama `MemorySegment` + `Arena` | [`sdks/java-kotlin/HyperIIPanamaBinding.java`](../sdks/java-kotlin/HyperIIPanamaBinding.java) |
 | **Swift (iOS / macOS)** | [`sdks/swift-mobile/`](../sdks/swift-mobile) | `UnsafeRawBufferPointer` + `Data(bytesNoCopy:)` | [`sdks/swift-mobile/HyperIISwift.swift`](../sdks/swift-mobile/HyperIISwift.swift) |
+
+---
+
+## 3. Interactive FUI Studio & Operational Scripts Matrix
+
+| Component / Script | File Path | Purpose & Verification |
+| :--- | :--- | :--- |
+| **FUI Command Matrix Web UI** | [`crates/hyperii-bridge/src/studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | Sharp 0px-radius tactical FUI with 3D wireframe globe, waveform oscilloscope, 12 live endpoints, and HNX 16B hex inspector |
+| **Studio Startup Orchestrator** | [`run_studio.ps1`](../run_studio.ps1) / [`run_studio.sh`](../run_studio.sh) | 5-stage pre-flight check, release build, background daemon launch (`target/studio.pid`), `/v3/health` + `/v3/studio` + `/v3/metrics` readiness check |
+| **Studio Shutdown Orchestrator** | [`stop_studio.ps1`](../stop_studio.ps1) / [`stop_studio.sh`](../stop_studio.sh) | 4-stage PID/port discovery, clean process termination, TCP socket release verification, and runtime log/PID cleanup |
+| **Full Enterprise Conformance Gate** | [`scripts/verify-all.ps1`](../scripts/verify-all.ps1) / [`scripts/verify-all.sh`](../scripts/verify-all.sh) | Executes all 9 verification gates (`fmt`, `clippy`, `cargo-deny`, 39 tests, `verify-vectors`, `certify`, `contract codegen`, `sim`, `fuzz`, `bench-compare`, C99, JS, Python, .NET 9) |

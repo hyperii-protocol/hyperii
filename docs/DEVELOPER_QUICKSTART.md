@@ -20,7 +20,30 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify-all.ps1
 
 ---
 
-## 2. Step 1: Write One `.hcs` Contract (Replaces 5 Separate Schema Files)
+## 2. Launch & Stop the Interactive FUI Command Matrix Studio (`/v3/studio`)
+
+Explore all 8 unified API paradigms, the 3D wireframe mesh globe, real-time HNX 16-byte hex frames, and the `ADR-014` `Tainted<T>` prompt-injection firewall interactively in your browser:
+
+```powershell
+# Start Studio daemon on http://127.0.0.1:8080/v3/studio and open browser
+.\run_studio.ps1
+
+# Start in headless mode (without opening a browser tab)
+.\run_studio.ps1 -NoBrowser
+
+# Stop Studio daemon cleanly, release port 8080, and clean up runtime PID/log files
+.\stop_studio.ps1
+```
+
+```bash
+# Linux / macOS
+./run_studio.sh
+./stop_studio.sh
+```
+
+---
+
+## 3. Step 1: Write One `.hcs` Contract (Replaces 5 Separate Schema Files)
 
 Instead of maintaining OpenAPI YAML + `.proto` + `.graphql` + AsyncAPI + MCP JSON Schema, define a single `.hcs` contract (see [`specs/contracts/commerce_and_agent.hcs`](../specs/contracts/commerce_and_agent.hcs)):
 
@@ -52,7 +75,7 @@ entity OrderService {
 
 ---
 
-## 3. Step 2: Lint, Compile & Generate Zero-Copy Multi-Language Bindings
+## 4. Step 2: Lint, Compile & Generate Zero-Copy Multi-Language Bindings
 
 ```powershell
 # 1. Lint contract for tag ordering, reserved tag safety & capability annotations
@@ -68,39 +91,42 @@ cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_a
 
 ---
 
-## 4. Step 3: Use in Any Programming Language
+## 5. Step 3: Use in Any Programming Language
 
-### 4.1 Rust (`crates/hyperii-hnx` & `crates/hyperii-hes`)
+### 5.1 Rust (`crates/hyperii-hnx` & `crates/hyperii-hes`)
 ```powershell
 cargo run --example full_stack_8_paradigms
 ```
 
-### 4.2 TypeScript / Node.js / Web (`sdks/typescript`)
+### 5.2 TypeScript / Node.js / Web (`sdks/typescript`)
 ```powershell
 node sdks/typescript/test.mjs
 ```
 
-### 4.3 Python 3.11+ / AI Agents (`sdks/python`)
+### 5.3 Python 3.11+ / AI Agents (`sdks/python`)
 ```powershell
 python sdks/python/test_sdk.py
 ```
 
-### 4.4 C99 / C++20 Native ABI (`sdks/c-cpp`)
+### 5.4 C99 / C++20 Native ABI (`sdks/c-cpp`)
 ```powershell
 gcc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -o target/release/test_c_abi.exe
 .\target\release\test_c_abi.exe
 ```
 
-### 4.5 .NET 9 / C# (`sdks/dotnet`)
+### 5.5 .NET 9 / C# (`sdks/dotnet`)
 ```powershell
-dotnet build sdks/dotnet/HyperII.Sdk.csproj
+dotnet run --project sdks/dotnet/HyperII.Sdk.csproj --configuration Release
 ```
 
 ---
 
-## 5. Step 4: Run Live Head-to-Head Benchmarks & Chaos / Fuzz Testing
+## 6. Step 4: Run Live Head-to-Head Benchmarks, Conformance Certification & Fuzzing
 
 ```powershell
+# Generate and verify the signed 13-gate IETF Conformance Certificate (CONF-001..CONF-013)
+cargo run --release --bin hyperii -- certify
+
 # Compare HyperII v3 against gRPC/Protobuf, REST/JSON, and GraphQL on your CPU
 cargo run --release --bin hyperii -- bench-compare
 

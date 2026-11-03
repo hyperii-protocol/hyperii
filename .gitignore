@@ -1,19 +1,62 @@
-/target
+# ==============================================================================
+# HyperII v3.0 (v3.0.0-FINAL) — Enterprise Polyglot Workspace .gitignore
+# ==============================================================================
+
+# 1. Rust & Cargo Build Artifacts
+/target/
 **/*.rs.bk
-*.pdb
+
+# 2. Studio Daemon Runtime State & Logs
+*.pid
+*.log
+*.err.log
+
+# 3. Native C99 / C++20 / FFI Compiled Binaries & Libraries
+*.exe
 *.dll
 *.so
 *.dylib
-*.exe
+*.pdb
 *.o
+*.obj
 *.a
-node_modules/
-__pycache__/
-*.pyc
-.vs/
+*.lib
+*.exp
+*.ilk
+/sdks/c-cpp/build/
+
+# 4. .NET 9 / C# & NuGet Artifacts
 **/bin/
 **/obj/
+*.nupkg
+*.snupkg
+*.user
+.vs/
+
+# 5. Python 3 SDK Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+/sdks/python/build/
+/sdks/python/dist/
+.venv/
+venv/
+
+# 6. TypeScript / Node.js SDK Artifacts
+node_modules/
+*.tgz
+npm-debug.log*
+
+# 7. Fuzzing & Benchmark Scratch Outputs
+/fuzz/corpus/
+/fuzz/artifacts/
+
+# 8. Office Lock Files, OS Metadata & Local Reference Assets
 ~$*
+~*.tmp
+*.tmp
+.DS_Store
+Thumbs.db
 /error_arch/
-
-
+/ui_skills/
