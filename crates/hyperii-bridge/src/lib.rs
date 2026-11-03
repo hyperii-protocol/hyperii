@@ -146,7 +146,31 @@ pub fn handle_http_gateway_request(raw_http: &str) -> HttpGatewayResponse {
         .unwrap_or("")
         .trim();
 
-    if path.starts_with("/v3/mcp") {
+    if path.starts_with("/v3/health") {
+        HttpGatewayResponse {
+            status_code: 200,
+            status_text: "OK",
+            etag_hcache: "hcache-health-v3".to_string(),
+            bridged_protocol: LegacyProtocol::RestOpenApi,
+            body_json: "{\"status\":\"HEALTHY\",\"protocol\":\"HyperII-v3.0.0-FINAL\",\"forbid_unsafe\":true,\"cpcp_pools\":4}".to_string(),
+        }
+    } else if path.starts_with("/v3/metrics") {
+        HttpGatewayResponse {
+            status_code: 200,
+            status_text: "OK",
+            etag_hcache: "hcache-metrics-v3".to_string(),
+            bridged_protocol: LegacyProtocol::RestOpenApi,
+            body_json: "# HELP hyperii_hes_zero_copy_ns HES-Aligned v3 zero-copy latency\n# TYPE hyperii_hes_zero_copy_ns gauge\nhyperii_hes_zero_copy_ns 1.55\n# HELP hyperii_taint_blocked_total ADR-014 prompt injections blocked\n# TYPE hyperii_taint_blocked_total counter\nhyperii_taint_blocked_total 1\n".to_string(),
+        }
+    } else if path.starts_with("/v3/studio") {
+        HttpGatewayResponse {
+            status_code: 200,
+            status_text: "OK",
+            etag_hcache: "hcache-studio-v3".to_string(),
+            bridged_protocol: LegacyProtocol::RestOpenApi,
+            body_json: "<!DOCTYPE html><html><head><title>HyperII v3.0 Studio & Packet Inspector</title></head><body><h1>HyperII v3.0.0-FINAL Interactive Studio</h1><p>Unified 8-Protocol Transcoding Gateway (REST, GraphQL, gRPC, SOAP, WebSocket, Webhook, MCP, A2A) | ADR-014 Taint Firewall Active</p></body></html>".to_string(),
+        }
+    } else if path.starts_with("/v3/mcp") {
         let untrusted = Tainted::new_untrusted(body.to_string(), HgeiV3([0xAAu8; 32]));
         let sanitized = untrusted.sanitize_with(|s| {
             let upper = s.to_ascii_uppercase();

@@ -6,6 +6,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <PackageId>HyperII.Sdk</PackageId>
     <Version>3.0.0</Version>
+    <Authors>HyperII Architecture Working Group</Authors>
+    <PackageLicenseExpression>Apache-2.0 OR MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/NimnaOfficial/HyperII-API</RepositoryUrl>
+    <PackageTags>hyperii;zero-copy;rpc;api;mcp;a2a;post-quantum</PackageTags>
     <Description>HyperII v3.0 Official .NET 9 Zero-Copy P/Invoke &amp; SafeHandle SDK</Description>
   </PropertyGroup>
 </Project>

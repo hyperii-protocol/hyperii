@@ -37,7 +37,7 @@ fn integration_bridge_maps_all_legacy_protocols() {
 fn integration_live_http_gateway_rest_graphql_mcp_and_a2a() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
-    let srv_handle = thread::spawn(move || serve_http_gateway_requests(&listener, 4).unwrap());
+    let srv_handle = thread::spawn(move || serve_http_gateway_requests(&listener, 7).unwrap());
 
     let send_http = |req: &str| -> String {
         let mut s = TcpStream::connect(addr).unwrap();
@@ -71,5 +71,17 @@ fn integration_live_http_gateway_rest_graphql_mcp_and_a2a() {
     assert!(r4.contains("HTTP/1.1 202 Accepted"));
     assert!(r4.contains("ActTask"));
 
-    assert_eq!(srv_handle.join().unwrap(), 4);
+    // 5. Cloud-Native Health Probe (/v3/health)
+    let r5 = send_http("GET /v3/health HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    assert!(r5.contains("\"status\":\"HEALTHY\""));
+
+    // 6. Prometheus / OpenTelemetry Metrics (/v3/metrics)
+    let r6 = send_http("GET /v3/metrics HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    assert!(r6.contains("hyperii_hes_zero_copy_ns"));
+
+    // 7. Interactive HyperII Studio UI (/v3/studio)
+    let r7 = send_http("GET /v3/studio HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    assert!(r7.contains("HyperII v3.0.0-FINAL Interactive Studio"));
+
+    assert_eq!(srv_handle.join().unwrap(), 7);
 }

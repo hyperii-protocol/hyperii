@@ -14,6 +14,26 @@
   "scripts": {
     "test": "node test.mjs"
   },
+  "files": [
+    "index.mjs",
+    "index.d.ts"
+  ],
+  "keywords": [
+    "hyperii",
+    "zero-copy",
+    "api",
+    "rpc",
+    "graphql",
+    "mcp",
+    "a2a",
+    "post-quantum"
+  ],
+  "author": "HyperII Architecture Working Group",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NimnaOfficial/HyperII-API.git",
+    "directory": "sdks/typescript"
+  },
   "license": "Apache-2.0 OR MIT",
   "engines": {
     "node": ">=20.0.0"

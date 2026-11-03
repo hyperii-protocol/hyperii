@@ -18,3 +18,10 @@ classifiers = [
     "Programming Language :: Rust",
     "Topic :: System :: Networking",
 ]
+
+[project.urls]
+Homepage = "https://github.com/NimnaOfficial/HyperII-API"
+Repository = "https://github.com/NimnaOfficial/HyperII-API"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

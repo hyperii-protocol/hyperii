@@ -37,9 +37,10 @@ try {
     Write-Host "`n[4/9] Running All 39 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
-    Write-Host "`n[5/9] Building Optimized Release Artifacts and Verifying Golden Vectors (TV-1..TV-4)..." -ForegroundColor Yellow
+    Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow
     Invoke-Step { cargo build --release --workspace --locked }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" verify-vectors }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" certify }
 
     Write-Host "`n[6/9] Compiling, Linting and Generating Multi-Language Code for All 3 HCS v3 Contracts..." -ForegroundColor Yellow
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract compile specs/contracts/commerce_and_agent.hcs | Out-Null }

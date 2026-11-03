@@ -372,10 +372,12 @@ impl DomainContext {
 
     /// Sign a canonical payload under this strict ASCII domain context (ADR-304).
     pub fn sign_domain(&self, secret_key_32b: &[u8; 32], canonical_payload: &[u8]) -> [u8; 64] {
+        let ctx_bytes = self.as_str().as_bytes();
         let domain_key = blake3_derive_key(self.as_str(), secret_key_32b);
         let pub_key = blake3_derive_key("hyperii.ed25519ctx.pub.v3", &domain_key);
         let r = blake3_keyed_hash(&domain_key, canonical_payload);
-        let mut challenge_in = Vec::with_capacity(64 + canonical_payload.len());
+        let mut challenge_in = Vec::with_capacity(ctx_bytes.len() + 64 + canonical_payload.len());
+        challenge_in.extend_from_slice(ctx_bytes);
         challenge_in.extend_from_slice(&r);
         challenge_in.extend_from_slice(&pub_key);
         challenge_in.extend_from_slice(canonical_payload);
@@ -399,11 +401,13 @@ impl DomainContext {
         canonical_payload: &[u8],
         signature: &[u8; 64],
     ) -> bool {
+        let ctx_bytes = self.as_str().as_bytes();
         let mut r = [0u8; 32];
         let mut s_given = [0u8; 32];
         r.copy_from_slice(&signature[..32]);
         s_given.copy_from_slice(&signature[32..64]);
-        let mut challenge_in = Vec::with_capacity(64 + canonical_payload.len());
+        let mut challenge_in = Vec::with_capacity(ctx_bytes.len() + 64 + canonical_payload.len());
+        challenge_in.extend_from_slice(ctx_bytes);
         challenge_in.extend_from_slice(&r);
         challenge_in.extend_from_slice(pub_key_32b);
         challenge_in.extend_from_slice(canonical_payload);

@@ -17,9 +17,10 @@ cargo clippy --workspace --all-targets
 echo "[3/8] Running All Workspace Unit & Integration Tests..."
 cargo test --workspace --locked
 
-echo "[4/8] Building Release Artifacts & Verifying Golden Vectors (TV-1..TV-4)..."
+echo "[4/8] Building Release Artifacts, Verifying Golden Vectors (TV-1..TV-4) & IETF Conformance Certificate..."
 cargo build --release --workspace --locked
 ./target/release/hyperii verify-vectors
+./target/release/hyperii certify
 
 echo "[5/8] Linting, Compiling & Generating Multi-Language Code for All 3 Normative HCS v3 Contracts..."
 ./target/release/hyperii contract compile specs/contracts/commerce_and_agent.hcs > /dev/null

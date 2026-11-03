@@ -34,7 +34,9 @@ HyperII_API/
 │       └── release-slsa.yml                        # SLSA v1.0 Level 3 Build Provenance Attestation
 │
 ├── docs/
-│   └── HyperII_Master_Final_Architecture_and_Specification.docx  # 13-Chapter Master Spec
+│   ├── HyperII_Master_Final_Architecture_and_Specification.docx  # 13-Chapter Master Spec
+│   ├── DEVELOPER_QUICKSTART.md                                   # 5-Minute Polyglot Developer Guide
+│   └── ARCHITECTURE_COMPARISON_WHITEPAPER.md                     # Head-to-Head vs. All 8 Legacy APIs
 │
 ├── specs/                                          # Normative Specifications & Formal Proofs
 │   ├── ietf-drafts/
@@ -86,7 +88,9 @@ HyperII_API/
 │   │   └── tests/chaos_determinism_tests.rs
 │   └── hyperii-cli/                                # L8: Unified `hyperii` CLI & End-to-End Examples
 │       ├── src/main.rs
-│       └── examples/end_to_end_session.rs
+│       └── examples/
+│           ├── end_to_end_session.rs
+│           └── full_stack_8_paradigms.rs
 │
 ├── fuzz/                                           # Continuous Structure-Aware Fuzzing Suite
 │   ├── README.md
@@ -115,7 +119,8 @@ HyperII_API/
 │
 └── audits/                                         # External Security Audit & Compliance Readiness
     ├── THREAT_MODEL_STRIDE.md                      # STRIDE Threat Matrix & Attack Surface Guide
-    └── OPENSSF_SCORECARD_COMPLIANCE.md             # OpenSSF, SLSA Level 3 & CNSA 2.0 Compliance Matrix
+    ├── OPENSSF_SCORECARD_COMPLIANCE.md             # OpenSSF, SLSA Level 3 & CNSA 2.0 Compliance Matrix
+    └── STANDARDS_SUBMISSION_AND_RELEASE_GUIDE.md   # IETF Datatracker, SLSA Level 3 & Registry Release Playbook
 ```
 
 ---
@@ -127,14 +132,16 @@ HyperII_API/
 cargo test --workspace
 ```
 
-### 2.2 Run the End-to-End 6-Layer Protocol Walkthrough Example
+### 2.2 Run the End-to-End 6-Layer Session & 8-in-1 Paradigm Replacement Showcases
 ```powershell
 cargo run --example end_to_end_session
+cargo run --example full_stack_8_paradigms
 ```
 
-### 2.3 Verify Golden Conformance Test Vectors (`TV-1..TV-4`)
+### 2.3 Verify Golden Conformance Test Vectors (`TV-1..TV-4`) & Signed IETF Conformance Certificate
 ```powershell
 cargo run --release --bin hyperii -- verify-vectors
+cargo run --release --bin hyperii -- certify
 ```
 
 ### 2.4 Compile, Lint & Generate Multi-Language Zero-Copy Bindings for `.hcs` Contracts
@@ -160,9 +167,10 @@ cargo run --release --bin hyperii -- sim 42 5000
 cargo run --release --bin hyperii -- fuzz 2026 5000
 ```
 
-### 2.7 Run Hardware Nanosecond Benchmarks
+### 2.7 Run Hardware Nanosecond Benchmarks & Head-to-Head Paradigm Comparison
 ```powershell
 cargo run --release --bin hyperii -- bench
+cargo run --release --bin hyperii -- bench-compare
 ```
 
 ### 2.8 Run Full 9-Gate Enterprise Verification Pipeline (Rust, C99, Node.js, Python 3, .NET 9)
