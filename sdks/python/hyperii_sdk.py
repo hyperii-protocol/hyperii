@@ -6,6 +6,7 @@ from __future__ import annotations
 import ctypes
 import re
 import struct
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar
@@ -53,7 +54,13 @@ class HyperIINativeLib:
     def __init__(self, dll_path: str | Path | None = None) -> None:
         if dll_path is None:
             repo_root = Path(__file__).resolve().parents[2]
-            dll_path = repo_root / "target" / "release" / "hyperii_ffi.dll"
+            if sys.platform == "win32":
+                lib_name = "hyperii_ffi.dll"
+            elif sys.platform == "darwin":
+                lib_name = "libhyperii_ffi.dylib"
+            else:
+                lib_name = "libhyperii_ffi.so"
+            dll_path = repo_root / "target" / "release" / lib_name
         self.lib = ctypes.CDLL(str(dll_path))
 
         self.lib.hyperii_abi_version.argtypes = []

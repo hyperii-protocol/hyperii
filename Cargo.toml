@@ -17,7 +17,17 @@ version = "3.0.0"
 edition = "2021"
 license = "Apache-2.0 OR MIT"
 authors = ["HyperII Architecture Working Group"]
-repository = "https://github.com/hyperii/hyperii"
+repository = "https://github.com/NimnaOfficial/HyperII-API"
+
+[workspace.dependencies]
+hyperii-crypto = { version = "3.0.0", path = "crates/hyperii-crypto" }
+hyperii-hes = { version = "3.0.0", path = "crates/hyperii-hes" }
+hyperii-hnx = { version = "3.0.0", path = "crates/hyperii-hnx" }
+hyperii-hds-hnr = { version = "3.0.0", path = "crates/hyperii-hds-hnr" }
+hyperii-hcs = { version = "3.0.0", path = "crates/hyperii-hcs" }
+hyperii-ffi = { version = "3.0.0", path = "crates/hyperii-ffi" }
+hyperii-bridge = { version = "3.0.0", path = "crates/hyperii-bridge" }
+hyperii-sim = { version = "3.0.0", path = "crates/hyperii-sim" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

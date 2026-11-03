@@ -8,6 +8,9 @@ on:
   schedule:
     - cron: '0 3 * * 1'
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 permissions:
   contents: read
   security-events: write
@@ -19,6 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
       - name: Verify #![forbid(unsafe_code)] in all 8 non-FFI crates
         run: |
           for crate in hyperii-crypto hyperii-hes hyperii-hnx hyperii-hds-hnr hyperii-hcs hyperii-bridge hyperii-sim hyperii-cli; do
