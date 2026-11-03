@@ -11,8 +11,9 @@ node_modules/
 __pycache__/
 *.pyc
 .vs/
-bin/
-obj/
+**/bin/
+**/obj/
 ~$*
 /error_arch/
+
 

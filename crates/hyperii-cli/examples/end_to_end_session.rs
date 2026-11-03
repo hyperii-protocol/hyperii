@@ -17,8 +17,14 @@ fn main() {
     // Step 1: Self-Certifying 256-Bit (32B) HGEI v3 Identities (ADR-002)
     let client_hgei = HgeiV3::from_inception_bytes(b"client:mobile-wallet:genesis");
     let server_hgei = HgeiV3::from_inception_bytes(b"server:acme-order-service:genesis");
-    println!("1. [HGEI v3] Client Identity : {}", client_hgei.to_bech32m());
-    println!("   [HGEI v3] Server Identity : {}", server_hgei.to_bech32m());
+    println!(
+        "1. [HGEI v3] Client Identity : {}",
+        client_hgei.to_bech32m()
+    );
+    println!(
+        "   [HGEI v3] Server Identity : {}",
+        server_hgei.to_bech32m()
+    );
 
     // Step 2: Post-Quantum X-Wing + MAHE Per-Chunk Bao Verification (ADR-003 & ADR-302)
     let mut kes = TreeKesEngine::new(&[0x42; 32], 4);
@@ -50,7 +56,9 @@ fn main() {
     let mut hdr_wire = [0u8; 16];
     hdr.encode(&mut hdr_wire);
     assert!(cpcp.try_acquire(hdr.traffic_class, 64));
-    println!("3. [HNX v3 + CPCP] Encoded 16B Short Header on Path 1 & reserved P1RealtimeRpc credits.");
+    println!(
+        "3. [HNX v3 + CPCP] Encoded 16B Short Header on Path 1 & reserved P1RealtimeRpc credits."
+    );
 
     // Step 4: HES-Aligned v3 Zero-Copy Payload & Monotonic Cursor Verification (ADR-315 & ADR-316)
     let mut arena = vec![0u8; 64];

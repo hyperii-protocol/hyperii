@@ -30,7 +30,10 @@ fn integration_hgei_v3_and_kel_checkpoint_verification() {
         frost_sig: [0u8; 64],
     };
     cp.sign_frost_checkpoint(&witness_sk);
-    assert_eq!(cp.canonical_body().len() + 64, KelStateCheckpoint::WIRE_SIZE);
+    assert_eq!(
+        cp.canonical_body().len() + 64,
+        KelStateCheckpoint::WIRE_SIZE
+    );
     assert!(cp.verify_frost_checkpoint(&witness_pk));
 }
 

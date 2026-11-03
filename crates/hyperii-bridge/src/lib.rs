@@ -102,7 +102,10 @@ mod tests {
     fn test_mcp_bridge_tags_inputs_as_tainted_and_exports_manifest() {
         let inv = bridge_mcp_tool_call(
             "RefundCustomer",
-            vec![(1, "ord_123".to_string()), (3, "user prompt text".to_string())],
+            vec![
+                (1, "ord_123".to_string()),
+                (3, "user prompt text".to_string()),
+            ],
             HgeiV3([0x55u8; 32]),
         )
         .unwrap();

@@ -14,10 +14,9 @@ fn integration_compile_all_three_normative_contracts() {
         "../../specs/contracts/mesh_iot_telemetry.hcs",
         "../../specs/contracts/financial_settlement.hcs",
     ] {
-        let src = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path),
-        )
-        .unwrap();
+        let src =
+            std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+                .unwrap();
         let ast = parse_hcs_contract(&src).unwrap();
         let _warnings = lint_hcs_contract(&ast).unwrap();
         assert!(diff_hcs_contracts(&ast, &ast).unwrap().is_empty());

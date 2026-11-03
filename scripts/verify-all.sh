@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# =============================================================================
+# HyperII v3.0 — Cross-Platform POSIX (Linux / macOS) Verification Script
+# =============================================================================
+set -euo pipefail
+
+echo "[1/8] Checking Rust Formatting..."
+cargo fmt --all -- --check
+
+echo "[2/8] Running Strict Clippy Static Analysis..."
+cargo clippy --workspace --all-targets
+
+echo "[3/8] Running All Workspace Unit & Integration Tests..."
+cargo test --workspace --locked
+
+echo "[4/8] Building Release Artifacts & Verifying Golden Vectors (TV-1..TV-4)..."
+cargo build --release --workspace --locked
+./target/release/hyperii verify-vectors
+
+echo "[5/8] Linting & Compiling All 3 Normative HCS v3 Contracts..."
+./target/release/hyperii contract compile specs/contracts/commerce_and_agent.hcs > /dev/null
+./target/release/hyperii contract lint specs/contracts/mesh_iot_telemetry.hcs
+./target/release/hyperii contract lint specs/contracts/financial_settlement.hcs
+
+echo "[6/8] Running End-to-End Session Example & Chaos Simulator..."
+cargo run --example end_to_end_session --locked
+./target/release/hyperii sim 42 5000
+
+echo "[7/8] Running C99 Native ABI Test..."
+cc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -ldl -o target/release/test_c_abi
+./target/release/test_c_abi
+
+echo "[8/8] Running Node.js & Python 3 Zero-Copy SDK Suites..."
+node sdks/typescript/test.mjs
+python3 sdks/python/test_sdk.py
+
+echo "ALL VERIFICATION GATES PASSED!"

@@ -63,5 +63,5 @@ fn integration_flip_hcache_and_reconnect_jitter() {
     assert_eq!(env.remaining_budget_us, 140_000);
 
     let jitter = compute_decorrelated_jitter_ms(100, 190, 12345);
-    assert!(jitter >= 25 && jitter <= 30_000);
+    assert!((25..=30_000).contains(&jitter));
 }

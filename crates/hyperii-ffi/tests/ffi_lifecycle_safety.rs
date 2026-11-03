@@ -63,7 +63,10 @@ fn integration_ffi_zero_copy_slab_and_poison_latch() {
 
     let mut buf_ptr = core::ptr::null_mut();
     let mut fin = false;
-    assert_eq!(hyperii_channel_pop_zc(conn, 0, &mut buf_ptr, &mut fin), HYPERII_OK);
+    assert_eq!(
+        hyperii_channel_pop_zc(conn, 0, &mut buf_ptr, &mut fin),
+        HYPERII_OK
+    );
     let cloned = hyperii_arc_buf_clone(buf_ptr);
     hyperii_conn_free(conn);
 

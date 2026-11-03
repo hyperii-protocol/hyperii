@@ -102,7 +102,10 @@ pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationRep
         let mut wire = [0u8; 16];
         hdr.encode(&mut wire);
         let dec = HnxShortHeaderV3::decode(&wire).unwrap();
-        assert_eq!(dec.reconstruct_full_pn(step.saturating_sub(1) as u64), step as u64);
+        assert_eq!(
+            dec.reconstruct_full_pn(step.saturating_sub(1) as u64),
+            step as u64
+        );
         assert!(cpcp.try_acquire(TrafficClass::P1RealtimeRpc, 128));
         cpcp.release(TrafficClass::P1RealtimeRpc, 128);
 

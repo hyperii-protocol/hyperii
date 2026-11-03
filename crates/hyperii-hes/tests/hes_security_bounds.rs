@@ -19,7 +19,7 @@ fn integration_varint_and_monotonic_cursor_rejects_backward_pointers() {
     let mut arena = vec![0u8; 64];
     arena[0..8].copy_from_slice(&0x07u64.to_le_bytes());
     let ptr1 = encode_hes_slice_ptr(16, 8); // target [24..32]
-    let ptr2 = encode_hes_slice_ptr(4, 8);  // target [20..28] -> backward/overlapping!
+    let ptr2 = encode_hes_slice_ptr(4, 8); // target [20..28] -> backward/overlapping!
     arena[8..16].copy_from_slice(&ptr1.to_le_bytes());
     arena[16..24].copy_from_slice(&ptr2.to_le_bytes());
 

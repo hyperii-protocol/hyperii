@@ -18,8 +18,7 @@
 // ============================================================================
 
 const BLAKE3_IV: [u32; 8] = [
-    0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
-    0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19,
+    0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19,
 ];
 
 const MSG_PERMUTATION: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
@@ -157,12 +156,15 @@ pub fn blake3_chunk_cv(
     flags: u32,
     is_root: bool,
 ) -> [u8; 32] {
-    assert!(chunk_bytes.len() <= 1024, "BLAKE3 chunk must be <= 1024 bytes");
+    assert!(
+        chunk_bytes.len() <= 1024,
+        "BLAKE3 chunk must be <= 1024 bytes"
+    );
     let mut cv = *key_words;
     let total_blocks = if chunk_bytes.is_empty() {
         1
     } else {
-        (chunk_bytes.len() + 63) / 64
+        chunk_bytes.len().div_ceil(64)
     };
     for block_idx in 0..total_blocks {
         let start = block_idx * 64;
@@ -220,10 +222,16 @@ fn blake3_hash_internal(key_words: &[u32; 8], input: &[u8], flags: u32) -> [u8; 
         cvs.push(blake3_chunk_cv(key_words, chunk, idx as u64, flags, false));
     }
     while cvs.len() > 2 {
-        let mut next_level = Vec::with_capacity((cvs.len() + 1) / 2);
+        let mut next_level = Vec::with_capacity(cvs.len().div_ceil(2));
         let mut i = 0;
         while i + 1 < cvs.len() {
-            next_level.push(blake3_parent_cv(key_words, &cvs[i], &cvs[i + 1], flags, false));
+            next_level.push(blake3_parent_cv(
+                key_words,
+                &cvs[i],
+                &cvs[i + 1],
+                flags,
+                false,
+            ));
             i += 2;
         }
         if i < cvs.len() {
@@ -247,13 +255,7 @@ pub fn blake3_keyed_hash(key: &[u8; 32], input: &[u8]) -> [u8; 32] {
 
 /// Domain-separated BLAKE3 Key Derivation (`BLAKE3_derive_key(context, material)`).
 pub fn blake3_derive_key(context: &str, material: &[u8]) -> [u8; 32] {
-    let ctx_cv = blake3_chunk_cv(
-        &BLAKE3_IV,
-        context.as_bytes(),
-        0,
-        DERIVE_KEY_CONTEXT,
-        true,
-    );
+    let ctx_cv = blake3_chunk_cv(&BLAKE3_IV, context.as_bytes(), 0, DERIVE_KEY_CONTEXT, true);
     let ctx_words = words_from_le_bytes_32(&ctx_cv);
     blake3_hash_internal(&ctx_words, material, DERIVE_KEY_MATERIAL)
 }
@@ -293,7 +295,7 @@ fn bech32_polymod(values: &[u8]) -> u32 {
 fn convert_bits_8_to_5(data: &[u8]) -> Vec<u8> {
     let mut acc: u32 = 0;
     let mut bits: u32 = 0;
-    let mut out = Vec::with_capacity((data.len() * 8 + 4) / 5);
+    let mut out = Vec::with_capacity((data.len() * 8).div_ceil(5));
     for &b in data {
         acc = (acc << 8) | (b as u32);
         bits += 8;
@@ -483,8 +485,14 @@ impl TreeKesEngine {
         let mut level = leaves.to_vec();
         while level.len() > 1 {
             let mut next = Vec::with_capacity(level.len() / 2);
-            for pair in level.chunks_exact(2) {
-                next.push(blake3_parent_cv(&BLAKE3_IV, &pair[0], &pair[1], 0, level.len() == 2));
+            for pair in level.as_chunks::<2>().0 {
+                next.push(blake3_parent_cv(
+                    &BLAKE3_IV,
+                    &pair[0],
+                    &pair[1],
+                    0,
+                    level.len() == 2,
+                ));
             }
             level = next;
         }
@@ -519,8 +527,14 @@ impl TreeKesEngine {
             let sib_idx = idx ^ 1;
             branch.push(level[sib_idx]);
             let mut next = Vec::with_capacity(level.len() / 2);
-            for pair in level.chunks_exact(2) {
-                next.push(blake3_parent_cv(&BLAKE3_IV, &pair[0], &pair[1], 0, level.len() == 2));
+            for pair in level.as_chunks::<2>().0 {
+                next.push(blake3_parent_cv(
+                    &BLAKE3_IV,
+                    &pair[0],
+                    &pair[1],
+                    0,
+                    level.len() == 2,
+                ));
             }
             level = next;
             idx >>= 1;
@@ -581,7 +595,11 @@ impl KelStateCheckpoint {
 
     pub fn verify_frost_checkpoint(&self, witness_group_pk: &[u8; 32]) -> bool {
         let body = self.canonical_body();
-        DomainContext::FrostWitnessCheckpoint.verify_domain(witness_group_pk, &body, &self.frost_sig)
+        DomainContext::FrostWitnessCheckpoint.verify_domain(
+            witness_group_pk,
+            &body,
+            &self.frost_sig,
+        )
     }
 }
 
@@ -864,6 +882,12 @@ impl CascadingBloomFilter {
             return false;
         }
         self.revoked_exact.contains(token_id)
+    }
+}
+
+impl Default for CascadingBloomFilter {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

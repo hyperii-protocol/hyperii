@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "tamasfe.even-better-toml",
+    "ms-vscode.cpptools",
+    "ms-python.python",
+    "ms-dotnettools.csdevkit"
+  ]
+}

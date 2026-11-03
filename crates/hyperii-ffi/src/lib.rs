@@ -1,3 +1,4 @@
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
 //! # `hyperii-ffi` — Normative C-ABI (`hyperii_v3.h`) & Lock-Free Atomic Slab Buffer
 //!
 //! Implements Chapter 10 & Appendix C.2 of the HyperII v3.0 Master Specification:
@@ -7,11 +8,11 @@
 //! - **`ConnTransactionState` Poison-Latch Guard (`ADR-313`):** Protects AEAD nonces across FFI calls
 //! - **Callback-Free `hyperii_step_result_t` with Deferred `HYPERII_EVT_*` Bitmask (`ADR-314`)**
 
+use hyperii_crypto::{HgeiV3, VmGenIdRatchetGuard};
+use hyperii_hnx::{ClassCreditPools, HnxShortHeaderV3, TrafficClass};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
-use hyperii_crypto::{HgeiV3, VmGenIdRatchetGuard};
-use hyperii_hnx::{ClassCreditPools, HnxShortHeaderV3, TrafficClass};
 
 pub const HYPERII_ABI_VERSION: u32 = 3;
 
@@ -209,6 +210,12 @@ impl ConnTransactionState {
             state: self,
             committed: false,
         })
+    }
+}
+
+impl Default for ConnTransactionState {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -500,7 +507,10 @@ mod tests {
 
         let mut zc_buf: *mut hyperii_arc_buf_t = core::ptr::null_mut();
         let mut fin = false;
-        assert_eq!(hyperii_channel_pop_zc(conn, 0, &mut zc_buf, &mut fin), HYPERII_OK);
+        assert_eq!(
+            hyperii_channel_pop_zc(conn, 0, &mut zc_buf, &mut fin),
+            HYPERII_OK
+        );
         assert!(!zc_buf.is_null());
 
         // CRITICAL-312 Proof: Free `conn` and `cfg` BEFORE freeing `zc_buf`!

@@ -10,8 +10,8 @@
 //! - **`HCache` Zero-Trust Blind Edge Caching (`CacheManifest` + `Bao` slice verification, `ADR-012`)**
 //! - **Post-Partition Reconnect Herd Suppression (`ADR-321`)**
 
-use std::collections::HashMap;
 use hyperii_crypto::{blake3_hash, DomainContext, HgeiV3};
+use std::collections::HashMap;
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
@@ -20,7 +20,7 @@ use hyperii_crypto::{blake3_hash, DomainContext, HgeiV3};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum TrafficClass {
-    P0Control = 0,     // POOL_0_CONTROL: ACK, PING, CRYPTO_MAHE, OP_CANCEL, OP_RECEIPT, EPOCH_DESYNC
+    P0Control = 0, // POOL_0_CONTROL: ACK, PING, CRYPTO_MAHE, OP_CANCEL, OP_RECEIPT, EPOCH_DESYNC
     P1RealtimeRpc = 1, // POOL_1_REALTIME_RPC: Unary GET / ACT (OP_REQUEST, OP_RESPONSE, TASK_HANDLE)
     P2Interactive = 2, // POOL_2_INTERACTIVE: WATCH_DELTA, OP_PROGRESS, BADP PipelineBatch, FLOW_DEADLINE
     P3Bulk = 3,        // POOL_3_BULK_FLOW: FLOW_DATA, BLOB_BAO_SLICE, SYNC_CRDT_DELTA
@@ -45,7 +45,7 @@ pub struct HnxShortHeaderV3 {
     pub spin_bit: bool,
     pub pn_byte_len: u8, // 1, 2, or 4 bytes
     pub traffic_class: TrafficClass,
-    pub path_id: u8,     // Independent Per-Path PN Space Identifier (0..=255)
+    pub path_id: u8, // Independent Per-Path PN Space Identifier (0..=255)
     pub key_epoch_lo: u16,
     pub dcid: u64,
     pub truncated_pn: u32,
@@ -286,6 +286,12 @@ impl FlipGatekeeper {
     }
 }
 
+impl Default for FlipGatekeeper {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 // ============================================================================
 // 4. DUAL-CLOCK ENVELOPE (ADR-320)
 // ============================================================================
@@ -293,7 +299,7 @@ impl FlipGatekeeper {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DualClockEnvelope {
     pub remaining_budget_us: u32, // Relative monotonic microsecond budget (MessageEnvelopeV3 field 4)
-    pub causal_hlc: u64,          // Drift-bounded HLC: upper 48b wall_ms, lower 16b logical (field 5)
+    pub causal_hlc: u64, // Drift-bounded HLC: upper 48b wall_ms, lower 16b logical (field 5)
 }
 
 impl DualClockEnvelope {
@@ -455,9 +461,7 @@ mod tests {
         let nonce = decoded.build_aead_nonce(&iv_96, full_pn);
         assert_eq!(
             nonce,
-            [
-                0x5d, 0x4e, 0x3d, 0x2c, 0x1b, 0x0a, 0x99, 0x88, 0x77, 0x67, 0xd3, 0xe4
-            ]
+            [0x5d, 0x4e, 0x3d, 0x2c, 0x1b, 0x0a, 0x99, 0x88, 0x77, 0x67, 0xd3, 0xe4]
         );
     }
 

@@ -21,15 +21,34 @@ pub enum HesProfile {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HesV3Error {
-    BufferTooSmall { needed: usize, actual: usize },
+    BufferTooSmall {
+        needed: usize,
+        actual: usize,
+    },
     InvalidPointerType(u8),
     ArithmeticOverflow,
-    OutOfBounds { start: usize, end: usize, cap: usize },
-    BackwardOrOverlappingAlias { target_start: usize, high_water_mark: usize },
+    OutOfBounds {
+        start: usize,
+        end: usize,
+        cap: usize,
+    },
+    BackwardOrOverlappingAlias {
+        target_start: usize,
+        high_water_mark: usize,
+    },
     TraversalBudgetExceeded,
-    UnalignedSimdColumn { offset: usize, required_align: usize },
-    OverlappingSoaColumns { prev_end: usize, next_start: usize },
-    NonCanonicalFieldOrder { prev_tag: u32, cur_tag: u32 },
+    UnalignedSimdColumn {
+        offset: usize,
+        required_align: usize,
+    },
+    OverlappingSoaColumns {
+        prev_end: usize,
+        next_start: usize,
+    },
+    NonCanonicalFieldOrder {
+        prev_tag: u32,
+        cur_tag: u32,
+    },
     InvalidVarint,
     InvalidUtf8,
 }
@@ -215,15 +234,15 @@ impl<'a> HesStructView<'a> {
 
 /// 64-Byte Cache-Line Aligned SoA Column Verifier (`ADR-317`).
 #[inline(always)]
-pub fn verify_soa_column<'a>(
-    buf: &'a [u8],
+pub fn verify_soa_column(
+    buf: &[u8],
     base_align_rem: usize,
     prev_aligned_end: usize,
     col_offset: usize,
     count: usize,
     elem_size: usize,
-) -> Result<(&'a [u8], usize), HesV3Error> {
-    if (base_align_rem + col_offset) % 64 != 0 {
+) -> Result<(&[u8], usize), HesV3Error> {
+    if !(base_align_rem + col_offset).is_multiple_of(64) {
         return Err(HesV3Error::UnalignedSimdColumn {
             offset: col_offset,
             required_align: 64,
@@ -241,11 +260,13 @@ pub fn verify_soa_column<'a>(
     let col_end = col_offset
         .checked_add(raw_len)
         .ok_or(HesV3Error::ArithmeticOverflow)?;
-    let slice = buf.get(col_offset..col_end).ok_or(HesV3Error::OutOfBounds {
-        start: col_offset,
-        end: col_end,
-        cap: buf.len(),
-    })?;
+    let slice = buf
+        .get(col_offset..col_end)
+        .ok_or(HesV3Error::OutOfBounds {
+            start: col_offset,
+            end: col_end,
+            cap: buf.len(),
+        })?;
     let next_aligned = (col_end + 63) & !63;
     Ok((slice, next_aligned))
 }

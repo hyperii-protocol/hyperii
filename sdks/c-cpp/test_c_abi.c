@@ -1,8 +1,8 @@
 /*
- * HyperII v3.0 — Normative C99 / C++20 Zero-Copy FFI Test Suite
- * Dynamically loads hyperii_ffi.dll and verifies ADR-312 (hyperii_arc_buf_t
- * decoupled lifetime + 3-arg N-API finalizer), ADR-313 (poison latch), and
- * ADR-314 (deferred HYPERII_EVT_* event bitmask).
+ * HyperII v3.0 — Normative C99 / C++20 Cross-Platform Zero-Copy FFI Test Suite
+ * Dynamically loads hyperii_ffi (.dll / .so / .dylib) and verifies ADR-312
+ * (hyperii_arc_buf_t decoupled lifetime + 3-arg N-API finalizer), ADR-313
+ * (poison latch), and ADR-314 (deferred HYPERII_EVT_* event bitmask).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,8 +10,6 @@
 #include <assert.h>
 #include "../../crates/hyperii-ffi/include/hyperii_v3.h"
 
-#ifdef _WIN32
-#include <windows.h>
 typedef uint32_t (*fn_abi_version)(void);
 typedef hyperii_config_t* (*fn_config_new)(uint32_t);
 typedef void (*fn_config_free)(hyperii_config_t*);
@@ -23,13 +21,29 @@ typedef const uint8_t* (*fn_buf_ptr)(const hyperii_arc_buf_t*);
 typedef size_t (*fn_buf_len)(const hyperii_arc_buf_t*);
 typedef void (*fn_buf_release)(hyperii_arc_buf_t*);
 typedef void (*fn_buf_napi_finalizer)(void*, void*, void*);
+
+#ifdef _WIN32
+#include <windows.h>
+#define LIB_HANDLE HMODULE
+#define LIB_OPEN() LoadLibraryA("target\\release\\hyperii_ffi.dll")
+#define LIB_SYM(h, name) ((void*)(uintptr_t)GetProcAddress((h), (name)))
+#define LIB_CLOSE(h) FreeLibrary(h)
+#else
+#include <dlfcn.h>
+#define LIB_HANDLE void*
+#ifdef __APPLE__
+#define LIB_OPEN() dlopen("target/release/libhyperii_ffi.dylib", RTLD_NOW)
+#else
+#define LIB_OPEN() dlopen("target/release/libhyperii_ffi.so", RTLD_NOW)
+#endif
+#define LIB_SYM(h, name) dlsym((h), (name))
+#define LIB_CLOSE(h) dlclose(h)
 #endif
 
 int main(void) {
-#ifdef _WIN32
-    HMODULE dll = LoadLibraryA("target\\release\\hyperii_ffi.dll");
+    LIB_HANDLE dll = LIB_OPEN();
     if (!dll) {
-        fprintf(stderr, "Failed to load target\\release\\hyperii_ffi.dll\n");
+        fprintf(stderr, "Failed to load hyperii_ffi shared library from target/release\n");
         return 1;
     }
 
@@ -45,17 +59,17 @@ int main(void) {
     fn_buf_release p_buf_release;
     fn_buf_napi_finalizer p_napi_fin;
 
-    *(FARPROC*)(&p_abi_version) = GetProcAddress(dll, "hyperii_abi_version");
-    *(FARPROC*)(&p_config_new) = GetProcAddress(dll, "hyperii_config_new");
-    *(FARPROC*)(&p_config_free) = GetProcAddress(dll, "hyperii_config_free");
-    *(FARPROC*)(&p_conn_new) = GetProcAddress(dll, "hyperii_conn_new");
-    *(FARPROC*)(&p_conn_free) = GetProcAddress(dll, "hyperii_conn_free");
-    *(FARPROC*)(&p_ingest_batch) = GetProcAddress(dll, "hyperii_conn_ingest_batch");
-    *(FARPROC*)(&p_pop_zc) = GetProcAddress(dll, "hyperii_channel_pop_zc");
-    *(FARPROC*)(&p_buf_ptr) = GetProcAddress(dll, "hyperii_arc_buf_ptr");
-    *(FARPROC*)(&p_buf_len) = GetProcAddress(dll, "hyperii_arc_buf_len");
-    *(FARPROC*)(&p_buf_release) = GetProcAddress(dll, "hyperii_arc_buf_release");
-    *(FARPROC*)(&p_napi_fin) = GetProcAddress(dll, "hyperii_arc_buf_napi_finalizer");
+    *(void**)(&p_abi_version)  = LIB_SYM(dll, "hyperii_abi_version");
+    *(void**)(&p_config_new)   = LIB_SYM(dll, "hyperii_config_new");
+    *(void**)(&p_config_free)  = LIB_SYM(dll, "hyperii_config_free");
+    *(void**)(&p_conn_new)     = LIB_SYM(dll, "hyperii_conn_new");
+    *(void**)(&p_conn_free)    = LIB_SYM(dll, "hyperii_conn_free");
+    *(void**)(&p_ingest_batch) = LIB_SYM(dll, "hyperii_conn_ingest_batch");
+    *(void**)(&p_pop_zc)       = LIB_SYM(dll, "hyperii_channel_pop_zc");
+    *(void**)(&p_buf_ptr)      = LIB_SYM(dll, "hyperii_arc_buf_ptr");
+    *(void**)(&p_buf_len)      = LIB_SYM(dll, "hyperii_arc_buf_len");
+    *(void**)(&p_buf_release)  = LIB_SYM(dll, "hyperii_arc_buf_release");
+    *(void**)(&p_napi_fin)     = LIB_SYM(dll, "hyperii_arc_buf_napi_finalizer");
 
     assert(p_abi_version() == HYPERII_ABI_VERSION);
 
@@ -107,8 +121,7 @@ int main(void) {
     p_napi_fin(NULL, (void*)ptr, (void*)arc_buf);
     (void)p_buf_release;
 
-    FreeLibrary(dll);
+    LIB_CLOSE(dll);
     printf("[C99 SDK] PASS: hyperii_v3.h ABI verified & ADR-312 decoupled slab lifetime proven.\n");
-#endif
     return 0;
 }

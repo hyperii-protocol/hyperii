@@ -1,16 +1,16 @@
 #![forbid(unsafe_code)]
 //! # `hyperii` — Unified Developer CLI Toolchain (Chapter 11.3)
 
-use std::env;
-use std::fs;
-use std::hint::black_box;
-use std::time::Instant;
 use hyperii_bridge::export_legacy_bridge_manifest;
 use hyperii_crypto::{resolve_outbound_trace_id, HgeiV3, MaheChunkPacket};
 use hyperii_hcs::{lint_hcs_contract, parse_hcs_contract};
 use hyperii_hes::{encode_hes_slice_ptr, HesArenaVerifier, HesStructView};
 use hyperii_hnx::{HnxShortHeaderV3, TrafficClass};
 use hyperii_sim::run_deterministic_simulation;
+use std::env;
+use std::fs;
+use std::hint::black_box;
+use std::time::Instant;
 
 fn print_banner() {
     println!("================================================================================");
@@ -133,7 +133,10 @@ fn cmd_bench() {
     let elapsed_mahe = t2.elapsed();
     let ns_per_mahe = elapsed_mahe.as_nanos() as f64 / mahe_iters as f64;
 
-    println!("Benchmark Results ({} iterations, sink={}):", iterations, acc);
+    println!(
+        "Benchmark Results ({} iterations, sink={}):",
+        iterations, acc
+    );
     println!(
         "  1. HES-Aligned v3 Zero-Copy Parse + Monotonic Bounds : {:>7.2} ns/op",
         ns_per_hes
@@ -166,13 +169,34 @@ fn main() {
                 .and_then(|s| s.parse::<u32>().ok())
                 .unwrap_or(1000);
             let rep = run_deterministic_simulation(seed, iters);
-            println!("Deterministic Chaos Simulation Complete (seed = {}):", rep.seed);
-            println!("  • Total Packets Simulated       : {}", rep.total_packets_simulated);
-            println!("  • Forged MAHE Chunks Blocked    : {}", rep.forged_mahe_chunks_blocked);
-            println!("  • VM Rollbacks Healed (ADR-303) : {}", rep.vm_rollbacks_healed);
-            println!("  • Zombie Fences Rejected (FLIP) : {}", rep.zombie_fences_rejected);
-            println!("  • Mesh Greedy Voids Recovered   : {}", rep.mesh_greedy_voids_recovered);
-            println!("  • All Safety Invariants Held    : {}", rep.all_invariants_held);
+            println!(
+                "Deterministic Chaos Simulation Complete (seed = {}):",
+                rep.seed
+            );
+            println!(
+                "  • Total Packets Simulated       : {}",
+                rep.total_packets_simulated
+            );
+            println!(
+                "  • Forged MAHE Chunks Blocked    : {}",
+                rep.forged_mahe_chunks_blocked
+            );
+            println!(
+                "  • VM Rollbacks Healed (ADR-303) : {}",
+                rep.vm_rollbacks_healed
+            );
+            println!(
+                "  • Zombie Fences Rejected (FLIP) : {}",
+                rep.zombie_fences_rejected
+            );
+            println!(
+                "  • Mesh Greedy Voids Recovered   : {}",
+                rep.mesh_greedy_voids_recovered
+            );
+            println!(
+                "  • All Safety Invariants Held    : {}",
+                rep.all_invariants_held
+            );
         }
         "contract" => {
             print_banner();
@@ -185,7 +209,11 @@ fn main() {
             let ast = parse_hcs_contract(&content).expect("Failed to parse .hcs contract");
             let schema_hex: String = ast.schema_id.iter().map(|b| format!("{:02x}", b)).collect();
             println!("Parsed Contract : {} (v{})", ast.contract_name, ast.version);
-            println!("Entity          : {} ({} operations)", ast.entity_name, ast.operations.len());
+            println!(
+                "Entity          : {} ({} operations)",
+                ast.entity_name,
+                ast.operations.len()
+            );
             println!("BLAKE3 SchemaID : {}", schema_hex);
             match lint_hcs_contract(&ast) {
                 Ok(warnings) => {
@@ -204,11 +232,17 @@ fn main() {
         _ => {
             print_banner();
             println!("Usage:");
-            println!("  hyperii verify-vectors                  Verify Golden Test Vectors TV-1..TV-4");
+            println!(
+                "  hyperii verify-vectors                  Verify Golden Test Vectors TV-1..TV-4"
+            );
             println!("  hyperii contract lint [path.hcs]        Parse and lint an HCS v3 contract");
             println!("  hyperii contract compile [path.hcs]     Compile HCS v3 contract & bridge manifest");
-            println!("  hyperii sim [seed] [iterations]         Run deterministic chaos simulation");
-            println!("  hyperii bench                           Run hardware nanosecond benchmarks");
+            println!(
+                "  hyperii sim [seed] [iterations]         Run deterministic chaos simulation"
+            );
+            println!(
+                "  hyperii bench                           Run hardware nanosecond benchmarks"
+            );
         }
     }
 }

@@ -9,9 +9,9 @@
 //! - **1 KiB Deficit Round Robin (`DRR`) Relay Frame Preemption Scheduler (`ADR-308`)**
 //! - **$k=3$ VRF Landmarks + `GP-GFR` 64-Bit Cyclic Edge Bloom Mesh Router (`ADR-305`)**
 
-use std::collections::VecDeque;
 use hyperii_crypto::{blake3_hash, blake3_keyed_hash, HgeiV3};
 use hyperii_hnx::TrafficClass;
+use std::collections::VecDeque;
 
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
@@ -34,7 +34,11 @@ pub fn compute_rotating_privacy_token(
 }
 
 /// Deterministic Bluetooth 5.4 `PAwR` (`AUX_SYNC_SUBEVENT_RSP`) slot assignment (`ADR-306`).
-pub fn pawr_assign_subevent_slot(node_hgei: &HgeiV3, superframe_counter: u64, total_slots: u16) -> u16 {
+pub fn pawr_assign_subevent_slot(
+    node_hgei: &HgeiV3,
+    superframe_counter: u64,
+    total_slots: u16,
+) -> u16 {
     assert!(total_slots > 0);
     let mut buf = [0u8; 40];
     buf[0..32].copy_from_slice(&node_hgei.0);
@@ -63,7 +67,10 @@ pub enum NatTraversalStrategy {
     /// 1-Packet ICE UDP Hole Punch (99.4% success in 1 RTT; 2 packets total)
     DirectOnePacketIce,
     /// 8-Probe Port-Delta Micro-Burst (~92% success; 8 packets)
-    SequentialDeltaBurst { predicted_delta: u8, probe_count: u8 },
+    SequentialDeltaBurst {
+        predicted_delta: u8,
+        probe_count: u8,
+    },
     /// Bounded 1D Birthday Walk (192 probes per side; 68% success in 2 rounds)
     Bounded1DBirthdayWalk { probes_per_side: u16 },
     /// 2D Symmetric-to-Symmetric Birthday Probing is STRICTLY FORBIDDEN (0.006% success).
@@ -162,15 +169,20 @@ impl DrrRelayScheduler {
                 continue;
             }
             self.deficits[idx] += self.quantums[idx];
-            if let Some(front) = self.queues[idx].front() {
-                if front.payload_chunk.len() <= self.deficits[idx] {
-                    let cell = self.queues[idx].pop_front().unwrap();
-                    self.deficits[idx] -= cell.payload_chunk.len();
-                    return Some(cell);
-                }
+            if let Some(cell) = self.queues[idx]
+                .pop_front_if(|front| front.payload_chunk.len() <= self.deficits[idx])
+            {
+                self.deficits[idx] -= cell.payload_chunk.len();
+                return Some(cell);
             }
         }
         None
+    }
+}
+
+impl Default for DrrRelayScheduler {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -219,10 +231,21 @@ impl EdgeBloomTrail {
     }
 }
 
+impl Default for EdgeBloomTrail {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GpGfrMode {
-    Greedy { active_tree: usize },
-    PressureRecovery { active_tree: usize, void_entry_dist: u16 },
+    Greedy {
+        active_tree: usize,
+    },
+    PressureRecovery {
+        active_tree: usize,
+        void_entry_dist: u16,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -241,10 +264,12 @@ pub fn gp_gfr_select_next_hop(
     neighbors: &[MeshNeighbor],
 ) -> Option<u32> {
     // Step A: Try Multi-Tree Greedy across T0, T1, T2
-    for t in 0..3 {
+    for (t, &tree_dist) in current_tree_dists.iter().enumerate() {
         let my_dist = match *mode {
-            GpGfrMode::Greedy { .. } => current_tree_dists[t],
-            GpGfrMode::PressureRecovery { void_entry_dist, .. } => void_entry_dist,
+            GpGfrMode::Greedy { .. } => tree_dist,
+            GpGfrMode::PressureRecovery {
+                void_entry_dist, ..
+            } => void_entry_dist,
         };
         if let Some(best) = neighbors
             .iter()
@@ -259,7 +284,9 @@ pub fn gp_gfr_select_next_hop(
     // Step B: All 3 trees hit a Local Minimum (Greedy Void)! Enter Loop-Free Pressure Recovery.
     let void_dist = match *mode {
         GpGfrMode::Greedy { active_tree } => current_tree_dists[active_tree],
-        GpGfrMode::PressureRecovery { void_entry_dist, .. } => void_entry_dist,
+        GpGfrMode::PressureRecovery {
+            void_entry_dist, ..
+        } => void_entry_dist,
     };
     *mode = GpGfrMode::PressureRecovery {
         active_tree: 0,
@@ -314,8 +341,8 @@ mod tests {
         // Enqueue a 16 KiB P3Bulk frame -> automatically sliced into 16 x 1 KiB cells
         drr.enqueue_frame(TrafficClass::P3Bulk, 99, &vec![0xAAu8; 16_384]);
         // Enqueue an urgent P1RealtimeRpc request (128B) and P0Control ACK (32B)
-        drr.enqueue_frame(TrafficClass::P1RealtimeRpc, 1, &vec![0x11u8; 128]);
-        drr.enqueue_frame(TrafficClass::P0Control, 0, &vec![0x00u8; 32]);
+        drr.enqueue_frame(TrafficClass::P1RealtimeRpc, 1, &[0x11u8; 128]);
+        drr.enqueue_frame(TrafficClass::P0Control, 0, &[0x00u8; 32]);
 
         let first = drr.pop_next_cell().unwrap();
         assert_eq!(first.class, TrafficClass::P0Control);
@@ -348,7 +375,8 @@ mod tests {
             node_id: 10,
             tree_distances_to_dest: [4, 4, 4],
         }];
-        let bounce = gp_gfr_select_next_hop(20, [5, 5, 5], &mut mode, &mut bloom, &z_neighbors_only_u);
+        let bounce =
+            gp_gfr_select_next_hop(20, [5, 5, 5], &mut mode, &mut bloom, &z_neighbors_only_u);
         assert_eq!(bounce, None); // 2-hop loop mathematically prevented!
     }
 }

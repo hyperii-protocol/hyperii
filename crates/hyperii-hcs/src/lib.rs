@@ -65,11 +65,24 @@ pub struct PipelineSlot {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BadpError {
-    EmptyOrOversizedBatch { count: usize },
-    NonSequentialSlotId { expected: u8, actual: u8 },
-    PipelineCycleOrForwardRef { cur_slot: u8, src_slot: u8 },
-    FieldPathTooDeep { depth: usize },
-    ArenaBudgetExceeded { total_bytes: usize, max_bytes: usize },
+    EmptyOrOversizedBatch {
+        count: usize,
+    },
+    NonSequentialSlotId {
+        expected: u8,
+        actual: u8,
+    },
+    PipelineCycleOrForwardRef {
+        cur_slot: u8,
+        src_slot: u8,
+    },
+    FieldPathTooDeep {
+        depth: usize,
+    },
+    ArenaBudgetExceeded {
+        total_bytes: usize,
+        max_bytes: usize,
+    },
 }
 
 /// Validate a `BADP` `PipelineBatch` in O(1) instructions per slot (`ADR-318`).
@@ -145,7 +158,10 @@ impl<T> Tainted<T> {
         }
     }
 
-    pub fn sanitize_with<F: FnOnce(&T) -> bool>(mut self, policy_fn: F) -> Result<Self, CanonicalErrorCategory> {
+    pub fn sanitize_with<F: FnOnce(&T) -> bool>(
+        mut self,
+        policy_fn: F,
+    ) -> Result<Self, CanonicalErrorCategory> {
         if policy_fn(&self.value) {
             self.sanitized_by_policy = true;
             Ok(self)
@@ -278,9 +294,7 @@ pub fn parse_hcs_contract(source: &str) -> Result<HcsContractAst, String> {
             in_enum = false;
         } else if let Some(ref mut st) = current_struct {
             if line.starts_with("reserved ") {
-                let nums = line
-                    .trim_start_matches("reserved ")
-                    .trim_end_matches(';');
+                let nums = line.trim_start_matches("reserved ").trim_end_matches(';');
                 for part in nums.split(',') {
                     if let Ok(tag) = part.trim().parse::<u32>() {
                         st.reserved_tags.push(tag);
@@ -305,24 +319,22 @@ pub fn parse_hcs_contract(source: &str) -> Result<HcsContractAst, String> {
                 entity_name = parts[1].trim_end_matches('{').to_string();
             }
         } else if !in_enum {
-            let verb_and_name = if line.starts_with("get watch ") {
-                Some((HcsVerb::GetWatch, &line["get watch ".len()..]))
-            } else if line.starts_with("get ") {
-                Some((HcsVerb::Get, &line["get ".len()..]))
-            } else if line.starts_with("act task ") {
-                Some((HcsVerb::ActTask, &line["act task ".len()..]))
-            } else if line.starts_with("act ") {
-                Some((HcsVerb::Act, &line["act ".len()..]))
-            } else if line.starts_with("flow ") {
-                Some((HcsVerb::Flow, &line["flow ".len()..]))
-            } else if line.starts_with("signal ") {
-                Some((HcsVerb::Signal, &line["signal ".len()..]))
-            } else if line.starts_with("blob ") {
-                Some((HcsVerb::Blob, &line["blob ".len()..]))
-            } else if line.starts_with("sync ") {
-                Some((HcsVerb::Sync, &line["sync ".len()..]))
+            let verb_and_name = if let Some(rest) = line.strip_prefix("get watch ") {
+                Some((HcsVerb::GetWatch, rest))
+            } else if let Some(rest) = line.strip_prefix("get ") {
+                Some((HcsVerb::Get, rest))
+            } else if let Some(rest) = line.strip_prefix("act task ") {
+                Some((HcsVerb::ActTask, rest))
+            } else if let Some(rest) = line.strip_prefix("act ") {
+                Some((HcsVerb::Act, rest))
+            } else if let Some(rest) = line.strip_prefix("flow ") {
+                Some((HcsVerb::Flow, rest))
+            } else if let Some(rest) = line.strip_prefix("signal ") {
+                Some((HcsVerb::Signal, rest))
+            } else if let Some(rest) = line.strip_prefix("blob ") {
+                Some((HcsVerb::Blob, rest))
             } else {
-                None
+                line.strip_prefix("sync ").map(|rest| (HcsVerb::Sync, rest))
             };
             if let Some((verb, rest)) = verb_and_name {
                 let name = rest
@@ -338,9 +350,8 @@ pub fn parse_hcs_contract(source: &str) -> Result<HcsContractAst, String> {
                     is_ai_tool: false,
                     requires_hitl: false,
                 });
-            } else if line.starts_with("@capability(\"") {
+            } else if let Some(rest) = line.strip_prefix("@capability(\"") {
                 if let Some(last_op) = operations.last_mut() {
-                    let rest = &line["@capability(\"".len()..];
                     if let Some(end_q) = rest.find('"') {
                         last_op.capability = Some(rest[..end_q].to_string());
                     }
@@ -411,7 +422,10 @@ pub fn lint_hcs_contract(ast: &HcsContractAst) -> Result<Vec<String>, Vec<String
 }
 
 /// Prove backward/forward wire compatibility between two contract revisions.
-pub fn diff_hcs_contracts(old: &HcsContractAst, new: &HcsContractAst) -> Result<Vec<String>, Vec<String>> {
+pub fn diff_hcs_contracts(
+    old: &HcsContractAst,
+    new: &HcsContractAst,
+) -> Result<Vec<String>, Vec<String>> {
     let mut changes = Vec::new();
     let mut breaking = Vec::new();
     for old_st in &old.structs {
@@ -535,10 +549,8 @@ mod tests {
 
     #[test]
     fn test_tainted_type_blocks_unsanitized_prompt_injection() {
-        let untrusted = Tainted::new_untrusted(
-            "DROP TABLE orders; --".to_string(),
-            HgeiV3([0x99u8; 32]),
-        );
+        let untrusted =
+            Tainted::new_untrusted("DROP TABLE orders; --".to_string(), HgeiV3([0x99u8; 32]));
         assert_eq!(
             untrusted.clone().into_trusted_sink(),
             Err(CanonicalErrorCategory::TaintPolicyViolation)
