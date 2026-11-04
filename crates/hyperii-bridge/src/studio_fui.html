@@ -505,7 +505,7 @@
     pointer-events: none;
   }
 
-  /* 12-BUTTON TACTICAL COMMAND MATRIX */
+  /* 13-BUTTON TACTICAL COMMAND MATRIX */
   .cmd-deck-header {
     display: flex;
     justify-content: space-between;
@@ -1080,7 +1080,7 @@
         </div>
       </div>
 
-      <!-- 12-BUTTON LIVE GATEWAY COMMAND MATRIX -->
+      <!-- 13-BUTTON LIVE GATEWAY COMMAND MATRIX -->
       <div class="fui-box">
         <span class="fui-corner-tr"></span><span class="fui-corner-bl"></span>
         <div class="cmd-deck-header">
@@ -1088,7 +1088,7 @@
             <span class="sec-tag amber">CMD</span>
             <span>LIVE 8-PARADIGM GATEWAY TRANSMITTER &amp; VERIFICATION DECK</span>
           </div>
-          <button class="sweep-btn" onclick="runFullDiagnosticSweep()">★ AUTO-VERIFY ALL 12 ENDPOINTS</button>
+          <button class="sweep-btn" onclick="runFullDiagnosticSweep()">★ AUTO-VERIFY ALL 13 ENDPOINTS</button>
         </div>
 
         <div class="cmd-grid" id="cmdButtonsGrid">
@@ -1140,6 +1140,10 @@
             <div class="btn-top"><span class="btn-idx">[12] HEALTH/OTEL</span><span class="btn-led" id="led11"></span></div>
             <div class="btn-sub">GET /v3/health &amp; /v3/metrics</div>
           </button>
+          <button class="fui-btn" id="cmdBtn12" onclick="triggerEndpoint(12)">
+            <div class="btn-top"><span class="btn-idx">[13] WS STREAM</span><span class="btn-led" id="led12"></span></div>
+            <div class="btn-sub">GET /v3/ws/stream (RFC 6455)</div>
+          </button>
         </div>
       </div>
 
@@ -1175,7 +1179,7 @@
               <span>DECODED GATEWAY PAYLOAD (JSON / TELEMETRY)</span>
               <span id="payloadVerifyTag" style="color:var(--emerald-bright)">SIGNATURE: VERIFIED</span>
             </div>
-            <pre class="code-pane" id="jsonOutputPane">Click any of the 12 tactical buttons above (or "AUTO-VERIFY ALL 12 ENDPOINTS") to inspect live HyperII v3.0 traffic...</pre>
+            <pre class="code-pane" id="jsonOutputPane">Click any of the 13 tactical buttons above (or "AUTO-VERIFY ALL 13 ENDPOINTS") to inspect live HyperII v3.0 traffic...</pre>
           </div>
           <div>
             <div class="pane-caption">
@@ -1356,7 +1360,7 @@
 
 <script>
   // =========================================================================
-  // 1. LIVE GATEWAY ENDPOINT DEFINITIONS (ALL 12 SCENARIOS)
+  // 1. LIVE GATEWAY ENDPOINT DEFINITIONS (ALL 13 SCENARIOS)
   // =========================================================================
   const ENDPOINTS = [
     {
@@ -1443,6 +1447,13 @@
       url: "/v3/health",
       body: "",
       lat: 6.92, lon: 79.86
+    },
+    {
+      name: "13 WS Stream // RFC 6455",
+      method: "GET",
+      url: "/v3/ws/stream",
+      body: "",
+      lat: 1.35, lon: 103.81
     }
   ];
 
