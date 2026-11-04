@@ -226,3 +226,6 @@ cargo run --release --bin hyperii -- bench-compare
 | **gRPC / Protobuf (`HTTP/2` + Tag-Varint)** | 70 B | 2 | ~85.23 ns | **55.0x slower** |
 | **REST / OpenAPI (`HTTP/1.1` + Text JSON)** | 144 B | 7 | ~308.81 ns | **199.2x slower** |
 | **GraphQL (`Query AST` + JSON Projection)** | 202 B | 9 | ~443.40 ns | **286.1x slower** |
+
+---
+# BUILDING...
