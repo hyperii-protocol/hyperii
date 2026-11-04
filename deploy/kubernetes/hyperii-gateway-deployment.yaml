@@ -6,8 +6,14 @@ metadata:
   labels:
     app.kubernetes.io/name: hyperii-gateway
     app.kubernetes.io/version: "3.0.0-final"
+    app.kubernetes.io/component: protocol-bridge
 spec:
   replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: hyperii-gateway
@@ -15,6 +21,11 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: hyperii-gateway
+        app.kubernetes.io/version: "3.0.0-final"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/v3/metrics"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -25,7 +36,12 @@ spec:
       containers:
         - name: hyperii-gateway
           image: ghcr.io/hyperii-protocol/hyperii:3.0.0-final
+          imagePullPolicy: IfNotPresent
+          args: ["studio", "0.0.0.0:8080"]
           ports:
+            - name: studio-http
+              containerPort: 8080
+              protocol: TCP
             - name: hnx-quic-udp
               containerPort: 4433
               protocol: UDP
@@ -44,3 +60,29 @@ spec:
             limits:
               cpu: "2000m"
               memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /v3/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /v3/metrics
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          startupProbe:
+            httpGet:
+              path: /v3/health
+              port: 8080
+            initialDelaySeconds: 1
+            periodSeconds: 2
+            failureThreshold: 30
+          envFrom:
+            - configMapRef:
+                name: hyperii-gateway-config

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hyperii-gateway-service
+  namespace: hyperii-system
+  labels:
+    app.kubernetes.io/name: hyperii-gateway
+    app.kubernetes.io/version: "3.0.0-final"
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: hyperii-gateway
+  ports:
+    - name: studio-http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+    - name: hnx-quic-udp
+      port: 4433
+      targetPort: 4433
+      protocol: UDP
+    - name: hnx-tcp-fallback
+      port: 4433
+      targetPort: 4433
+      protocol: TCP

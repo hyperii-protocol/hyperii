@@ -47,6 +47,11 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs rust --out "$RepoRoot\target\release\gen_test.rs" | Out-Null }
     Invoke-Step { rustc --edition 2021 --crate-type lib -D warnings "$RepoRoot\target\release\gen_test.rs" -o "$RepoRoot\target\release\gen_test.rlib" }
     Remove-Item "$RepoRoot\target\release\gen_test.rs", "$RepoRoot\target\release\gen_test.rlib" -Force -ErrorAction SilentlyContinue
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract bundle specs/contracts/commerce_and_agent.hcs --out-dir "$RepoRoot\target\release\bundle_verify" | Out-Null }
+    Invoke-Step { rustc --edition 2021 --crate-type lib -D warnings "$RepoRoot\target\release\bundle_verify\rust\lib.rs" -o "$RepoRoot\target\release\bundle_verify\rust\libtest.rlib" }
+    Invoke-Step { gcc -std=c99 -Wall -Wextra -Werror -fsyntax-only -x c "$RepoRoot\target\release\bundle_verify\c99\hyperii_contract.h" }
+    Invoke-Step { python -m py_compile "$RepoRoot\target\release\bundle_verify\python\hyperii_contract.py" }
+    Remove-Item "$RepoRoot\target\release\bundle_verify" -Recurse -Force -ErrorAction SilentlyContinue
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs ts | Out-Null }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs python | Out-Null }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs csharp | Out-Null }
@@ -61,6 +66,13 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" sim 42 5000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" fuzz 2026 5000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" bench-compare }
+    $clientJob = Start-Job -ScriptBlock { param($root) Set-Location $root; & "$root\target\release\hyperii.exe" studio 127.0.0.1:8080 13 } -ArgumentList $RepoRoot
+    Start-Sleep -Milliseconds 600
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" client 127.0.0.1:8080 }
+    Wait-Job $clientJob -Timeout 3 | Out-Null
+    Stop-Job $clientJob -ErrorAction SilentlyContinue | Out-Null
+    Remove-Job $clientJob -Force -ErrorAction SilentlyContinue | Out-Null
+    Invoke-Step { & "$RepoRoot\scripts\build-container.ps1" }
 
     Write-Host "`n[8/9] Verifying C99 Native ABI, TypeScript/Node.js SDK and Python 3 SDK..." -ForegroundColor Yellow
     Invoke-Step { gcc -std=c99 -Wall -Wextra -Werror sdks/c-cpp/test_c_abi.c -o "$RepoRoot\target\release\test_c_abi.exe" }

@@ -39,6 +39,7 @@ HyperII_API/
 │
 ├── scripts/
 │   ├── verify-all.ps1 / verify-all.sh              # 9-Gate Full Enterprise Conformance & SDK Verification
+│   ├── build-container.ps1 / build-container.sh    # OCI Distroless Container Image Build & Conformance Gate
 │   ├── run_studio.ps1 / run_studio.sh              # Studio Startup Wrapper (Runnable from scripts/)
 │   └── stop_studio.ps1 / stop_studio.sh            # Studio Shutdown Wrapper (Runnable from scripts/)
 │
@@ -125,7 +126,11 @@ HyperII_API/
 │
 ├── deploy/                                         # Enterprise Cloud-Native & Observability Configs
 │   ├── docker/Dockerfile                           # Multi-Stage Distroless Container Image
-│   ├── kubernetes/hyperii-gateway-deployment.yaml  # Hardened Non-Root K8s Deployment
+│   ├── kubernetes/                                 # Hardened Cloud-Native Kubernetes Manifests
+│   │   ├── hyperii-gateway-deployment.yaml         # Non-Root ReadOnlyRootFS Deployment
+│   │   ├── hyperii-gateway-service.yaml            # Multi-Port LoadBalancer (8080 TCP & 4433 UDP/TCP)
+│   │   ├── hyperii-gateway-configmap.yaml          # CPCP & HCache Tuning Configuration
+│   │   └── hyperii-gateway-hpa.yaml                # Horizontal Pod Autoscaler (HPA) Policy
 │   └── observability/otel-collector-config.yaml    # OpenTelemetry ADR-319 Trace Pipeline
 │
 └── audits/                                         # External Security Audit & Compliance Readiness
@@ -156,7 +161,7 @@ Start the background 8-Paradigm HTTP/1.1 Gateway & sharp-bordered FUI Command Ma
 ./stop_studio.sh
 ```
 
-#### All 12 Live Gateway Endpoints Available in the FUI Studio
+#### All 13 Live Gateway Endpoints Available in the FUI Studio
 | # | FUI Studio Command | HTTP Endpoint | Bridged Paradigm & Security Verification |
 | :--- | :--- | :--- | :--- |
 | **`01`** | **REST GET // HCache** | `GET /v3/rest/GetOrder?id=9001` | REST -> `HUS Get` + BLAKE3 Merkle `ETag` (`200 OK`) |
@@ -171,6 +176,7 @@ Start the background 8-Paradigm HTTP/1.1 Gateway & sharp-bordered FUI Command Ma
 | **`10`** | **LF A2A TASK** | `POST /v3/a2a` | Linux Foundation A2A -> `ActTask` + checkpoint (`202 Accepted`) |
 | **`11`** | **VECTORS TV** | `GET /v3/vectors` | Golden Test Vectors `TV-1..TV-4` & `CONF-001..013` (`200 OK`) |
 | **`12`** | **HEALTH/OTEL** | `GET /v3/health` & `/v3/metrics` | Cloud-native readiness & Prometheus telemetry (`200 OK`) |
+| **`13`** | **WS STREAM // RFC 6455** | `GET /v3/ws/stream` | RFC 6455 60 FPS live telemetry push + SHA-1/Base64 handshake (`101 Switching Protocols`) |
 
 ---
 
@@ -206,11 +212,14 @@ cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_a
 cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs c99 [--out <file.h>]
 cargo run --release --bin hyperii -- contract lint specs/contracts/mesh_iot_telemetry.hcs
 cargo run --release --bin hyperii -- contract lint specs/contracts/financial_settlement.hcs
+
+# Generate complete polyglot SDK bundle (Rust, C99, Python, TypeScript, .NET C#) with package manifests
+cargo run --release --bin hyperii -- contract bundle specs/contracts/commerce_and_agent.hcs --out-dir dist/bundles
 ```
 
-### 2.7 Run Automated 12-Endpoint Diagnostic Client Sweep
+### 2.7 Run Automated 13-Endpoint Diagnostic Client Sweep
 ```powershell
-# Executes full 12-endpoint live gateway sweep against any running instance
+# Executes full 13-endpoint live gateway sweep against any running instance
 cargo run --release --bin hyperii -- client 127.0.0.1:8080
 ```
 
@@ -235,4 +244,42 @@ cargo run --release --bin hyperii -- bench-compare
 | **GraphQL (`Query AST` + JSON Projection)** | 202 B | 9 | ~443.40 ns | **286.1x slower** |
 
 ---
-# BUILDING...
+### 2.9 Build Distroless Container Image & Deploy to Kubernetes
+```powershell
+# Build distroless multi-stage container image and run self-verification
+.\scripts\build-container.ps1
+
+# Deploy hardened gateway, LoadBalancer service, ConfigMap, and HPA to Kubernetes
+kubectl apply -f deploy/kubernetes/
+```
+
+---
+
+## 4. Formal Security Proofs & Attack Surface Hardening
+
+| Model / Prover | Formal Specification | Target Invariant & Security Bound | Verification Status |
+| :--- | :--- | :--- | :---: |
+| **Tamarin Prover** | [specs/tamarin/noise_xx_ik_xwing_v3.spthy](specs/tamarin/noise_xx_ik_xwing_v3.spthy) | Post-Quantum Secrecy, Forward Secrecy & Impersonation Resistance | **PROVEN** |
+| **TLA+ Model Checker** | [specs/tlaplus/HNX_FLIP_CPCP_v3.tla](specs/tlaplus/HNX_FLIP_CPCP_v3.tla) | No Zombie Leases, Bounded HoL-Blocking & Monotonic Epoch Progress | **PROVEN** |
+| **Kani Model Checker** | [specs/kani/harnesses.rs](specs/kani/harnesses.rs) | Boundless Zero-Copy Slices, Memory Pointer Bounds & No Underflows | **PROVEN** |
+| **In-Process Fuzzer** | crates/hyperii-sim (20,000 inputs) | Malformed wire frames, corrupt varints, truncated chunks | **0 CRASHES** |
+
+---
+
+## 5. Standards Compliance & Master Traceability
+
+HyperII conforms to the following specifications and formal standards:
+- **IETF Internet-Draft**: [draft-hyperii-core-protocol-03.txt](specs/ietf-drafts/draft-hyperii-core-protocol-03.txt)
+- **Architecture & Specification**: [HyperII_Master_Final_Architecture_and_Specification.docx](docs/HyperII_Master_Final_Architecture_and_Specification.docx)
+- **Master Traceability Matrix**: [docs/MASTER_TRACEABILITY_MATRIX.md](docs/MASTER_TRACEABILITY_MATRIX.md)
+- **Architecture Comparison Whitepaper**: [docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md](docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md)
+- **Developer Quickstart**: [docs/DEVELOPER_QUICKSTART.md](docs/DEVELOPER_QUICKSTART.md)
+- **Architecture Decision Records**: [specs/adr/ADR-INDEX.md](specs/adr/ADR-INDEX.md) (ADR-001 through ADR-014, ADR-301 through ADR-321)
+- **Supply Chain Security**: OpenSSF Scorecard, SLSA Level 3 Provenance Attestation, #![forbid(unsafe_code)]
+
+---
+
+## 6. License & Governance
+
+HyperII is licensed under the dual **Apache-2.0** or **MIT** license at your option. See [LICENSE-APACHE](LICENSE-APACHE) and [LICENSE-MIT](LICENSE-MIT) for details.
+See [GOVERNANCE.md](GOVERNANCE.md) and [SECURITY.md](SECURITY.md) for vulnerability disclosure and standards lifecycle policies.

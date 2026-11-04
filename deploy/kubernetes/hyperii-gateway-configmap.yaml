@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hyperii-gateway-config
+  namespace: hyperii-system
+  labels:
+    app.kubernetes.io/name: hyperii-gateway
+    app.kubernetes.io/version: "3.0.0-final"
+data:
+  HYPERII_LOG_LEVEL: "info"
+  HYPERII_BIND_ADDR: "0.0.0.0:8080"
+  HYPERII_CPCP_P0_CREDITS: "1000"
+  HYPERII_CPCP_P1_CREDITS: "50000"
+  HYPERII_CPCP_P2_CREDITS: "25000"
+  HYPERII_CPCP_P3_CREDITS: "100000"
+  HYPERII_HCACHE_MAX_BYTES: "1073741824"
+  HYPERII_FORBID_UNSAFE: "true"

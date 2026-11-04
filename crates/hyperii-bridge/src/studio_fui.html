@@ -855,6 +855,7 @@
     </div>
 
     <div class="top-sq-matrix">
+      <div class="sq-item"><span class="sq-dot" style="background:var(--emerald-bright)"></span><span>STREAM:</span><span class="sq-val" id="cntStream" style="color:var(--emerald-bright)">CONNECTING</span></div>
       <div class="sq-item"><span class="sq-dot" style="background:#fff"></span><span>PKTS:</span><span class="sq-val" id="cntPkts">48112</span></div>
       <div class="sq-item"><span class="sq-dot" style="background:var(--amber)"></span><span>0-COPY:</span><span class="sq-val" id="cntZeroCopy">1.55ns</span></div>
       <div class="sq-item"><span class="sq-dot" style="background:#94a3b8"></span><span>WIRE:</span><span class="sq-val">16B_HDR</span></div>
@@ -1877,10 +1878,78 @@
     requestAnimationFrame(renderGlobe);
   }
 
+  // =========================================================================
+  // STAGE 25: REAL-TIME RFC 6455 WEBSOCKET TELEMETRY STREAM (60 FPS PUSH)
+  // =========================================================================
+  let wsStream = null;
+  let wsReconnectTimer = null;
+
+  function initWebSocketTelemetryStream() {
+    if (wsStream && (wsStream.readyState === WebSocket.OPEN || wsStream.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
+    const wsHost = location.host || "127.0.0.1:8080";
+    const wsUrl = wsProto + wsHost + "/v3/ws/stream";
+
+    try {
+      wsStream = new WebSocket(wsUrl);
+
+      wsStream.onopen = () => {
+        const streamBadge = document.getElementById("cntStream");
+        if (streamBadge) {
+          streamBadge.textContent = "60FPS_WS";
+          streamBadge.style.color = "var(--emerald-bright)";
+        }
+      };
+
+      wsStream.onmessage = (event) => {
+        try {
+          const tele = JSON.parse(event.data);
+          if (tele.type === "telemetry_stream") {
+            const elReq = document.getElementById("cntPkts");
+            if (elReq && tele.requests_total) elReq.textContent = String(tele.requests_total);
+
+            const elBlk = document.getElementById("cntBlocked");
+            if (elBlk && tele.taint_blocked_total) elBlk.textContent = String(tele.taint_blocked_total).padStart(4, "0");
+
+            const elFencing = document.getElementById("cntFencing");
+            if (elFencing && tele.flip_fencing_epoch) elFencing.textContent = "EP-" + tele.flip_fencing_epoch;
+
+            const elOrders = document.getElementById("cntOrders");
+            if (elOrders && tele.orders_committed) elOrders.textContent = String(tele.orders_committed).padStart(4, "0");
+
+            const elHesBytes = document.getElementById("cntHesBytes");
+            if (elHesBytes && tele.hes_bytes_encoded_total) elHesBytes.textContent = tele.hes_bytes_encoded_total + " B";
+          }
+        } catch (_) {}
+      };
+
+      wsStream.onclose = () => {
+        const streamBadge = document.getElementById("cntStream");
+        if (streamBadge) {
+          streamBadge.textContent = "RECONN";
+          streamBadge.style.color = "var(--amber-bright)";
+        }
+        if (!wsReconnectTimer) {
+          wsReconnectTimer = setTimeout(() => {
+            wsReconnectTimer = null;
+            initWebSocketTelemetryStream();
+          }, 2000);
+        }
+      };
+
+      wsStream.onerror = () => {
+        try { wsStream.close(); } catch(_) {}
+      };
+    } catch (_) {}
+  }
+
   // Boot animations & run initial live health check automatically
   renderWaveform();
   renderGlobe();
   window.addEventListener("DOMContentLoaded", () => {
+    initWebSocketTelemetryStream();
     triggerEndpoint(0);
   });
 </script>

@@ -41,7 +41,8 @@
 
 | Component / Script | File Path | Purpose & Verification |
 | :--- | :--- | :--- |
-| **FUI Command Matrix Web UI** | [`crates/hyperii-bridge/src/studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | Sharp 0px-radius tactical FUI with 3D wireframe globe, waveform oscilloscope, 12 live endpoints, and HNX 16B hex inspector |
+| **FUI Command Matrix Web UI** | [`crates/hyperii-bridge/src/studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | Sharp 0px-radius tactical FUI with 3D wireframe globe, waveform oscilloscope, 13 live endpoints, 60 FPS RFC 6455 WebSocket streaming, and HNX 16B hex inspector |
 | **Studio Startup Orchestrator** | [`run_studio.ps1`](../run_studio.ps1) / [`run_studio.sh`](../run_studio.sh) | 5-stage pre-flight check, release build, background daemon launch (`target/studio.pid`), `/v3/health` + `/v3/studio` + `/v3/metrics` readiness check |
 | **Studio Shutdown Orchestrator** | [`stop_studio.ps1`](../stop_studio.ps1) / [`stop_studio.sh`](../stop_studio.sh) | 4-stage PID/port discovery, clean process termination, TCP socket release verification, and runtime log/PID cleanup |
-| **Full Enterprise Conformance Gate** | [`scripts/verify-all.ps1`](../scripts/verify-all.ps1) / [`scripts/verify-all.sh`](../scripts/verify-all.sh) | Executes all 9 verification gates (`fmt`, `clippy`, `cargo-deny`, 39 tests, `verify-vectors`, `certify`, `contract codegen`, `sim`, `fuzz`, `bench-compare`, C99, JS, Python, .NET 9) |
+| **Full Enterprise Conformance Gate** | [`scripts/verify-all.ps1`](../scripts/verify-all.ps1) / [`scripts/verify-all.sh`](../scripts/verify-all.sh) | Executes all 9 verification gates (`fmt`, `clippy`, `cargo-deny`, 39 tests, `verify-vectors`, `certify`, `contract codegen & bundle`, `sim`, `fuzz`, `bench-compare`, 13-endpoint sweep, container gate, C99, JS, Python, .NET 9) |
+| **Container & Kubernetes Pipeline** | [`deploy/docker/Dockerfile`](../deploy/docker/Dockerfile), [`deploy/kubernetes/`](../deploy/kubernetes/) | Multi-stage distroless image (`gcr.io/distroless/cc-debian12:nonroot`), hardened non-root K8s deployment (`readOnlyRootFilesystem: true`), LoadBalancer service, ConfigMap & HPA |
