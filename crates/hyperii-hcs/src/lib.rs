@@ -542,7 +542,10 @@ pub fn generate_contract_code(ast: &HcsContractAst, target: CodegenTarget) -> St
                 out.push_str("}\n\n");
             }
             if !ast.entity_name.is_empty() {
-                out.push_str(&format!("pub trait {}Service {{\n", ast.entity_name));
+                out.push_str(&format!(
+                    "#[allow(non_snake_case)]\npub trait {}Service {{\n",
+                    ast.entity_name
+                ));
                 for (op_idx, op) in ast.operations.iter().enumerate() {
                     let cap = op.capability.as_deref().unwrap_or("none");
                     out.push_str(&format!(

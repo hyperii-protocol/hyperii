@@ -136,3 +136,12 @@ cargo run --release --bin hyperii -- sim 42 5000
 # Run 20,000-input in-process fuzzing campaign across all wire boundaries
 cargo run --release --bin hyperii -- fuzz 2026 5000
 ```
+
+---
+
+## 7. Step 5: Run Automated 12-Endpoint Diagnostic Client Sweep
+
+```powershell
+# Verify all 12 live protocol boundaries against any running Studio or Gateway
+cargo run --release --bin hyperii -- client 127.0.0.1:8080
+```

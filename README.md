@@ -10,6 +10,7 @@
 
 ---
 
+
 ## 1. Enterprise & Standards-Verified Repository Architecture
 
 ```text
@@ -198,16 +199,22 @@ cargo run --release --bin hyperii -- certify
 ### 2.6 Compile, Lint & Generate Multi-Language Zero-Copy Bindings for `.hcs` Contracts
 ```powershell
 cargo run --release --bin hyperii -- contract compile specs/contracts/commerce_and_agent.hcs
-cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs rust
-cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs ts
-cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs python
-cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs csharp
-cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs c99
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs rust [--out <file.rs>]
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs ts [--out <file.ts>]
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs python [--out <file.py>]
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs csharp [--out <file.cs>]
+cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs c99 [--out <file.h>]
 cargo run --release --bin hyperii -- contract lint specs/contracts/mesh_iot_telemetry.hcs
 cargo run --release --bin hyperii -- contract lint specs/contracts/financial_settlement.hcs
 ```
 
-### 2.7 Run Live Loopback UDP/TCP HNX v3 Session, Chaos Sim, Fuzzing & Hardware Benchmarks
+### 2.7 Run Automated 12-Endpoint Diagnostic Client Sweep
+```powershell
+# Executes full 12-endpoint live gateway sweep against any running instance
+cargo run --release --bin hyperii -- client 127.0.0.1:8080
+```
+
+### 2.8 Run Live Loopback UDP/TCP HNX v3 Session, Chaos Sim, Fuzzing & Hardware Benchmarks
 ```powershell
 cargo run --release --bin hyperii -- live-test
 cargo run --release --bin hyperii -- sim 42 5000

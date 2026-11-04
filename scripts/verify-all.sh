@@ -24,7 +24,13 @@ cargo build --release --workspace --locked
 
 echo "[5/8] Linting, Compiling & Generating Multi-Language Code for All 3 Normative HCS v3 Contracts..."
 ./target/release/hyperii contract compile specs/contracts/commerce_and_agent.hcs > /dev/null
-./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs rust > /dev/null
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs rust --out target/release/gen_test.rs > /dev/null
+rustc --edition 2021 --crate-type lib -D warnings target/release/gen_test.rs -o target/release/gen_test.rlib
+rm -f target/release/gen_test.rs target/release/gen_test.rlib
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs ts > /dev/null
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs python > /dev/null
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs csharp > /dev/null
+./target/release/hyperii contract codegen specs/contracts/commerce_and_agent.hcs c99 > /dev/null
 ./target/release/hyperii contract lint specs/contracts/mesh_iot_telemetry.hcs
 ./target/release/hyperii contract lint specs/contracts/financial_settlement.hcs
 

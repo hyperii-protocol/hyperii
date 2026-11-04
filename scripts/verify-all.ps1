@@ -44,7 +44,9 @@ try {
 
     Write-Host "`n[6/9] Compiling, Linting and Generating Multi-Language Code for All 3 HCS v3 Contracts..." -ForegroundColor Yellow
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract compile specs/contracts/commerce_and_agent.hcs | Out-Null }
-    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs rust | Out-Null }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs rust --out "$RepoRoot\target\release\gen_test.rs" | Out-Null }
+    Invoke-Step { rustc --edition 2021 --crate-type lib -D warnings "$RepoRoot\target\release\gen_test.rs" -o "$RepoRoot\target\release\gen_test.rlib" }
+    Remove-Item "$RepoRoot\target\release\gen_test.rs", "$RepoRoot\target\release\gen_test.rlib" -Force -ErrorAction SilentlyContinue
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs ts | Out-Null }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs python | Out-Null }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" contract codegen specs/contracts/commerce_and_agent.hcs csharp | Out-Null }
