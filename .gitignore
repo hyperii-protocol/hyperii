@@ -48,6 +48,9 @@ node_modules/
 *.tgz
 npm-debug.log*
 
+# 7. Local Academic & Coursework Documents (Private)
+/edu_doc/
+
 # 7. Fuzzing & Benchmark Scratch Outputs
 /fuzz/corpus/
 /fuzz/artifacts/
