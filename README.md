@@ -67,7 +67,7 @@
 
 ```mermaid
 flowchart TD
-    subgraph Legacy Fragmentation ["The Fragmented Legacy Landscape (5-Daemon Translation Tax)"]
+    subgraph LegacyFragmentation ["The Fragmented Legacy Landscape (5-Daemon Translation Tax)"]
         A1["REST / OpenAPI (JSON/HTTP1.1)"]
         A2["GraphQL (AST / JSON)"]
         A3["gRPC (Protobuf / HTTP2)"]
@@ -78,16 +78,16 @@ flowchart TD
         A8["A2A (Agent PKI / REST)"]
     end
 
-    subgraph HyperII Substrate ["HyperII v3.0 Unified Substrate (v3.0.0-FINAL)"]
+    subgraph HyperIISubstrate ["HyperII v3.0 Unified Substrate (v3.0.0-FINAL)"]
         direction TB
         B1["HCS v3 Unified Contract (ISO/IEC 14977 EBNF)"]
         B2["HGEI v3 Pure 256-Bit Identity + Post-Quantum KEM (X-Wing)"]
         B3["HES-Aligned v3 Zero-Copy In-Place Memory Verification (1.55 ns)"]
         B4["16-Byte HNX Short Header + 32-Byte AEAD + CPCP 4-Pool Sockets"]
-        B5["Wire-Level Tainted&lt;T&gt; AI Firewall + Human-In-The-Loop FIDO2"]
+        B5["Wire-Level Tainted(T) AI Firewall + Human-In-The-Loop FIDO2"]
     end
 
-    Legacy Fragmentation -->|"Eliminated & Replaced By"| HyperII Substrate
+    LegacyFragmentation -->|"Eliminated & Replaced By"| HyperIISubstrate
 ```
 
 ### 1.1 Architectural Pillars & Key Innovations
