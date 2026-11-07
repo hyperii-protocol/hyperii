@@ -66,6 +66,8 @@ cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii fuzz 2026 5000
 ./target/release/hyperii bench-compare
 ./target/release/hyperii xdp bench 100000
+./target/release/hyperii relay 127.0.0.1:8090
+./target/release/hyperii a2a
 ./target/release/hyperii studio 127.0.0.1:8080 13 > /dev/null 2>&1 &
 STUDIO_PID=$!
 sleep 0.6

@@ -1,0 +1,15 @@
+[package]
+name = "hyperii-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HyperII v3 WebAssembly In-Browser Micro-Kernel & Edge Agent Execution Sandbox (wasm32, HES Zero-Copy & Tainted Guard)"
+
+[dependencies]
+hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
+hyperii-hes = { version = "3.0.0", path = "../hyperii-hes" }
+hyperii-hcs = { version = "3.0.0", path = "../hyperii-hcs" }
+
+[lints]
+workspace = true

@@ -8,7 +8,7 @@
 //! - **Wire-Level AI Taint Tracking (`Tainted<T>`) & `@ai_tool` HITL Enclave Verification (`ADR-014`)**
 //! - **Normative `.hcs` Parser, Linter, Compatibility Differ & Multi-Language Code Generator**
 
-use hyperii_crypto::{blake3_hash, DomainContext, HgeiV3};
+use hyperii_crypto::{blake3_hash, blake3_keyed_hash, DomainContext, HgeiV3};
 
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
@@ -687,6 +687,210 @@ pub fn generate_contract_code(ast: &HcsContractAst, target: CodegenTarget) -> St
     out
 }
 
+// ============================================================================
+// 6. AUTONOMOUS AGENT-TO-AGENT (A2A) SWARM ENGINE (Stage 32)
+// ============================================================================
+
+/// Trust tier defining an agent's execution autonomy in the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentTrustTier {
+    /// Routine agent execution without human intervention (read/analytical tasks).
+    Autonomous,
+    /// Mutating agent execution requiring automated policy evaluation.
+    Supervised,
+    /// Critical or financial state mutations requiring FIDO2 / hardware enclave signatures.
+    EnclaveSecured,
+}
+
+/// Self-certifying identity and capability descriptor for an autonomous AI agent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwarmAgentDescriptor {
+    /// 256-bit HGEI identity.
+    pub agent_hgei: HgeiV3,
+    /// Human-readable agent moniker.
+    pub moniker: String,
+    /// Advertised contract capabilities.
+    pub capabilities: Vec<String>,
+    /// Trust tier assigned to this agent.
+    pub trust_tier: AgentTrustTier,
+    /// Network endpoint or mesh locator.
+    pub endpoint: String,
+}
+
+/// Swarm DAG error categories.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SwarmError {
+    /// Empty or oversized pipeline (exceeds 8 hops).
+    OversizedPipeline {
+        /// Number of steps attempted.
+        count: usize,
+    },
+    /// Forward reference or cycle detected in agent dependency graph.
+    CycleOrForwardDependency {
+        /// Offending step ID.
+        step_id: u8,
+        /// Referenced invalid dependency ID.
+        dependency_step: u8,
+    },
+    /// Step references an unknown or unregistered capability.
+    UnregisteredCapability {
+        /// Name of the capability missing.
+        capability: String,
+    },
+    /// Tool invocation failed security taint policy.
+    TaintBlocked,
+    /// Cryptographic receipt verification failure.
+    InvalidReceiptSignature,
+}
+
+/// A single step in a distributed multi-agent DAG pipeline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwarmPipelineStep {
+    /// Step sequence index (0..7).
+    pub step_id: u8,
+    /// Destination agent HGEI assigned to execute this step.
+    pub target_agent: HgeiV3,
+    /// Target capability or operation name.
+    pub operation_name: String,
+    /// Serialized input data payload for this step.
+    pub input_data: Vec<u8>,
+    /// List of earlier step IDs whose output promises are required inputs.
+    pub promise_dependencies: Vec<u8>,
+}
+
+/// Multi-agent Bounded Acyclic Dataflow Pipeline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwarmDagPipeline {
+    /// Sequence of pipeline execution steps.
+    pub steps: Vec<SwarmPipelineStep>,
+}
+
+impl SwarmDagPipeline {
+    /// Maximum number of agent execution hops allowed in a single pipeline.
+    pub const MAX_SWARM_HOPS: usize = 8;
+
+    /// Validates the multi-agent DAG pipeline for acyclicity and bounds (BADP invariant, ADR-318).
+    pub fn validate(&self) -> Result<(), SwarmError> {
+        if self.steps.is_empty() || self.steps.len() > Self::MAX_SWARM_HOPS {
+            return Err(SwarmError::OversizedPipeline {
+                count: self.steps.len(),
+            });
+        }
+
+        for (idx, step) in self.steps.iter().enumerate() {
+            let expected_id = idx as u8;
+            if step.step_id != expected_id {
+                return Err(SwarmError::CycleOrForwardDependency {
+                    step_id: step.step_id,
+                    dependency_step: expected_id,
+                });
+            }
+            for &dep in &step.promise_dependencies {
+                if dep >= step.step_id {
+                    return Err(SwarmError::CycleOrForwardDependency {
+                        step_id: step.step_id,
+                        dependency_step: dep,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Cryptographically verifiable execution receipt issued by an agent upon completing a tool invocation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiableToolReceipt {
+    /// Unique 16-byte receipt identifier.
+    pub receipt_id: [u8; 16],
+    /// HGEI identity of the calling agent / entity.
+    pub caller_hgei: HgeiV3,
+    /// HGEI identity of the executing tool agent.
+    pub executor_hgei: HgeiV3,
+    /// Normative contract FQCN (e.g. `com.acme.commerce`).
+    pub contract_fqcn: String,
+    /// Invoked operation name (e.g. `RefundCustomer`).
+    pub operation_name: String,
+    /// BLAKE3 digest of the input payload.
+    pub input_digest: [u8; 32],
+    /// Bao Merkle root of the resulting output.
+    pub output_bao_root: [u8; 32],
+    /// Execution timestamp in UTC epoch seconds.
+    pub timestamp_epoch_s: u64,
+    /// 32-byte authentication MAC proving executor key attestation.
+    pub receipt_mac: [u8; 32],
+    /// Optional hardware FIDO2 / enclave co-signature.
+    pub enclave_co_signature: Option<[u8; 64]>,
+}
+
+impl VerifiableToolReceipt {
+    /// Generates a new cryptographic tool execution receipt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn generate(
+        caller_hgei: HgeiV3,
+        executor_hgei: HgeiV3,
+        executor_secret_key: &[u8; 32],
+        contract_fqcn: String,
+        operation_name: String,
+        input_data: &[u8],
+        output_data: &[u8],
+        timestamp_epoch_s: u64,
+        enclave_co_signature: Option<[u8; 64]>,
+    ) -> Self {
+        let input_digest = blake3_hash(input_data);
+        let output_bao_root = blake3_hash(output_data);
+
+        let mut receipt_id = [0u8; 16];
+        let rand_h = blake3_hash(&timestamp_epoch_s.to_le_bytes());
+        receipt_id.copy_from_slice(&rand_h[..16]);
+
+        let mut mac_input = Vec::new();
+        mac_input.extend_from_slice(&receipt_id);
+        mac_input.extend_from_slice(&caller_hgei.0);
+        mac_input.extend_from_slice(&executor_hgei.0);
+        mac_input.extend_from_slice(contract_fqcn.as_bytes());
+        mac_input.extend_from_slice(operation_name.as_bytes());
+        mac_input.extend_from_slice(&input_digest);
+        mac_input.extend_from_slice(&output_bao_root);
+        mac_input.extend_from_slice(&timestamp_epoch_s.to_le_bytes());
+
+        let receipt_mac = blake3_keyed_hash(executor_secret_key, &mac_input);
+
+        Self {
+            receipt_id,
+            caller_hgei,
+            executor_hgei,
+            contract_fqcn,
+            operation_name,
+            input_digest,
+            output_bao_root,
+            timestamp_epoch_s,
+            receipt_mac,
+            enclave_co_signature,
+        }
+    }
+
+    /// Verifies the authenticity and cryptographic integrity of the execution receipt.
+    pub fn verify(&self, executor_secret_key: &[u8; 32]) -> bool {
+        let mut mac_input = Vec::new();
+        mac_input.extend_from_slice(&self.receipt_id);
+        mac_input.extend_from_slice(&self.caller_hgei.0);
+        mac_input.extend_from_slice(&self.executor_hgei.0);
+        mac_input.extend_from_slice(self.contract_fqcn.as_bytes());
+        mac_input.extend_from_slice(self.operation_name.as_bytes());
+        mac_input.extend_from_slice(&self.input_digest);
+        mac_input.extend_from_slice(&self.output_bao_root);
+        mac_input.extend_from_slice(&self.timestamp_epoch_s.to_le_bytes());
+
+        let expected = blake3_keyed_hash(executor_secret_key, &mac_input);
+        let mut diff = 0u8;
+        for (&exp, &act) in expected.iter().zip(self.receipt_mac.iter()) {
+            diff |= exp ^ act;
+        }
+        diff == 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -775,5 +979,77 @@ mod tests {
             .sanitize_with(|s| !s.contains("DROP TABLE"))
             .unwrap_err();
         assert_eq!(sanitized, CanonicalErrorCategory::TaintPolicyViolation);
+    }
+
+    #[test]
+    fn test_stage32_swarm_dag_and_verifiable_tool_receipt() {
+        let agent_a = HgeiV3([0x11; 32]);
+        let agent_b = HgeiV3([0x22; 32]);
+        let agent_c = HgeiV3([0x33; 32]);
+        let agent_c_key = [0x77; 32];
+
+        // Valid 3-agent swarm DAG pipeline
+        let pipeline = SwarmDagPipeline {
+            steps: vec![
+                SwarmPipelineStep {
+                    step_id: 0,
+                    target_agent: agent_a,
+                    operation_name: "MarketAnalysis".to_string(),
+                    input_data: b"{\"symbol\":\"BTC\"}".to_vec(),
+                    promise_dependencies: vec![],
+                },
+                SwarmPipelineStep {
+                    step_id: 1,
+                    target_agent: agent_b,
+                    operation_name: "RiskAudit".to_string(),
+                    input_data: b"{\"threshold\":0.05}".to_vec(),
+                    promise_dependencies: vec![0],
+                },
+                SwarmPipelineStep {
+                    step_id: 2,
+                    target_agent: agent_c,
+                    operation_name: "SettleTrade".to_string(),
+                    input_data: b"{\"amount_cents\":50000}".to_vec(),
+                    promise_dependencies: vec![0, 1],
+                },
+            ],
+        };
+        assert!(pipeline.validate().is_ok());
+
+        // Invalid DAG (cycle: step 1 depends on future step 2)
+        let invalid = SwarmDagPipeline {
+            steps: vec![
+                SwarmPipelineStep {
+                    step_id: 0,
+                    target_agent: agent_a,
+                    operation_name: "A".to_string(),
+                    input_data: vec![],
+                    promise_dependencies: vec![1],
+                },
+                SwarmPipelineStep {
+                    step_id: 1,
+                    target_agent: agent_b,
+                    operation_name: "B".to_string(),
+                    input_data: vec![],
+                    promise_dependencies: vec![],
+                },
+            ],
+        };
+        assert!(invalid.validate().is_err());
+
+        // Verifiable Tool Receipt generation and verification
+        let receipt = VerifiableToolReceipt::generate(
+            agent_b,
+            agent_c,
+            &agent_c_key,
+            "com.hyperii.finance".to_string(),
+            "SettleTrade".to_string(),
+            b"INPUT_TRADE_PAYLOAD",
+            b"OUTPUT_RECEIPT_OK",
+            1793910000,
+            None,
+        );
+        assert!(receipt.verify(&agent_c_key));
+        assert!(!receipt.verify(&[0x00; 32])); // Tampered key rejected
     }
 }

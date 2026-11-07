@@ -10,6 +10,7 @@ members = [
     "crates/hyperii-bridge",
     "crates/hyperii-sim",
     "crates/hyperii-xdp",
+    "crates/hyperii-wasm",
     "crates/hyperii-cli",
 ]
 
@@ -30,6 +31,7 @@ hyperii-ffi = { version = "3.0.0", path = "crates/hyperii-ffi" }
 hyperii-bridge = { version = "3.0.0", path = "crates/hyperii-bridge" }
 hyperii-sim = { version = "3.0.0", path = "crates/hyperii-sim" }
 hyperii-xdp = { version = "3.0.0", path = "crates/hyperii-xdp" }
+hyperii-wasm = { version = "3.0.0", path = "crates/hyperii-wasm" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

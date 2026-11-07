@@ -41,3 +41,59 @@ fn integration_drr_and_gp_gfr_routing() {
     let next = gp_gfr_select_next_hop(1, [5, 5, 5], &mut mode, &mut trail, &neighbors);
     assert_eq!(next, Some(2));
 }
+
+#[test]
+fn integration_stage30_onion_routing_and_p2p_mesh() {
+    use hyperii_hds_hnr::{
+        peel_onion_layer, wrap_onion_packet, HdsP2PMessage, HdsPeerContact, OnionHopTarget,
+        PeeledHop,
+    };
+
+    // 1. Verify P2P DHT Kademlia message serialization
+    let sender = HgeiV3([0xAA; 32]);
+    let msg = HdsP2PMessage::Neighbors {
+        sender,
+        nodes: vec![HdsPeerContact {
+            hgei: HgeiV3([0xBB; 32]),
+            ip: [192, 168, 1, 100],
+            port: 9000,
+            last_seen_epoch_s: 123456,
+        }],
+    };
+    let encoded = msg.encode();
+    let decoded = HdsP2PMessage::decode(&encoded).expect("Decode valid P2P message");
+    assert_eq!(msg, decoded);
+
+    // 2. Verify 2-hop Onion Routing
+    let relay_secret = [0x42; 32];
+    let dest_secret = [0x99; 32];
+    let route = vec![
+        OnionHopTarget {
+            target_hgei: HgeiV3([0x12; 32]),
+            shared_secret: relay_secret,
+            ip: [10, 0, 0, 1],
+            port: 8080,
+        },
+        OnionHopTarget {
+            target_hgei: HgeiV3([0x34; 32]),
+            shared_secret: dest_secret,
+            ip: [10, 0, 0, 2],
+            port: 8081,
+        },
+    ];
+
+    let packet = wrap_onion_packet(&[0x55; 32], &route, b"CONFIDENTIAL_AI_DATA");
+    let hop1 = peel_onion_layer(&relay_secret, 0, &packet).expect("Relay hop");
+    match hop1 {
+        PeeledHop::Forward { next_packet, .. } => {
+            let hop2 = peel_onion_layer(&dest_secret, 1, &next_packet).expect("Dest hop");
+            match hop2 {
+                PeeledHop::Terminal { payload } => {
+                    assert_eq!(&payload, b"CONFIDENTIAL_AI_DATA");
+                }
+                _ => panic!("Expected terminal hop"),
+            }
+        }
+        _ => panic!("Expected forward hop"),
+    }
+}

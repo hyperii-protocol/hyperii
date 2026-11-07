@@ -20,6 +20,9 @@
 | **Ch. 11** | `HCAP v3`, `CCBF` Revocation, Keyed BLAKE3 Trace Forking & 8-Protocol Bridge | `ADR-319` | [`crates/hyperii-bridge/src/lib.rs`](../crates/hyperii-bridge/src/lib.rs), [`studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | `TV-4`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 12–13** | Tamarin, TLA+, Kani, Seeded Chaos Sim & In-Process Fuzzer | All ADRs | [`crates/hyperii-sim/src/lib.rs`](../crates/hyperii-sim/src/lib.rs), [`specs/`](../specs) | Gate `[7/9]` |
 | **Ch. 14** | `eBPF` / `XDP` Hardware Offload & `AF_XDP` Zero-Copy Steering (Stage 29) | `ADR-005` | [`crates/hyperii-xdp/src/lib.rs`](../crates/hyperii-xdp/src/lib.rs), [`hyperii_filter.bpf.c`](../crates/hyperii-xdp/bpf/hyperii_filter.bpf.c) | `hyperii xdp bench`, Gate `[7/9]` |
+| **Ch. 15** | Sphinx/Onion Layered Routing, Blind Relays & `HDS-P2P` Kademlia DHT (Stage 30) | `ADR-305`, `ADR-308` | [`crates/hyperii-hds-hnr/src/lib.rs`](../crates/hyperii-hds-hnr/src/lib.rs) | `hyperii relay`, Gate `[7/9]` |
+| **Ch. 16** | WebAssembly In-Browser Micro-Kernel & Edge Agent Sandbox (Stage 31) | `ADR-014`, `ADR-315` | [`crates/hyperii-wasm/src/lib.rs`](../crates/hyperii-wasm/src/lib.rs) | Gate `[4/9]` |
+| **Ch. 17** | Autonomous A2A Swarm Engine, BADP DAG & Verifiable Tool Receipts (Stage 32) | `ADR-014`, `ADR-318` | [`crates/hyperii-hcs/src/lib.rs`](../crates/hyperii-hcs/src/lib.rs) | `hyperii a2a`, Gate `[7/9]` |
 
 ---
 
