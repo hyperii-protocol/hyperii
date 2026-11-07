@@ -79,6 +79,7 @@ dependencies = [
  "hyperii-hds-hnr",
  "hyperii-hes",
  "hyperii-hnx",
+ "hyperii-wasm",
  "hyperii-xdp",
 ]
 

@@ -28,3 +28,100 @@ fn integration_xdp_line_rate_chaos_invariants() {
     assert!(res.xdp_throughput_mpps > 0.5);
     assert!(res.speedup_factor > 0.0);
 }
+
+#[test]
+fn integration_stage30_onion_relay_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::{wrap_onion_packet, HdsBlindRelayDaemon, OnionHopTarget, PeeledHop};
+
+    let relay_hgei = HgeiV3([0x77; 32]);
+    let relay_secret = [0x88; 32];
+    let daemon = HdsBlindRelayDaemon::new(relay_hgei, 42, relay_secret);
+
+    let route = vec![OnionHopTarget {
+        target_hgei: relay_hgei,
+        shared_secret: relay_secret,
+        ip: [127, 0, 0, 1],
+        port: 8090,
+    }];
+    let onion_pkt = wrap_onion_packet(&[0x99; 32], &route, b"CHAOS_RELAY_PAYLOAD");
+    let wire = onion_pkt.encode();
+
+    // Process through daemon
+    let peeled = daemon
+        .process_packet(10, 0, &wire)
+        .expect("Relay process packet");
+    assert!(matches!(peeled, PeeledHop::Terminal { .. }));
+
+    // Ingest tampered wire payload -> verify MAC failure drop
+    let mut tampered = wire.clone();
+    tampered[40] ^= 0xFF;
+    let err = daemon.process_packet(10, 0, &tampered);
+    assert!(err.is_err());
+}
+
+#[test]
+fn integration_stage31_wasm_microkernel_chaos_invariants() {
+    use hyperii_wasm::{WasmCarrierFraming, WasmContractValidator, WasmHgei, WasmTaintedGuard};
+
+    let hgei = WasmHgei::from_seed(b"chaos_wasm_seed");
+    assert!(hgei.to_bech32m().starts_with("hgei1"));
+
+    let contract_src = "contract com.chaos.test @version(\"1.0.0\")\nentity EchoService {\n get Ping() -> Status;\n}\n";
+    let summary = WasmContractValidator::validate(contract_src).expect("WASM contract validation");
+    assert_eq!(summary.contract_name, "com.chaos.test");
+
+    let res = WasmTaintedGuard::evaluate(
+        "DROP TABLE secrets;",
+        hyperii_crypto::HgeiV3(*hgei.as_bytes()),
+    );
+    assert!(res.is_err());
+
+    let frame = WasmCarrierFraming::frame_packet(b"WASM_PAYLOAD");
+    let unframed = WasmCarrierFraming::unframe_packet(&frame).unwrap();
+    assert_eq!(unframed, b"WASM_PAYLOAD");
+}
+
+#[test]
+fn integration_stage32_swarm_dag_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{SwarmDagPipeline, SwarmPipelineStep, VerifiableToolReceipt};
+
+    let a1 = HgeiV3([0x01; 32]);
+    let a2 = HgeiV3([0x02; 32]);
+    let a2_sk = [0x55; 32];
+
+    let pipeline = SwarmDagPipeline {
+        steps: vec![
+            SwarmPipelineStep {
+                step_id: 0,
+                target_agent: a1,
+                operation_name: "StepA".to_string(),
+                input_data: b"input".to_vec(),
+                promise_dependencies: vec![],
+            },
+            SwarmPipelineStep {
+                step_id: 1,
+                target_agent: a2,
+                operation_name: "StepB".to_string(),
+                input_data: b"input".to_vec(),
+                promise_dependencies: vec![0],
+            },
+        ],
+    };
+    assert!(pipeline.validate().is_ok());
+
+    let receipt = VerifiableToolReceipt::generate(
+        a1,
+        a2,
+        &a2_sk,
+        "com.test".to_string(),
+        "StepB".to_string(),
+        b"IN",
+        b"OUT",
+        12345,
+        None,
+    );
+    assert!(receipt.verify(&a2_sk));
+    assert!(!receipt.verify(&[0xAA; 32]));
+}

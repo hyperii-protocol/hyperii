@@ -68,6 +68,7 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" bench-compare }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" xdp bench 100000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" relay 127.0.0.1:8090 }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" wasm specs/contracts/commerce_and_agent.hcs }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" a2a }
     $clientJob = Start-Job -ScriptBlock { param($root) Set-Location $root; & "$root\target\release\hyperii.exe" studio 127.0.0.1:8080 13 } -ArgumentList $RepoRoot
     Start-Sleep -Milliseconds 600
