@@ -736,10 +736,12 @@ Phase 8: Hardware Acceleration, P2P Mesh & Swarms (Stages 29–32) [100% COMPLET
 - **Stage 30 (Decentralized Multi-Hop P2P Edge Relay):** Sphinx/Onion layered packet wrapping, 256-bucket Kademlia `HDS-P2P` routing table, dedicated blind relay daemon `hyperii relay <addr>` with 1 KiB DRR scheduling and EdgeBloomTrail loop suppression ([`ADR-305`](specs/adr/ADR-INDEX.md), [`ADR-308`](specs/adr/ADR-INDEX.md)).
 - **Stage 31 (WebAssembly Micro-Kernel & Browser Sandbox):** 11-crate Cargo workspace (`hyperii-wasm`), in-browser zero-copy `HES-Aligned` reader, self-certifying `WasmHgei`, contract linter, `Tainted<T>` prompt-injection guard, and WebTransport datagram framing.
 - **Stage 32 (Autonomous A2A Multi-Agent Swarm Engine):** Multi-agent sovereign identity registry, distributed BADP DAG orchestration, `Tainted<T>` security boundaries, cryptographic `VerifiableToolReceipt` attestation, and CLI command `hyperii a2a`.
+- **Stage 33 (CI-Bound Formal Verification & TLA+ Trace Equivalence):** Direct integration between `hyperii-sim` and `specs/tlaplus/HNX_FLIP_CPCP_v3.tla` via canonical `.hlog` binary execution trace logs, automated `TlaTraceValidator` state-machine checker proving `CpcpIsolationInvariant` and `FlipStrictlyOnceInvariant` on all transitions, expanded Kani model-checking harnesses, and CLI command `hyperii formal <seed> <iters>` with 18-gate normative attestation (`CONF-001..CONF-018`).
 
-### Current Active Focus & Future Roadmap (Stages 33+)
-- **Stage 33:** Distributed Hardware Enclave Consensus & Zero-Knowledge Attestation Proofs.
-- **Stage 34:** Silicon ASIC & Microcontroller Hardware Accelerator Integration.
+### Current Active Focus & Future Roadmap (Stages 34+)
+- **Stage 34:** Zero-Copy Kernel Bypass (`AF_XDP` + `eBPF` Connection-ID Dynamic Steering & Core Pinning).
+- **Stage 35:** Multi-Cluster Sovereign Federation & Anycast `HCache` Sync (`ResidencyPolicyMask` & cross-cluster Bao Merkle sync).
+- **Stage 36:** Live "Chaos Twin" Controls inside the FUI Studio Matrix.
 
 ---
 

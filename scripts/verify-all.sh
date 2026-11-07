@@ -69,6 +69,7 @@ cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii relay 127.0.0.1:8090
 ./target/release/hyperii wasm specs/contracts/commerce_and_agent.hcs
 ./target/release/hyperii a2a
+./target/release/hyperii formal 42 2500
 ./target/release/hyperii studio 127.0.0.1:8080 13 > /dev/null 2>&1 &
 STUDIO_PID=$!
 sleep 0.6

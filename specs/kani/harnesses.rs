@@ -36,4 +36,35 @@ mod kani_proofs {
             }
         }
     }
+
+    #[kani::proof]
+    fn proof_cpcp_4_pool_isolation_invariant() {
+        use hyperii_hnx::{ClassCreditPools, TrafficClass};
+        let mut pools = ClassCreditPools::new_standard();
+        let p3_request: u32 = kani::any();
+        // Even if P3 attempts to acquire arbitrary credits, P0 and P1 credit capacity remains intact
+        let _ = pools.try_acquire(TrafficClass::P3Bulk, p3_request);
+        let p0_ok = pools.try_acquire(TrafficClass::P0Control, 64);
+        let p1_ok = pools.try_acquire(TrafficClass::P1RealtimeRpc, 128);
+        assert!(p0_ok);
+        assert!(p1_ok);
+    }
+
+    #[kani::proof]
+    fn proof_flip_lease_fencing_rejects_stale_zombies() {
+        use hyperii_hnx::{FlipDecision, FlipGatekeeper};
+        let mut flip = FlipGatekeeper::new();
+        let idem_key: u128 = kani::any();
+        let params_hash: [u8; 32] = kani::any();
+        let current_fence: u64 = kani::any();
+        let stale_fence: u64 = kani::any();
+        kani::assume(current_fence > 1);
+        kani::assume(stale_fence < current_fence);
+
+        let d1 = flip.check_and_fence(idem_key, params_hash, current_fence);
+        assert!(matches!(d1, FlipDecision::ExecuteFirstTime { .. }));
+
+        let d2 = flip.check_and_fence(idem_key, params_hash, stale_fence);
+        assert!(matches!(d2, FlipDecision::RejectStaleZombieFence { .. }));
+    }
 }

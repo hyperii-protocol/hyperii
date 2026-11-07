@@ -18,6 +18,12 @@ use hyperii_hnx::{
     FlipDecision, FlipGatekeeper, HnxPathState, HnxShortHeaderV3, TrafficClass,
 };
 
+pub mod formal;
+pub use formal::{
+    HlogError, HlogEvent, HlogTrace, TlaTraceAttestation, TlaTraceValidator, TlaViolation,
+    HLOG_MAGIC, HLOG_VERSION,
+};
+
 /// Deterministic SplitMix64 PRNG so every simulation run is 100% reproducible across OSes.
 pub struct DeterministicPrng {
     state: u64,
@@ -54,6 +60,15 @@ pub struct SimulationReport {
 
 /// Execute a full deterministic chaos simulation for `seed` across `iterations` steps.
 pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationReport {
+    let (report, _) = run_deterministic_simulation_with_trace(seed, iterations);
+    report
+}
+
+/// Execute a full deterministic chaos simulation while recording an exact `.hlog` trace for TLA+ validation.
+pub fn run_deterministic_simulation_with_trace(
+    seed: u64,
+    iterations: u32,
+) -> (SimulationReport, HlogTrace) {
     let mut rng = DeterministicPrng::new(seed);
     let mut cpcp = ClassCreditPools::new_standard();
     let mut flip = FlipGatekeeper::new();
@@ -65,6 +80,16 @@ pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationRep
     let mut zombie_fences = 0u64;
     let mut voids_recovered = 0u64;
     let mut cur_fence = 1u64;
+
+    let mut events = Vec::with_capacity((iterations as usize) * 4 + 1);
+    events.push(HlogEvent::InitState {
+        timestamp_us: 0,
+        p0_limit: 65_536,
+        p1_limit: 1_048_576,
+        p2_limit: 8_388_608,
+        p3_limit: 16_777_216,
+        max_fence: 10_000_000,
+    });
 
     for step in 0..iterations {
         total_packets += 1;
@@ -108,27 +133,58 @@ pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationRep
             dec.reconstruct_full_pn(step.saturating_sub(1) as u64),
             step as u64
         );
-        assert!(cpcp.try_acquire(TrafficClass::P1RealtimeRpc, 128));
+        let acq_ok = cpcp.try_acquire(TrafficClass::P1RealtimeRpc, 128);
+        assert!(acq_ok);
+        events.push(HlogEvent::AcquireCredit {
+            step,
+            pool: 1,
+            amount: 128,
+            success: acq_ok,
+        });
+
         cpcp.release(TrafficClass::P1RealtimeRpc, 128);
+        events.push(HlogEvent::ReleaseCredit {
+            step,
+            pool: 1,
+            amount: 128,
+            success: true,
+        });
 
         // 4. Simulate FLIP Fenced Lease-Idempotency under Zombie Replica Race (ADR-310)
         cur_fence += 1;
         let idem_key = (step as u128) | 0xABCD_0000;
         let params_hash = [0x5Au8; 32];
+        let d1 = flip.check_and_fence(idem_key, params_hash, cur_fence);
         assert_eq!(
-            flip.check_and_fence(idem_key, params_hash, cur_fence),
+            d1,
             FlipDecision::ExecuteFirstTime {
                 fencing_token: cur_fence
             }
         );
+        events.push(HlogEvent::FlipCommit {
+            step,
+            idem_key,
+            offered_fence: cur_fence,
+            current_fence: cur_fence - 1,
+            accepted: true,
+        });
+
         // Zombie replica with stale token `cur_fence - 1` must always be rejected
+        let d2 = flip.check_and_fence(idem_key, params_hash, cur_fence - 1);
         assert_eq!(
-            flip.check_and_fence(idem_key, params_hash, cur_fence - 1),
+            d2,
             FlipDecision::RejectStaleZombieFence {
                 offered: cur_fence - 1,
                 required_min: cur_fence
             }
         );
+        events.push(HlogEvent::FlipCommit {
+            step,
+            idem_key,
+            offered_fence: cur_fence - 1,
+            current_fence: cur_fence,
+            accepted: false,
+        });
         zombie_fences += 1;
 
         // 5. Simulate GP-GFR Mesh Greedy Void Recovery (ADR-305)
@@ -155,7 +211,7 @@ pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationRep
         assert!((25..=30_000).contains(&jitter));
     }
 
-    SimulationReport {
+    let report = SimulationReport {
         seed,
         total_packets_simulated: total_packets,
         forged_mahe_chunks_blocked: forged_blocked,
@@ -163,7 +219,18 @@ pub fn run_deterministic_simulation(seed: u64, iterations: u32) -> SimulationRep
         zombie_fences_rejected: zombie_fences,
         mesh_greedy_voids_recovered: voids_recovered,
         all_invariants_held: true,
-    }
+    };
+    let trace = HlogTrace::new(seed, events);
+
+    (report, trace)
+}
+
+/// Formally validates an `.hlog` trace against `HNX_FLIP_CPCP_v3.tla`.
+pub fn verify_simulation_trace_against_tlaplus(
+    trace: &HlogTrace,
+) -> Result<TlaTraceAttestation, TlaViolation> {
+    let mut validator = TlaTraceValidator::new();
+    validator.verify_trace(trace)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
