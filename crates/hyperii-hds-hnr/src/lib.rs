@@ -15,6 +15,12 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
+pub mod federation;
+pub use federation::{
+    AnycastPoP, AnycastRouteDecision, CloudProvider, FederatedEdgeMesh, FederationError,
+    FederationPeeringLease, GeoCoordinate, MeshTelemetrySnapshot, RouteType,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

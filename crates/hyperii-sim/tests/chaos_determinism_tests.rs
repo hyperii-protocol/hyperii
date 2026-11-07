@@ -246,3 +246,106 @@ fn integration_stage37_zk_receipt_chaos_invariants() {
     let err = cluster.execute_consensus_round(bad_prop, None);
     assert!(matches!(err, Err(BftError::InvalidZkReceipt(_))));
 }
+
+#[test]
+fn integration_stage38_federation_mesh_chaos_invariants() {
+    use hyperii_hds_hnr::{
+        AnycastPoP, CloudProvider, FederatedEdgeMesh, FederationError, GeoCoordinate, RouteType,
+    };
+
+    let auth_key = [0x38u8; 32];
+    let mut mesh = FederatedEdgeMesh::new("hyperii-chaos-mesh", auth_key);
+
+    // Register 4 edge PoPs across 4 providers
+    mesh.register_pop(AnycastPoP {
+        pop_id: *b"US-AWS01",
+        asn: 16509,
+        provider: CloudProvider::Aws,
+        region: "us-east-1".to_string(),
+        geo: GeoCoordinate::new(39.0438, -77.4874).unwrap(),
+        ipv4: [52, 0, 0, 1],
+        port: 8080,
+        healthy: true,
+        measured_rtt_us: 10_000,
+        jitter_us: 200,
+        load_pct: 30,
+    })
+    .unwrap();
+
+    mesh.register_pop(AnycastPoP {
+        pop_id: *b"EU-CF001",
+        asn: 13335,
+        provider: CloudProvider::Cloudflare,
+        region: "lhr".to_string(),
+        geo: GeoCoordinate::new(51.4700, -0.4543).unwrap(),
+        ipv4: [104, 16, 0, 1],
+        port: 8080,
+        healthy: true,
+        measured_rtt_us: 12_000,
+        jitter_us: 150,
+        load_pct: 25,
+    })
+    .unwrap();
+
+    mesh.register_pop(AnycastPoP {
+        pop_id: *b"EU-GCP01",
+        asn: 15169,
+        provider: CloudProvider::Gcp,
+        region: "europe-west3".to_string(),
+        geo: GeoCoordinate::new(50.1109, 8.6821).unwrap(),
+        ipv4: [34, 0, 0, 1],
+        port: 8080,
+        healthy: true,
+        measured_rtt_us: 15_000,
+        jitter_us: 300,
+        load_pct: 35,
+    })
+    .unwrap();
+
+    mesh.register_pop(AnycastPoP {
+        pop_id: *b"AP-AZ001",
+        asn: 8075,
+        provider: CloudProvider::Azure,
+        region: "japaneast".to_string(),
+        geo: GeoCoordinate::new(35.6762, 139.6503).unwrap(),
+        ipv4: [20, 0, 0, 1],
+        port: 8080,
+        healthy: true,
+        measured_rtt_us: 18_000,
+        jitter_us: 400,
+        load_pct: 20,
+    })
+    .unwrap();
+
+    let baseline_root = mesh.attest_state_root();
+
+    // Invariant 1: Cross-cloud peering lease cryptographic verification & epoch fencing
+    let lease = mesh
+        .create_peering_lease(*b"US-AWS01", *b"EU-CF001", 10_000, 100, 5000)
+        .expect("Create lease");
+    assert!(lease.verify(1000, 50, &auth_key).is_ok());
+
+    let mut tampered_lease = lease.clone();
+    tampered_lease.signature[0] ^= 0x01;
+    assert_eq!(
+        tampered_lease.verify(1000, 50, &auth_key),
+        Err(FederationError::InvalidLeaseSignature)
+    );
+
+    // Invariant 2: Multi-regional client coordinates always route to lowest-latency healthy PoP
+    let paris = GeoCoordinate::new(48.8566, 2.3522).unwrap();
+    let r_paris = mesh.resolve_anycast_route(&paris).unwrap();
+    assert_eq!(r_paris.primary_pop.pop_id, *b"EU-CF001"); // London is closest
+    assert_eq!(r_paris.route_type, RouteType::DirectAnycast);
+
+    // Invariant 3: Automated Failover under Cloud Provider Outage
+    mesh.simulate_cloud_provider_outage(CloudProvider::Cloudflare);
+    let r_paris_failover = mesh.resolve_anycast_route(&paris).unwrap();
+    assert_eq!(r_paris_failover.primary_pop.pop_id, *b"EU-GCP01"); // Failover to Frankfurt
+    assert_eq!(r_paris_failover.route_type, RouteType::CrossCloudFailover);
+
+    // Restore provider and verify state root reversibility
+    mesh.restore_cloud_provider(CloudProvider::Cloudflare);
+    let restored_root = mesh.attest_state_root();
+    assert_eq!(baseline_root, restored_root);
+}
