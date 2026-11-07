@@ -21,6 +21,12 @@ pub use federation::{
     FederationPeeringLease, GeoCoordinate, MeshTelemetrySnapshot, RouteType,
 };
 
+pub mod geo_consensus;
+pub use geo_consensus::{
+    GeoConsensusError, GeoConsensusMesh, GlobalCommitReceipt, PartitionStatus,
+    RegionalBatchCheckpoint, RegionalSubSwarm,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

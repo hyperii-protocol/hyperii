@@ -634,3 +634,109 @@ fn integration_stage42_symbolic_kani_batch_invariants() {
     let report_other = SymbolicModelChecker::verify_all_invariants(1000);
     assert_ne!(report1.attestation_digest, report_other.attestation_digest);
 }
+
+#[test]
+fn integration_stage43_geo_consensus_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::geo_consensus::{
+        GeoConsensusMesh, RegionalBatchCheckpoint, RegionalSubSwarm,
+    };
+    use hyperii_hds_hnr::GeoCoordinate;
+
+    let build_mesh = |seed_weight_adj: u32| {
+        let mut mesh = GeoConsensusMesh::new(50);
+        let coords1 = GeoCoordinate::new(38.8951, -77.0364).unwrap();
+        let coords2 = GeoCoordinate::new(50.1109, 8.6821).unwrap();
+        let coords3 = GeoCoordinate::new(35.6762, 139.6503).unwrap();
+
+        let s1 = RegionalSubSwarm::new(
+            1,
+            "us-east",
+            *b"IAD-US01",
+            HgeiV3([0x01; 32]),
+            coords1,
+            16,
+            100 + seed_weight_adj,
+        );
+        let s2 = RegionalSubSwarm::new(
+            2,
+            "eu-central",
+            *b"FRA-DE01",
+            HgeiV3([0x02; 32]),
+            coords2,
+            12,
+            80,
+        );
+        let s3 = RegionalSubSwarm::new(
+            3,
+            "ap-east",
+            *b"NRT-JP01",
+            HgeiV3([0x03; 32]),
+            coords3,
+            10,
+            60,
+        );
+
+        let k1 = [0x11u8; 32];
+        let k2 = [0x22u8; 32];
+        let k3 = [0x33u8; 32];
+
+        mesh.register_sub_swarm(s1, k1).unwrap();
+        mesh.register_sub_swarm(s2, k2).unwrap();
+        mesh.register_sub_swarm(s3, k3).unwrap();
+
+        (mesh, k1, k2, k3)
+    };
+
+    // Invariant 1: Twin deterministic execution produces bit-exact commit receipts
+    let (mut mesh1, k1, k2, _) = build_mesh(0);
+    let (mut mesh2, _, _, _) = build_mesh(0);
+
+    let cp1 = RegionalBatchCheckpoint::new(1, 1, 50, [0xA1; 32], [0x00; 32], 100, 100, 1000, &k1);
+    let cp2 = RegionalBatchCheckpoint::new(2, 1, 50, [0xB2; 32], [0x00; 32], 80, 80, 1000, &k2);
+
+    let receipt1 = mesh1
+        .evaluate_global_consensus(&[cp1.clone(), cp2.clone()])
+        .expect("mesh1 quorum");
+    let receipt2 = mesh2
+        .evaluate_global_consensus(&[cp1, cp2])
+        .expect("mesh2 quorum");
+
+    assert_eq!(receipt1.global_sequence, receipt2.global_sequence);
+    assert_eq!(receipt1.aggregated_weight, receipt2.aggregated_weight);
+    assert_eq!(
+        receipt1.consolidated_state_root,
+        receipt2.consolidated_state_root
+    );
+    assert_eq!(receipt1.receipt_digest, receipt2.receipt_digest);
+
+    // Invariant 2: Latency degradation dynamically attenuates regional quorum voting power
+    let (mut mesh_degraded, _, _, _) = build_mesh(0);
+    if let Some(s) = mesh_degraded.sub_swarms.get_mut(&1) {
+        s.measured_rtt_us = 200_000; // 200 ms latency spike
+    }
+    assert!(
+        mesh_degraded
+            .sub_swarms
+            .get(&1)
+            .unwrap()
+            .effective_voting_weight()
+            < 100,
+        "Latency penalty must reduce voting weight"
+    );
+
+    // Invariant 3: Partition healing monotonically advances fences without split-brain divergence
+    let (mut mesh_partitioned, _k1_p, _, k3_p) = build_mesh(0);
+    mesh_partitioned.simulate_network_partition(&[3]);
+    assert!(!mesh_partitioned.sub_swarms.get(&3).unwrap().active);
+
+    // Foreign partition creates checkpoint with advanced lease fence 65
+    let foreign_cp =
+        RegionalBatchCheckpoint::new(3, 1, 65, [0xF3; 32], [0x00; 32], 40, 60, 2000, &k3_p);
+    let inc = mesh_partitioned
+        .reconcile_partition_healing(&[foreign_cp])
+        .expect("reconcile succeeds");
+    assert_eq!(inc, 1);
+    assert_eq!(mesh_partitioned.current_global_fence, 65);
+    assert!(mesh_partitioned.sub_swarms.get(&3).unwrap().active);
+}

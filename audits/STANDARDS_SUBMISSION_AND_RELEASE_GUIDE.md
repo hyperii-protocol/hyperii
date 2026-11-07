@@ -12,7 +12,7 @@ Before submitting a release or standards draft revision, generate a cryptographi
 cargo run --release --bin hyperii -- certify
 ```
 
-This executes all 24 mandatory `CONF-001..CONF-024` conformance gates (`ADR-001`..`ADR-328`) and signs the BLAKE3 transcript root under `DomainContext::HrsOpReceipt`.
+This executes all 25 mandatory `CONF-001..CONF-025` conformance gates (`ADR-001`..`ADR-329`) and signs the BLAKE3 transcript root under `DomainContext::HrsOpReceipt`.
 
 ---
 

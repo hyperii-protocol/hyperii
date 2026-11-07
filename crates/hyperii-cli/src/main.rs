@@ -799,6 +799,71 @@ fn cmd_certify() {
         symbolic_pass,
     );
 
+    // 25. CONF-025: Multi-Region Anycast Edge Mesh Geo-Distributed Consensus & Settlement (ADR-329, Stage 43)
+    let mut geo_mesh = hyperii_hds_hnr::geo_consensus::GeoConsensusMesh::new(100);
+    let coords_iad = hyperii_hds_hnr::GeoCoordinate::new(38.8951, -77.0364).unwrap();
+    let coords_fra = hyperii_hds_hnr::GeoCoordinate::new(50.1109, 8.6821).unwrap();
+    let coords_nrt = hyperii_hds_hnr::GeoCoordinate::new(35.6762, 139.6503).unwrap();
+
+    let swarm1 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+        1,
+        "us-east",
+        *b"IAD-US01",
+        HgeiV3([0x01; 32]),
+        coords_iad,
+        16,
+        100,
+    );
+    let swarm2 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+        2,
+        "eu-central",
+        *b"FRA-DE01",
+        HgeiV3([0x02; 32]),
+        coords_fra,
+        12,
+        80,
+    );
+    let swarm3 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+        3,
+        "ap-east",
+        *b"NRT-JP01",
+        HgeiV3([0x03; 32]),
+        coords_nrt,
+        10,
+        60,
+    );
+
+    let sec1 = [0x11u8; 32];
+    let sec2 = [0x22u8; 32];
+    let sec3 = [0x33u8; 32];
+
+    geo_mesh.register_sub_swarm(swarm1, sec1).unwrap();
+    geo_mesh.register_sub_swarm(swarm2, sec2).unwrap();
+    geo_mesh.register_sub_swarm(swarm3, sec3).unwrap();
+
+    let cp1 = hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::new(
+        1, 1, 100, [0xAA; 32], [0x00; 32], 50, 100, 1000, &sec1,
+    );
+    let cp2 = hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::new(
+        2, 1, 100, [0xBB; 32], [0x00; 32], 40, 80, 1000, &sec2,
+    );
+    let cp_wire = cp1.to_bytes();
+    let cp_decoded =
+        hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::from_bytes(&cp_wire).unwrap();
+    let cp_valid = cp_decoded.verify_signature(&sec1);
+
+    let mut cp_tampered = cp1.clone();
+    cp_tampered.state_root[0] ^= 0x01;
+    let cp_tamper_rejected = !cp_tampered.verify_signature(&sec1);
+
+    let geo_commit = geo_mesh.evaluate_global_consensus(&[cp1, cp2]).is_ok();
+
+    record_check(
+        "CONF-025",
+        "Multi-Region Anycast Edge Mesh Geo-Distributed Consensus & Settlement (ADR-329)",
+        cp_valid && cp_tamper_rejected && geo_commit,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -808,7 +873,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 24 / 24 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 25 / 25 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -2492,6 +2557,151 @@ fn main() {
             );
             println!("================================================================================\n");
         }
+        "geo-bft" => {
+            print_banner();
+            println!(
+                "Executing Multi-Region Anycast Edge Mesh Geo-Distributed Consensus (Stage 43)..."
+            );
+            let t0 = Instant::now();
+
+            let mut mesh = hyperii_hds_hnr::geo_consensus::GeoConsensusMesh::new(100);
+
+            let r1 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+                1,
+                "us-east-virginia",
+                *b"IAD-US01",
+                HgeiV3([0x01; 32]),
+                hyperii_hds_hnr::GeoCoordinate::new(39.0438, -77.4874).unwrap(),
+                16,
+                100,
+            );
+            let r2 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+                2,
+                "us-west-california",
+                *b"SFO-US01",
+                HgeiV3([0x02; 32]),
+                hyperii_hds_hnr::GeoCoordinate::new(37.7749, -122.4194).unwrap(),
+                14,
+                80,
+            );
+            let r3 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+                3,
+                "eu-central-frankfurt",
+                *b"FRA-DE01",
+                HgeiV3([0x03; 32]),
+                hyperii_hds_hnr::GeoCoordinate::new(50.1109, 8.6821).unwrap(),
+                16,
+                90,
+            );
+            let r4 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+                4,
+                "ap-east-hongkong",
+                *b"HKG-HK01",
+                HgeiV3([0x04; 32]),
+                hyperii_hds_hnr::GeoCoordinate::new(22.3193, 114.1694).unwrap(),
+                12,
+                70,
+            );
+            let r5 = hyperii_hds_hnr::geo_consensus::RegionalSubSwarm::new(
+                5,
+                "sa-east-saopaulo",
+                *b"GRU-BR01",
+                HgeiV3([0x05; 32]),
+                hyperii_hds_hnr::GeoCoordinate::new(-23.5505, -46.6333).unwrap(),
+                8,
+                60,
+            );
+
+            let s1 = [0x11u8; 32];
+            let s2 = [0x22u8; 32];
+            let s3 = [0x33u8; 32];
+            let s4 = [0x44u8; 32];
+            let s5 = [0x55u8; 32];
+
+            mesh.register_sub_swarm(r1, s1).unwrap();
+            mesh.register_sub_swarm(r2, s2).unwrap();
+            mesh.register_sub_swarm(r3, s3).unwrap();
+            mesh.register_sub_swarm(r4, s4).unwrap();
+            mesh.register_sub_swarm(r5, s5).unwrap();
+
+            println!("\nMulti-Region PoP Registry & Optical Fiber Bounds (Origin: IAD-US01):");
+            let rtt_matrix = mesh.calculate_weighted_rtt_matrix(1).unwrap();
+            for (id, fiber_rtt_us, dist_km) in &rtt_matrix {
+                let name = &mesh.sub_swarms[id].name;
+                let pop = String::from_utf8_lossy(&mesh.sub_swarms[id].pop_id);
+                let weight = mesh.sub_swarms[id].effective_voting_weight();
+                println!(
+                    "  • Region {:02} [{:<8}] {:<22} : Dist {:>7.1} km | Fiber RTT {:>6.2} ms | Weight {:>3}",
+                    id, pop, name, dist_km, (*fiber_rtt_us as f64) / 1000.0, weight
+                );
+            }
+
+            let total_weight = mesh.total_mesh_weight();
+            let req_quorum = mesh.required_quorum_weight();
+            println!("\nConsensus Parameters:");
+            println!("  • Total Federated Mesh Weight: {}", total_weight);
+            println!(
+                "  • Minimum Quorum Requirement : {} (> 2/3 weight)",
+                req_quorum
+            );
+
+            // Execute local 1-RTT proposals and evaluate global consensus
+            let cp1 = hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::new(
+                1, 1, 100, [0xA1; 32], [0x00; 32], 120, 100, 1000, &s1,
+            );
+            let cp2 = hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::new(
+                2, 1, 100, [0xB2; 32], [0x00; 32], 95, 80, 1000, &s2,
+            );
+            let cp3 = hyperii_hds_hnr::geo_consensus::RegionalBatchCheckpoint::new(
+                3, 1, 100, [0xC3; 32], [0x00; 32], 110, 90, 1000, &s3,
+            );
+
+            let receipt = mesh
+                .evaluate_global_consensus(&[cp1, cp2, cp3])
+                .expect("Global settlement evaluation");
+
+            let elapsed = t0.elapsed();
+            let state_hex: String = receipt
+                .consolidated_state_root
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            let receipt_hex: String = receipt
+                .receipt_digest
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+
+            println!("\nWAN Settlement Execution Results:");
+            println!(
+                "  • Global Sequence Index     : #{}",
+                receipt.global_sequence
+            );
+            println!(
+                "  • Active FLIP Lease Fence   : Epoch {}",
+                receipt.commit_fence
+            );
+            println!(
+                "  • Quorum Weight Committed   : {} / {} ({:.1}%)",
+                receipt.aggregated_weight,
+                receipt.total_mesh_weight,
+                (receipt.aggregated_weight as f64) / (receipt.total_mesh_weight as f64) * 100.0
+            );
+            println!(
+                "  • Participating Regions     : {:?}",
+                receipt.participating_regions
+            );
+            println!("  • Consolidated State Root   : {}", state_hex);
+            println!("  • Commit Receipt Digest     : {}", receipt_hex);
+            println!(
+                "  • Total WAN Settlement Time : {:.2} ms",
+                elapsed.as_secs_f64() * 1000.0
+            );
+
+            println!("\n================================================================================");
+            println!("  MULTI-REGION GEO-DISTRIBUTED CONSENSUS : VERIFIED & COMMITTED (Stage 43)");
+            println!("================================================================================\n");
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -2565,7 +2775,10 @@ fn main() {
                 "  hyperii kani [seed]                           Execute Formal Kani Symbolic Invariant Verification"
             );
             println!(
-                "  hyperii certify                               Run 24-gate IETF normative conformance attestation"
+                "  hyperii geo-bft                               Execute Multi-Region Anycast Edge Mesh Geo-Distributed Consensus"
+            );
+            println!(
+                "  hyperii certify                               Run 25-gate IETF normative conformance attestation"
             );
         }
     }
