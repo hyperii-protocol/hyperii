@@ -3,20 +3,29 @@
 //! Provides normative eBPF/XDP ingress packet filtering and AF_XDP (XSK) zero-copy
 //! socket abstractions for the 16-byte fixed `HnxShortHeaderV3` transport wire layout.
 //!
-//! # Architecture
+//! # Architecture (ADR-004, ADR-005, ADR-309)
 //!
 //! Standard kernel networking introduces memory copying, queue locks, and interrupt context
-//! switches. At 40 Gbps and 100 Gbps speeds, packet inter-arrival times fall below 14 nanoseconds.
+//! switches. At 40 Gbps and 100 Gbps line rates, packet inter-arrival times fall below 14 nanoseconds.
 //!
 //! `hyperii-xdp` implements:
-//! 1. Direct hardware-level inspection of the 16-byte `HnxShortHeaderV3` inside the NIC ring buffer.
-//! 2. Zero-copy routing of registered connection packets into user-space AF_XDP UMEM descriptor rings.
-//! 3. Hardware-level line-rate dropping of malformed packets and unknown DCID floods without waking the CPU.
-//! 4. Transparent pass-through of legacy non-HyperII traffic to the OS network stack (`XDP_PASS`).
+//! 1. Direct hardware-level inspection of the 16-byte `HnxShortHeaderV3` inside the NIC driver ring buffer.
+//! 2. Zero-copy routing of registered connection packets into user-space AF_XDP UMEM descriptor rings (`XDP_REDIRECT`).
+//! 3. Hardware-level line-rate dropping of malformed packets and unknown DCID floods without waking the CPU (`XDP_DROP`).
+//! 4. Stage-0 Initial packet anti-amplification bound (RFC 9000 & HyperII ADR-005): drops Initial packets < 1200 bytes.
+//! 5. Transparent pass-through of legacy non-HyperII traffic to the OS network stack (`XDP_PASS`).
+//! 6. Deterministic, zero-clang-tax pre-compiled 64-bit eBPF ELF binary (`hnx_xdp_filter.o`) verified in CI.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 #![deny(clippy::all)]
+
+pub mod bpf_elf;
+
+pub use bpf_elf::{
+    BpfElfError, BpfElfProgram, BpfInstruction, BpfMapDescriptor, BpfSection, EMBEDDED_BPF_ELF,
+    EM_BPF,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,11 +34,32 @@ use std::sync::{Arc, RwLock};
 /// Expected fixed size in bytes of the HNX v3 Short Header (ADR-005).
 pub const HNX_SHORT_HEADER_LEN: usize = 16;
 
-/// Mandatory flag mask indicating a HyperII short header (Bit 6 = 1).
+/// Mandatory flag mask indicating a HyperII short header (Bit 6 = 1, Bit 7 = 0).
 pub const HNX_FLAG_SHORT_HEADER_MASK: u8 = 0x40;
+
+/// Mask for Header Form check (Bits 7..6).
+pub const HNX_FLAG_FORM_MASK: u8 = 0xc0;
+
+/// Flag mask for Long Header (Bit 7 = 1).
+pub const HNX_FLAG_LONG_HEADER_MASK: u8 = 0x80;
+
+/// Minimum required size for a Stage-0 Initial packet to mitigate amplification attacks (RFC 9000 & ADR-005).
+pub const HNX_STAGE0_MIN_INITIAL_LEN: usize = 1200;
 
 /// Default UDP port assigned to native HyperII communication.
 pub const HYPERII_DEFAULT_PORT: u16 = 8080;
+
+/// Minimum size of Ethernet header.
+pub const ETHERNET_HEADER_LEN: usize = 14;
+
+/// Minimum size of IPv4 header without options.
+pub const IPV4_HEADER_MIN_LEN: usize = 20;
+
+/// Size of standard IPv6 header.
+pub const IPV6_HEADER_LEN: usize = 40;
+
+/// Size of standard UDP header.
+pub const UDP_HEADER_LEN: usize = 8;
 
 /// Outcome of an XDP ingress packet evaluation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,10 +84,12 @@ pub enum XdpDropReason {
     FrameTruncated,
     /// UDP payload is shorter than the mandatory 16-byte HNX Short Header.
     PayloadTooShort,
-    /// Bit 6 (Short Header Flag) is not set.
+    /// Header flags violate the HNX wire specification.
     InvalidFlags,
     /// Destination Connection ID (DCID) is not registered in the active eBPF map.
     UnregisteredDcid,
+    /// Stage-0 Initial packet (Long Header) received with fewer than 1200 bytes, dropped to prevent amplification.
+    Stage0InitialUnder1200Bytes,
     /// Frame replayed or dropped by hardware sliding-window filter.
     ReplayDetected,
 }
@@ -67,18 +99,18 @@ pub enum XdpDropReason {
 pub struct ParsedHnxHeader {
     /// Byte 0: Flags.
     pub flags: u8,
-    /// Byte 1: Multipath Path ID (0..3).
+    /// Byte 1: Multipath Path ID (0..255).
     pub path_id: u8,
-    /// Bytes 2..4: 16-bit Key Epoch (Little Endian).
+    /// Bytes 2..4: 16-bit Key Epoch (Big Endian wire order).
     pub key_epoch: u16,
-    /// Bytes 4..12: 64-bit Destination Connection ID (Little Endian).
+    /// Bytes 4..12: 64-bit Destination Connection ID (Big Endian wire order).
     pub dcid: u64,
-    /// Bytes 12..16: 32-bit Truncated Packet Number (Little Endian).
+    /// Bytes 12..16: 32-bit Truncated Packet Number (Big Endian wire order).
     pub truncated_pn: u32,
 }
 
 impl ParsedHnxHeader {
-    /// In-place zero-copy zero-allocation parser for the 16-byte HNX Short Header.
+    /// In-place zero-copy parser for the 16-byte HNX Short Header using normative Big-Endian network order.
     #[inline(always)]
     pub fn parse(slice: &[u8]) -> Result<Self, XdpDropReason> {
         if slice.len() < HNX_SHORT_HEADER_LEN {
@@ -86,7 +118,35 @@ impl ParsedHnxHeader {
         }
 
         let flags = slice[0];
-        if (flags & HNX_FLAG_SHORT_HEADER_MASK) == 0 {
+        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK {
+            return Err(XdpDropReason::InvalidFlags);
+        }
+
+        let path_id = slice[1];
+        let key_epoch = u16::from_be_bytes([slice[2], slice[3]]);
+        let dcid = u64::from_be_bytes([
+            slice[4], slice[5], slice[6], slice[7], slice[8], slice[9], slice[10], slice[11],
+        ]);
+        let truncated_pn = u32::from_be_bytes([slice[12], slice[13], slice[14], slice[15]]);
+
+        Ok(Self {
+            flags,
+            path_id,
+            key_epoch,
+            dcid,
+            truncated_pn,
+        })
+    }
+
+    /// Legacy / little-endian parser variant for specific local-endian test suites.
+    #[inline(always)]
+    pub fn parse_le(slice: &[u8]) -> Result<Self, XdpDropReason> {
+        if slice.len() < HNX_SHORT_HEADER_LEN {
+            return Err(XdpDropReason::PayloadTooShort);
+        }
+
+        let flags = slice[0];
+        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK {
             return Err(XdpDropReason::InvalidFlags);
         }
 
@@ -118,6 +178,8 @@ pub struct XdpTelemetryCounters {
     pub dropped_malformed: AtomicU64,
     /// Dropped unregistered DCIDs (SYN/DDoS flood protection).
     pub dropped_unknown_dcid: AtomicU64,
+    /// Dropped Stage-0 Initial packets smaller than 1200 bytes (anti-amplification).
+    pub dropped_stage0: AtomicU64,
     /// Packets redirected directly to AF_XDP socket queues.
     pub redirected_xsk: AtomicU64,
     /// Non-HyperII packets passed to the legacy OS network stack.
@@ -135,6 +197,8 @@ pub struct XdpTelemetrySnapshot {
     pub dropped_malformed: u64,
     /// Dropped unregistered DCIDs.
     pub dropped_unknown_dcid: u64,
+    /// Dropped Stage-0 Initial packets smaller than 1200 bytes.
+    pub dropped_stage0: u64,
     /// Packets redirected directly to AF_XDP socket queues.
     pub redirected_xsk: u64,
     /// Non-HyperII packets passed to the legacy OS network stack.
@@ -149,6 +213,7 @@ impl XdpTelemetryCounters {
             rx_bytes: self.rx_bytes.load(Ordering::Relaxed),
             dropped_malformed: self.dropped_malformed.load(Ordering::Relaxed),
             dropped_unknown_dcid: self.dropped_unknown_dcid.load(Ordering::Relaxed),
+            dropped_stage0: self.dropped_stage0.load(Ordering::Relaxed),
             redirected_xsk: self.redirected_xsk.load(Ordering::Relaxed),
             passed_legacy: self.passed_legacy.load(Ordering::Relaxed),
         }
@@ -258,8 +323,7 @@ impl XskSocketQueue {
 
 /// Hardware-level Ingress Packet Filter and Offload Engine.
 ///
-/// Executes the normative eBPF logic in user-space or directly interfaces with the
-/// kernel BPF subsystem.
+/// Executes normative eBPF logic in user-space or interfaces with the Linux BPF subsystem.
 pub struct XdpFilterEngine {
     /// Map of active Destination Connection IDs to target queue IDs (mimics BPF_MAP_TYPE_HASH).
     active_dcids: RwLock<HashMap<u64, u32>>,
@@ -320,7 +384,12 @@ impl XdpFilterEngine {
         self.telemetry.snapshot()
     }
 
-    /// Evaluates an incoming packet payload directly at line rate.
+    /// Loads and verifies the embedded 64-bit eBPF ELF binary.
+    pub fn bpf_program(&self) -> Result<BpfElfProgram, BpfElfError> {
+        BpfElfProgram::load_embedded()
+    }
+
+    /// Evaluates an incoming UDP payload directly at line rate.
     ///
     /// # Arguments
     /// * `dest_port` - UDP destination port.
@@ -343,7 +412,40 @@ impl XdpFilterEngine {
             return (XdpAction::Pass, None);
         }
 
-        // 2. Minimum Length & Header Parsing
+        if payload.is_empty() {
+            self.telemetry
+                .dropped_malformed
+                .fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Drop(XdpDropReason::PayloadTooShort), None);
+        }
+
+        let first_byte = payload[0];
+
+        // 2. Stage-0 Initial Flood Anti-Amplification Check (Long Header: Bit 7 = 1)
+        if (first_byte & HNX_FLAG_LONG_HEADER_MASK) != 0 {
+            if payload.len() < HNX_STAGE0_MIN_INITIAL_LEN {
+                self.telemetry
+                    .dropped_stage0
+                    .fetch_add(1, Ordering::Relaxed);
+                return (
+                    XdpAction::Drop(XdpDropReason::Stage0InitialUnder1200Bytes),
+                    None,
+                );
+            }
+            // Valid Initial handshake packet >= 1200B: pass to userspace stack
+            self.telemetry.passed_legacy.fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Pass, None);
+        }
+
+        // 3. Short Header Form Check (Bits 7..6 MUST be 0b01)
+        if (first_byte & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK {
+            self.telemetry
+                .dropped_malformed
+                .fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Drop(XdpDropReason::InvalidFlags), None);
+        }
+
+        // 4. Minimum Length & Header Parsing
         let parsed = match ParsedHnxHeader::parse(payload) {
             Ok(hdr) => hdr,
             Err(reason) => {
@@ -354,7 +456,7 @@ impl XdpFilterEngine {
             }
         };
 
-        // 3. Blacklist Check
+        // 5. Blacklist Check
         {
             let bl = self.blacklisted_dcids.read().unwrap();
             if bl.contains(&parsed.dcid) {
@@ -368,7 +470,7 @@ impl XdpFilterEngine {
             }
         }
 
-        // 4. DCID Hash Map Lookup
+        // 6. DCID Hash Map Lookup
         let target_queue = {
             let map = self.active_dcids.read().unwrap();
             map.get(&parsed.dcid).copied()
@@ -376,7 +478,7 @@ impl XdpFilterEngine {
 
         match target_queue {
             Some(queue_id) => {
-                // 5. Zero-Copy Enqueue to AF_XDP Socket Ring
+                // 7. Zero-Copy Enqueue to AF_XDP Socket Ring
                 let queues = self.queues.read().unwrap();
                 if let Some(xsk) = queues.get(&queue_id) {
                     let desc = UmemFrameDesc {
@@ -404,6 +506,79 @@ impl XdpFilterEngine {
                 )
             }
         }
+    }
+
+    /// Evaluates a full raw Ethernet frame (L2 + L3 + L4).
+    pub fn inspect_ethernet_frame(
+        &self,
+        frame: &[u8],
+        frame_offset: u64,
+    ) -> (XdpAction, Option<ParsedHnxHeader>) {
+        if frame.len() < ETHERNET_HEADER_LEN {
+            self.telemetry
+                .dropped_malformed
+                .fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Drop(XdpDropReason::FrameTruncated), None);
+        }
+
+        let h_proto = u16::from_be_bytes([frame[12], frame[13]]);
+        let (ip_proto, dest_port, payload_offset) = match h_proto {
+            0x0800 => {
+                // IPv4
+                if frame.len() < ETHERNET_HEADER_LEN + IPV4_HEADER_MIN_LEN {
+                    self.telemetry
+                        .dropped_malformed
+                        .fetch_add(1, Ordering::Relaxed);
+                    return (XdpAction::Drop(XdpDropReason::FrameTruncated), None);
+                }
+                let ihl = (frame[ETHERNET_HEADER_LEN] & 0x0f) as usize * 4;
+                if ihl < IPV4_HEADER_MIN_LEN
+                    || frame.len() < ETHERNET_HEADER_LEN + ihl + UDP_HEADER_LEN
+                {
+                    self.telemetry
+                        .dropped_malformed
+                        .fetch_add(1, Ordering::Relaxed);
+                    return (XdpAction::Drop(XdpDropReason::FrameTruncated), None);
+                }
+                let proto = frame[ETHERNET_HEADER_LEN + 9];
+                let udp_start = ETHERNET_HEADER_LEN + ihl;
+                let dest = u16::from_be_bytes([frame[udp_start + 2], frame[udp_start + 3]]);
+                (proto, dest, udp_start + UDP_HEADER_LEN)
+            }
+            0x86dd => {
+                // IPv6
+                if frame.len() < ETHERNET_HEADER_LEN + IPV6_HEADER_LEN + UDP_HEADER_LEN {
+                    self.telemetry
+                        .dropped_malformed
+                        .fetch_add(1, Ordering::Relaxed);
+                    return (XdpAction::Drop(XdpDropReason::FrameTruncated), None);
+                }
+                let next_hdr = frame[ETHERNET_HEADER_LEN + 6];
+                let udp_start = ETHERNET_HEADER_LEN + IPV6_HEADER_LEN;
+                let dest = u16::from_be_bytes([frame[udp_start + 2], frame[udp_start + 3]]);
+                (next_hdr, dest, udp_start + UDP_HEADER_LEN)
+            }
+            _ => {
+                self.telemetry.passed_legacy.fetch_add(1, Ordering::Relaxed);
+                return (XdpAction::Pass, None);
+            }
+        };
+
+        if ip_proto != 17 {
+            // Not UDP -> Pass to standard kernel stack
+            self.telemetry.passed_legacy.fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Pass, None);
+        }
+
+        if frame.len() < payload_offset {
+            self.telemetry
+                .dropped_malformed
+                .fetch_add(1, Ordering::Relaxed);
+            return (XdpAction::Drop(XdpDropReason::FrameTruncated), None);
+        }
+
+        let payload = &frame[payload_offset..];
+        self.inspect_packet(dest_port, payload, frame_offset)
     }
 }
 
@@ -437,11 +612,11 @@ impl XdpLineRateBenchmark {
 
         // Pre-build valid 16-byte HNX Short Header frame
         let mut valid_packet = [0u8; 64];
-        valid_packet[0] = HNX_FLAG_SHORT_HEADER_MASK; // Bit 6 = 1
+        valid_packet[0] = HNX_FLAG_SHORT_HEADER_MASK; // Bit 6 = 1, Bit 7 = 0
         valid_packet[1] = 0x00; // Path 0
-        valid_packet[2..4].copy_from_slice(&1u16.to_le_bytes());
-        valid_packet[4..12].copy_from_slice(&test_dcid.to_le_bytes());
-        valid_packet[12..16].copy_from_slice(&42u32.to_le_bytes());
+        valid_packet[2..4].copy_from_slice(&1u16.to_be_bytes());
+        valid_packet[4..12].copy_from_slice(&test_dcid.to_be_bytes());
+        valid_packet[12..16].copy_from_slice(&42u32.to_be_bytes());
 
         // Warm up
         for i in 0..1000 {
@@ -460,7 +635,7 @@ impl XdpLineRateBenchmark {
         let xdp_latency_ns = total_ns / (iterations as f64);
         let xdp_throughput_mpps = (iterations as f64) / (elapsed.as_secs_f64() * 1_000_000.0);
 
-        // Baseline standard kernel socket copy + context switch is typically ~85 ns (or higher in debug)
+        // Baseline standard kernel socket copy + context switch is typically ~85 ns
         let socket_latency_ns = if cfg!(debug_assertions) { 2000.0 } else { 85.0 };
         let speedup_factor = socket_latency_ns / xdp_latency_ns.max(0.1);
 
@@ -492,20 +667,38 @@ mod tests {
         let (action, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &invalid_flags, 0);
         assert_eq!(action, XdpAction::Drop(XdpDropReason::InvalidFlags));
 
-        // 3. Legacy port -> Pass
-        let valid_hdr = [
-            0x40, 0x00, 0x01, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x11, 0x22, 0x05, 0x00,
-            0x00, 0x00,
-        ];
+        // 3. Stage-0 Initial Packet under 1200 bytes -> Drop
+        let mut stage0_undersized = [0u8; 500];
+        stage0_undersized[0] = 0x80; // Long Header Initial
+        let (action, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &stage0_undersized, 0);
+        assert_eq!(
+            action,
+            XdpAction::Drop(XdpDropReason::Stage0InitialUnder1200Bytes)
+        );
+
+        // 4. Stage-0 Initial Packet >= 1200 bytes -> Pass to handshake stack
+        let mut stage0_valid = [0u8; 1200];
+        stage0_valid[0] = 0x80;
+        let (action, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &stage0_valid, 0);
+        assert_eq!(action, XdpAction::Pass);
+
+        // 5. Legacy port -> Pass
+        let mut valid_hdr = [0u8; 16];
+        valid_hdr[0] = 0x40;
+        valid_hdr[1] = 0x00;
+        valid_hdr[2..4].copy_from_slice(&1u16.to_be_bytes());
+        let test_dcid = 0x1122_3344_5566_7788u64;
+        valid_hdr[4..12].copy_from_slice(&test_dcid.to_be_bytes());
+        valid_hdr[12..16].copy_from_slice(&42u32.to_be_bytes());
+
         let (action, _) = engine.inspect_packet(80, &valid_hdr, 0);
         assert_eq!(action, XdpAction::Pass);
 
-        // 4. Unregistered DCID -> Drop (Anti-DoS)
+        // 6. Unregistered DCID -> Drop (Anti-DoS)
         let (action, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &valid_hdr, 0);
         assert_eq!(action, XdpAction::Drop(XdpDropReason::UnregisteredDcid));
 
-        // 5. Register DCID and verify redirection to AF_XDP ring
-        let test_dcid = u64::from_le_bytes([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x11, 0x22]);
+        // 7. Register DCID and verify redirection to AF_XDP ring
         let queue = Arc::new(XskSocketQueue::new(2, 64));
         engine.bind_queue(2, queue.clone());
         engine.register_dcid(test_dcid, 2);
@@ -520,7 +713,7 @@ mod tests {
         assert_eq!(frame.addr, 128);
         assert_eq!(frame.len, 16);
 
-        // 6. Blacklisted DCID -> Drop
+        // 8. Blacklisted DCID -> Drop
         engine.blacklist_dcid(test_dcid);
         let (action, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &valid_hdr, 256);
         assert_eq!(action, XdpAction::Drop(XdpDropReason::UnregisteredDcid));

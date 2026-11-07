@@ -18,6 +18,7 @@
 *.dylib
 *.pdb
 *.o
+!crates/hyperii-xdp/bpf/*.o
 *.obj
 *.a
 *.lib

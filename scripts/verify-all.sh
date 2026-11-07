@@ -65,6 +65,7 @@ cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii sim 42 5000
 ./target/release/hyperii fuzz 2026 5000
 ./target/release/hyperii bench-compare
+./target/release/hyperii xdp verify-elf
 ./target/release/hyperii xdp bench 100000
 ./target/release/hyperii relay 127.0.0.1:8090
 ./target/release/hyperii wasm specs/contracts/commerce_and_agent.hcs

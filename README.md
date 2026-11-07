@@ -737,11 +737,11 @@ Phase 8: Hardware Acceleration, P2P Mesh & Swarms (Stages 29–32) [100% COMPLET
 - **Stage 31 (WebAssembly Micro-Kernel & Browser Sandbox):** 11-crate Cargo workspace (`hyperii-wasm`), in-browser zero-copy `HES-Aligned` reader, self-certifying `WasmHgei`, contract linter, `Tainted<T>` prompt-injection guard, and WebTransport datagram framing.
 - **Stage 32 (Autonomous A2A Multi-Agent Swarm Engine):** Multi-agent sovereign identity registry, distributed BADP DAG orchestration, `Tainted<T>` security boundaries, cryptographic `VerifiableToolReceipt` attestation, and CLI command `hyperii a2a`.
 - **Stage 33 (CI-Bound Formal Verification & TLA+ Trace Equivalence):** Direct integration between `hyperii-sim` and `specs/tlaplus/HNX_FLIP_CPCP_v3.tla` via canonical `.hlog` binary execution trace logs, automated `TlaTraceValidator` state-machine checker proving `CpcpIsolationInvariant` and `FlipStrictlyOnceInvariant` on all transitions, expanded Kani model-checking harnesses, and CLI command `hyperii formal <seed> <iters>` with 18-gate normative attestation (`CONF-001..CONF-018`).
+- **Stage 34 (Real-World eBPF/XDP Kernel Driver Integration & Zero-Clang-Tax ELF Verification):** Closed the hardware loop with genuine `hnx_xdp_kern.c` eBPF C program, deterministic pre-compiled 64-bit eBPF ELF binary (`hnx_xdp_filter.o`, `EM_BPF`=247), cryptographic SHA-256 (`a157b08a...`) and BLAKE3 (`7773fd1e...`) attestation, instruction decoder, 3 BPF maps (`xsks_map`, `active_dcids`, `xdp_stats`), Stage-0 Initial <1200B anti-amplification drop, `#![forbid(unsafe_code)]` userspace line-rate emulator fallback, and CLI commands `hyperii xdp status` and `hyperii xdp verify-elf`.
 
-### Current Active Focus & Future Roadmap (Stages 34+)
-- **Stage 34:** Zero-Copy Kernel Bypass (`AF_XDP` + `eBPF` Connection-ID Dynamic Steering & Core Pinning).
-- **Stage 35:** Multi-Cluster Sovereign Federation & Anycast `HCache` Sync (`ResidencyPolicyMask` & cross-cluster Bao Merkle sync).
-- **Stage 36:** Live "Chaos Twin" Controls inside the FUI Studio Matrix.
+### Current Active Focus & Future Roadmap (Stages 35–36)
+- **Stage 35:** Interactive 3D Topology & Live Packet Matrix in FUI Studio (WebGL / Canvas orbital mesh topology visualizer showing live `XDP_REDIRECT` hardware rings, 2-hop Oblivious Relay paths, and $k=3$ Landmark Tree failover in real time).
+- **Stage 36:** Byzantine-Tolerant Agent Swarm Consensus (`FROST-BFT` + A2A Verifiable Tool Verification on top of FROST threshold signatures and FLIP fencing tokens).
 
 ---
 

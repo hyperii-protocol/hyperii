@@ -66,6 +66,7 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" sim 42 5000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" fuzz 2026 5000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" bench-compare }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" xdp verify-elf }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" xdp bench 100000 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" relay 127.0.0.1:8090 }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" wasm specs/contracts/commerce_and_agent.hcs }
