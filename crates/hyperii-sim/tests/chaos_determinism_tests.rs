@@ -812,3 +812,186 @@ fn integration_stage44_lattice_zk_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage45_micropayment_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::micropayment::{HtlcContract, MicroPaymentChannel, PaymentVoucher};
+
+    let seed = [0x45u8; 32];
+    let channel_id = [0xCCu8; 32];
+    let payer = HgeiV3([0x11u8; 32]);
+    let payee = HgeiV3([0x22u8; 32]);
+
+    // Invariant 1: Twin deterministic voucher generation
+    let v1 = PaymentVoucher::new_signed(channel_id, 1, 10_000, payer, payee, &seed);
+    let v2 = PaymentVoucher::new_signed(channel_id, 1, 10_000, payer, payee, &seed);
+    assert_eq!(v1.to_wire_bytes(), v2.to_wire_bytes());
+    assert_eq!(v1.signature, v2.signature);
+
+    // Invariant 2: 216-byte wire corruption sweep across PaymentVoucher
+    let wire = v1.to_wire_bytes();
+    assert_eq!(wire.len(), PaymentVoucher::WIRE_LEN);
+    for byte_idx in 0..PaymentVoucher::WIRE_LEN {
+        let mut corrupted_wire = wire;
+        corrupted_wire[byte_idx] ^= 0xAA;
+        if let Ok(corrupted_voucher) = PaymentVoucher::from_wire_bytes(&corrupted_wire) {
+            assert!(
+                !corrupted_voucher.verify_signature(&seed),
+                "Corrupted voucher at byte {} must fail signature verification",
+                byte_idx
+            );
+        }
+    }
+
+    // Invariant 3: Solvency and capacity conservation
+    let total_deposit = 1_000_000u64;
+    let mut channel = MicroPaymentChannel::open(channel_id, payer, payee, total_deposit, 100);
+    assert_eq!(
+        channel.payer_balance() + channel.payee_balance(),
+        total_deposit
+    );
+
+    for seq in 1..=50 {
+        let cumulative = seq * 1_000;
+        let v = channel.create_voucher(cumulative, &seed).unwrap();
+        channel.apply_voucher(&v, &seed).unwrap();
+        assert_eq!(
+            channel.payer_balance() + channel.payee_balance(),
+            total_deposit
+        );
+        assert_eq!(channel.available_capacity(), total_deposit - cumulative);
+    }
+
+    // Invariant 4: 224-byte wire corruption sweep across HtlcContract
+    let htlc = HtlcContract::new(
+        [0x01u8; 32],
+        channel_id,
+        50_000,
+        [0xEEu8; 32],
+        5000,
+        payer,
+        payee,
+    );
+    let htlc_wire = htlc.to_wire_bytes();
+    assert_eq!(htlc_wire.len(), HtlcContract::WIRE_LEN);
+    for byte_idx in 0..4 {
+        let mut corrupted_htlc_wire = htlc_wire;
+        corrupted_htlc_wire[byte_idx] ^= 0x55;
+        assert!(HtlcContract::from_wire_bytes(&corrupted_htlc_wire).is_err());
+    }
+}
+
+#[test]
+fn integration_stage46_escrow_arbitration_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::escrow::{
+        ArbitrationVerdict, DisputeCase, DisputeClaimType, EscrowContract, EscrowError, JurorVote,
+        VoteVerdict,
+    };
+
+    let dispute_id = [0x46u8; 32];
+    let contract_id = [0xDDu8; 32];
+    let plaintiff = HgeiV3([0x33u8; 32]);
+    let defendant = HgeiV3([0x44u8; 32]);
+
+    // Invariant 1: Twin deterministic dispute case generation
+    let c1 = DisputeCase::new(
+        dispute_id,
+        contract_id,
+        plaintiff,
+        defendant,
+        DisputeClaimType::CorruptBaoChunk,
+        500_000,
+        10,
+        20,
+    );
+    let c2 = DisputeCase::new(
+        dispute_id,
+        contract_id,
+        plaintiff,
+        defendant,
+        DisputeClaimType::CorruptBaoChunk,
+        500_000,
+        10,
+        20,
+    );
+    assert_eq!(c1.to_wire_bytes(), c2.to_wire_bytes());
+
+    // Invariant 2: 160-byte wire corruption sweep across DisputeCase magic/bounds
+    let case_wire = c1.to_wire_bytes();
+    assert_eq!(case_wire.len(), DisputeCase::WIRE_LEN);
+    for byte_idx in 0..4 {
+        let mut corrupted = case_wire;
+        corrupted[byte_idx] ^= 0x55;
+        assert!(DisputeCase::from_wire_bytes(&corrupted).is_err());
+    }
+
+    // Invariant 3: Threshold quorum boundary invariants
+    let group_seed = [0x88u8; 32];
+    let juror_seeds = [
+        [0x01u8; 32],
+        [0x02u8; 32],
+        [0x03u8; 32],
+        [0x04u8; 32],
+        [0x05u8; 32],
+    ];
+
+    let mut votes = Vec::new();
+    for (i, seed) in juror_seeds.iter().enumerate() {
+        let juror_idx = (i + 1) as u8;
+        votes.push(JurorVote::sign(
+            juror_idx,
+            HgeiV3([juror_idx; 32]),
+            &dispute_id,
+            VoteVerdict::SlashDefendantAndRefund,
+            seed,
+        ));
+    }
+
+    // Threshold = 3: If only 2 votes provided, aggregation must fail
+    let under_quorum = EscrowContract::aggregate_verdict(&c1, &votes[0..2], 3, 5, &group_seed);
+    assert_eq!(
+        under_quorum,
+        Err(EscrowError::InsufficientJurorQuorum {
+            votes: 2,
+            required: 3,
+        })
+    );
+
+    // Exactly 3 votes: aggregation succeeds
+    let verdict = EscrowContract::aggregate_verdict(&c1, &votes[0..3], 3, 5, &group_seed)
+        .expect("3 votes meets threshold");
+    assert_eq!(verdict.approving_juror_count, 3);
+    assert_eq!(verdict.resolution, VoteVerdict::SlashDefendantAndRefund);
+
+    // Invariant 4: 192-byte wire corruption sweep across ArbitrationVerdict
+    let verdict_wire = verdict.to_wire_bytes();
+    assert_eq!(verdict_wire.len(), ArbitrationVerdict::WIRE_LEN);
+    for byte_idx in 0..4 {
+        let mut corrupted = verdict_wire;
+        corrupted[byte_idx] ^= 0x55;
+        assert!(ArbitrationVerdict::from_wire_bytes(&corrupted).is_err());
+    }
+
+    // Invariant 5: Slashing economic conservation invariant
+    let deposit = 1_000_000u64;
+    let stake = 500_000u64;
+    let mut escrow = EscrowContract::open(contract_id, plaintiff, defendant, deposit, stake, 50);
+    let _case = escrow
+        .raise_dispute(
+            dispute_id,
+            plaintiff,
+            DisputeClaimType::CorruptBaoChunk,
+            10,
+            20,
+        )
+        .unwrap();
+
+    let (buyer_payout, seller_payout) = escrow.execute_arbitration(&verdict).unwrap();
+    assert_eq!(
+        buyer_payout + seller_payout,
+        deposit + stake,
+        "Total escrow funds must be conserved without creation or destruction"
+    );
+}

@@ -25,6 +25,19 @@ pub use mpc::{
     MpcSwarmSession, PartialSignatureShare, ShamirKeyShare, ShamirSecretSharing,
 };
 
+pub mod micropayment;
+pub use micropayment::{
+    ChannelStatus, HtlcContract, HtlcState, MicroPaymentChannel, PaymentError, PaymentVoucher,
+    DOMAIN_HTLC_CONTRACT, DOMAIN_PAYMENT_CHANNEL, DOMAIN_PAYMENT_VOUCHER,
+};
+
+pub mod escrow;
+pub use escrow::{
+    ArbitrationVerdict, DisputeCase, DisputeClaimType, EscrowContract, EscrowError, EscrowStatus,
+    JurorVote, VoteVerdict, DOMAIN_ARBITRATION_VERDICT, DOMAIN_DISPUTE_CASE,
+    DOMAIN_ESCROW_CONTRACT, DOMAIN_JUROR_VOTE,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

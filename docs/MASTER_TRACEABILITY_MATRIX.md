@@ -34,6 +34,8 @@
 | **Ch. 26** | Formal Kani Model-Checking Expansion & Vectorized Batch Invariants (Stage 42) | `ADR-328` | [`specs/kani/harnesses.rs`](../specs/kani/harnesses.rs), [`crates/hyperii-sim/src/symbolic.rs`](../crates/hyperii-sim/src/symbolic.rs) | `CONF-024`, `hyperii kani`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 27** | Multi-Region Anycast Edge Mesh Geo-Distributed Consensus (Stage 43) | `ADR-329` | [`crates/hyperii-hds-hnr/src/geo_consensus.rs`](../crates/hyperii-hds-hnr/src/geo_consensus.rs) | `CONF-025`, `hyperii geo-bft`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 28** | Hardware-Accelerated Post-Quantum Lattice Zero-Knowledge Verifier (Stage 44) | `ADR-330` | [`crates/hyperii-crypto/src/lattice_zk.rs`](../crates/hyperii-crypto/src/lattice_zk.rs) | `CONF-026`, `hyperii pq-zk`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 29** | Streaming Sub-Cent Micro-Payment Channels & HTLCs (Stage 45) | `ADR-331` | [`crates/hyperii-hcs/src/micropayment.rs`](../crates/hyperii-hcs/src/micropayment.rs) | `CONF-027`, `hyperii pay`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 30** | Autonomous Multi-Agent Dispute Resolution & FROST Arbitrated Escrow (Stage 46) | `ADR-332` | [`crates/hyperii-hcs/src/escrow.rs`](../crates/hyperii-hcs/src/escrow.rs) | `CONF-028`, `hyperii escrow`, Gate `[4/9]` & `[7/9]` |
 
 ---
 
