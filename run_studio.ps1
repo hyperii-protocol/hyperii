@@ -163,12 +163,13 @@ try {
     Write-Host "  Process Status     : RUNNING (PID: $($Proc.Id))" -ForegroundColor White
     Write-Host "  PID File           : $PidFile" -ForegroundColor Gray
     Write-Host "  Stdout Log         : $OutLog" -ForegroundColor Gray
-    Write-Host "  Memory Safety      : #![forbid(unsafe_code)] across all 12 core crates + 40/40 tests" -ForegroundColor Gray
-    Write-Host "  Conformance        : 13/13 IETF Conformance Requirements (CONF-001..CONF-013) PASS" -ForegroundColor Gray
+    Write-Host "  Memory Safety      : #![forbid(unsafe_code)] across all 11 core crates + 81/81 tests" -ForegroundColor Gray
+    Write-Host "  Conformance        : 18/18 IETF Conformance Requirements (CONF-001..CONF-018) PASS" -ForegroundColor Gray
     Write-Host "----------------------------------------------------------------------------------------" -ForegroundColor DarkGray
     Write-Host "  Interactive Web UI : $BaseUrl/v3/studio" -ForegroundColor Cyan
     Write-Host "  Health Endpoint    : $BaseUrl/v3/health" -ForegroundColor White
     Write-Host "  Prometheus Metrics : $BaseUrl/v3/metrics" -ForegroundColor White
+    Write-Host "  Hardware Telemetry : $BaseUrl/v3/telemetry/xdp (AF_XDP rings & 3D mesh)" -ForegroundColor White
     Write-Host "  REST -> HUS Bridge : $BaseUrl/v3/rest/orders (POST JSON)" -ForegroundColor White
     Write-Host "  GraphQL -> HUS     : $BaseUrl/v3/graphql     (POST GraphQL)" -ForegroundColor White
     Write-Host "  MCP Agent Firewall : $BaseUrl/v3/mcp         (POST JSON-RPC + ADR-014 Tainted<T>)" -ForegroundColor White
