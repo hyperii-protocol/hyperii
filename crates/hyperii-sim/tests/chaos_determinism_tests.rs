@@ -1480,3 +1480,224 @@ fn integration_stage50_planetary_mesh_chaos_invariants() {
     let decoded = PlanetaryMeshAttestation::from_wire_bytes(&tampered_mac).unwrap();
     assert!(!decoded.verify_mac(&auth_key));
 }
+
+#[test]
+fn integration_stage51_crdt_sync_chaos_invariants() {
+    use hyperii_hcs::sync_crdt::{CrdtType, OrSet, PnCounter, SyncError, SyncSessionDescriptor};
+
+    let auth_key = [0x51u8; 32];
+    let partition_id = [0xAAu8; 32];
+
+    // Invariant 1: Semi-Lattice Join Laws across 50 randomized partition iterations
+    let mut rng = 123456789u64;
+    let mut c1 = PnCounter::new();
+    let mut c2 = PnCounter::new();
+    let mut c3 = PnCounter::new();
+
+    for epoch in 1..=50 {
+        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let val1 = (rng >> 32) % 1000;
+        let val2 = (rng >> 16) % 1000;
+        let val3 = (rng >> 8) % 1000;
+
+        if epoch % 2 == 0 {
+            c1.increment(1, val1);
+            c2.increment(2, val2);
+            c3.increment(3, val3);
+        } else {
+            c1.decrement(1, val1 / 2);
+            c2.decrement(2, val2 / 2);
+            c3.decrement(3, val3 / 2);
+        }
+    }
+
+    // Commutativity: Merge(A, B) == Merge(B, A)
+    let mut ab = c1.clone();
+    ab.merge(&c2);
+    let mut ba = c2.clone();
+    ba.merge(&c1);
+    assert_eq!(ab.value(), ba.value());
+    assert_eq!(ab.digest(), ba.digest());
+
+    // Associativity: Merge(Merge(A, B), C) == Merge(A, Merge(B, C))
+    let mut abc1 = ab.clone();
+    abc1.merge(&c3);
+
+    let mut bc = c2.clone();
+    bc.merge(&c3);
+    let mut abc2 = c1.clone();
+    abc2.merge(&bc);
+
+    assert_eq!(abc1.value(), abc2.value());
+    assert_eq!(abc1.digest(), abc2.digest());
+
+    // Idempotency: Merge(A, A) == A
+    let mut a_clone = abc1.clone();
+    a_clone.merge(&abc1);
+    assert_eq!(a_clone.value(), abc1.value());
+    assert_eq!(a_clone.digest(), abc1.digest());
+
+    // Invariant 2: Add-Wins Set race resilience under 100 concurrent additions and deletions
+    let mut set_a: OrSet<String> = OrSet::new();
+    let mut set_b: OrSet<String> = OrSet::new();
+
+    for i in 1..=100 {
+        let tag_a = [i as u8; 16];
+        let tag_b = [(i + 100) as u8; 16];
+        let key = format!("agent_entity_{}", i % 10);
+
+        set_a.add(key.clone(), tag_a);
+        if i % 3 == 0 {
+            set_a.remove(&key);
+        }
+        set_b.add(key, tag_b);
+    }
+
+    set_a.merge(&set_b);
+    set_b.merge(&set_a);
+    for i in 0..10 {
+        let key = format!("agent_entity_{}", i);
+        assert_eq!(set_a.contains(&key), set_b.contains(&key));
+        assert!(
+            set_a.contains(&key),
+            "Add-Wins must retain concurrently added element"
+        );
+    }
+
+    // Invariant 3: 176-byte Wire descriptor and corruption rejection
+    let desc = SyncSessionDescriptor::new_signed(
+        [0x11; 32],
+        partition_id,
+        100,
+        5000,
+        10,
+        256,
+        [0xAA; 8],
+        CrdtType::PnCounter,
+        abc1.digest(),
+        &auth_key,
+    );
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), SyncSessionDescriptor::WIRE_LEN);
+
+    // Corrupt magic
+    for b in 0..4 {
+        let mut tampered = wire;
+        tampered[b] ^= 0x55;
+        assert_eq!(
+            SyncSessionDescriptor::from_wire_bytes(&tampered),
+            Err(SyncError::InvalidMagic)
+        );
+    }
+
+    // Corrupt MAC
+    for b in 144..176 {
+        let mut tampered = wire;
+        tampered[b] ^= 0x77;
+        let parsed = SyncSessionDescriptor::from_wire_bytes(&tampered).unwrap();
+        assert!(!parsed.verify_mac(&auth_key));
+    }
+}
+
+#[test]
+fn integration_stage52_dtn_custody_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::dtn_bundle::{
+        CustodyTransferStatus, DtnBundleDescriptor, DtnCustodyRouter, DtnError, DtnPriorityClass,
+        SleepSchedule,
+    };
+
+    let auth_key = [0x52u8; 32];
+    let relay_a = HgeiV3([0x0A; 32]);
+    let relay_b = HgeiV3([0x0B; 32]);
+    let sleepy_node = HgeiV3([0x0C; 32]);
+
+    let mut router_a = DtnCustodyRouter::new(relay_a, 200_000);
+    let mut router_b = DtnCustodyRouter::new(relay_b, 200_000);
+
+    let schedule = SleepSchedule {
+        wake_interval_ms: 1000,
+        duty_cycle_permille: 100, // 10% active duty cycle
+        next_wake_hlc: 5000,
+        beacon_channel: 1,
+    };
+    router_b.register_sleepy_node(sleepy_node, schedule);
+
+    // Invariant 1: Custody handoff conservation (single custodian at any time)
+    for b_idx in 1..=20 {
+        let bundle_id = [b_idx as u8; 32];
+        let payload = vec![b_idx as u8; 200];
+        let bundle = DtnBundleDescriptor::new_signed(
+            bundle_id,
+            relay_a,
+            sleepy_node,
+            relay_a,
+            1000,
+            10_000,
+            payload.len() as u64,
+            0,
+            DtnPriorityClass::Expedited,
+            CustodyTransferStatus::Requested,
+            [0; 2],
+            &auth_key,
+        );
+
+        // A accepts
+        let receipt_a = router_a
+            .accept_custody(bundle.clone(), payload.clone(), 1000, &auth_key)
+            .unwrap();
+        assert_eq!(receipt_a.custodian_hgei, relay_a);
+
+        // B accepts custody transfer
+        let mut forward_bundle = bundle;
+        forward_bundle.hop_count += 1;
+        let receipt_b = router_b
+            .accept_custody(forward_bundle, payload, 1050, &auth_key)
+            .unwrap();
+        assert_eq!(receipt_b.custodian_hgei, relay_b);
+
+        // A releases
+        router_a.release_custody(&bundle_id).unwrap();
+    }
+
+    assert_eq!(router_a.total_custodial_bundles(), 0);
+    assert_eq!(router_a.current_bytes, 0);
+    assert_eq!(router_b.total_custodial_bundles(), 20);
+
+    // Invariant 2: Sleepy node drain window
+    let drained = router_b.drain_sleepy_node(&sleepy_node, 5050);
+    assert_eq!(drained.len(), 20);
+    for (i, (desc, _)) in drained.iter().enumerate() {
+        assert_eq!(desc.bundle_id, [(i + 1) as u8; 32]);
+    }
+
+    // Invariant 3: 208-byte wire descriptor and tampering rejection
+    let sample = DtnBundleDescriptor::new_signed(
+        [0x99; 32],
+        relay_a,
+        sleepy_node,
+        relay_b,
+        2000,
+        15_000,
+        512,
+        3,
+        DtnPriorityClass::NetworkControl,
+        CustodyTransferStatus::Accepted,
+        [0x01, 0x02],
+        &auth_key,
+    );
+    let wire = sample.to_wire_bytes();
+    assert_eq!(wire.len(), DtnBundleDescriptor::WIRE_LEN);
+
+    let mut bad_magic = wire;
+    bad_magic[0] ^= 0xAA;
+    assert_eq!(
+        DtnBundleDescriptor::from_wire_bytes(&bad_magic),
+        Err(DtnError::InvalidMagic)
+    );
+
+    let mut bad_mac = wire;
+    bad_mac[180] ^= 0x01;
+    let parsed_bad_mac = DtnBundleDescriptor::from_wire_bytes(&bad_mac).unwrap();
+    assert!(!parsed_bad_mac.verify_mac(&auth_key));
+}

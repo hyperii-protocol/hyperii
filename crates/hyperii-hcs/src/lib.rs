@@ -38,6 +38,12 @@ pub use escrow::{
     DOMAIN_ESCROW_CONTRACT, DOMAIN_JUROR_VOTE,
 };
 
+pub mod sync_crdt;
+pub use sync_crdt::{
+    CrdtType, LocalFirstSyncEngine, LwwRegister, MerkleDagNode, MerkleDagSync, OrSet, PnCounter,
+    SyncError, SyncSessionDescriptor, DOMAIN_SYNC_CRDT, SYNC_MAGIC,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

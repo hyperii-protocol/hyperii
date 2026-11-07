@@ -40,6 +40,12 @@ pub use topology_forecast::{
     RouteHealthStatus, TopologyForecastDescriptor, DOMAIN_TOPOLOGY_FORECAST, FORECAST_MAGIC,
 };
 
+pub mod dtn_bundle;
+pub use dtn_bundle::{
+    CustodyReceipt, CustodyTransferStatus, DtnBundleDescriptor, DtnCustodyRouter, DtnError,
+    DtnPriorityClass, SleepSchedule, DOMAIN_DTN_BUNDLE, DTN_MAGIC,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
