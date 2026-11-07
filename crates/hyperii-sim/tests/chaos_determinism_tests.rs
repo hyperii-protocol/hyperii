@@ -995,3 +995,241 @@ fn integration_stage46_escrow_arbitration_chaos_invariants() {
         "Total escrow funds must be conserved without creation or destruction"
     );
 }
+
+#[test]
+fn integration_stage47_transcode_chaos_invariants() {
+    use hyperii_bridge::transcode::{
+        TranscodeError, TranscodeSessionDescriptor, TranscodeSourceProtocol,
+        TranscodingProxyEngine, ZeroCopyTranscoder,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let caller = HgeiV3([0x47u8; 32]);
+    let session_id = [0x55u8; 32];
+    let secret = [0x99u8; 32];
+
+    let json_sample = br#"{"sensor_id":4294967295,"temperature_milli":24500,"calibrated":true,"node_tag":"sensor-alpha-99"}"#;
+
+    // Invariant 1: Twin deterministic transcoding produces bit-exact payload digests and HES records
+    let (desc1, hes1) = TranscodingProxyEngine::transcode_and_meter(
+        TranscodeSourceProtocol::RestJson,
+        json_sample,
+        session_id,
+        &secret,
+        true,
+        Some(caller),
+    )
+    .expect("t1 succeeds");
+
+    let (desc2, hes2) = TranscodingProxyEngine::transcode_and_meter(
+        TranscodeSourceProtocol::RestJson,
+        json_sample,
+        session_id,
+        &secret,
+        true,
+        Some(caller),
+    )
+    .expect("t2 succeeds");
+
+    assert_eq!(desc1.payload_digest, desc2.payload_digest);
+    assert_eq!(desc1.field_count, desc2.field_count);
+    assert_eq!(desc1.source_protocol, desc2.source_protocol);
+    assert_eq!(hes1, hes2);
+    assert!(desc1.verify_mac(&secret));
+    assert!(desc2.verify_mac(&secret));
+
+    // Synthetic descriptors with identical timestamp/latency encode bit-exact wire representations
+    let d_synth1 = TranscodeSessionDescriptor::new_signed(
+        session_id,
+        TranscodeSourceProtocol::RestJson,
+        true,
+        4,
+        json_sample.len() as u64,
+        hes1.len() as u64,
+        1500,
+        desc1.payload_digest,
+        &secret,
+    );
+    let d_synth2 = TranscodeSessionDescriptor::new_signed(
+        session_id,
+        TranscodeSourceProtocol::RestJson,
+        true,
+        4,
+        json_sample.len() as u64,
+        hes1.len() as u64,
+        1500,
+        desc1.payload_digest,
+        &secret,
+    );
+    assert_eq!(d_synth1.to_wire_bytes(), d_synth2.to_wire_bytes());
+
+    // Invariant 2: 128-byte wire corruption sweep across TranscodeSessionDescriptor
+    let wire = d_synth1.to_wire_bytes();
+    assert_eq!(wire.len(), TranscodeSessionDescriptor::WIRE_LEN);
+
+    // Corrupt magic
+    for byte_idx in 0..4 {
+        let mut corrupted = wire;
+        corrupted[byte_idx] ^= 0x77;
+        assert_eq!(
+            TranscodeSessionDescriptor::from_wire_bytes(&corrupted),
+            Err(TranscodeError::InvalidMagic)
+        );
+    }
+
+    // Corrupt auth MAC or digest
+    for byte_idx in 96..128 {
+        let mut corrupted = wire;
+        corrupted[byte_idx] ^= 0x01;
+        let parsed = TranscodeSessionDescriptor::from_wire_bytes(&corrupted).unwrap();
+        assert!(
+            !parsed.verify_mac(&secret),
+            "Corrupted MAC at byte {} must fail verification",
+            byte_idx
+        );
+    }
+
+    // Invariant 3: Taint security invariance - untrusted inputs are tainted
+    let (_fields, tainted_records) =
+        ZeroCopyTranscoder::json_to_hes(json_sample, true, Some(caller)).unwrap();
+    assert!(!tainted_records.is_empty());
+    for record in &tainted_records {
+        assert_eq!(record.provenance_hgei, caller);
+        assert!(
+            record.clone().into_trusted_sink().is_err(),
+            "Direct extraction of untrusted transcode record must be blocked by taint engine"
+        );
+    }
+
+    // Invariant 4: Truncated or malformed inputs reject cleanly without panic
+    let corrupt_json = b"{\"sensor_id\": 42, \"open_bracket\": [";
+    let err = ZeroCopyTranscoder::json_to_hes(corrupt_json, false, None);
+    assert!(matches!(err, Err(TranscodeError::MalformedInput(_))));
+}
+
+#[test]
+fn integration_stage48_archive_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::archive::{
+        ArchiveError, ArchiveShardManifest, QuantumResilientArchiveEngine, ARCHIVE_CHUNK_SIZE,
+    };
+
+    let archiver = HgeiV3([0x48u8; 32]);
+    let archive_id = [0xAAu8; 32];
+    let pq_master_seed = [0x55u8; 32];
+    let payload_size = ARCHIVE_CHUNK_SIZE * 3 + 512; // 3.5 KiB payload
+    let mut payload = Vec::with_capacity(payload_size);
+    for i in 0..payload_size {
+        payload.push(((i * 7 + 13) % 251) as u8);
+    }
+
+    // Invariant 1: Twin deterministic archive partitioning and manifest synthesis
+    let (m1, chunks1) = QuantumResilientArchiveEngine::create_archive(
+        archive_id,
+        100,
+        200,
+        &payload,
+        archiver,
+        3,
+        &pq_master_seed,
+        5000,
+    )
+    .expect("m1 succeeds");
+
+    let (m2, chunks2) = QuantumResilientArchiveEngine::create_archive(
+        archive_id,
+        100,
+        200,
+        &payload,
+        archiver,
+        3,
+        &pq_master_seed,
+        5000,
+    )
+    .expect("m2 succeeds");
+
+    assert_eq!(m1.to_wire_bytes(), m2.to_wire_bytes());
+    assert_eq!(m1.merkle_bao_root, m2.merkle_bao_root);
+    assert_eq!(m1.pq_lattice_commitment, m2.pq_lattice_commitment);
+    assert_eq!(chunks1.len(), chunks2.len());
+    for (c1, c2) in chunks1.iter().zip(chunks2.iter()) {
+        assert_eq!(c1, c2);
+    }
+
+    // Invariant 2: 192-byte wire corruption sweep across ArchiveShardManifest
+    let wire = m1.to_wire_bytes();
+    assert_eq!(wire.len(), ArchiveShardManifest::WIRE_LEN);
+
+    // Corrupt magic
+    for byte_idx in 0..4 {
+        let mut corrupted = wire;
+        corrupted[byte_idx] ^= 0x33;
+        assert_eq!(
+            ArchiveShardManifest::from_wire_bytes(&corrupted),
+            Err(ArchiveError::InvalidMagic)
+        );
+    }
+
+    // Corrupt total bytes or chunk count
+    for byte_idx in 52..68 {
+        let mut corrupted = wire;
+        corrupted[byte_idx] ^= 0xFF;
+        let res = ArchiveShardManifest::from_wire_bytes(&corrupted);
+        if let Ok(corrupt_manifest) = res {
+            assert!(
+                corrupt_manifest.chunk_count != m1.chunk_count
+                    || corrupt_manifest.total_payload_bytes != m1.total_payload_bytes
+            );
+        }
+    }
+
+    // Invariant 3: Single-bit chunk payload tampering fails Bao verification
+    let mut tampered_chunk = chunks1[1].clone();
+    tampered_chunk.data[10] ^= 0x01; // Corrupt single bit in chunk payload
+    assert!(
+        !QuantumResilientArchiveEngine::verify_chunk(&m1, &tampered_chunk),
+        "Single bit corruption must fail chunk verification"
+    );
+
+    // Invariant 4: Post-Quantum Lattice commitment sensitivity
+    let mut tampered_payload = payload.clone();
+    tampered_payload[15] ^= 0x01;
+    let (tampered_manifest, _) = QuantumResilientArchiveEngine::create_archive(
+        archive_id,
+        100,
+        200,
+        &tampered_payload,
+        archiver,
+        3,
+        &pq_master_seed,
+        5000,
+    )
+    .unwrap();
+    assert_ne!(
+        m1.pq_lattice_commitment, tampered_manifest.pq_lattice_commitment,
+        "Single-bit payload corruption must alter post-quantum lattice commitment"
+    );
+
+    // Invariant 5: Distributed pinning quorum audit
+    let mut manifest_pinned = m1.clone();
+    manifest_pinned.pin_node(1).unwrap();
+    manifest_pinned.pin_node(2).unwrap();
+    manifest_pinned.pin_node(3).unwrap();
+
+    let audit_ok =
+        QuantumResilientArchiveEngine::audit_archive(&manifest_pinned, &chunks1, &pq_master_seed)
+            .unwrap();
+    assert!(audit_ok.merkle_integrity_passed);
+    assert!(audit_ok.pq_lattice_verified);
+    assert!(audit_ok.replication_sufficient);
+    assert_eq!(audit_ok.active_replicas, 3);
+
+    // Under-replicated manifest
+    let mut manifest_under = m1.clone();
+    manifest_under.pin_node(1).unwrap();
+    let audit_under =
+        QuantumResilientArchiveEngine::audit_archive(&manifest_under, &chunks1, &pq_master_seed)
+            .unwrap();
+    assert!(!audit_under.replication_sufficient);
+    assert_eq!(audit_under.active_replicas, 1);
+}

@@ -18,6 +18,12 @@ use hyperii_hnx::{ClassCreditPools, FlipDecision, FlipGatekeeper, TrafficClass};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+pub mod transcode;
+pub use transcode::{
+    TranscodeError, TranscodeSessionDescriptor, TranscodeSourceProtocol, TranscodingProxyEngine,
+    ZeroCopyTranscoder, DOMAIN_TRANSCODE_DESCRIPTOR,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LegacyProtocol {
     RestOpenApi,

@@ -74,6 +74,7 @@ dependencies = [
 name = "hyperii-sim"
 version = "3.0.0"
 dependencies = [
+ "hyperii-bridge",
  "hyperii-crypto",
  "hyperii-hcs",
  "hyperii-hds-hnr",

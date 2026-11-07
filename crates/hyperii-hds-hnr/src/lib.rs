@@ -27,6 +27,13 @@ pub use geo_consensus::{
     RegionalBatchCheckpoint, RegionalSubSwarm,
 };
 
+pub mod archive;
+pub use archive::{
+    ArchiveAuditReport, ArchiveError, ArchiveShardManifest, ArchivedChunk,
+    QuantumResilientArchiveEngine, ARCHIVE_CHUNK_SIZE, DOMAIN_ARCHIVE_CHUNK,
+    DOMAIN_ARCHIVE_MANIFEST,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
