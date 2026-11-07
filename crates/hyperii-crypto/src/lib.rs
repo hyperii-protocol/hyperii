@@ -20,6 +20,12 @@ pub use enclave::{
     EnclaveSimulator, HardwareAttestedHgei, Tpm2PcrBank,
 };
 
+pub mod lattice_zk;
+pub use lattice_zk::{
+    LatticeZkError, PqLatticeEngine, PqLatticeZkProof, PqLatticeZkReceipt, PqPoly256, NORM_BOUND_B,
+    N_INV, OMEGA, Q, WIRE_LEN as LATTICE_PROOF_WIRE_LEN, WITNESS_BOUND_BETA,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

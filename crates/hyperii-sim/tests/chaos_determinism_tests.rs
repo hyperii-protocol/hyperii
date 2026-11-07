@@ -740,3 +740,75 @@ fn integration_stage43_geo_consensus_chaos_invariants() {
     assert_eq!(mesh_partitioned.current_global_fence, 65);
     assert!(mesh_partitioned.sub_swarms.get(&3).unwrap().active);
 }
+
+#[test]
+fn integration_stage44_lattice_zk_chaos_invariants() {
+    use hyperii_crypto::lattice_zk::{
+        PqLatticeEngine, PqLatticeZkProof, PqPoly256, Q, WIRE_LEN, WITNESS_BOUND_BETA,
+    };
+
+    let seed = [0x77u8; 32];
+    let context = b"CHAOS_DETERMINISM_LATTICE_ZK_CONTEXT";
+
+    // Invariant 1: Twin deterministic proof generation produces bit-exact wire bytes
+    let a_matrix1 = PqPoly256::generate_public_matrix(&seed, 10);
+    let s1_1 = PqPoly256::sample_small(&seed, 1, WITNESS_BOUND_BETA);
+    let s2_1 = PqPoly256::sample_small(&seed, 2, WITNESS_BOUND_BETA);
+    let public_t1 = a_matrix1.mul_ntt(&s1_1).add(&s2_1);
+
+    let a_matrix2 = PqPoly256::generate_public_matrix(&seed, 10);
+    let s1_2 = PqPoly256::sample_small(&seed, 1, WITNESS_BOUND_BETA);
+    let s2_2 = PqPoly256::sample_small(&seed, 2, WITNESS_BOUND_BETA);
+    let public_t2 = a_matrix2.mul_ntt(&s1_2).add(&s2_2);
+
+    let proof1 = PqLatticeEngine::prove(&a_matrix1, &s1_1, &s2_1, &public_t1, context, &seed)
+        .expect("proof1 succeeds");
+    let proof2 = PqLatticeEngine::prove(&a_matrix2, &s1_2, &s2_2, &public_t2, context, &seed)
+        .expect("proof2 succeeds");
+
+    assert_eq!(proof1.to_bytes(), proof2.to_bytes());
+    assert_eq!(proof1.challenge_seed, proof2.challenge_seed);
+    assert_eq!(proof1.commitment_digest, proof2.commitment_digest);
+
+    // Invariant 2: Negacyclic ring identity: X^256 = -1 mod (X^256 + 1)
+    // Construct poly X^256: in negacyclic ring, X^256 = -1 = Q - 1
+    let mut x_256 = PqPoly256::zero();
+    x_256.0[0] = Q - 1; // Constant polynomial -1
+    let neg_a = a_matrix1.mul_ntt(&x_256);
+    let sum = a_matrix1.add(&neg_a);
+    for &coeff in &sum.0 {
+        assert_eq!(coeff, 0, "A + (-1)*A must equal 0 in R_q");
+    }
+
+    // Invariant 3: Chaotic wire corruption resilience
+    let wire = proof1.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let c_poly = PqPoly256::sample_small(&proof1.challenge_seed, 0, 1);
+    let y1 = PqPoly256::sample_small(&seed, 101, 2048);
+    let y2 = PqPoly256::sample_small(&seed, 102, 2048);
+    let z1 = y1.add(&c_poly.mul_ntt(&s1_1));
+    let z2 = y2.add(&c_poly.mul_ntt(&s2_1));
+
+    // Sweep 200 bit flips across every single byte of the wire representation
+    for byte_idx in 0..WIRE_LEN {
+        let mut corrupted_wire = wire;
+        corrupted_wire[byte_idx] ^= 0x55;
+
+        if let Ok(corrupted_proof) = PqLatticeZkProof::from_bytes(&corrupted_wire) {
+            let res = PqLatticeEngine::verify(
+                &a_matrix1,
+                &public_t1,
+                &corrupted_proof,
+                context,
+                &z1,
+                &z2,
+            );
+            assert!(
+                res.is_err(),
+                "Corrupted wire at byte {} must fail verification",
+                byte_idx
+            );
+        }
+    }
+}
