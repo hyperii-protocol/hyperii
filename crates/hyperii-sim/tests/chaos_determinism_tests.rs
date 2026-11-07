@@ -349,3 +349,83 @@ fn integration_stage38_federation_mesh_chaos_invariants() {
     let restored_root = mesh.attest_state_root();
     assert_eq!(baseline_root, restored_root);
 }
+
+#[test]
+fn integration_stage39_hardware_enclave_chaos_invariants() {
+    use hyperii_crypto::{
+        EnclaveAttestationQuote, EnclaveEnvironment, EnclavePolicyVerifier, EnclaveSimulator,
+        HgeiV3, Tpm2PcrBank,
+    };
+
+    let agent = HgeiV3([0x39; 32]);
+    let challenge = [0x5A; 32];
+    let ak_key = [0x7E; 32];
+    let platform_id = [0x11; 16];
+    let mrenclave = [0x22; 32];
+
+    // Invariant 1: TPM 2.0 PCR extension chain determinism under chaos
+    let mut bank1 = Tpm2PcrBank::new_zeroed();
+    let mut bank2 = Tpm2PcrBank::new_zeroed();
+    for i in 0..10 {
+        let mut event = [0u8; 32];
+        event[0] = i as u8;
+        event[31] = (i * 7) as u8;
+        bank1.extend(0, &event).unwrap();
+        bank2.extend(0, &event).unwrap();
+    }
+    assert_eq!(
+        bank1.compute_composite_digest(1),
+        bank2.compute_composite_digest(1)
+    );
+    let pcr_comp = bank1.compute_composite_digest(1);
+
+    // Invariant 2: Twin deterministic quote generation produces bit-exact wire quotes
+    let q1 = EnclaveSimulator::generate_quote(
+        &agent,
+        &challenge,
+        EnclaveEnvironment::Tpm2,
+        platform_id,
+        mrenclave,
+        pcr_comp,
+        &ak_key,
+        5000,
+    );
+    let q2 = EnclaveSimulator::generate_quote(
+        &agent,
+        &challenge,
+        EnclaveEnvironment::Tpm2,
+        platform_id,
+        mrenclave,
+        pcr_comp,
+        &ak_key,
+        5000,
+    );
+    assert_eq!(q1, q2);
+    assert_eq!(q1.to_bytes(), q2.to_bytes());
+
+    // Invariant 3: Any single-bit corruption across wire quote triggers verification failure
+    let verifier = EnclavePolicyVerifier::new(
+        vec![EnclaveEnvironment::Tpm2],
+        Some(mrenclave),
+        Some(pcr_comp),
+        300,
+        ak_key,
+    );
+    assert!(verifier.verify_quote(&q1, &agent, &challenge, 5010).is_ok());
+
+    let mut raw_wire = q1.to_bytes();
+    for byte_offset in [
+        0, 1, 16, 17, 48, 49, 80, 81, 144, 145, 176, 177, 184, 185, 248,
+    ] {
+        raw_wire[byte_offset] ^= 0x01;
+        if let Ok(tampered_quote) = EnclaveAttestationQuote::from_bytes(&raw_wire) {
+            let res = verifier.verify_quote(&tampered_quote, &agent, &challenge, 5010);
+            assert!(
+                res.is_err(),
+                "Tampered byte at offset {} should fail verification",
+                byte_offset
+            );
+        }
+        raw_wire[byte_offset] ^= 0x01; // Restore bit
+    }
+}

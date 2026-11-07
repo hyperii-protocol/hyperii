@@ -12,6 +12,13 @@
 //! - **Hardware `VM-GenID` Rollback Guard & Per-Flight Symmetric Ratchet (`ADR-303`)**
 //! - **Holder-of-Key `HCapTokenV3` Capability Attenuation & `CCBF` Revocation (`ADR-319`)**
 //! - **Cross-Domain `HMAC-Trace-Forking` (`ADR-322`)**
+//! - **Hardware Enclave & TPM 2.0 Remote Attestation (`ADR-325`)**
+
+pub mod enclave;
+pub use enclave::{
+    EnclaveAttestationQuote, EnclaveEnvironment, EnclaveError, EnclavePolicyVerifier,
+    EnclaveSimulator, HardwareAttestedHgei, Tpm2PcrBank,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

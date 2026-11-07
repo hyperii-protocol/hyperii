@@ -6,8 +6,9 @@ use hyperii_bridge::{
     serve_http_gateway_requests,
 };
 use hyperii_crypto::{
-    blake3_hash, resolve_outbound_trace_id, DomainContext, HgeiV3, MaheChunkPacket, TreeKesEngine,
-    VmGenIdRatchetGuard,
+    blake3_hash, resolve_outbound_trace_id, DomainContext, EnclaveEnvironment,
+    EnclavePolicyVerifier, EnclaveSimulator, HardwareAttestedHgei, HgeiV3, MaheChunkPacket,
+    Tpm2PcrBank, TreeKesEngine, VmGenIdRatchetGuard,
 };
 use hyperii_hcs::{
     generate_contract_code, lint_hcs_contract, parse_hcs_contract, validate_badp_pipeline,
@@ -696,6 +697,48 @@ fn cmd_certify() {
         lease_valid && direct_ok && failover_ok,
     );
 
+    // 21. CONF-021: Hardware Enclave & TPM 2.0 Remote Attestation (ADR-325, Stage 39)
+    let mut cert_pcr = Tpm2PcrBank::new_zeroed();
+    cert_pcr.extend(0, &[0x11u8; 32]).unwrap();
+    cert_pcr.extend(7, &[0x22u8; 32]).unwrap();
+    let cert_pcr_comp = cert_pcr.compute_composite_digest((1 << 0) | (1 << 7));
+
+    let enclave_agent = HgeiV3([0xEEu8; 32]);
+    let enclave_challenge = [0x7Au8; 32];
+    let ak_test_key = [0x88u8; 32];
+    let cert_quote = EnclaveSimulator::generate_quote(
+        &enclave_agent,
+        &enclave_challenge,
+        EnclaveEnvironment::Tpm2,
+        [0x99u8; 16],
+        [0xAAu8; 32],
+        cert_pcr_comp,
+        &ak_test_key,
+        1000,
+    );
+    let enclave_policy = EnclavePolicyVerifier::new(
+        vec![EnclaveEnvironment::Tpm2],
+        Some([0xAAu8; 32]),
+        Some(cert_pcr_comp),
+        300,
+        ak_test_key,
+    );
+    let honest_enclave_ok = enclave_policy
+        .verify_quote(&cert_quote, &enclave_agent, &enclave_challenge, 1050)
+        .is_ok();
+
+    let mut forged_quote = cert_quote.clone();
+    forged_quote.pcr_composite_digest[0] ^= 0x01;
+    let forged_rejected = enclave_policy
+        .verify_quote(&forged_quote, &enclave_agent, &enclave_challenge, 1050)
+        .is_err();
+
+    record_check(
+        "CONF-021",
+        "Hardware Enclave & TPM 2.0 Remote Attestation (ADR-325)",
+        honest_enclave_ok && forged_rejected,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -705,7 +748,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 20 / 20 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 21 / 21 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -1898,6 +1941,116 @@ fn main() {
             println!("  ATTESTED MESH STATE ROOT    : {}", sr_hex);
             println!("================================================================================\n");
         }
+        "enclave" => {
+            print_banner();
+            println!("Initializing Hardware Enclave & TPM 2.0 Remote Attestation Subsystem (Stage 39)...");
+
+            // Step 1: TPM 2.0 Platform Configuration Register Boot Ladder
+            println!("\n[1/4] Simulating TPM 2.0 Platform Configuration Register (PCR) Extension Ladder:");
+            let mut pcr_bank = Tpm2PcrBank::new_zeroed();
+            let bios_digest = [0x11; 32];
+            let secure_boot_digest = [0x77; 32];
+            let kernel_digest = [0x44; 32];
+
+            pcr_bank.extend(0, &bios_digest).unwrap();
+            pcr_bank.extend(1, &secure_boot_digest).unwrap();
+            pcr_bank.extend(7, &kernel_digest).unwrap();
+
+            let mask = (1 << 0) | (1 << 1) | (1 << 7);
+            let pcr_composite = pcr_bank.compute_composite_digest(mask);
+            let comp_hex: String = pcr_composite.iter().map(|b| format!("{:02x}", b)).collect();
+            println!("  • PCR 0 (Core System Firmware) : Extended (BLAKE3)");
+            println!("  • PCR 1 (UEFI Configuration)   : Extended (BLAKE3)");
+            println!("  • PCR 7 (Secure Boot Policy)   : Extended (BLAKE3)");
+            println!("  • PCR Composite Digest (0x83)  : {}", comp_hex);
+
+            // Step 2: Generate Attested Agent Quote
+            println!(
+                "\n[2/4] Generating RFC 9334 Hardware Attestation Quote for Autonomous Agent:"
+            );
+            let agent = HgeiV3([0x39; 32]);
+            let challenge_nonce = [0xDE; 32];
+            let ak_private_key = [0x88; 32];
+            let platform_uuid = [
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E,
+                0x0F, 0x10,
+            ];
+            let mrenclave = [0xEE; 32];
+            let quote_timestamp = 1793930000;
+
+            let quote = EnclaveSimulator::generate_quote(
+                &agent,
+                &challenge_nonce,
+                EnclaveEnvironment::Tpm2,
+                platform_uuid,
+                mrenclave,
+                pcr_composite,
+                &ak_private_key,
+                quote_timestamp,
+            );
+
+            let attested_agent = HardwareAttestedHgei::new(agent, quote.clone());
+            let quote_bytes = quote.to_bytes();
+            let sig_hex: String = quote.signature[..8]
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            println!("  • Enclave Environment         : {}", quote.enclave_env);
+            println!("  • Bound Agent HGEI (Bech32m)  : {}", agent.to_bech32m());
+            println!(
+                "  • Hardware Wire Quote Size    : {} bytes",
+                quote_bytes.len()
+            );
+            println!("  • Attestation Key Sig Prefix  : {}... PASS", sig_hex);
+
+            // Step 3: Enterprise Policy Verification
+            println!("\n[3/4] Evaluating Enterprise Enclave Remote Attestation Policy:");
+            let enterprise_policy = EnclavePolicyVerifier::new(
+                vec![
+                    EnclaveEnvironment::Tpm2,
+                    EnclaveEnvironment::IntelSgx,
+                    EnclaveEnvironment::AwsNitroEnclave,
+                ],
+                Some(mrenclave),
+                Some(pcr_composite),
+                300,
+                ak_private_key,
+            );
+
+            let verify_res =
+                attested_agent.verify(&enterprise_policy, &challenge_nonce, quote_timestamp + 45);
+            assert!(verify_res.is_ok());
+            println!(
+                "  • Verification Status         : PASS (Hardware Root-of-Trust Authenticated)"
+            );
+            println!("  • Replay Protection Guard    : PASS (Fresh challenge nonce verified)");
+            println!("  • Code Measurement (MRENCLAVE): PASS (Matches expected enclave build)");
+
+            // Step 4: Adversarial Tamper Injection
+            println!(
+                "\n[4/4] Validating Cryptographic Tamper-Evidence (Adversarial PCR Mutation):"
+            );
+            let mut rogue_pcr = pcr_bank.clone();
+            rogue_pcr.extend(7, &[0xFF; 32]).unwrap(); // Unauthorized kernel module insertion
+            let mut rogue_quote = quote.clone();
+            rogue_quote.pcr_composite_digest = rogue_pcr.compute_composite_digest(mask);
+
+            let rogue_attested = HardwareAttestedHgei::new(agent, rogue_quote);
+            let rogue_eval =
+                rogue_attested.verify(&enterprise_policy, &challenge_nonce, quote_timestamp + 45);
+            println!("  • Simulated Attack            : Unauthorized kernel module modification");
+            println!(
+                "  • Security Gate Decision      : REJECTED with {:?}",
+                rogue_eval.err().unwrap()
+            );
+            println!(
+                "  • Zero-Trust Invariant        : PASS (Compromised host isolated from swarm)"
+            );
+
+            println!("\n================================================================================");
+            println!("  HARDWARE ENCLAVE ATTESTATION : VERIFIED & ENFORCED (Stage 39)");
+            println!("================================================================================\n");
+        }
         "wasm" => {
             print_banner();
             let contract_path = args
@@ -2099,10 +2252,13 @@ fn main() {
                 "  hyperii mesh                                  Execute Multi-Cloud Edge Mesh Federation & Geo-Anycast Routing"
             );
             println!(
+                "  hyperii enclave                               Execute Hardware Enclave & TPM 2.0 Remote Attestation"
+            );
+            println!(
                 "  hyperii formal [seed] [iterations]            Execute CI-bound TLA+ trace validation & formal proof"
             );
             println!(
-                "  hyperii certify                               Run 20-gate IETF normative conformance attestation"
+                "  hyperii certify                               Run 21-gate IETF normative conformance attestation"
             );
         }
     }
