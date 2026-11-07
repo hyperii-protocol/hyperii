@@ -16,6 +16,9 @@ pub use consensus::{
     SwarmProposal,
 };
 
+pub mod zk_receipt;
+pub use zk_receipt::{Fp256, ZkConstraintType, ZkError, ZkProof, ZkToolReceipt, ZkVerificationKey};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

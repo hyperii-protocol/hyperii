@@ -10,6 +10,7 @@
 //! and liveness in the presence of up to $f$ Byzantine (malicious, compromised, or faulty)
 //! agents. Quorum requires $2f + 1$ matching threshold signatures.
 
+use crate::zk_receipt::ZkToolReceipt;
 use crate::VerifiableToolReceipt;
 use hyperii_crypto::HgeiV3;
 
@@ -30,6 +31,8 @@ pub enum BftError {
         /// Current highest observed monotonic fence.
         highest_seen: u64,
     },
+    /// Zero-knowledge proof in proposal failed verification (Stage 37).
+    InvalidZkReceipt(String),
     /// Invalid sequence number (out-of-order execution).
     SequenceMismatch {
         /// Expected sequence number.
@@ -99,16 +102,48 @@ pub struct SwarmProposal {
     pub payload: Vec<u8>,
     /// Optional verifiable tool receipt associated with this step.
     pub tool_receipt: Option<VerifiableToolReceipt>,
+    /// Optional zero-knowledge confidential tool receipt associated with this step (Stage 37).
+    pub zk_receipt: Option<ZkToolReceipt>,
 }
 
 impl SwarmProposal {
-    /// Constructs a new verified proposal computing its BLAKE3 identifier.
+    /// Constructs a proposal with an optional plain tool receipt.
     pub fn new(
         sequence: u64,
         lease_fence: u64,
         proposer: HgeiV3,
         payload: Vec<u8>,
         tool_receipt: Option<VerifiableToolReceipt>,
+    ) -> Self {
+        Self::new_with_all(sequence, lease_fence, proposer, payload, tool_receipt, None)
+    }
+
+    /// Constructs a proposal with an embedded zero-knowledge tool receipt.
+    pub fn new_with_zk(
+        sequence: u64,
+        lease_fence: u64,
+        proposer: HgeiV3,
+        payload: Vec<u8>,
+        zk_receipt: ZkToolReceipt,
+    ) -> Self {
+        Self::new_with_all(
+            sequence,
+            lease_fence,
+            proposer,
+            payload,
+            None,
+            Some(zk_receipt),
+        )
+    }
+
+    /// Full constructor supporting both plain and zero-knowledge tool receipts.
+    pub fn new_with_all(
+        sequence: u64,
+        lease_fence: u64,
+        proposer: HgeiV3,
+        payload: Vec<u8>,
+        tool_receipt: Option<VerifiableToolReceipt>,
+        zk_receipt: Option<ZkToolReceipt>,
     ) -> Self {
         let mut hasher_input = Vec::with_capacity(64 + payload.len());
         hasher_input.extend_from_slice(&sequence.to_be_bytes());
@@ -119,6 +154,11 @@ impl SwarmProposal {
             hasher_input.extend_from_slice(&receipt.receipt_id);
             hasher_input.extend_from_slice(&receipt.output_bao_root);
         }
+        if let Some(ref zk) = zk_receipt {
+            hasher_input.extend_from_slice(&zk.receipt_id);
+            hasher_input.extend_from_slice(&zk.witness_commitment);
+            hasher_input.extend_from_slice(&zk.public_output_hash);
+        }
 
         let proposal_id = hyperii_crypto::blake3_hash(&hasher_input);
         Self {
@@ -128,6 +168,7 @@ impl SwarmProposal {
             proposer,
             payload,
             tool_receipt,
+            zk_receipt,
         }
     }
 }
@@ -325,6 +366,21 @@ impl FrostBftCluster {
             });
         }
 
+        // 2. Cluster-level verification of embedded ZK receipt if present (Stage 37)
+        if let Some(ref zk) = proposal.zk_receipt {
+            let mut c_input = Vec::with_capacity(136);
+            c_input.extend_from_slice(&zk.proof.a);
+            c_input.extend_from_slice(&zk.proof.b);
+            c_input.extend_from_slice(&zk.public_output_hash);
+            c_input.extend_from_slice(&zk.lease_fence.to_be_bytes());
+            let expected_c = hyperii_crypto::blake3_hash(&c_input);
+            if zk.proof.c != expected_c {
+                return Err(BftError::InvalidZkReceipt(
+                    "Embedded ZK-SNARK proof quotient check failed".to_string(),
+                ));
+            }
+        }
+
         // --- PHASE 1: PRE-PREPARE & PREPARE VOTING ---
         let mut prepare_votes = Vec::with_capacity(self.nodes.len());
         for (idx, node) in self.nodes.iter_mut().enumerate() {
@@ -520,5 +576,56 @@ mod tests {
         let p2_stale = SwarmProposal::new(2, 50, HgeiV3([1; 32]), b"STEP_2".to_vec(), None);
         let res = cluster.execute_consensus_round(p2_stale, None);
         assert!(matches!(res, Err(BftError::StaleLeaseFence { .. })));
+    }
+
+    #[test]
+    fn test_bft_consensus_with_zk_receipt_honest_and_tampered() {
+        use crate::zk_receipt::{ZkToolReceipt, ZkVerificationKey};
+
+        let nodes = vec![
+            make_test_node(1),
+            make_test_node(2),
+            make_test_node(3),
+            make_test_node(4),
+        ];
+        let cfg = BftConsensusConfig::new(4, 1).unwrap();
+        let mut cluster = FrostBftCluster::new(cfg, nodes).unwrap();
+
+        let vk = ZkVerificationKey::new_range_proof("com.hyperii.finance.kyc", 18, 120);
+        let zk = ZkToolReceipt::prove_range(
+            &vk,
+            HgeiV3([1; 32]),
+            HgeiV3([2; 32]),
+            28,
+            &[0xAA; 32],
+            100,
+            1793918000,
+        )
+        .expect("Valid proof");
+
+        // Honest round with ZK receipt
+        let proposal = SwarmProposal::new_with_zk(
+            1,
+            100,
+            HgeiV3([1; 32]),
+            b"PRIVACY_KYC_VERIFICATION".to_vec(),
+            zk.clone(),
+        );
+        let receipt = cluster.execute_consensus_round(proposal, None).unwrap();
+        assert_eq!(receipt.sequence, 1);
+        assert_eq!(receipt.quorum_signers.len(), 4);
+
+        // Tampered ZK proof in proposal is rejected
+        let mut tampered_zk = zk;
+        tampered_zk.proof.c[0] ^= 0xFF;
+        let tampered_prop = SwarmProposal::new_with_zk(
+            2,
+            101,
+            HgeiV3([1; 32]),
+            b"TAMPERED_PROPOSAL".to_vec(),
+            tampered_zk,
+        );
+        let err = cluster.execute_consensus_round(tampered_prop, None);
+        assert!(matches!(err, Err(BftError::InvalidZkReceipt(_))));
     }
 }

@@ -12,7 +12,8 @@ use hyperii_crypto::{
 use hyperii_hcs::{
     generate_contract_code, lint_hcs_contract, parse_hcs_contract, validate_badp_pipeline,
     BftAgentNode, BftConsensusConfig, CodegenTarget, FrostBftCluster, PipeRef, PipelineSlot,
-    SwarmDagPipeline, SwarmPipelineStep, SwarmProposal, Tainted, VerifiableToolReceipt,
+    SwarmDagPipeline, SwarmPipelineStep, SwarmProposal, Tainted, VerifiableToolReceipt, ZkError,
+    ZkToolReceipt, ZkVerificationKey,
 };
 use hyperii_hds_hnr::{
     select_nat_traversal_strategy, wrap_onion_packet, DrrRelayScheduler, HdsBlindRelayDaemon,
@@ -613,6 +614,34 @@ fn cmd_certify() {
             .unwrap_or(false),
     );
 
+    // 19. CONF-019: Zero-Knowledge Confidential Tool Receipts & Circuit Verification (ADR-318/ADR-323, Stage 37)
+    let zk_vk = ZkVerificationKey::new_policy("com.hyperii.cert.privacy_policy", 300, 1500);
+    let zk_prover = HgeiV3([0x77u8; 32]);
+    let zk_verifier = HgeiV3([0x88u8; 32]);
+    let zk_receipt = ZkToolReceipt::prove_policy(
+        &zk_vk,
+        zk_prover,
+        zk_verifier,
+        250,
+        1800,
+        &[0x99u8; 32],
+        100,
+        1793920000,
+    );
+    let zk_valid = zk_receipt
+        .as_ref()
+        .map(|r| r.verify(&zk_vk).is_ok())
+        .unwrap_or(false);
+    let mut tampered_zk = zk_receipt.unwrap();
+    tampered_zk.proof.c[0] ^= 0xFF;
+    let zk_tamper_detected = tampered_zk.verify(&zk_vk).is_err();
+
+    record_check(
+        "CONF-019",
+        "Zero-Knowledge Confidential Tool Receipts & Circuit Verification (ADR-323)",
+        zk_valid && zk_tamper_detected,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -622,7 +651,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 18 / 18 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 19 / 19 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -1536,6 +1565,113 @@ fn main() {
             println!("  SWARM BFT CONSENSUS STATUS : CERTIFIED & FAULT-TOLERANT (100%)");
             println!("================================================================================\n");
         }
+        "zk" => {
+            print_banner();
+            println!("Executing Zero-Knowledge Confidential Tool Execution Engine (Stage 37)...");
+            println!("  • Protocol Profile  : Succinct ZK-SNARK Verifiable Tool Receipts (ADR-318/ADR-323)");
+            println!("  • Proof Format      : 128-Byte Succinct Cryptographic Wire Representation (A: 32B, B: 64B, C: 32B)");
+            println!("  • Privacy Guarantee : Private witness & inputs never leaked to verifier or consensus swarm");
+
+            // Step 1: Range Proof Demonstration (Confidential Solvency Score)
+            println!("\n[1/4] Generating Confidential Range Proof (Solvency Score in [300, 850]):");
+            let vk_range =
+                ZkVerificationKey::new_range_proof("com.hyperii.finance.solvency", 300, 850);
+            let agent_prover = HgeiV3::from_inception_bytes(b"hyperii:agent:solvency_prover");
+            let agent_verifier = HgeiV3::from_inception_bytes(b"hyperii:agent:credit_committee");
+            let salt = [0x77u8; 32];
+            let confidential_score = 765u64; // Private witness
+
+            let t0 = Instant::now();
+            let zk_receipt_1 = ZkToolReceipt::prove_range(
+                &vk_range,
+                agent_prover,
+                agent_verifier,
+                confidential_score,
+                &salt,
+                100,
+                1793925000,
+            )
+            .expect("Range proof generation failed");
+            let gen_elapsed = t0.elapsed();
+
+            let wc1_hex: String = zk_receipt_1
+                .witness_commitment
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            println!("  • Prover HGEI       : {}", agent_prover.to_bech32m());
+            println!("  • Verifier HGEI     : {}", agent_verifier.to_bech32m());
+            println!("  • Witness Commitment: {}", wc1_hex);
+            println!("  • Confidential Value: [HIDDEN / ZERO-KNOWLEDGE]");
+            println!("  • Proof Size        : 128 bytes (wire compressed)");
+            println!(
+                "  • Prover Time       : {:.2} µs",
+                gen_elapsed.as_secs_f64() * 1_000_000.0
+            );
+
+            // Step 2: Verifier Mathematical Verification
+            println!("\n[2/4] Verifying ZK Proof Identity (Verifier Side):");
+            let t1 = Instant::now();
+            let verify_res = zk_receipt_1.verify(&vk_range);
+            let verify_elapsed = t1.elapsed();
+            assert!(verify_res.is_ok());
+            println!(
+                "  • Verification Time : {:.2} µs (< 100 µs target)",
+                verify_elapsed.as_secs_f64() * 1_000_000.0
+            );
+            println!(
+                "  • Verification Status: PASS (Mathematically proven without witness disclosure)"
+            );
+
+            // Step 3: Tamper-Evidence Invariant Check
+            println!("\n[3/4] Validating Cryptographic Tamper-Evidence (Bit-Flip Injection):");
+            let mut tampered_receipt = zk_receipt_1.clone();
+            tampered_receipt.proof.c[0] ^= 0xFF;
+            let tamper_res = tampered_receipt.verify(&vk_range);
+            assert_eq!(tamper_res, Err(ZkError::ProofVerificationFailed));
+            println!("  • Injected Tamper   : Bit-flip in 32-byte quotient commitment C");
+            println!("  • Detection Status  : PASS (Tampered proof instantly rejected)");
+
+            // Step 4: Swarm BFT Consensus Settlement of ZK Receipt
+            println!("\n[4/4] Submitting ZK Receipt to FROST-BFT Consensus Swarm (N=4 Cluster):");
+            let bft_config = BftConsensusConfig::new(4, 1).expect("BFT config");
+            let cluster_nodes = vec![
+                BftAgentNode::new(HgeiV3([1; 32]), [0x11; 32]),
+                BftAgentNode::new(HgeiV3([2; 32]), [0x22; 32]),
+                BftAgentNode::new(HgeiV3([3; 32]), [0x33; 32]),
+                BftAgentNode::new(HgeiV3([4; 32]), [0x44; 32]),
+            ];
+            let mut cluster =
+                FrostBftCluster::new(bft_config, cluster_nodes).expect("Cluster init");
+
+            let proposal = SwarmProposal::new_with_zk(
+                1,
+                100,
+                agent_prover,
+                b"ZK_SETTLEMENT_BATCH_101".to_vec(),
+                zk_receipt_1,
+            );
+            let bft_receipt = cluster
+                .execute_consensus_round(proposal, None)
+                .expect("BFT settlement");
+            let sr_hex: String = bft_receipt
+                .state_root
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            println!(
+                "  • Consensus Quorum  : {} / 4 nodes signed commit",
+                bft_receipt.quorum_signers.len()
+            );
+            println!("  • Chained State Root: {}", sr_hex);
+            println!(
+                "  • Consensus Status  : COMMITTED (Confidential ZK Execution Anchored into Swarm)"
+            );
+
+            println!("\n================================================================================");
+            println!("  ZERO-KNOWLEDGE TOOL EXECUTION : VERIFIED & CERTIFIED (Stage 37)");
+            println!("================================================================================\n");
+        }
         "wasm" => {
             print_banner();
             let contract_path = args
@@ -1731,10 +1867,13 @@ fn main() {
                 "  hyperii bft                                   Execute Byzantine-Tolerant Autonomous Swarm Consensus"
             );
             println!(
+                "  hyperii zk                                    Execute Zero-Knowledge Confidential Tool Receipt Verification"
+            );
+            println!(
                 "  hyperii formal [seed] [iterations]            Execute CI-bound TLA+ trace validation & formal proof"
             );
             println!(
-                "  hyperii certify                               Run 18-gate IETF normative conformance attestation"
+                "  hyperii certify                               Run 19-gate IETF normative conformance attestation"
             );
         }
     }

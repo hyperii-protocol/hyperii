@@ -190,3 +190,59 @@ fn integration_stage36_bft_consensus_chaos_invariants() {
     let seq_err = cluster_a.execute_consensus_round(skip_prop, None);
     assert!(matches!(seq_err, Err(BftError::SequenceMismatch { .. })));
 }
+
+#[test]
+fn integration_stage37_zk_receipt_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{
+        BftAgentNode, BftConsensusConfig, BftError, FrostBftCluster, SwarmProposal, ZkError,
+        ZkToolReceipt, ZkVerificationKey,
+    };
+
+    let prover = HgeiV3([0x10; 32]);
+    let verifier = HgeiV3([0x20; 32]);
+    let salt = [0x77; 32];
+
+    // Invariant 1: Twin deterministic generation produces bit-exact proofs
+    let vk = ZkVerificationKey::new_policy("com.hyperii.chaos.policy", 500, 1000);
+    let r1 =
+        ZkToolReceipt::prove_policy(&vk, prover, verifier, 400, 1200, &salt, 100, 1000).unwrap();
+    let r2 =
+        ZkToolReceipt::prove_policy(&vk, prover, verifier, 400, 1200, &salt, 100, 1000).unwrap();
+
+    assert_eq!(r1.receipt_id, r2.receipt_id);
+    assert_eq!(r1.witness_commitment, r2.witness_commitment);
+    assert_eq!(r1.proof.a, r2.proof.a);
+    assert_eq!(r1.proof.b, r2.proof.b);
+    assert_eq!(r1.proof.c, r2.proof.c);
+
+    // Invariant 2: Any single bit flip in proof bytes triggers verification failure
+    let mut proof_bytes = r1.proof.to_bytes();
+    for byte_idx in [0, 31, 32, 95, 96, 127] {
+        proof_bytes[byte_idx] ^= 0x01;
+        let mut tampered = r1.clone();
+        tampered.proof = hyperii_hcs::ZkProof::from_bytes(&proof_bytes);
+        assert_eq!(tampered.verify(&vk), Err(ZkError::ProofVerificationFailed));
+        proof_bytes[byte_idx] ^= 0x01; // Restore bit
+    }
+
+    // Invariant 3: BFT swarm cluster consensus rejects corrupted ZK receipts
+    let nodes = vec![
+        BftAgentNode::new(HgeiV3([1; 32]), [0x11; 32]),
+        BftAgentNode::new(HgeiV3([2; 32]), [0x22; 32]),
+        BftAgentNode::new(HgeiV3([3; 32]), [0x33; 32]),
+        BftAgentNode::new(HgeiV3([4; 32]), [0x44; 32]),
+    ];
+    let cfg = BftConsensusConfig::new(4, 1).unwrap();
+    let mut cluster = FrostBftCluster::new(cfg, nodes).unwrap();
+
+    let honest_prop = SwarmProposal::new_with_zk(1, 100, prover, b"PAYLOAD".to_vec(), r1.clone());
+    let receipt = cluster.execute_consensus_round(honest_prop, None).unwrap();
+    assert_eq!(receipt.sequence, 1);
+
+    let mut bad_zk = r1;
+    bad_zk.proof.c[0] ^= 0xAA;
+    let bad_prop = SwarmProposal::new_with_zk(2, 101, prover, b"PAYLOAD_BAD".to_vec(), bad_zk);
+    let err = cluster.execute_consensus_round(bad_prop, None);
+    assert!(matches!(err, Err(BftError::InvalidZkReceipt(_))));
+}

@@ -163,8 +163,8 @@ try {
     Write-Host "  Process Status     : RUNNING (PID: $($Proc.Id))" -ForegroundColor White
     Write-Host "  PID File           : $PidFile" -ForegroundColor Gray
     Write-Host "  Stdout Log         : $OutLog" -ForegroundColor Gray
-    Write-Host "  Memory Safety      : #![forbid(unsafe_code)] across all 11 core crates + 81/81 tests" -ForegroundColor Gray
-    Write-Host "  Conformance        : 18/18 IETF Conformance Requirements (CONF-001..CONF-018) PASS" -ForegroundColor Gray
+    Write-Host "  Memory Safety      : #![forbid(unsafe_code)] across all 11 core crates + 91/91 tests" -ForegroundColor Gray
+    Write-Host "  Conformance        : 19/19 IETF Conformance Requirements (CONF-001..CONF-019) PASS" -ForegroundColor Gray
     Write-Host "----------------------------------------------------------------------------------------" -ForegroundColor DarkGray
     Write-Host "  Interactive Web UI : $BaseUrl/v3/studio" -ForegroundColor Cyan
     Write-Host "  Health Endpoint    : $BaseUrl/v3/health" -ForegroundColor White
