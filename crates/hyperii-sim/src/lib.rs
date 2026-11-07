@@ -24,6 +24,9 @@ pub use formal::{
     HLOG_MAGIC, HLOG_VERSION,
 };
 
+pub mod symbolic;
+pub use symbolic::{SymbolicAttestationReport, SymbolicModelChecker};
+
 /// Deterministic SplitMix64 PRNG so every simulation run is 100% reproducible across OSes.
 pub struct DeterministicPrng {
     state: u64,

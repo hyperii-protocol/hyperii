@@ -67,4 +67,80 @@ mod kani_proofs {
         let d2 = flip.check_and_fence(idem_key, params_hash, stale_fence);
         assert!(matches!(d2, FlipDecision::RejectStaleZombieFence { .. }));
     }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn proof_xdp_batch_burst_never_panics_or_overflows() {
+        use hyperii_xdp::stress::{XdpBatchEngine, XdpPacketBatch};
+        use hyperii_xdp::HYPERII_DEFAULT_PORT;
+
+        let engine = XdpBatchEngine::new(HYPERII_DEFAULT_PORT, 2, 64);
+        let mut batch = XdpPacketBatch::with_capacity(4);
+
+        let port: u16 = kani::any();
+        let payload: [u8; 16] = kani::any();
+        let offset: u64 = kani::any();
+
+        batch.push(port, &payload, offset);
+        let res = engine.inspect_batch(&batch);
+        assert_eq!(res.total_packets(), 1);
+    }
+
+    #[kani::proof]
+    fn proof_zk_fp256_inversion_and_multiplication_invariants() {
+        use hyperii_hcs::zk_receipt::Fp256;
+
+        let val: u64 = kani::any();
+        kani::assume(val > 0);
+        let a = Fp256::from_u64(val);
+        let inv_a = a.inv().unwrap();
+        let prod = a.mul(&inv_a);
+        assert_eq!(prod, Fp256::from_u64(1));
+    }
+
+    #[kani::proof]
+    fn proof_shamir_lagrange_reconstruction_soundness() {
+        use hyperii_hcs::mpc::ShamirSecretSharing;
+
+        let secret: [u8; 32] = kani::any();
+        let seed: [u8; 32] = kani::any();
+        if let Ok(shares) = ShamirSecretSharing::split_secret(&secret, 2, 3, &seed) {
+            let subset = vec![shares[0].clone(), shares[1].clone()];
+            let reconstructed = ShamirSecretSharing::reconstruct_secret(&subset).unwrap();
+            assert_eq!(reconstructed, secret);
+        }
+    }
+
+    #[kani::proof]
+    fn proof_delegated_credential_tamper_detection_invariant() {
+        use hyperii_crypto::{DomainContext, HgeiV3};
+        use hyperii_hcs::mpc::{delegation_scope, DelegatedAgentCredential, MpcError};
+
+        let issuer_sk: [u8; 32] = kani::any();
+        let issuer_pk = DomainContext::HcapCapabilityToken.derive_public_key(&issuer_sk);
+        let mut cred = DelegatedAgentCredential {
+            issuer_hgei: HgeiV3(issuer_pk),
+            delegate_hgei: HgeiV3(kani::any()),
+            session_id: kani::any(),
+            scope_flags: delegation_scope::READ_ONLY,
+            max_budget_cents: 100,
+            valid_from_epoch: 10,
+            valid_until_epoch: 100,
+            mpc_threshold: 2,
+            mpc_total_shares: 3,
+            root_vk: kani::any(),
+            signature: [0u8; 64],
+        };
+        cred.sign_with_issuer_key(&issuer_sk);
+        assert!(cred.verify_signature().is_ok());
+
+        let mut tampered = cred.clone();
+        let flip_idx: usize = kani::any();
+        kani::assume(flip_idx < 64);
+        tampered.signature[flip_idx] ^= 0x01;
+        assert_eq!(
+            tampered.verify_signature(),
+            Err(MpcError::SignatureVerificationFailed)
+        );
+    }
 }

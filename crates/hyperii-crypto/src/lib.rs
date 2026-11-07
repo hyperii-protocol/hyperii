@@ -440,6 +440,10 @@ impl HgeiV3 {
         Self(digest)
     }
 
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
     pub fn to_bech32m(&self) -> String {
         bech32m_encode_hgei(&self.0)
     }

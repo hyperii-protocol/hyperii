@@ -19,6 +19,12 @@ pub use consensus::{
 pub mod zk_receipt;
 pub use zk_receipt::{Fp256, ZkConstraintType, ZkError, ZkProof, ZkToolReceipt, ZkVerificationKey};
 
+pub mod mpc;
+pub use mpc::{
+    delegation_scope, DelegatedAgentCredential, MpcAggregator, MpcError, MpcExecutionAttestation,
+    MpcSwarmSession, PartialSignatureShare, ShamirKeyShare, ShamirSecretSharing,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

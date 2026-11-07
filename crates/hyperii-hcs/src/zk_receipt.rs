@@ -57,7 +57,7 @@ impl Fp256 {
 
     /// Checks if self is greater than or equal to MOD_Q and subtracts MOD_Q if so.
     fn reduce(&mut self) {
-        if self.is_gte_q() {
+        while self.is_gte_q() {
             let mut borrow = 0u64;
             for i in 0..4 {
                 let (diff, b1) = self.0[i].overflowing_sub(MOD_Q[i]);
@@ -135,44 +135,97 @@ impl Fp256 {
 
     /// Field multiplication modulo q using 2^256 = 38 mod q reduction.
     pub fn mul(&self, other: &Self) -> Self {
-        let mut prod = [0u128; 8];
+        // Unpack 4 x 64-bit limbs into 8 x 32-bit limbs to guarantee zero 128-bit overflow
+        let mut a = [0u64; 8];
+        let mut b = [0u64; 8];
         for i in 0..4 {
-            for j in 0..4 {
-                prod[i + j] += (self.0[i] as u128) * (other.0[j] as u128);
+            a[2 * i] = self.0[i] & 0xFFFF_FFFF;
+            a[2 * i + 1] = self.0[i] >> 32;
+            b[2 * i] = other.0[i] & 0xFFFF_FFFF;
+            b[2 * i + 1] = other.0[i] >> 32;
+        }
+
+        // Multiply and accumulate into 16 x 128-bit accumulators
+        let mut prod = [0u128; 16];
+        for i in 0..8 {
+            for j in 0..8 {
+                prod[i + j] += (a[i] as u128) * (b[j] as u128);
             }
         }
 
-        // Propagate carries across 128-bit limb accumulators
-        let mut r = [0u64; 8];
+        // Propagate carries across 32-bit limbs
+        let mut r = [0u64; 16];
         let mut carry = 0u128;
-        for i in 0..8 {
+        for i in 0..16 {
             let total = prod[i] + carry;
-            r[i] = (total & 0xFFFF_FFFF_FFFF_FFFF) as u64;
-            carry = total >> 64;
+            r[i] = (total & 0xFFFF_FFFF) as u64;
+            carry = total >> 32;
         }
 
-        // Fold upper 256 bits (r[4..8]) into lower 256 bits via multiplication by 38
-        let mut folded = [0u64; 4];
+        // Fold upper 8 limbs (r[8..16]) into lower 8 limbs via 2^256 = 38 mod q
+        let mut folded = [0u64; 8];
         let mut fold_carry = 0u128;
-        for i in 0..4 {
-            let hi_part = (r[i + 4] as u128) * 38;
+        for i in 0..8 {
+            let hi_part = (r[i + 8] as u128) * 38;
             let total = (r[i] as u128) + hi_part + fold_carry;
-            folded[i] = (total & 0xFFFF_FFFF_FFFF_FFFF) as u64;
-            fold_carry = total >> 64;
+            folded[i] = (total & 0xFFFF_FFFF) as u64;
+            fold_carry = total >> 32;
         }
 
         if fold_carry > 0 {
             let mut final_carry = fold_carry * 38;
-            for i in 0..4 {
-                let total = (folded[i] as u128) + (final_carry & 0xFFFF_FFFF_FFFF_FFFF);
-                folded[i] = (total & 0xFFFF_FFFF_FFFF_FFFF) as u64;
-                final_carry = (total >> 64) + (final_carry >> 64);
+            for i in 0..8 {
+                let total = (folded[i] as u128) + (final_carry & 0xFFFF_FFFF);
+                folded[i] = (total & 0xFFFF_FFFF) as u64;
+                final_carry = (total >> 32) + ((final_carry >> 32) * 38);
             }
         }
 
-        let mut res = Self(folded);
+        // Repack 8 x 32-bit limbs into 4 x 64-bit limbs
+        let mut out = [0u64; 4];
+        for i in 0..4 {
+            out[i] = folded[2 * i] | (folded[2 * i + 1] << 32);
+        }
+
+        let mut res = Self(out);
         res.reduce();
         res
+    }
+
+    /// Checks if the scalar element is zero.
+    pub fn is_zero(&self) -> bool {
+        self.0 == [0, 0, 0, 0]
+    }
+
+    /// Modular exponentiation using square-and-multiply.
+    pub fn pow(&self, exp: &[u64; 4]) -> Self {
+        let mut base = *self;
+        let mut result = Self::from_u64(1);
+        for limb in exp {
+            let mut w = *limb;
+            for _ in 0..64 {
+                if (w & 1) == 1 {
+                    result = result.mul(&base);
+                }
+                base = base.mul(&base);
+                w >>= 1;
+            }
+        }
+        result
+    }
+
+    /// Multiplicative inverse modulo q via Fermat's Little Theorem: a^(q-2) mod q.
+    pub fn inv(&self) -> Option<Self> {
+        if self.is_zero() {
+            return None;
+        }
+        const Q_MINUS_2: [u64; 4] = [
+            0xFFFF_FFFF_FFFF_FFEB,
+            0xFFFF_FFFF_FFFF_FFFF,
+            0xFFFF_FFFF_FFFF_FFFF,
+            0x7FFF_FFFF_FFFF_FFFF,
+        ];
+        Some(self.pow(&Q_MINUS_2))
     }
 }
 
@@ -884,6 +937,39 @@ mod tests {
             Fp256::from_u64(75)
         );
         assert!(receipt.verify(&vk).is_ok());
+    }
+
+    #[test]
+    fn test_fp256_inversion_and_multiplicative_identity() {
+        let one = Fp256::from_u64(1);
+        assert_eq!(one.inv(), Some(one));
+
+        for val in [2u64, 3, 5, 7, 13, 100, 65537, 1_000_000_007] {
+            let elem = Fp256::from_u64(val);
+            let inv = elem.inv().expect("Non-zero element must have an inverse");
+            let prod = elem.mul(&inv);
+            assert_eq!(
+                prod, one,
+                "elem * elem.inv() must equal 1 for val = {}",
+                val
+            );
+        }
+
+        // Test random non-trivial element
+        let rand_bytes = [
+            0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
+            0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00, 0x01, 0x02, 0x03, 0x04,
+            0x05, 0x06, 0x07, 0x08,
+        ];
+        let rand_elem = Fp256::from_bytes(&rand_bytes);
+        let rand_inv = rand_elem
+            .inv()
+            .expect("Random non-zero element must have an inverse");
+        assert_eq!(rand_elem.mul(&rand_inv), one);
+
+        // Test zero has no inverse
+        let zero = Fp256::from_u64(0);
+        assert_eq!(zero.inv(), None);
     }
 
     #[test]

@@ -528,3 +528,109 @@ fn integration_stage40_xdp_batch_burst_chaos_invariants() {
     assert_eq!(q_sum1, res1.redirected_count as u64);
     assert_eq!(q_sum2, res2.redirected_count as u64);
 }
+
+#[test]
+fn integration_stage41_mpc_sharding_and_delegation_chaos_invariants() {
+    use hyperii_crypto::{DomainContext, HgeiV3};
+    use hyperii_hcs::mpc::{
+        delegation_scope, DelegatedAgentCredential, MpcAggregator, MpcError, MpcSwarmSession,
+        ShamirSecretSharing,
+    };
+
+    let secret = [0x7E; 32];
+    let seed1 = [0x33; 32];
+    let seed2 = [0x33; 32];
+
+    // Invariant 1: Twin deterministic secret splitting produces bit-exact shares
+    let shares1 = ShamirSecretSharing::split_secret(&secret, 3, 5, &seed1).unwrap();
+    let shares2 = ShamirSecretSharing::split_secret(&secret, 3, 5, &seed2).unwrap();
+    assert_eq!(shares1, shares2);
+
+    // Invariant 2: Any 3 shares reconstruct the identical secret across arbitrary permutations
+    let recon_1_2_3 = ShamirSecretSharing::reconstruct_secret(&[
+        shares1[0].clone(),
+        shares1[1].clone(),
+        shares1[2].clone(),
+    ])
+    .unwrap();
+    let recon_3_4_5 = ShamirSecretSharing::reconstruct_secret(&[
+        shares1[2].clone(),
+        shares1[3].clone(),
+        shares1[4].clone(),
+    ])
+    .unwrap();
+    let recon_1_3_5 = ShamirSecretSharing::reconstruct_secret(&[
+        shares1[0].clone(),
+        shares1[2].clone(),
+        shares1[4].clone(),
+    ])
+    .unwrap();
+    assert_eq!(recon_1_2_3, secret);
+    assert_eq!(recon_3_4_5, secret);
+    assert_eq!(recon_1_3_5, secret);
+
+    // Invariant 3: Single-bit signature corruption in session submission triggers instant rejection
+    let issuer_sk = [0x99; 32];
+    let issuer_pk = DomainContext::HcapCapabilityToken.derive_public_key(&issuer_sk);
+    let issuer_hgei = HgeiV3(issuer_pk);
+    let worker_hgei = HgeiV3([0x42; 32]);
+
+    let cred = DelegatedAgentCredential {
+        issuer_hgei,
+        delegate_hgei: worker_hgei,
+        session_id: [0x88; 16],
+        scope_flags: delegation_scope::EXECUTE_TOOL,
+        max_budget_cents: 0,
+        valid_from_epoch: 1000,
+        valid_until_epoch: 5000,
+        mpc_threshold: 3,
+        mpc_total_shares: 5,
+        root_vk: secret,
+        signature: [0u8; 64],
+    };
+
+    let nodes = vec![HgeiV3([0x01; 32]), HgeiV3([0x02; 32]), HgeiV3([0x03; 32])];
+    let mut session = MpcSwarmSession::new(cred, nodes.clone());
+    let action_digest = [0x55; 32];
+
+    let p1 = MpcAggregator::sign_partial(&shares1[0], nodes[0], &action_digest);
+    let mut tampered_p1 = p1.clone();
+    tampered_p1.partial_signature = [0u8; 32]; // Zero scalar is invalid
+    assert!(matches!(
+        session.submit_partial_signature(tampered_p1, &action_digest),
+        Err(MpcError::SignatureVerificationFailed)
+    ));
+}
+
+#[test]
+fn integration_stage42_symbolic_kani_batch_invariants() {
+    use hyperii_sim::symbolic::SymbolicModelChecker;
+
+    // Invariant 1: Twin deterministic symbolic runs produce bit-exact attestation digests
+    let report1 = SymbolicModelChecker::verify_all_invariants(999);
+    let report2 = SymbolicModelChecker::verify_all_invariants(999);
+
+    assert!(report1.all_invariants_held);
+    assert!(report2.all_invariants_held);
+    assert_eq!(report1.attestation_digest, report2.attestation_digest);
+    assert_eq!(
+        report1.batch_variations_checked,
+        report2.batch_variations_checked
+    );
+    assert_eq!(
+        report1.field_identities_verified,
+        report2.field_identities_verified
+    );
+    assert_eq!(
+        report1.lagrange_subsets_verified,
+        report2.lagrange_subsets_verified
+    );
+    assert_eq!(
+        report1.tamper_injections_verified,
+        report2.tamper_injections_verified
+    );
+
+    // Invariant 2: Distinct seeds produce distinct cryptographic transcript digests
+    let report_other = SymbolicModelChecker::verify_all_invariants(1000);
+    assert_ne!(report1.attestation_digest, report_other.attestation_digest);
+}
