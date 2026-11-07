@@ -34,6 +34,12 @@ pub use archive::{
     DOMAIN_ARCHIVE_MANIFEST,
 };
 
+pub mod topology_forecast;
+pub use topology_forecast::{
+    EvictionReason, ForecastError, LinkQualityFilter, ManagedRouteEntry, PredictiveTopologyEngine,
+    RouteHealthStatus, TopologyForecastDescriptor, DOMAIN_TOPOLOGY_FORECAST, FORECAST_MAGIC,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

@@ -1233,3 +1233,176 @@ fn integration_stage48_archive_chaos_invariants() {
     assert!(!audit_under.replication_sufficient);
     assert_eq!(audit_under.active_replicas, 1);
 }
+
+#[test]
+fn integration_stage49_predictive_topology_chaos_invariants() {
+    use hyperii_hds_hnr::{
+        EvictionReason, ForecastError, PredictiveTopologyEngine, RouteHealthStatus,
+        TopologyForecastDescriptor,
+    };
+
+    let mac_key = [0x5Au8; 32];
+    let route_id = [0x42u8; 32];
+    let ingress_pop = *b"US-EAST1";
+    let egress_pop = *b"EU-WEST1";
+    let distance_km = 6_000u64; // transatlantic: floor is 60_000 us (60 ms)
+    let initial_fence = 100u64;
+
+    // Invariant 1: Twin deterministic forecasting reproducibility
+    let mut engine1 = PredictiveTopologyEngine::new();
+    let mut engine2 = PredictiveTopologyEngine::new();
+
+    engine1.register_route(
+        route_id,
+        ingress_pop,
+        egress_pop,
+        distance_km,
+        initial_fence,
+    );
+    engine2.register_route(
+        route_id,
+        ingress_pop,
+        egress_pop,
+        distance_km,
+        initial_fence,
+    );
+
+    // Ingest identical pseudo-random telemetry samples across 50 epochs
+    let mut lcg = 123456789u64;
+    for _epoch in 1..=50 {
+        lcg = lcg.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let jitter = (lcg % 2000) as i64 - 1000;
+        let sample_rtt = (75_000i64 + jitter) as u64;
+        let dropped = false;
+
+        let res1 = engine1
+            .ingest_sample(&route_id, sample_rtt, dropped)
+            .unwrap();
+        let res2 = engine2
+            .ingest_sample(&route_id, sample_rtt, dropped)
+            .unwrap();
+        assert_eq!(res1, res2);
+    }
+
+    let d1 = engine1
+        .generate_forecast_descriptor(&route_id, 5000, &mac_key)
+        .unwrap();
+    let d2 = engine2
+        .generate_forecast_descriptor(&route_id, 5000, &mac_key)
+        .unwrap();
+
+    assert_eq!(d1.to_wire_bytes(), d2.to_wire_bytes());
+    assert_eq!(d1.forecast_auth_mac, d2.forecast_auth_mac);
+    assert_eq!(d1.health_status, RouteHealthStatus::Healthy);
+
+    // Invariant 2: 160-byte wire layout and corruption robustness
+    let wire = d1.to_wire_bytes();
+    assert_eq!(wire.len(), TopologyForecastDescriptor::WIRE_LEN);
+    assert_eq!(wire.len(), 160);
+
+    // Corrupt magic
+    for b in 0..4 {
+        let mut corrupted = wire;
+        corrupted[b] ^= 0xAA;
+        assert_eq!(
+            TopologyForecastDescriptor::from_wire_bytes(&corrupted),
+            Err(ForecastError::InvalidMagic)
+        );
+    }
+
+    // Corrupt reserved padding 1 (bytes 94..96)
+    for b in 94..96 {
+        let mut corrupted = wire;
+        corrupted[b] = 0x01;
+        assert_eq!(
+            TopologyForecastDescriptor::from_wire_bytes(&corrupted),
+            Err(ForecastError::InvalidMagic)
+        );
+    }
+
+    // Corrupt reserved padding 2 (bytes 112..128)
+    for b in 112..128 {
+        let mut corrupted = wire;
+        corrupted[b] = 0xFF;
+        assert_eq!(
+            TopologyForecastDescriptor::from_wire_bytes(&corrupted),
+            Err(ForecastError::InvalidMagic)
+        );
+    }
+
+    // Corrupt MAC (bytes 128..160)
+    for b in 128..160 {
+        let mut corrupted = wire;
+        corrupted[b] ^= 0x55;
+        let parsed = TopologyForecastDescriptor::from_wire_bytes(&corrupted).unwrap();
+        assert!(
+            !parsed.verify_mac(&mac_key),
+            "Corrupted MAC must fail verification"
+        );
+    }
+
+    // Invariant 3: Optical speed-of-light physical floor invariant across 100 randomized trials
+    let theoretical_floor = distance_km * 10; // 60,000 us
+    let mut attacker_engine = PredictiveTopologyEngine::new();
+    let attacker_route = [0x99u8; 32];
+    attacker_engine.register_route(attacker_route, ingress_pop, egress_pop, distance_km, 1);
+    for i in 1..=100 {
+        let impossible_rtt = (theoretical_floor - 1).saturating_sub(i * 10);
+        let res = attacker_engine.ingest_sample(&attacker_route, impossible_rtt, false);
+        assert!(
+            matches!(res, Err(ForecastError::PhysicalImpossibility(_))),
+            "RTT below optical speed-of-light floor must be rejected"
+        );
+    }
+    assert_eq!(
+        attacker_engine
+            .get_route(&attacker_route)
+            .unwrap()
+            .filter
+            .active_eviction,
+        EvictionReason::SpeedOfLightViolation
+    );
+
+    // Invariant 4: Zero false-positive eviction under normal jitter
+    let route_entry = engine1.get_route(&route_id).unwrap();
+    assert_eq!(
+        route_entry.filter.current_status,
+        RouteHealthStatus::Healthy,
+        "Healthy route subjected to 50 epochs of bounded jitter must remain healthy"
+    );
+
+    // Invariant 5: Deterministic Byzantine Route Eviction on 3 consecutive 3-sigma anomalies
+    let current_fence = engine1.get_route(&route_id).unwrap().current_fence_epoch;
+
+    // Inject 3 consecutive severe latency spikes (+100 ms)
+    let spike_rtt = 175_000u64;
+    let (s1, _) = engine1.ingest_sample(&route_id, spike_rtt, false).unwrap();
+    assert_eq!(s1, RouteHealthStatus::Degraded);
+
+    let (s2, _) = engine1.ingest_sample(&route_id, spike_rtt, false).unwrap();
+    assert_eq!(s2, RouteHealthStatus::Degraded);
+
+    let (s3, r3) = engine1.ingest_sample(&route_id, spike_rtt, false).unwrap();
+    assert_eq!(s3, RouteHealthStatus::ByzantineEvicted);
+    assert_eq!(r3, EvictionReason::JitterSpike3Sigma);
+
+    let final_fence = engine1.get_route(&route_id).unwrap().current_fence_epoch;
+    assert_eq!(
+        final_fence,
+        current_fence + 1,
+        "Byzantine eviction must advance lease fence epoch"
+    );
+
+    let evicted_descriptor = engine1
+        .generate_forecast_descriptor(&route_id, 7400, &mac_key)
+        .unwrap();
+    assert_eq!(
+        evicted_descriptor.health_status,
+        RouteHealthStatus::ByzantineEvicted
+    );
+    assert_eq!(
+        evicted_descriptor.eviction_reason,
+        EvictionReason::JitterSpike3Sigma
+    );
+    assert!(evicted_descriptor.verify_mac(&mac_key));
+}
