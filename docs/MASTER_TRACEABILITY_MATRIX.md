@@ -39,6 +39,7 @@
 | **Ch. 31** | Zero-Copy Cross-Protocol Transcoder & Hardware Proxy Acceleration (Stage 47) | `ADR-333` | [`crates/hyperii-bridge/src/transcode.rs`](../crates/hyperii-bridge/src/transcode.rs) | `CONF-029`, `hyperii transcode`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 32** | Quantum-Resilient Distributed State Archives & Merkle-Bao Cold Storage Pinning (Stage 48) | `ADR-334` | [`crates/hyperii-hds-hnr/src/archive.rs`](../crates/hyperii-hds-hnr/src/archive.rs) | `CONF-030`, `hyperii archive`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 33** | Predictive Topology Auto-Tuning & Autonomous Byzantine Route Eviction (Stage 49) | `ADR-335` | [`crates/hyperii-hds-hnr/src/topology_forecast.rs`](../crates/hyperii-hds-hnr/src/topology_forecast.rs) | `CONF-031`, `hyperii forecast`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 34** | Planetary-Scale Autonomous Agent Mesh Simulation & Global Chaos Invariants (Stage 50) | `ADR-336` | [`crates/hyperii-sim/src/planetary_mesh.rs`](../crates/hyperii-sim/src/planetary_mesh.rs) | `CONF-032`, `hyperii sim-mesh`, Gate `[4/9]` & `[7/9]` |
 
 ---
 

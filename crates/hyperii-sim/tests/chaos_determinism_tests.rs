@@ -1406,3 +1406,77 @@ fn integration_stage49_predictive_topology_chaos_invariants() {
     );
     assert!(evicted_descriptor.verify_mac(&mac_key));
 }
+
+#[test]
+fn integration_stage50_planetary_mesh_chaos_invariants() {
+    use hyperii_sim::{
+        geodesic_distance_km, speed_of_light_floor_us, PlanetaryError, PlanetaryMeshAttestation,
+        PlanetaryMeshEngine, RegionId,
+    };
+
+    let auth_key = [0x50u8; 32];
+    let seed = 505050u64;
+    let agents = 10_000u32;
+    let steps = 1_000u32;
+
+    // Invariant 1: Twin deterministic reproducibility across 10,000 agents
+    let mut engine1 = PlanetaryMeshEngine::new(agents, 100_000, 0.04, seed).unwrap();
+    let mut engine2 = PlanetaryMeshEngine::new(agents, 100_000, 0.04, seed).unwrap();
+
+    let desc1 = engine1.run_simulation(steps, &auth_key).unwrap();
+    let desc2 = engine2.run_simulation(steps, &auth_key).unwrap();
+
+    assert_eq!(
+        desc1.global_state_merkle_root,
+        desc2.global_state_merkle_root
+    );
+    assert_eq!(desc1.attestation_auth_mac, desc2.attestation_auth_mac);
+    assert_eq!(desc1.to_wire_bytes(), desc2.to_wire_bytes());
+
+    // Invariant 2: Total planetary financial capital conservation invariant
+    assert!(
+        engine1
+            .invariants
+            .audit_financial_conservation(&engine1.agents),
+        "Total planetary capital must be strictly conserved"
+    );
+    let initial_capital = (agents as u64) * 100_000;
+    assert_eq!(desc1.total_capital_conserved_subcents, initial_capital);
+
+    // Invariant 3: FLIP Monotonic Fencing under Zombie Injections
+    assert!(desc1.total_zombie_fences_blocked > 0);
+    for agent in &engine1.agents {
+        assert!(agent.current_fence_epoch >= 1);
+    }
+
+    // Invariant 4: Optical speed-of-light physical floor invariant
+    assert_eq!(
+        speed_of_light_floor_us(RegionId::UsEast, RegionId::ApSouth),
+        geodesic_distance_km(RegionId::UsEast, RegionId::ApSouth) * 10
+    );
+    assert!(desc1.total_sol_violations_blocked > 0);
+
+    // Invariant 5: Autonomous Byzantine eviction and fence advancement
+    assert!(desc1.total_byzantine_evicted > 0);
+    for agent in &engine1.agents {
+        if agent.is_evicted {
+            assert!(agent.current_fence_epoch > 1);
+        }
+    }
+
+    // Invariant 6: 192-byte wire attestation & tampering rejection
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), PlanetaryMeshAttestation::WIRE_LEN);
+
+    let mut tampered_wire = wire;
+    tampered_wire[0] ^= 0x55;
+    assert_eq!(
+        PlanetaryMeshAttestation::from_wire_bytes(&tampered_wire),
+        Err(PlanetaryError::InvalidMagic)
+    );
+
+    let mut tampered_mac = wire;
+    tampered_mac[180] ^= 0x77;
+    let decoded = PlanetaryMeshAttestation::from_wire_bytes(&tampered_mac).unwrap();
+    assert!(!decoded.verify_mac(&auth_key));
+}
