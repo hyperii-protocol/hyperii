@@ -193,79 +193,22 @@ impl TranscodeSessionDescriptor {
     }
 
     /// Encode into fixed 128-byte canonical wire slice.
+    /// Wire layout:
+    /// - [0..4]   : Magic "HXC1" (4 bytes)
+    /// - [4]      : Source protocol (1 byte)
+    /// - [5]      : Target protocol (1 byte)
+    /// - [6]      : Tainted flags (1 byte)
+    /// - [7]      : Reserved (1 byte)
+    /// - [8..10]  : Field count (2 bytes)
+    /// - [10..12] : Reserved (2 bytes)
+    /// - [12..16] : Source bytes length (4 bytes)
+    /// - [16..20] : Transcoded bytes length (4 bytes)
+    /// - [20..28] : Transcode latency ns (8 bytes)
+    /// - [28..32] : Reserved padding (4 bytes)
+    /// - [32..64] : Session ID (32 bytes)
+    /// - [64..96] : Payload digest (32 bytes)
+    /// - [96..128]: Session Auth MAC (32 bytes)
     pub fn to_wire_bytes(&self) -> [u8; Self::WIRE_LEN] {
-        let mut wire = [0u8; Self::WIRE_LEN];
-        wire[0..4].copy_from_slice(&TRANSCODE_MAGIC);
-        wire[4..36].copy_from_slice(&self.session_id);
-        wire[36] = self.source_protocol as u8;
-        wire[37] = self.target_protocol;
-        wire[38] = self.tainted_flags;
-        wire[39] = 0; // reserved padding
-        wire[40..42].copy_from_slice(&self.field_count.to_be_bytes());
-        wire[42..48].copy_from_slice(&[0u8; 6]); // reserved padding
-        wire[48..56].copy_from_slice(&self.source_bytes_len.to_be_bytes());
-        wire[56..64].copy_from_slice(&self.transcoded_bytes_len.to_be_bytes());
-        wire[64..72].copy_from_slice(&self.transcode_latency_ns.to_be_bytes());
-        wire[72..104].copy_from_slice(&self.payload_digest);
-        wire[104..128].copy_from_slice(&self.session_auth_mac[0..24]);
-        // Put last 8 bytes in 96..104 area or cleanly map 128 bytes:
-        // Let's ensure exact 128 bytes non-overlapping mapping:
-        // [0..4]: magic (4)
-        // [4..36]: session_id (32) -> 36
-        // [36]: source_proto (1)
-        // [37]: target_proto (1)
-        // [38]: tainted_flags (1)
-        // [39]: reserved (1) -> 40
-        // [40..42]: field_count (2)
-        // [42..48]: reserved pad (6) -> 48
-        // [48..56]: source_bytes_len (8) -> 56
-        // [56..64]: transcoded_bytes_len (8) -> 64
-        // [64..72]: latency_ns (8) -> 72
-        // [72..96]: payload_digest[0..24] (24) -> 96
-        // [96..128]: session_auth_mac (32) -> 128!
-        // Wait, payload_digest is 32 bytes! 72 + 32 = 104!
-        // If payload_digest is [64..96] (32 bytes), and session_auth_mac is [96..128] (32 bytes),
-        // then 64 bytes remain for [0..64]:
-        // [0..4]: magic (4)
-        // [4..36]: session_id (32) -> 36
-        // [36]: source_proto (1)
-        // [37]: target_proto (1)
-        // [38]: tainted_flags (1)
-        // [39]: reserved (1) -> 40
-        // [40..42]: field_count (2)
-        // [42..48]: latency_lo (6) or reserved (6)
-        // [48..56]: source_len (8)
-        // [56..64]: transcoded_len (8)
-        // [64..72]: latency (8) -> wait, then latency is 64..72, so digest is 72..104, mac is 104..136 (136 bytes)!
-        // If we want exact 128 bytes:
-        // [0..4]: magic (4)
-        // [4..36]: session_id (32) -> 36
-        // [36]: source_proto (1)
-        // [37]: target_proto (1)
-        // [38]: tainted_flags (1)
-        // [39]: pad (1) -> 40
-        // [40..42]: field_count (2) -> 42
-        // [42..46]: source_len (4) / u32 or [40..48]: source_len (8)
-        // Let's use clean layout for 128 bytes:
-        // [0..4]: magic (4)
-        // [4..28]: session_id prefix (24) or full 32?
-        // Wait! Let's check:
-        // session_id (32) + payload_digest (32) + session_auth_mac (32) = 96 bytes!
-        // That leaves 128 - 96 = 32 bytes for metadata!
-        // 32 bytes metadata:
-        // magic (4)
-        // source_proto (1)
-        // target_proto (1)
-        // tainted_flags (1)
-        // reserved (1)
-        // field_count (2)
-        // reserved (2)
-        // source_bytes_len (4)
-        // transcoded_bytes_len (4)
-        // transcode_latency_ns (8)
-        // Total metadata: 4 + 1 + 1 + 1 + 1 + 2 + 2 + 4 + 4 + 8 = 28 bytes + 4 reserved = 32 bytes!
-        // 32 (metadata) + 32 (session_id) + 32 (payload_digest) + 32 (session_auth_mac) = 128 bytes!
-        // This is an exact mathematical fit of 128 bytes!
         let mut wire = [0u8; Self::WIRE_LEN];
         wire[0..4].copy_from_slice(&TRANSCODE_MAGIC);
         wire[4] = self.source_protocol as u8;
