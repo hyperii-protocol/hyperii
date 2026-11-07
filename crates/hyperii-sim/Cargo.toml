@@ -12,6 +12,7 @@ hyperii-hes = { version = "3.0.0", path = "../hyperii-hes" }
 hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
 hyperii-hds-hnr = { version = "3.0.0", path = "../hyperii-hds-hnr" }
 hyperii-hcs = { version = "3.0.0", path = "../hyperii-hcs" }
+hyperii-xdp = { version = "3.0.0", path = "../hyperii-xdp" }
 
 [lints]
 workspace = true

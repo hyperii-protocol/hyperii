@@ -24,6 +24,7 @@ dependencies = [
  "hyperii-hes",
  "hyperii-hnx",
  "hyperii-sim",
+ "hyperii-xdp",
 ]
 
 [[package]]
@@ -76,5 +77,14 @@ dependencies = [
  "hyperii-hcs",
  "hyperii-hds-hnr",
  "hyperii-hes",
+ "hyperii-hnx",
+ "hyperii-xdp",
+]
+
+[[package]]
+name = "hyperii-xdp"
+version = "3.0.0"
+dependencies = [
+ "hyperii-crypto",
  "hyperii-hnx",
 ]

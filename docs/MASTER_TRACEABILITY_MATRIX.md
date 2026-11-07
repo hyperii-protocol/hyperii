@@ -19,6 +19,7 @@
 | **Ch. 10** | Normative C-ABI (`hyperii_v3.h`), `LockFreeSlabPool` & Poison Latch | `ADR-312..314` | [`crates/hyperii-ffi/src/lib.rs`](../crates/hyperii-ffi/src/lib.rs) | Gate `[8/9]` & `[9/9]` |
 | **Ch. 11** | `HCAP v3`, `CCBF` Revocation, Keyed BLAKE3 Trace Forking & 8-Protocol Bridge | `ADR-319` | [`crates/hyperii-bridge/src/lib.rs`](../crates/hyperii-bridge/src/lib.rs), [`studio_fui.html`](../crates/hyperii-bridge/src/studio_fui.html) | `TV-4`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 12–13** | Tamarin, TLA+, Kani, Seeded Chaos Sim & In-Process Fuzzer | All ADRs | [`crates/hyperii-sim/src/lib.rs`](../crates/hyperii-sim/src/lib.rs), [`specs/`](../specs) | Gate `[7/9]` |
+| **Ch. 14** | `eBPF` / `XDP` Hardware Offload & `AF_XDP` Zero-Copy Steering (Stage 29) | `ADR-005` | [`crates/hyperii-xdp/src/lib.rs`](../crates/hyperii-xdp/src/lib.rs), [`hyperii_filter.bpf.c`](../crates/hyperii-xdp/bpf/hyperii_filter.bpf.c) | `hyperii xdp bench`, Gate `[7/9]` |
 
 ---
 

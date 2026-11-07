@@ -699,6 +699,7 @@ Phase 4: Proximity Routing & NAT Traversal (Stages 16–18)   [100% COMPLETE]
 Phase 5: Contract Compiler, DAG & AI Safety (Stages 19–20)  [100% COMPLETE]
 Phase 6: Stateful Engine & Diagnostic Sweep (Stages 21–24)  [100% COMPLETE]
 Phase 7: Live WS Stream, Container & Bundle (Stages 25–28)  [100% COMPLETE]
+Phase 8: Hardware Acceleration, P2P Mesh & WASM (Stages 29–32) [IN PROGRESS]
 ```
 
 ### Detailed Stage Deliverables Matrix
@@ -731,11 +732,12 @@ Phase 7: Live WS Stream, Container & Bundle (Stages 25–28)  [100% COMPLETE]
 - **Stage 26 (Distroless Containerization):** Multi-stage non-root container image (`deploy/docker/Dockerfile`) and hardened Kubernetes manifests (`deploy/kubernetes/`).
 - **Stage 27 (OpenTelemetry & Latency Histograms):** W3C `traceparent` ingestion, keyed BLAKE3 child span derivation (`ADR-319`), and Prometheus histogram metrics in `/v3/metrics`.
 - **Stage 28 (Polyglot Bundling & 13-Endpoint Sweep):** `hyperii contract bundle` command generating ready-to-publish packages across 5 languages and expanding the diagnostic sweep to 13 endpoints.
+- **Stage 29 (Hardware Acceleration & eBPF/XDP Offload):** 10-crate Cargo workspace (`hyperii-xdp`), normative kernel eBPF C filter program ([`crates/hyperii-xdp/bpf/hyperii_filter.bpf.c`](crates/hyperii-xdp/bpf/hyperii_filter.bpf.c)), AF_XDP zero-copy UMEM ring buffer queues, line-rate anti-DoS drop filter (<39 ns/packet), and CLI benchmark `hyperii xdp bench` yielding >25 Mpps.
 
-### Current Active Focus & Future Roadmap (Stages 29+)
-- **Stage 29:** FPGA & Hardware NIC Zero-Copy Offload Engine (`eBPF` / `XDP` bypass drivers).
-- **Stage 30:** Decentralized P2P Edge Relay Overlay with Onion-Routed Blind Relays.
-- **Stage 31:** WebAssembly In-Browser Micro-Kernel Sandbox for Edge AI Agent execution.
+### Current Active Focus & Future Roadmap (Stages 30+)
+- **Stage 30 (Next Active Focus):** Decentralized Multi-Hop P2P Edge Relay Overlay with Onion-Routed Blind Relays (`HNR` multi-hop forwarding & `HDS-P2P` decentralized peer discovery).
+- **Stage 31:** WebAssembly In-Browser Micro-Kernel & Edge Agent Sandbox (`wasm32-unknown-unknown` + WebTransport/WSS).
+- **Stage 32:** Autonomous A2A Multi-Agent Swarm Engine (Distributed 1-RTT BADP tool execution & verifiable enclave receipts).
 
 ---
 

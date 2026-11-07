@@ -20,3 +20,11 @@ fn integration_in_process_fuzz_campaign_zero_panics() {
     assert_eq!(f.total_fuzz_inputs, 10_000);
     assert_eq!(f.panics_or_violations, 0);
 }
+
+#[test]
+fn integration_xdp_line_rate_chaos_invariants() {
+    let res = hyperii_xdp::XdpLineRateBenchmark::run(10_000);
+    assert!(res.xdp_latency_ns > 0.0);
+    assert!(res.xdp_throughput_mpps > 0.5);
+    assert!(res.speedup_factor > 0.0);
+}
