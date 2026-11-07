@@ -21,10 +21,15 @@
 #![deny(clippy::all)]
 
 pub mod bpf_elf;
+pub mod stress;
 
 pub use bpf_elf::{
     BpfElfError, BpfElfProgram, BpfInstruction, BpfMapDescriptor, BpfSection, EMBEDDED_BPF_ELF,
     EM_BPF,
+};
+pub use stress::{
+    StressGateResult, Xdp100MppsStressHarness, XdpBatchEngine, XdpBatchResult,
+    XdpMultiQueueCluster, XdpPacketBatch, XDP_BATCH_SIZE,
 };
 
 use std::collections::{HashMap, HashSet};
@@ -382,6 +387,11 @@ impl XdpFilterEngine {
     /// Returns a copy of current telemetry counters.
     pub fn telemetry(&self) -> XdpTelemetrySnapshot {
         self.telemetry.snapshot()
+    }
+
+    /// Returns a reference to the shared atomic telemetry counters.
+    pub fn raw_telemetry(&self) -> &Arc<XdpTelemetryCounters> {
+        &self.telemetry
     }
 
     /// Loads and verifies the embedded 64-bit eBPF ELF binary.

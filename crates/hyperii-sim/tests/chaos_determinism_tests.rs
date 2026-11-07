@@ -429,3 +429,102 @@ fn integration_stage39_hardware_enclave_chaos_invariants() {
         raw_wire[byte_offset] ^= 0x01; // Restore bit
     }
 }
+
+#[test]
+fn integration_stage40_xdp_batch_burst_chaos_invariants() {
+    use hyperii_xdp::stress::{XdpBatchEngine, XdpPacketBatch};
+    use hyperii_xdp::{
+        XdpAction, XdpDropReason, HNX_FLAG_LONG_HEADER_MASK, HNX_FLAG_SHORT_HEADER_MASK,
+        HNX_STAGE0_MIN_INITIAL_LEN, HYPERII_DEFAULT_PORT,
+    };
+    use std::sync::atomic::Ordering;
+
+    let num_queues = 4;
+    let engine1 = XdpBatchEngine::new(HYPERII_DEFAULT_PORT, num_queues, 1024);
+    let engine2 = XdpBatchEngine::new(HYPERII_DEFAULT_PORT, num_queues, 1024);
+
+    // Construct deterministic chaotic burst with valid, truncated, amplification, and corrupt packets
+    let mut batch1 = XdpPacketBatch::with_capacity(64);
+    let mut batch2 = XdpPacketBatch::with_capacity(64);
+
+    for i in 0..64 {
+        let mut pkt = [0u8; 64];
+        let port = if i % 16 == 0 {
+            80
+        } else {
+            HYPERII_DEFAULT_PORT
+        };
+
+        if i % 4 == 0 {
+            // Valid short header
+            pkt[0] = HNX_FLAG_SHORT_HEADER_MASK;
+            let dcid = 0xa1b2_c3d4_e5f6_0000u64 | (i as u64);
+            pkt[4..12].copy_from_slice(&dcid.to_be_bytes());
+            batch1.push(port, &pkt[..32], (i * 64) as u64);
+            batch2.push(port, &pkt[..32], (i * 64) as u64);
+        } else if i % 4 == 1 {
+            // Truncated short header (< 16 bytes)
+            pkt[0] = HNX_FLAG_SHORT_HEADER_MASK;
+            batch1.push(port, &pkt[..12], (i * 64) as u64);
+            batch2.push(port, &pkt[..12], (i * 64) as u64);
+        } else if i % 4 == 2 {
+            // Under-sized initial flood (< 1200 bytes)
+            let mut under_pkt = vec![0u8; 600];
+            under_pkt[0] = HNX_FLAG_LONG_HEADER_MASK;
+            batch1.push(port, &under_pkt, (i * 64) as u64);
+            batch2.push(port, &under_pkt, (i * 64) as u64);
+        } else {
+            // Valid Stage-0 packet (>= 1200 bytes)
+            let mut large_pkt = vec![0u8; HNX_STAGE0_MIN_INITIAL_LEN];
+            large_pkt[0] = HNX_FLAG_LONG_HEADER_MASK;
+            batch1.push(port, &large_pkt, (i * 64) as u64);
+            batch2.push(port, &large_pkt, (i * 64) as u64);
+        }
+    }
+
+    // Invariant 1: Twin deterministic execution produces identical action sequence
+    let res1 = engine1.inspect_batch(&batch1);
+    let res2 = engine2.inspect_batch(&batch2);
+
+    assert_eq!(res1.total_packets(), 64);
+    assert_eq!(res2.total_packets(), 64);
+    assert_eq!(res1.redirected_count, res2.redirected_count);
+    assert_eq!(res1.dropped_count, res2.dropped_count);
+    assert_eq!(res1.passed_count, res2.passed_count);
+    assert_eq!(res1.actions, res2.actions);
+
+    // Invariant 2: Anti-DoS burst suppression isolates malformed frames completely
+    let mut redirected_frames = 0;
+    let mut dropped_frames = 0;
+    for act in &res1.actions {
+        match act {
+            XdpAction::Redirect { .. } => redirected_frames += 1,
+            XdpAction::Drop(reason) => {
+                dropped_frames += 1;
+                assert!(
+                    *reason == XdpDropReason::PayloadTooShort
+                        || *reason == XdpDropReason::Stage0InitialUnder1200Bytes
+                );
+            }
+            XdpAction::Pass | XdpAction::Tx => {}
+        }
+    }
+    assert_eq!(redirected_frames, res1.redirected_count);
+    assert_eq!(dropped_frames, res1.dropped_count);
+
+    // Invariant 3: Ring buffer FIFO monotonicity and queue counter parity
+    let q_sum1: u64 = engine1
+        .cluster
+        .rx_counters
+        .iter()
+        .map(|c| c.load(Ordering::Relaxed))
+        .sum();
+    let q_sum2: u64 = engine2
+        .cluster
+        .rx_counters
+        .iter()
+        .map(|c| c.load(Ordering::Relaxed))
+        .sum();
+    assert_eq!(q_sum1, res1.redirected_count as u64);
+    assert_eq!(q_sum2, res2.redirected_count as u64);
+}
