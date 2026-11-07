@@ -125,3 +125,68 @@ fn integration_stage32_swarm_dag_chaos_invariants() {
     assert!(receipt.verify(&a2_sk));
     assert!(!receipt.verify(&[0xAA; 32]));
 }
+
+#[test]
+fn integration_stage36_bft_consensus_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{BftAgentNode, BftConsensusConfig, BftError, FrostBftCluster, SwarmProposal};
+
+    let build_cluster = || {
+        let nodes = vec![
+            BftAgentNode::new(HgeiV3([1; 32]), [0x11; 32]),
+            BftAgentNode::new(HgeiV3([2; 32]), [0x22; 32]),
+            BftAgentNode::new(HgeiV3([3; 32]), [0x33; 32]),
+            BftAgentNode::new(HgeiV3([4; 32]), [0x44; 32]),
+        ];
+        let cfg = BftConsensusConfig::new(4, 1).expect("Valid BFT config");
+        FrostBftCluster::new(cfg, nodes).expect("Cluster init")
+    };
+
+    let mut cluster_a = build_cluster();
+    let mut cluster_b = build_cluster();
+
+    // Verify deterministic consensus progression across twin clusters
+    for seq in 1..=4 {
+        let payload = format!("STATE_TRANSITION_{}", seq).into_bytes();
+        let prop_a = SwarmProposal::new(seq, 100 + seq, HgeiV3([1; 32]), payload.clone(), None);
+        let prop_b = SwarmProposal::new(seq, 100 + seq, HgeiV3([1; 32]), payload, None);
+
+        // In round 3, inject Byzantine malicious behavior at node index 2
+        let byz = if seq == 3 { Some(2) } else { None };
+
+        let r_a = cluster_a
+            .execute_consensus_round(prop_a, byz)
+            .expect("Cluster A round");
+        let r_b = cluster_b
+            .execute_consensus_round(prop_b, byz)
+            .expect("Cluster B round");
+
+        assert_eq!(r_a.sequence, seq);
+        assert_eq!(r_b.sequence, seq);
+        assert_eq!(r_a.proposal_id, r_b.proposal_id);
+        assert_eq!(r_a.state_root, r_b.state_root);
+        assert_eq!(r_a.quorum_signers.len(), if seq == 3 { 3 } else { 4 });
+    }
+
+    // Invariant: FLIP lease fencing strictly rejects zombie proposal
+    let zombie_prop = SwarmProposal::new(
+        5,
+        50, // Monotonic violation (highest is 104)
+        HgeiV3([1; 32]),
+        b"ZOMBIE".to_vec(),
+        None,
+    );
+    let zombie_err = cluster_a.execute_consensus_round(zombie_prop, None);
+    assert!(matches!(zombie_err, Err(BftError::StaleLeaseFence { .. })));
+
+    // Invariant: Sequence mismatch rejection
+    let skip_prop = SwarmProposal::new(
+        10, // Non-contiguous sequence jump
+        200,
+        HgeiV3([1; 32]),
+        b"SKIPPED".to_vec(),
+        None,
+    );
+    let seq_err = cluster_a.execute_consensus_round(skip_prop, None);
+    assert!(matches!(seq_err, Err(BftError::SequenceMismatch { .. })));
+}

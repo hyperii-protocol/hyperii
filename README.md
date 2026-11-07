@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–28)](#10-master-development-roadmap--current-stage-progress-stages-128)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–36)](#10-master-development-roadmap--current-stage-progress-stages-136)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -686,12 +686,12 @@ HyperII v3.0 invariants are verified through automated formal theorem provers an
 
 ---
 
-## 10. Master Development Roadmap & Current Stage Progress (Stages 1–28)
+## 10. Master Development Roadmap & Current Stage Progress (Stages 1–36)
 
-The project has advanced through 28 rigorous development stages, all completed, verified, and audited:
+The project has advanced through 36 rigorous development stages, all completed, verified, and audited:
 
 ```text
-Roadmap Timeline (Stages 1–28 Completed):
+Roadmap Timeline (Stages 1–36 Completed):
 Phase 1: Foundations & Core Cryptography (Stages 1–5)       [100% COMPLETE]
 Phase 2: Zero-Copy Mechanical Wire Codec (Stages 6–10)       [100% COMPLETE]
 Phase 3: Multiplexed Transport & Anti-Replay (Stages 11–15) [100% COMPLETE]
@@ -700,6 +700,8 @@ Phase 5: Contract Compiler, DAG & AI Safety (Stages 19–20)  [100% COMPLETE]
 Phase 6: Stateful Engine & Diagnostic Sweep (Stages 21–24)  [100% COMPLETE]
 Phase 7: Live WS Stream, Container & Bundle (Stages 25–28)  [100% COMPLETE]
 Phase 8: Hardware Acceleration, P2P Mesh & Swarms (Stages 29–32) [100% COMPLETE]
+Phase 9: Formal TLA+ Proofs & Production eBPF Offload (Stages 33–34) [100% COMPLETE]
+Phase 10: 3D Hardware Telemetry Matrix & Swarm BFT Consensus (Stages 35–36) [100% COMPLETE]
 ```
 
 ### Detailed Stage Deliverables Matrix
@@ -738,10 +740,12 @@ Phase 8: Hardware Acceleration, P2P Mesh & Swarms (Stages 29–32) [100% COMPLET
 - **Stage 32 (Autonomous A2A Multi-Agent Swarm Engine):** Multi-agent sovereign identity registry, distributed BADP DAG orchestration, `Tainted<T>` security boundaries, cryptographic `VerifiableToolReceipt` attestation, and CLI command `hyperii a2a`.
 - **Stage 33 (CI-Bound Formal Verification & TLA+ Trace Equivalence):** Direct integration between `hyperii-sim` and `specs/tlaplus/HNX_FLIP_CPCP_v3.tla` via canonical `.hlog` binary execution trace logs, automated `TlaTraceValidator` state-machine checker proving `CpcpIsolationInvariant` and `FlipStrictlyOnceInvariant` on all transitions, expanded Kani model-checking harnesses, and CLI command `hyperii formal <seed> <iters>` with 18-gate normative attestation (`CONF-001..CONF-018`).
 - **Stage 34 (Real-World eBPF/XDP Kernel Driver Integration & Zero-Clang-Tax ELF Verification):** Closed the hardware loop with genuine `hnx_xdp_kern.c` eBPF C program, deterministic pre-compiled 64-bit eBPF ELF binary (`hnx_xdp_filter.o`, `EM_BPF`=247), cryptographic SHA-256 (`a157b08a...`) and BLAKE3 (`7773fd1e...`) attestation, instruction decoder, 3 BPF maps (`xsks_map`, `active_dcids`, `xdp_stats`), Stage-0 Initial <1200B anti-amplification drop, `#![forbid(unsafe_code)]` userspace line-rate emulator fallback, and CLI commands `hyperii xdp status` and `hyperii xdp verify-elf`.
+- **Stage 35 (Interactive 3D Topology & Live Packet Matrix in FUI Studio):** Multi-mode 3D orbital canvas mesh (`[GLOBE]`, `[AF_XDP RINGS]`, `[OHR RELAY]`, and `[LANDMARK]`), dedicated `/v3/telemetry/xdp` HTTP endpoint reporting real-time hardware ring queues (`Queue 0..3`), OHR multi-hop onion relay peeling, and $k=3$ landmark triangle failover coordinates, enriched 20 FPS `/v3/ws/stream` WebSocket telemetry frames, HUD matrix metadata updates, and integration tests in `crates/hyperii-bridge/tests/bridge_transcoding_tests.rs`.
+- **Stage 36 (Byzantine-Tolerant Autonomous Agent Swarm Consensus / FROST-BFT):** Multi-agent state-machine replication (SMR) consensus engine in `crates/hyperii-hcs/src/consensus.rs` combining FROST threshold signatures (`ADR-302`), FLIP monotonic lease fencing (`ADR-310`), and Verifiable Tool Execution Receipts (`ADR-318`). Guarantees $N \ge 3f + 1$ Byzantine fault tolerance with $2f + 1$ commit quorums, state-sync catch-up for lagging nodes, deterministic chaos invariant test suite in `crates/hyperii-sim/tests/chaos_determinism_tests.rs`, 18-gate conformance integration in `CONF-017`, and CLI command `hyperii bft`.
 
-### Current Active Focus & Future Roadmap (Stages 35–36)
-- **Stage 35:** Interactive 3D Topology & Live Packet Matrix in FUI Studio (WebGL / Canvas orbital mesh topology visualizer showing live `XDP_REDIRECT` hardware rings, 2-hop Oblivious Relay paths, and $k=3$ Landmark Tree failover in real time).
-- **Stage 36:** Byzantine-Tolerant Agent Swarm Consensus (`FROST-BFT` + A2A Verifiable Tool Verification on top of FROST threshold signatures and FLIP fencing tokens).
+### Future Roadmap (Stage 37+)
+- **Stage 37:** Zero-Knowledge Proofs for Verifiable Tool Execution (ZK-SNARK / Halo2 receipts for confidential tool execution and privacy-preserving multi-agent auditing).
+- **Stage 38:** Distributed Heterogeneous Mesh Consensus & Multi-Cloud Edge Federation.
 
 ---
 

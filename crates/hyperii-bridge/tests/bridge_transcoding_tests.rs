@@ -114,3 +114,27 @@ fn integration_live_http_gateway_rest_graphql_mcp_and_a2a() {
 
     assert_eq!(srv_handle.join().unwrap(), 12);
 }
+
+#[test]
+fn test_stage35_xdp_telemetry_and_topology_endpoint() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let srv_handle = thread::spawn(move || serve_http_gateway_requests(&listener, 1).unwrap());
+
+    let mut s = TcpStream::connect(addr).unwrap();
+    s.write_all(b"GET /v3/telemetry/xdp HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+
+    assert!(out.contains("HTTP/1.1 200 OK"));
+    assert!(out.contains("XDP_DRIVER_ACTIVE"));
+    assert!(out.contains("KERNEL_BYPASS_UMEM"));
+    assert!(out.contains("hnx_xdp_kern.c"));
+    assert!(out.contains("a157b08a08918e79bcea214c10efc0d4ae75ee26d7ad06e33740e6fc822c3116"));
+    assert!(out.contains("hardware_queues\":4"));
+    assert!(out.contains("ohr_relays"));
+    assert!(out.contains("landmark_tree"));
+
+    assert_eq!(srv_handle.join().unwrap(), 1);
+}

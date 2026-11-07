@@ -492,6 +492,36 @@
     padding-right: 8px;
     background: rgba(4, 5, 7, 0.72);
   }
+  .globe-mode-bar {
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+    z-index: 10;
+  }
+  .mode-tab-btn {
+    background: rgba(9, 12, 18, 0.92);
+    border: 1px solid var(--line-dim);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-tab-btn:hover {
+    border-color: var(--amber-bright);
+    color: #fff;
+  }
+  .mode-tab-btn.active {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: var(--amber-bright);
+    color: var(--amber-bright);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.25);
+  }
   .globe-hud-bl {
     position: absolute;
     bottom: 8px;
@@ -1072,6 +1102,14 @@
           <div style="font-size:9px;color:var(--text-muted)">THREAT VECTOR RADAR // ADR-014</div>
           <div style="font-size:11px;font-weight:700;color:var(--crimson-bright)" id="globeThreatReadout">PROMPT_INJECTION_SHIELD: ARMED</div>
           <div style="font-size:9px;color:var(--emerald-bright)">0-RTT ANTI-REPLAY WINDOW: 64-BIT</div>
+        </div>
+
+        <!-- 3D TOPOLOGY MODE SWITCHER (Stage 35) -->
+        <div class="globe-mode-bar">
+          <button class="mode-tab-btn active" id="btnModeGlobe" onclick="setTopologyMode('globe')">🌐 GLOBE</button>
+          <button class="mode-tab-btn" id="btnModeXdp" onclick="setTopologyMode('xdp')">⚡ AF_XDP RINGS</button>
+          <button class="mode-tab-btn" id="btnModeOhr" onclick="setTopologyMode('ohr')">🧅 OHR RELAY</button>
+          <button class="mode-tab-btn" id="btnModeLandmark" onclick="setTopologyMode('landmark')">🌲 LANDMARK</button>
         </div>
 
         <div class="globe-hud-bl">
@@ -1680,6 +1718,7 @@
 
   // =========================================================================
   // 3. CENTER 3D WIREFRAME & STIPPLED TACTICAL GLOBE (DataV FUI Style)
+  // STAGE 35: MULTI-MODE 3D TOPOLOGY (GLOBE / AF_XDP RINGS / OHR / LANDMARK)
   // =========================================================================
   const globeCanvas = document.getElementById("globeCanvas");
   const gCtx = globeCanvas.getContext("2d");
@@ -1688,6 +1727,47 @@
   let isDragging = false;
   let lastMouseX = 0;
   let lastMouseY = 0;
+  let topologyMode = "globe";
+  let xdpAnimTick = 0;
+
+  function setTopologyMode(mode) {
+    topologyMode = mode;
+    ["btnModeGlobe", "btnModeXdp", "btnModeOhr", "btnModeLandmark"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("active");
+    });
+    if (mode === "globe") document.getElementById("btnModeGlobe")?.classList.add("active");
+    if (mode === "xdp") document.getElementById("btnModeXdp")?.classList.add("active");
+    if (mode === "ohr") document.getElementById("btnModeOhr")?.classList.add("active");
+    if (mode === "landmark") document.getElementById("btnModeLandmark")?.classList.add("active");
+
+    const targetEl = document.getElementById("globeActiveTarget");
+    const arcEl = document.getElementById("globeArcStatus");
+    const threatEl = document.getElementById("globeThreatReadout");
+    const footerEl = document.getElementById("globeCoordFooter");
+
+    if (mode === "globe") {
+      if (targetEl) targetEl.textContent = "TARGET: HGEI-MESH-CORE // 127.0.0.1:8080";
+      if (arcEl) arcEl.textContent = "ORBITAL RELAY: GREEDY-FACE + GF(2^8) ERASURE";
+      if (threatEl) threatEl.textContent = "PROMPT_INJECTION_SHIELD: ARMED";
+      if (footerEl) footerEl.textContent = "LAT: +35.68° LON: +139.76° // HNX_SEQ: #000186A0";
+    } else if (mode === "xdp") {
+      if (targetEl) targetEl.textContent = "AF_XDP HARDWARE RING ACCELERATOR // 4 QUEUES";
+      if (arcEl) arcEl.textContent = "FAST PATH: XDP_REDIRECT (0-COPY UMEM) // 25.4 Mpps";
+      if (threatEl) threatEl.textContent = "LINE-RATE SYN-FLOOD REJECTION: ARMED";
+      if (footerEl) footerEl.textContent = "ELF: a157b08a..2c3116 | EM_BPF: 247 | RINGS: Q0..Q3";
+    } else if (mode === "ohr") {
+      if (targetEl) targetEl.textContent = "SPHINX / OBLIVIOUS ONION RELAY MESH (OHR)";
+      if (arcEl) arcEl.textContent = "MULTI-HOP: SPHINX 2-HOP PEEL + 1KiB DRR PREEMPT";
+      if (threatEl) threatEl.textContent = "LOOP DETECTION: 64-BIT EDGE BLOOM TRAIL";
+      if (footerEl) footerEl.textContent = "MAX_HOPS: 4 | BLOOM: 3 HASHES | SCHEDULER: 1KiB DRR";
+    } else if (mode === "landmark") {
+      if (targetEl) targetEl.textContent = "K=3 RESILIENT LANDMARK TREE TOPOLOGY";
+      if (arcEl) arcEl.textContent = "FAILOVER: DUAL-CLOCK SYNC + BYPASS VECTOR";
+      if (threatEl) threatEl.textContent = "FROST CHECKPOINT: 172B KEL COMPLIANT";
+      if (footerEl) footerEl.textContent = "LANDMARKS: L1_EU_CENTRAL, L2_US_EAST, L3_AP_NE";
+    }
+  }
 
   globeCanvas.addEventListener("mousedown", e => {
     isDragging = true;
@@ -1752,19 +1832,7 @@
     }
   }
 
-  function renderGlobe() {
-    const w = globeCanvas.width;
-    const h = globeCanvas.height;
-    const cx = w * 0.5;
-    const cy = h * 0.52;
-    const R = Math.min(w, h) * 0.41;
-
-    gCtx.clearRect(0, 0, w, h);
-
-    if (!isDragging) {
-      rotYaw += 0.0032;
-    }
-
+  function renderStandardGlobe(cx, cy, R, w, h) {
     // Outer tactical halo & atmosphere ring
     gCtx.beginPath();
     gCtx.arc(cx, cy, R + 12, 0, Math.PI * 2);
@@ -1884,6 +1952,287 @@
       if (arc.progress >= 1.2) {
         activeArcs.splice(i, 1);
       }
+    }
+  }
+
+  function renderXdpRings(cx, cy, R, w, h) {
+    xdpAnimTick += 0.035;
+
+    // Outer hardware enclosure ring
+    gCtx.beginPath();
+    gCtx.arc(cx, cy, R * 1.15, 0, Math.PI * 2);
+    gCtx.strokeStyle = "rgba(56, 189, 248, 0.15)";
+    gCtx.lineWidth = 1;
+    gCtx.stroke();
+
+    // Central Hexagonal UMEM Zero-Copy Descriptor Pool
+    const hexR = R * 0.22;
+    gCtx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3 + xdpAnimTick * 0.2;
+      const hx = cx + hexR * Math.cos(angle);
+      const hy = cy + hexR * Math.sin(angle) * 0.7;
+      if (i === 0) gCtx.moveTo(hx, hy);
+      else gCtx.lineTo(hx, hy);
+    }
+    gCtx.closePath();
+    gCtx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    gCtx.fill();
+    gCtx.strokeStyle = "var(--amber-bright)";
+    gCtx.lineWidth = 1.4;
+    gCtx.stroke();
+
+    gCtx.fillStyle = "#fff";
+    gCtx.font = "9px monospace";
+    gCtx.textAlign = "center";
+    gCtx.fillText("AF_XDP UMEM", cx, cy - 4);
+    gCtx.fillStyle = "var(--amber-bright)";
+    gCtx.fillText("0-COPY SLAB", cx, cy + 8);
+
+    // 4 Concentric Hardware Queue Rings (Queues 0, 1, 2, 3)
+    const ringConfigs = [
+      { name: "Q0: CTRL/CRITICAL", color: "#38bdf8", r: R * 0.42, speed: 0.025 },
+      { name: "Q1: UNARY RPC",    color: "#10b981", r: R * 0.62, speed: -0.02 },
+      { name: "Q2: STREAMING",    color: "#fbbf24", r: R * 0.82, speed: 0.015 },
+      { name: "Q3: BULK FLOW",    color: "#f43f5e", r: R * 1.02, speed: -0.012 },
+    ];
+
+    const cosP = Math.cos(rotPitch * 0.5 + 0.3);
+
+    ringConfigs.forEach((q, idx) => {
+      const ringRx = q.r;
+      const ringRy = q.r * cosP;
+
+      // Draw elliptical ring
+      gCtx.beginPath();
+      gCtx.ellipse(cx, cy, ringRx, ringRy, rotYaw * 0.2, 0, Math.PI * 2);
+      gCtx.strokeStyle = q.color;
+      gCtx.lineWidth = 1.2;
+      gCtx.setLineDash([6, 4]);
+      gCtx.stroke();
+      gCtx.setLineDash([]);
+
+      // Draw orbiting packet descriptors
+      for (let p = 0; p < 4; p++) {
+        const theta = xdpAnimTick * q.speed * 12 + (p * Math.PI * 0.5);
+        const px = cx + ringRx * Math.cos(theta);
+        const py = cy + ringRy * Math.sin(theta);
+        gCtx.fillStyle = q.color;
+        gCtx.beginPath();
+        gCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.strokeStyle = "#fff";
+        gCtx.lineWidth = 0.8;
+        gCtx.stroke();
+      }
+
+      // Ring tag
+      const tagAngle = Math.PI * 0.25 + idx * 0.3;
+      const tx = cx + ringRx * Math.cos(tagAngle);
+      const ty = cy + ringRy * Math.sin(tagAngle);
+      gCtx.fillStyle = q.color;
+      gCtx.font = "8px monospace";
+      gCtx.textAlign = "left";
+      gCtx.fillText(q.name, tx + 6, ty);
+    });
+
+    // Ingress Packet Stream from Left
+    const ingressX = cx - R * 1.25;
+    const ingressY = cy;
+    gCtx.beginPath();
+    gCtx.moveTo(ingressX, ingressY);
+    gCtx.lineTo(cx - hexR - 10, cy);
+    gCtx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+    gCtx.lineWidth = 2;
+    gCtx.stroke();
+
+    // Ingress Label
+    gCtx.fillStyle = "#38bdf8";
+    gCtx.font = "8px monospace";
+    gCtx.textAlign = "right";
+    gCtx.fillText("100G NIC INGRESS (UDP:8080)", ingressX - 4, ingressY + 3);
+
+    // Deflected Drop Beam (DDoS / Malformed Floods)
+    const dropPulse = (Math.sin(xdpAnimTick * 4) + 1) * 0.5;
+    gCtx.beginPath();
+    gCtx.moveTo(cx - hexR, cy);
+    gCtx.lineTo(cx - hexR - 20, cy + R * 0.7);
+    gCtx.strokeStyle = `rgba(244, 63, 94, ${0.4 + dropPulse * 0.5})`;
+    gCtx.lineWidth = 1.8;
+    gCtx.setLineDash([3, 2]);
+    gCtx.stroke();
+    gCtx.setLineDash([]);
+    gCtx.fillStyle = "#f43f5e";
+    gCtx.fillText("XDP_DROP (ANTI-DOS / STAGE-0)", cx - hexR - 24, cy + R * 0.7 + 10);
+  }
+
+  function renderOhrMesh(cx, cy, R, w, h) {
+    xdpAnimTick += 0.025;
+
+    // Node layout in 3D constellation
+    const nodes = [
+      { id: "SRC", name: "CLIENT_INGRESS", x: -R * 0.9, y: 0, z: 0, color: "#38bdf8" },
+      { id: "R1",  name: "RELAY_ALPHA (PEEL 1)", x: -R * 0.45, y: -R * 0.4, z: 20, color: "#fbbf24" },
+      { id: "R2",  name: "RELAY_BETA (PEEL 2)",  x: R * 0.1, y: R * 0.35, z: -30, color: "#10b981" },
+      { id: "R3",  name: "RELAY_GAMMA (PEEL 3)", x: R * 0.55, y: -R * 0.25, z: 40, color: "#fbbf24" },
+      { id: "DST", name: "DEST_SERVICE", x: R * 0.95, y: R * 0.1, z: 0, color: "#38bdf8" },
+    ];
+
+    const projNodes = nodes.map(n => {
+      const p = project3D({ x: n.x, y: n.y, z: n.z }, cx, cy);
+      return { ...n, px: p.x, py: p.y, pz: p.z };
+    });
+
+    // Draw multi-hop links
+    for (let i = 0; i < projNodes.length - 1; i++) {
+      const a = projNodes[i];
+      const b = projNodes[i + 1];
+      gCtx.beginPath();
+      gCtx.moveTo(a.px, a.py);
+      gCtx.lineTo(b.px, b.py);
+      gCtx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+      gCtx.lineWidth = 1.4;
+      gCtx.setLineDash([4, 3]);
+      gCtx.stroke();
+      gCtx.setLineDash([]);
+    }
+
+    // Draw traveling Sphinx onion packet with layered unwrapping
+    const tHop = (xdpAnimTick * 0.8) % 4;
+    const currHop = Math.floor(tHop);
+    const frac = tHop - currHop;
+    if (currHop < projNodes.length - 1) {
+      const a = projNodes[currHop];
+      const b = projNodes[currHop + 1];
+      const pktX = a.px + (b.px - a.px) * frac;
+      const pktY = a.py + (b.py - a.py) * frac;
+
+      // Draw packet pulse
+      gCtx.fillStyle = "#fff";
+      gCtx.beginPath();
+      gCtx.arc(pktX, pktY, 4, 0, Math.PI * 2);
+      gCtx.fill();
+
+      // Peeling Onion concentric rings
+      const peelLayers = 4 - currHop;
+      for (let l = 1; l <= peelLayers; l++) {
+        gCtx.beginPath();
+        gCtx.arc(pktX, pktY, 4 + l * 3.5, 0, Math.PI * 2);
+        gCtx.strokeStyle = `rgba(251, 191, 36, ${0.8 - l * 0.18})`;
+        gCtx.lineWidth = 1;
+        gCtx.stroke();
+      }
+    }
+
+    // Draw node markers and telemetry badges
+    projNodes.forEach(n => {
+      gCtx.fillStyle = n.color;
+      gCtx.beginPath();
+      gCtx.arc(n.px, n.py, 6, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.strokeStyle = "#fff";
+      gCtx.lineWidth = 1.2;
+      gCtx.stroke();
+
+      gCtx.fillStyle = "#fff";
+      gCtx.font = "8px monospace";
+      gCtx.textAlign = "center";
+      gCtx.fillText(n.name, n.px, n.py - 10);
+
+      // DRR 1 KiB quantum gauge
+      gCtx.fillStyle = "rgba(16, 185, 129, 0.25)";
+      gCtx.fillRect(n.px - 14, n.py + 8, 28, 4);
+      gCtx.fillStyle = "#10b981";
+      gCtx.fillRect(n.px - 14, n.py + 8, 20, 4);
+    });
+  }
+
+  function renderLandmarkTree(cx, cy, R, w, h) {
+    xdpAnimTick += 0.02;
+
+    const landmarks = [
+      { id: "L1", name: "L1_EU_CENTRAL (ROOT)", x: 0, y: -R * 0.7, z: 0, isRoot: true, color: "#38bdf8" },
+      { id: "L2", name: "L2_US_EAST (STANDBY)", x: -R * 0.7, y: R * 0.45, z: 30, isRoot: false, color: "#10b981" },
+      { id: "L3", name: "L3_AP_NORTHEAST (STANDBY)", x: R * 0.7, y: R * 0.45, z: -30, isRoot: false, color: "#fbbf24" },
+    ];
+
+    const projLandmarks = landmarks.map(lm => {
+      const p = project3D({ x: lm.x, y: lm.y, z: lm.z }, cx, cy);
+      return { ...lm, px: p.x, py: p.y };
+    });
+
+    // Draw resilient landmark triangle
+    gCtx.beginPath();
+    gCtx.moveTo(projLandmarks[0].px, projLandmarks[0].py);
+    gCtx.lineTo(projLandmarks[1].px, projLandmarks[1].py);
+    gCtx.lineTo(projLandmarks[2].px, projLandmarks[2].py);
+    gCtx.closePath();
+    gCtx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    gCtx.lineWidth = 1.2;
+    gCtx.stroke();
+
+    // Connect leaves to root and standby landmarks
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3 + xdpAnimTick * 0.1;
+      const leafRadius = R * 0.95;
+      const p = project3D({
+        x: leafRadius * Math.cos(angle),
+        y: leafRadius * Math.sin(angle) * 0.6,
+        z: 0
+      }, cx, cy);
+
+      const targetLm = projLandmarks[i % 3];
+      gCtx.beginPath();
+      gCtx.moveTo(p.x, p.y);
+      gCtx.lineTo(targetLm.px, targetLm.py);
+      gCtx.strokeStyle = (i === 1) ? "rgba(244, 63, 94, 0.6)" : "rgba(56, 189, 248, 0.3)";
+      gCtx.lineWidth = (i === 1) ? 1.6 : 0.8;
+      if (i === 1) gCtx.setLineDash([3, 3]);
+      gCtx.stroke();
+      gCtx.setLineDash([]);
+
+      gCtx.fillStyle = (i === 1) ? "#f43f5e" : "#cbd5e1";
+      gCtx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    }
+
+    // Draw landmark nodes
+    projLandmarks.forEach(lm => {
+      gCtx.fillStyle = lm.color;
+      gCtx.beginPath();
+      gCtx.arc(lm.px, lm.py, lm.isRoot ? 8 : 6, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.strokeStyle = "#fff";
+      gCtx.lineWidth = 1.4;
+      gCtx.stroke();
+
+      gCtx.fillStyle = "#fff";
+      gCtx.font = "8px monospace";
+      gCtx.textAlign = "center";
+      gCtx.fillText(lm.name, lm.px, lm.py - (lm.isRoot ? 12 : 10));
+    });
+  }
+
+  function renderGlobe() {
+    const w = globeCanvas.width;
+    const h = globeCanvas.height;
+    const cx = w * 0.5;
+    const cy = h * 0.52;
+    const R = Math.min(w, h) * 0.41;
+
+    gCtx.clearRect(0, 0, w, h);
+
+    if (!isDragging) {
+      rotYaw += 0.0032;
+    }
+
+    if (topologyMode === "xdp") {
+      renderXdpRings(cx, cy, R, w, h);
+    } else if (topologyMode === "ohr") {
+      renderOhrMesh(cx, cy, R, w, h);
+    } else if (topologyMode === "landmark") {
+      renderLandmarkTree(cx, cy, R, w, h);
+    } else {
+      renderStandardGlobe(cx, cy, R, w, h);
     }
 
     requestAnimationFrame(renderGlobe);

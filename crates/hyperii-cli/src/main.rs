@@ -11,8 +11,8 @@ use hyperii_crypto::{
 };
 use hyperii_hcs::{
     generate_contract_code, lint_hcs_contract, parse_hcs_contract, validate_badp_pipeline,
-    CodegenTarget, PipeRef, PipelineSlot, SwarmDagPipeline, SwarmPipelineStep, Tainted,
-    VerifiableToolReceipt,
+    BftAgentNode, BftConsensusConfig, CodegenTarget, FrostBftCluster, PipeRef, PipelineSlot,
+    SwarmDagPipeline, SwarmPipelineStep, SwarmProposal, Tainted, VerifiableToolReceipt,
 };
 use hyperii_hds_hnr::{
     select_nat_traversal_strategy, wrap_onion_packet, DrrRelayScheduler, HdsBlindRelayDaemon,
@@ -541,7 +541,7 @@ fn cmd_certify() {
         wasm_hgei.to_bech32m().starts_with("hgei1") && wasm_val.is_ok() && wasm_guard.is_err(),
     );
 
-    // 17. CONF-017: Autonomous A2A Multi-Agent Swarm DAG & Verifiable Tool Receipts (ADR-318, Stage 32)
+    // 17. CONF-017: Autonomous A2A Multi-Agent Swarm DAG & FROST-BFT Swarm Consensus (ADR-302/310/318, Stage 32 & Stage 36)
     let swarm_pipeline = SwarmDagPipeline {
         steps: vec![SwarmPipelineStep {
             step_id: 0,
@@ -562,10 +562,43 @@ fn cmd_certify() {
         1000,
         None,
     );
+    let bft_config = BftConsensusConfig::new(4, 1).expect("Valid BFT config");
+    let cluster_nodes = vec![
+        BftAgentNode::new(HgeiV3([0x01u8; 32]), [0x11u8; 32]),
+        BftAgentNode::new(HgeiV3([0x02u8; 32]), [0x22u8; 32]),
+        BftAgentNode::new(HgeiV3([0x03u8; 32]), [0x33u8; 32]),
+        BftAgentNode::new(HgeiV3([0x04u8; 32]), [0x44u8; 32]),
+    ];
+    let mut bft_cluster =
+        FrostBftCluster::new(bft_config, cluster_nodes).expect("BFT cluster init");
+    let bft_proposal = SwarmProposal::new(
+        1,
+        100,
+        HgeiV3([0x01u8; 32]),
+        b"CONF_CONSENSUS_PAYLOAD".to_vec(),
+        Some(tool_receipt.clone()),
+    );
+    let bft_honest_ok = bft_cluster
+        .execute_consensus_round(bft_proposal, None)
+        .is_ok();
+    let zombie_proposal = SwarmProposal::new(
+        2,
+        50,
+        HgeiV3([0x01u8; 32]),
+        b"ZOMBIE_PAYLOAD".to_vec(),
+        None,
+    );
+    let zombie_rejected = bft_cluster
+        .execute_consensus_round(zombie_proposal, None)
+        .is_err();
+
     record_check(
         "CONF-017",
-        "Autonomous A2A Multi-Agent Swarm DAG & Verifiable Tool Receipts (ADR-318)",
-        swarm_pipeline.validate().is_ok() && tool_receipt.verify(&[0x77u8; 32]),
+        "Autonomous A2A Multi-Agent Swarm DAG & FROST-BFT Consensus (ADR-302/310/318)",
+        swarm_pipeline.validate().is_ok()
+            && tool_receipt.verify(&[0x77u8; 32])
+            && bft_honest_ok
+            && zombie_rejected,
     );
 
     // 18. CONF-018: CI-Bound TLA+ Trace Equivalence & Formal State-Machine Invariant Certification (ADR-310/311, Stage 33)
@@ -1371,6 +1404,138 @@ fn main() {
 
             println!("\nAutonomous A2A Multi-Agent Swarm execution completed successfully!\n");
         }
+        "bft" => {
+            print_banner();
+            println!("Executing Byzantine-Tolerant Autonomous Agent Swarm Consensus (Stage 36)...");
+            println!("  • Protocol Profile  : FROST-BFT Monotonic Fenced State-Machine Replication (ADR-302/310/318)");
+            println!(
+                "  • Fault Model       : N >= 3f + 1 (Tolerating f Byzantine/malicious actors)"
+            );
+
+            let bft_config = BftConsensusConfig::new(4, 1).expect("Valid BFT config");
+            let cluster_keys = [[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+            let cluster_hgeis = [
+                HgeiV3::from_inception_bytes(b"hyperii:swarm:agent_0"),
+                HgeiV3::from_inception_bytes(b"hyperii:swarm:agent_1"),
+                HgeiV3::from_inception_bytes(b"hyperii:swarm:agent_2"),
+                HgeiV3::from_inception_bytes(b"hyperii:swarm:agent_3"),
+            ];
+
+            println!("\n[1/4] Initializing N=4 BFT Swarm Cluster (Quorum Threshold = 3/4):");
+            for (idx, hgei) in cluster_hgeis.iter().enumerate() {
+                println!("  • Node {} HGEI : {}", idx, hgei.to_bech32m());
+            }
+
+            let cluster_nodes = vec![
+                BftAgentNode::new(cluster_hgeis[0], cluster_keys[0]),
+                BftAgentNode::new(cluster_hgeis[1], cluster_keys[1]),
+                BftAgentNode::new(cluster_hgeis[2], cluster_keys[2]),
+                BftAgentNode::new(cluster_hgeis[3], cluster_keys[3]),
+            ];
+            let mut cluster = FrostBftCluster::new(bft_config, cluster_nodes)
+                .expect("Failed to initialize BFT cluster");
+
+            // Round 1: Honest Quorum Consensus with Verifiable Tool Receipt
+            println!("\n[2/4] Executing Round 1: Honest Consensus with Verifiable Tool Receipt...");
+            let tool_receipt = VerifiableToolReceipt::generate(
+                cluster_hgeis[0],
+                cluster_hgeis[1],
+                &cluster_keys[0],
+                "com.hyperii.swarm.oracle".to_string(),
+                "QueryStockPrice".to_string(),
+                b"TICKER=AAPL",
+                b"PRICE=220.50",
+                1793916000,
+                None,
+            );
+            assert!(tool_receipt.verify(&cluster_keys[0]));
+
+            let proposal_1 = SwarmProposal::new(
+                1,
+                101,
+                cluster_hgeis[0],
+                b"ACTION_PROPOSAL_PAYLOAD_1".to_vec(),
+                Some(tool_receipt),
+            );
+
+            let receipt_1 = cluster
+                .execute_consensus_round(proposal_1, None)
+                .expect("Round 1 execution failed");
+
+            let p1_hex: String = receipt_1
+                .proposal_id
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            let sr1_hex: String = receipt_1
+                .state_root
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            println!("  • Proposal ID       : {}", p1_hex);
+            println!("  • Sequence Number   : {}", receipt_1.sequence);
+            println!(
+                "  • Quorum Achieved   : {} / 4 signatures committed",
+                receipt_1.quorum_signers.len()
+            );
+            println!("  • New State Root    : {}", sr1_hex);
+            println!("  • Consensus Status  : COMMITTED (Honest Quorum)");
+
+            // Round 2: Byzantine Fault Injection (Node 3 is malicious)
+            println!(
+                "\n[3/4] Executing Round 2: Active Byzantine Fault Injection (Node 3 Malicious)..."
+            );
+            let proposal_2 = SwarmProposal::new(
+                2,
+                102,
+                cluster_hgeis[1],
+                b"ACTION_PROPOSAL_PAYLOAD_2".to_vec(),
+                None,
+            );
+
+            let receipt_2 = cluster
+                .execute_consensus_round(proposal_2, Some(3))
+                .expect("Round 2 with Byzantine fault tolerance failed");
+
+            let sr2_hex: String = receipt_2
+                .state_root
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect();
+            println!("  • Byzantine Node    : Node 3 (Corrupted signature injected)");
+            println!("  • Quorum Status     : 3 honest signatures gathered (>= 2f + 1 = 3)");
+            println!("  • Byzantine Action  : ISOLATED & REJECTED");
+            println!("  • New State Root    : {}", sr2_hex);
+            println!("  • Consensus Status  : COMMITTED (Byzantine-Resistant)");
+
+            // Round 3: Zombie / Stale Lease Fence Rejection (FLIP Invariant ADR-310)
+            println!("\n[4/4] Validating FLIP Lease Fencing (Rejecting Zombie Proposals)...");
+            let zombie_proposal = SwarmProposal::new(
+                3,
+                50, // Monotonic violation: 50 <= 102
+                cluster_hgeis[0],
+                b"ZOMBIE_MUTATION".to_vec(),
+                None,
+            );
+            let zombie_res = cluster.execute_consensus_round(zombie_proposal, None);
+            match zombie_res {
+                Err(hyperii_hcs::BftError::StaleLeaseFence {
+                    offered,
+                    highest_seen,
+                }) => {
+                    println!(
+                        "  • Off-fence Zombie  : Lease {} rejected (cluster fence is {})",
+                        offered, highest_seen
+                    );
+                    println!("  • FLIP Invariant    : PASS (Split-brain zombie leader suppressed)");
+                }
+                other => panic!("Expected StaleLeaseFence error, got {:?}", other),
+            }
+
+            println!("\n================================================================================");
+            println!("  SWARM BFT CONSENSUS STATUS : CERTIFIED & FAULT-TOLERANT (100%)");
+            println!("================================================================================\n");
+        }
         "wasm" => {
             print_banner();
             let contract_path = args
@@ -1561,6 +1726,9 @@ fn main() {
             );
             println!(
                 "  hyperii a2a                                   Execute Autonomous A2A Multi-Agent Swarm Pipeline"
+            );
+            println!(
+                "  hyperii bft                                   Execute Byzantine-Tolerant Autonomous Swarm Consensus"
             );
             println!(
                 "  hyperii formal [seed] [iterations]            Execute CI-bound TLA+ trace validation & formal proof"

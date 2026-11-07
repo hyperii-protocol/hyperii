@@ -10,6 +10,12 @@
 
 use hyperii_crypto::{blake3_hash, blake3_keyed_hash, DomainContext, HgeiV3};
 
+pub mod consensus;
+pub use consensus::{
+    BftAgentNode, BftConsensusConfig, BftError, BftVote, ConsensusReceipt, FrostBftCluster,
+    SwarmProposal,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
