@@ -4019,3 +4019,148 @@ fn integration_stage76_blind_sync_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage77_satellite_dtn_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::satellite_walkthrough::{
+        SatelliteDtnLifecycleDescriptor, SatelliteWalkthroughEngine, FLAG_DOPPLER_COMPENSATED,
+        FLAG_DTN_CUSTODY_ACCEPTED, FLAG_GROUND_DOWNLINK_VERIFIED, FLAG_ISL_CROSSLINK_ROUTED,
+        SATELLITE_DTN_MAGIC, WIRE_LEN,
+    };
+
+    let auth_key = [0x77u8; 32];
+    let src_ground = HgeiV3([0x12u8; 32]);
+    let dst_ground = HgeiV3([0x34u8; 32]);
+    let sat_hgei = HgeiV3([0x56u8; 32]);
+    let payload = b"Deep-Space RFC 9171 Chaos Determinism Invariant Telemetry Stream";
+    let epoch_ns = 1_710_000_555_000_000_000;
+
+    let mut engine1 = SatelliteWalkthroughEngine::new_standard(101, sat_hgei);
+    let mut engine2 = SatelliteWalkthroughEngine::new_standard(101, sat_hgei);
+
+    // Invariant 1: Bit-for-bit identical execution under identical parameters
+    let desc1 = engine1
+        .run_complete_walkthrough(src_ground, dst_ground, payload, &auth_key, epoch_ns)
+        .expect("engine1 walkthrough");
+    let desc2 = engine2
+        .run_complete_walkthrough(src_ground, dst_ground, payload, &auth_key, epoch_ns)
+        .expect("engine2 walkthrough");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &SATELLITE_DTN_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_DOPPLER_COMPENSATED
+        | FLAG_ISL_CROSSLINK_ROUTED
+        | FLAG_DTN_CUSTODY_ACCEPTED
+        | FLAG_GROUND_DOWNLINK_VERIFIED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+
+    // Invariant 2: ISL Mesh Toroidal Symmetry (distance A->B == B->A)
+    for p1 in 0..6 {
+        for s1 in 0..11 {
+            for p2 in 0..6 {
+                for s2 in 0..11 {
+                    let d_fwd = engine1.isl_mesh.compute_shortest_hops(p1, s1, p2, s2);
+                    let d_rev = engine1.isl_mesh.compute_shortest_hops(p2, s2, p1, s1);
+                    assert_eq!(d_fwd, d_rev, "Toroidal ISL distance must be symmetric");
+                }
+            }
+        }
+    }
+
+    // Invariant 3: 16-point bit-flip tamper matrix deterministically fails MAC verification
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 14, 16, 24, 32, 64, 96, 128, 160];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x55;
+
+        let res = SatelliteDtnLifecycleDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage78_confidential_mpc_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::confidential_mpc_walkthrough::{
+        ConfidentialEnclaveMpcDescriptor, ConfidentialMpcWalkthroughEngine, ENCLAVE_MPC_MAGIC,
+        FLAG_CONFIDENTIAL_RECEIPT_VALID, FLAG_ENCLAVE_QUOTE_VERIFIED, FLAG_LATTICE_ZK_PROVEN,
+        FLAG_MPC_THRESHOLD_RECONSTRUCTED, WIRE_LEN,
+    };
+
+    let auth_key = [0x78u8; 32];
+    let worker_hgei = HgeiV3([0x99u8; 32]);
+    let requester_hgei = HgeiV3([0x88u8; 32]);
+    let engine1 = ConfidentialMpcWalkthroughEngine::new_standard(worker_hgei);
+    let engine2 = ConfidentialMpcWalkthroughEngine::new_standard(worker_hgei);
+
+    let tool_context = b"CHAOS_DETERMINISM_CONFIDENTIAL_ARBITRAGE_RECEIPT";
+    let tool_id = [0x77u8; 16];
+    let epoch_ns = 1_710_000_888_000_000_000;
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_complete_walkthrough(
+            requester_hgei,
+            tool_context,
+            tool_id,
+            25_000,
+            &auth_key,
+            epoch_ns,
+        )
+        .expect("engine1 walkthrough");
+    let desc2 = engine2
+        .run_complete_walkthrough(
+            requester_hgei,
+            tool_context,
+            tool_id,
+            25_000,
+            &auth_key,
+            epoch_ns,
+        )
+        .expect("engine2 walkthrough");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &ENCLAVE_MPC_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_ENCLAVE_QUOTE_VERIFIED
+        | FLAG_MPC_THRESHOLD_RECONSTRUCTED
+        | FLAG_LATTICE_ZK_PROVEN
+        | FLAG_CONFIDENTIAL_RECEIPT_VALID;
+    assert_eq!(desc1.stage_flags, expected_flags);
+
+    // Invariant 2: 16-point bit-flip tamper matrix deterministically fails MAC verification
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 16, 24, 32, 64, 96, 128, 160, 192, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x77;
+
+        let res = ConfidentialEnclaveMpcDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

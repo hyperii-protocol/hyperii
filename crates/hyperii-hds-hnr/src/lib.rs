@@ -79,6 +79,14 @@ pub use iot_lifecycle::{
     WIRE_LEN as IOT_LIFECYCLE_WIRE_LEN,
 };
 
+pub mod satellite_walkthrough;
+pub use satellite_walkthrough::{
+    SatelliteDtnLifecycleDescriptor, SatelliteError, SatelliteWalkthroughEngine,
+    DOMAIN_SATELLITE_DTN, FLAG_DOPPLER_COMPENSATED as FLAG_SAT_DOPPLER_COMPENSATED,
+    FLAG_DTN_CUSTODY_ACCEPTED, FLAG_GROUND_DOWNLINK_VERIFIED, FLAG_ISL_CROSSLINK_ROUTED,
+    SATELLITE_DTN_MAGIC, WIRE_LEN as SATELLITE_DTN_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

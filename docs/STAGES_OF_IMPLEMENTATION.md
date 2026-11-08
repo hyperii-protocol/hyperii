@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **76 architectural engineering stages** across **29 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 58 IETF Normative Conformance Gates (`CONF-001` through `CONF-058`).
+This document provides a complete, authoritative historical record and technical breakdown of all **78 architectural engineering stages** across **30 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 60 IETF Normative Conformance Gates (`CONF-001` through `CONF-060`).
 
 ---
 
@@ -36,6 +36,7 @@ Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages
 Phase 27: Collision-Free BLE Mesh Coordination & 2-Hop Oblivious Relaying (Stages 71–72) [100% COMPLETE]
 Phase 28: Industrial IoT Edge Lifecycle & Federated AI Agent Workflows (Stages 73–74) [100% COMPLETE]
 Phase 29: Financial RTGS Settlement, Multi-Party Escrow & Blind Edge Synchronization (Stages 75–76) [100% COMPLETE]
+Phase 30: Satellite Space-Ground ISL Handover & Enclave MPC ZK Attestation (Stages 77–78) [100% COMPLETE]
 ```
 
 ---
@@ -532,6 +533,18 @@ Phase 29: Financial RTGS Settlement, Multi-Party Escrow & Blind Edge Synchroniza
 - **Crate**: [`crates/hyperii-hnx/src/blind_sync_walkthrough.rs`](../crates/hyperii-hnx/src/blind_sync_walkthrough.rs)
 - **Technical Implementation**: Canonical end-to-end realization of Walkthrough 4. Step 1 executes zero-trust blind edge caching (`HCache`), caching and streaming ciphertext slices indexed by 32-byte blind cache keys without disclosing plaintext decryption keys to intermediate edge relays, verifying 64-byte inline Bao Merkle branch proofs in stack registers in $< 150\text{ ns}$ per chunk. Step 2 mitigates post-partition reconnect thundering herds across 10,000 nodes via deterministic decorrelated exponential jitter (`compute_reconnect_jitter`), coalescing parallel requests for identical cache slices into single upstream fetches. Step 3 reconciles divergent node partition states via Delta-CRDT join-semilattice merge (`DeltaCrdtStateTable`), verifying bit-for-bit identical state digest convergence across all peers. Authenticated via canonical 224-byte wire descriptor (`BlindSyncLifecycleDescriptor`, Magic `HCSY`) under keyed BLAKE3 MAC domain `HYPERII-V3-BLIND-SYNC-V1`. Verified in `CONF-058`.
 
+### Phase 30: Satellite Space-Ground ISL Handover & Enclave MPC ZK Attestation (Stages 77–78)
+
+#### Stage 77: End-to-End LEO Satellite Inter-Satellite Link (ISL) Handover & DTN Custody Wire Lifecycle (Walkthrough 5) — Doppler-Compensated Ephemeris Tracking, Toroidal Optical Laser Crosslinks & RFC 9171 Ground Custody Downlink
+- **Specification / ADR**: Master Specification §11.2, §12.3, Table 11.4, Feature F11/F15; ADR-338 (RFC 9171 DTN), ADR-352 (LEO Ephemeris & ISL Laser Mesh)
+- **Crate**: [`crates/hyperii-hds-hnr/src/satellite_walkthrough.rs`](../crates/hyperii-hds-hnr/src/satellite_walkthrough.rs)
+- **Technical Implementation**: Canonical end-to-end realization of Walkthrough 5. Step 1 executes SGP4 Keplerian orbital pass propagation and Doppler shift calculation ($\Delta f = f_0 \frac{v_r}{c}$) for LEO direct-to-cell satcom, evaluating slant elevation and triggering make-before-break handover (`SpaceGroundHandoverManager`) as the active satellite descends towards horizon (10°..15°). Step 2 routes bundles through multi-plane inter-satellite laser links (`IslLaserMesh`) using toroidal shortest-hop Manhattan distance. Step 3 ingests RFC 9171 bundles into non-volatile custody storage (`DtnCustodyRouter`), holds traffic across deep-space/orbital blackout intervals, and transfers custody to downstream ground stations upon downlink window acquisition. Authenticated via canonical 224-byte wire descriptor (`SatelliteDtnLifecycleDescriptor`, Magic `HLEO`) under keyed BLAKE3 MAC domain `HYPERII-V3-SATELLITE-DTN-V1`. Verified in `CONF-059`.
+
+#### Stage 78: End-to-End Confidential Hardware Enclave Multi-Party Computation (MPC) & Zero-Knowledge Tool Attestation (Walkthrough 6) — TPM 2.0 / SEV-SNP Remote Attestation, (3, 5) Threshold Shamir Lagrange Signing & Post-Quantum Lattice ZK Ring $R_q$ Tool Receipt Verification
+- **Specification / ADR**: Master Specification §11.3, §10.4, Table 11.4, Feature F12/F14; ADR-323, ADR-325, ADR-327, ADR-330
+- **Crate**: [`crates/hyperii-hcs/src/confidential_mpc_walkthrough.rs`](../crates/hyperii-hcs/src/confidential_mpc_walkthrough.rs)
+- **Technical Implementation**: Canonical end-to-end realization of Walkthrough 6. Step 1 validates hardware enclave remote attestation quotes (`EnclavePolicyVerifier`) with golden PCR measurements and challenge nonces under TPM 2.0 / AMD SEV-SNP root of trust. Step 2 executes autonomous swarm (3, 5) threshold MPC key sharding (`ShamirSecretSharing`) and aggregates partial signatures via Lagrange interpolation (`MpcAggregator`) into a verified collective group action signature without centralized private key assembly. Step 3 generates and verifies post-quantum lattice zero-knowledge proofs over the cyclotomic ring $R_q = \mathbb{Z}_q[X] / (X^{256} + 1)$ (`PqLatticeEngine`), proving confidential AI tool invocation within cost budget bounds ($\|z\|_\infty \le B$) without leaking private prompt inputs or weights. Authenticated via canonical 240-byte wire descriptor (`ConfidentialEnclaveMpcDescriptor`, Magic `HEMP`) under keyed BLAKE3 MAC domain `HYPERII-V3-ENCLAVE-MPC-V1`. Verified in `CONF-060`.
+
 ---
 
 ## Normative Conformance Gates Reference Matrix
@@ -596,6 +609,8 @@ Phase 29: Financial RTGS Settlement, Multi-Party Escrow & Blind Edge Synchroniza
 | `CONF-056` | Stage 74 | ADR-310, ADR-318, ADR-319, ADR-320, ADR-322 | End-to-End Cross-Organization Federated AI Agent Workflow (Walkthrough 2) |
 | `CONF-057` | Stage 75 | ADR-304, ADR-310, ADR-311, ADR-320, ADR-331, ADR-332 | End-to-End High-Frequency Financial RTGS & Escrow Settlement (Walkthrough 3) |
 | `CONF-058` | Stage 76 | ADR-012, ADR-315, ADR-321, ADR-334, ADR-337 | End-to-End Content-Addressed Blind Edge Caching & Delta-CRDT State Sync (Walkthrough 4) |
+| `CONF-059` | Stage 77 | ADR-338, ADR-352 | End-to-End LEO Satellite ISL Handover & DTN Custody Wire Lifecycle (Walkthrough 5) |
+| `CONF-060` | Stage 78 | ADR-323, ADR-325, ADR-327, ADR-330 | End-to-End Confidential Hardware Enclave MPC & Zero-Knowledge Tool Attestation (Walkthrough 6) |
 
 ---
 

@@ -76,6 +76,14 @@ pub use financial_walkthrough::{
     WIRE_LEN as FINANCIAL_SETTLEMENT_WIRE_LEN,
 };
 
+pub mod confidential_mpc_walkthrough;
+pub use confidential_mpc_walkthrough::{
+    ConfidentialEnclaveMpcDescriptor, ConfidentialMpcError, ConfidentialMpcWalkthroughEngine,
+    DOMAIN_ENCLAVE_MPC, ENCLAVE_MPC_MAGIC, FLAG_CONFIDENTIAL_RECEIPT_VALID,
+    FLAG_ENCLAVE_QUOTE_VERIFIED, FLAG_LATTICE_ZK_PROVEN, FLAG_MPC_THRESHOLD_RECONSTRUCTED,
+    WIRE_LEN as ENCLAVE_MPC_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
