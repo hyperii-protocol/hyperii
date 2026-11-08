@@ -4418,3 +4418,139 @@ fn integration_stage82_adversarial_audit_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage83_mesh_self_healing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::mesh_self_healing::{
+        MeshSelfHealingDescriptor, MeshSelfHealingEngine, FLAG_BYZANTINE_SLASHED,
+        FLAG_QUORUM_RESHARDED, FLAG_REPUTATION_MONITORED, FLAG_VOID_HEALED, SELF_HEALING_MAGIC,
+        WIRE_LEN as SELF_HEALING_WIRE_LEN,
+    };
+
+    let auth_key = [0x83u8; 32];
+    let coordinator = HgeiV3([0x83u8; 32]);
+    let salt = [0x99u8; 32];
+    let reputations = [980, 950, 920, 990, 400, 940, 970, 910, 350, 960];
+
+    let engine1 = MeshSelfHealingEngine::new(auth_key, coordinator);
+    let engine2 = MeshSelfHealingEngine::new(auth_key, coordinator);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_mesh_self_healing(&reputations, 700, 16, 4_200_000, 10, salt)
+        .expect("engine1 healing");
+    let desc2 = engine2
+        .run_full_mesh_self_healing(&reputations, 700, 16, 4_200_000, 10, salt)
+        .expect("engine2 healing");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &SELF_HEALING_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_REPUTATION_MONITORED
+        | FLAG_BYZANTINE_SLASHED
+        | FLAG_VOID_HEALED
+        | FLAG_QUORUM_RESHARDED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.slashed_node_count, 2);
+    assert_eq!(desc1.active_quorum_size, 8);
+    assert_eq!(desc1.healed_routes_count, 16);
+    assert_eq!(desc1.healing_latency_ns, 4_200_000);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), SELF_HEALING_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 191];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x83;
+
+        let res = MeshSelfHealingDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage84_quantum_migration_chaos_invariants() {
+    use hyperii_crypto::quantum_migration::{
+        QuantumMigrationDescriptor, QuantumMigrationEngine, FLAG_ANTI_ROLLBACK_LATCHED,
+        FLAG_DUAL_SIGNED_ROTATION, FLAG_KEL_CHAIN_VALIDATED, FLAG_MIGRATION_CERTIFIED,
+        PQC_LEVEL_ML_DSA_65, QUANTUM_MIGRATION_MAGIC, WIRE_LEN as QUANTUM_MIGRATION_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x84u8; 32];
+    let classical = HgeiV3([0x84u8; 32]);
+    let pqc = HgeiV3([0x85u8; 32]);
+    let session_id = [0xAAu8; 16];
+
+    let engine1 = QuantumMigrationEngine::new(auth_key, classical, pqc);
+    let engine2 = QuantumMigrationEngine::new(auth_key, classical, pqc);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_quantum_migration(
+            PQC_LEVEL_ML_DSA_65,
+            50,
+            3003,
+            3002,
+            1_720_000_000_000_000_000,
+            session_id,
+        )
+        .expect("engine1 migration");
+    let desc2 = engine2
+        .run_full_quantum_migration(
+            PQC_LEVEL_ML_DSA_65,
+            50,
+            3003,
+            3002,
+            1_720_000_000_000_000_000,
+            session_id,
+        )
+        .expect("engine2 migration");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &QUANTUM_MIGRATION_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_DUAL_SIGNED_ROTATION
+        | FLAG_KEL_CHAIN_VALIDATED
+        | FLAG_ANTI_ROLLBACK_LATCHED
+        | FLAG_MIGRATION_CERTIFIED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.target_pqc_security_level, 65);
+    assert_eq!(desc1.kel_sequence_number, 50);
+    assert_eq!(desc1.ratchet_counter, 3003);
+    assert_eq!(desc1.migration_session_id, session_id);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), QUANTUM_MIGRATION_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 207];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x84;
+
+        let res = QuantumMigrationDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

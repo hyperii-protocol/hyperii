@@ -55,6 +55,14 @@ pub use pqc_sig::{
     WIRE_LEN as PQC_WIRE_LEN,
 };
 
+pub mod quantum_migration;
+pub use quantum_migration::{
+    QuantumMigrationDescriptor, QuantumMigrationEngine, QuantumMigrationError,
+    DOMAIN_QUANTUM_MIGRATION, FLAG_ANTI_ROLLBACK_LATCHED, FLAG_DUAL_SIGNED_ROTATION,
+    FLAG_KEL_CHAIN_VALIDATED, FLAG_MIGRATION_CERTIFIED, PQC_LEVEL_ML_DSA_44, PQC_LEVEL_ML_DSA_65,
+    PQC_LEVEL_ML_DSA_87, QUANTUM_MIGRATION_MAGIC, WIRE_LEN as QUANTUM_MIGRATION_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

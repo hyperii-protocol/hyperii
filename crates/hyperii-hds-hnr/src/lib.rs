@@ -87,6 +87,13 @@ pub use satellite_walkthrough::{
     SATELLITE_DTN_MAGIC, WIRE_LEN as SATELLITE_DTN_WIRE_LEN,
 };
 
+pub mod mesh_self_healing;
+pub use mesh_self_healing::{
+    MeshSelfHealingDescriptor, MeshSelfHealingEngine, MeshSelfHealingError, DOMAIN_SELF_HEALING,
+    FLAG_BYZANTINE_SLASHED, FLAG_QUORUM_RESHARDED, FLAG_REPUTATION_MONITORED, FLAG_VOID_HEALED,
+    SELF_HEALING_MAGIC, WIRE_LEN as SELF_HEALING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
