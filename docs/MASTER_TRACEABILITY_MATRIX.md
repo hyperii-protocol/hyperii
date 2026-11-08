@@ -44,6 +44,8 @@
 | **Ch. 36** | Delay-Tolerant Networking Bundle Protocol & Sleepy-Node Custody Storage (Stage 52) | `ADR-338` | [`crates/hyperii-hds-hnr/src/dtn_bundle.rs`](../crates/hyperii-hds-hnr/src/dtn_bundle.rs) | `CONF-034`, `hyperii dtn`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 37** | Cryptographic Privacy Profile, Blinded Discovery & Constant-Rate Traffic-Shaping Engine (Stage 53) | `ADR-339` | [`crates/hyperii-crypto/src/privacy.rs`](../crates/hyperii-crypto/src/privacy.rs) | `CONF-035`, `hyperii privacy`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 38** | Policy-Aware, Path-Aware Routing & Sovereign Jurisdiction Residency Enforcement (Stage 54) | `ADR-340` | [`crates/hyperii-hds-hnr/src/path_policy.rs`](../crates/hyperii-hds-hnr/src/path_policy.rs) | `CONF-036`, `hyperii path`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 39** | Multipath Transport & Seamless Mobility Migration Engine (Stage 55) | `ADR-341` | [`crates/hyperii-hnx/src/multipath.rs`](../crates/hyperii-hnx/src/multipath.rs) | `CONF-037`, `hyperii multipath`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 40** | Verifiable Contract Registry, Append-Only Transparency Log & Schema Evolution Engine (Stage 56) | `ADR-342` | [`crates/hyperii-hcs/src/registry.rs`](../crates/hyperii-hcs/src/registry.rs) | `CONF-038`, `hyperii registry`, Gate `[4/9]` & `[7/9]` |
 
 ---
 

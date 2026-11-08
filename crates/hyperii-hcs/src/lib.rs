@@ -44,6 +44,13 @@ pub use sync_crdt::{
     SyncError, SyncSessionDescriptor, DOMAIN_SYNC_CRDT, SYNC_MAGIC,
 };
 
+pub mod registry;
+pub use registry::{
+    ContractRegistry, ContractRegistryDescriptor, ContractTransparencyLog, HcsContractHash,
+    RegisteredContract, RegistryError, SchemaConverter, TransparencyLogEntry,
+    DOMAIN_CONTRACT_REGISTRY, REGISTRY_MAGIC,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

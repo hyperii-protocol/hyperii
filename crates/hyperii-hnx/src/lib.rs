@@ -13,6 +13,13 @@
 use hyperii_crypto::{blake3_hash, DomainContext, HgeiV3};
 use std::collections::HashMap;
 
+pub mod multipath;
+pub use multipath::{
+    InterfaceType, MigrationReason, MultipathError, MultipathMigrationDescriptor, MultipathSession,
+    PathChallengeToken, PathEntry, PathResponseToken, PathStatus, SchedulerPolicy,
+    DOMAIN_MULTIPATH, DOMAIN_PATH_CHALLENGE, MULTIPATH_MAGIC,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

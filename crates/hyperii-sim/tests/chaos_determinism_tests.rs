@@ -1925,3 +1925,257 @@ fn integration_stage54_policy_routing_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage55_multipath_migration_chaos_invariants() {
+    use hyperii_hnx::multipath::{
+        InterfaceType, MigrationReason, MultipathMigrationDescriptor, MultipathSession, PathStatus,
+        SchedulerPolicy, MULTIPATH_MAGIC,
+    };
+
+    let session_secret = [0x55u8; 32];
+    let session_id = [0xA1; 32];
+    let initial_cid = [0xB1; 16];
+
+    // Invariant 1: 4-Way Handshake & Standby Validation Invariant
+    let mut session = MultipathSession::new(
+        session_id,
+        1,
+        InterfaceType::Ethernet,
+        10, // 10 us fast local Ethernet
+        1_000_000,
+        initial_cid,
+        session_secret,
+    );
+    assert_eq!(session.active_path_id, 1);
+    assert_eq!(session.paths.len(), 1);
+
+    // Register 3 additional heterogeneous interfaces
+    session
+        .add_path(2, InterfaceType::WiFi, 40_000, 200_000)
+        .unwrap();
+    session
+        .add_path(3, InterfaceType::Cellular5G, 20_000, 400_000)
+        .unwrap();
+    session
+        .add_path(4, InterfaceType::Satellite, 600_000, 50_000)
+        .unwrap();
+
+    assert_eq!(session.paths.len(), 4);
+
+    // Validate paths 2, 3, 4 via challenge-response with distinct measured latencies:
+    // Path 2: +40us, Path 3: +20us, Path 4: +500us
+    let mut challenges = std::collections::HashMap::new();
+    for (p_id, rtt_offset) in [(2, 40), (3, 20), (4, 500)] {
+        let nonce = [p_id as u8; 8];
+        let challenge = session
+            .create_path_challenge(p_id, 10_000 + (p_id as u64 * 100), nonce)
+            .unwrap();
+        assert_eq!(
+            session.paths.get(&p_id).unwrap().status,
+            PathStatus::Probing
+        );
+
+        let response = session
+            .handle_path_challenge(&challenge, 10_000 + (p_id as u64 * 100) + rtt_offset)
+            .unwrap();
+        session
+            .validate_path_response(
+                &response,
+                10_000 + (p_id as u64 * 100) + rtt_offset,
+                100_000,
+            )
+            .unwrap();
+        assert_eq!(
+            session.paths.get(&p_id).unwrap().status,
+            PathStatus::Standby
+        );
+        challenges.insert(p_id, challenge);
+    }
+
+    // Invariant 2: MinRtt Scheduler Rebalance under link degradation
+    // Activate paths 2 and 3 for multipath scheduling
+    session.paths.get_mut(&2).unwrap().status = PathStatus::Active;
+    session.paths.get_mut(&3).unwrap().status = PathStatus::Active;
+
+    let selected = session
+        .select_paths_for_policy(SchedulerPolicy::MinRtt)
+        .unwrap();
+    assert_eq!(selected, vec![1]); // Ethernet (10 us) is selected
+
+    // Degrade Path 1 latency to 100,000 us
+    session.paths.get_mut(&1).unwrap().smoothed_rtt_us = 100_000;
+    session.paths.get_mut(&1).unwrap().status = PathStatus::Degraded;
+    let rebalanced = session
+        .select_paths_for_policy(SchedulerPolicy::MinRtt)
+        .unwrap();
+    assert_eq!(rebalanced, vec![3]); // Cellular5G (20,000 us) is now faster than WiFi (40,000 us)
+
+    // Invariant 3: Make-before-break path migration & Connection ID rotation
+    let challenge_3 = challenges.remove(&3).unwrap();
+    let migration_desc = session
+        .execute_migration(
+            3,
+            MigrationReason::LowerLatencyAvailable,
+            20_000,
+            &challenge_3,
+        )
+        .expect("migration to path 3 must succeed");
+
+    assert_eq!(session.active_path_id, 3);
+    assert_ne!(session.current_connection_id, initial_cid);
+    assert_eq!(session.path_epoch, 1);
+    assert_eq!(session.paths.get(&3).unwrap().status, PathStatus::Active);
+    assert_eq!(session.paths.get(&1).unwrap().status, PathStatus::Degraded);
+    assert!(migration_desc.verify_mac(&session_secret));
+
+    // Invariant 4: Canonical 192-byte wire frame bit-tampering rejection
+    let wire = migration_desc.to_wire_bytes();
+    assert_eq!(wire.len(), MultipathMigrationDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &MULTIPATH_MAGIC);
+
+    for byte_offset in [0, 4, 36, 40, 46, 48, 56, 64, 80, 96, 128, 160, 191] {
+        let mut tampered = wire;
+        tampered[byte_offset] ^= 0x01;
+        if let Ok(tampered_desc) = MultipathMigrationDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&session_secret),
+                "Tampered byte at offset {} must fail MAC verification",
+                byte_offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage56_contract_registry_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::parse_hcs_contract;
+    use hyperii_hcs::registry::{
+        ContractRegistry, ContractRegistryDescriptor, RegistryError, SchemaConverter,
+        REGISTRY_MAGIC,
+    };
+
+    let auth_key = [0x56u8; 32];
+    let publisher = HgeiV3([0x99; 32]);
+    let mut registry = ContractRegistry::new(auth_key);
+
+    let baseline_contract = r#"
+contract com.chaos.telemetry @version("1.0.0")
+
+type MetricPoint struct {
+    1: timestamp u64;
+    2: sensor_id u64;
+    3: reading_milli u64;
+    reserved 4, 5;
+}
+
+entity TelemetryService {
+    get GetMetric(id: u64) -> MetricPoint;
+    act RecordMetric(point: MetricPoint) -> MetricPoint;
+}
+"#;
+
+    // Invariant 1: Append-Only Merkle Tree Immutability & Monotonicity
+    let desc0 = registry
+        .publish_contract(publisher, baseline_contract, 10_000, false)
+        .expect("v1 publication must succeed");
+    assert_eq!(desc0.log_sequence, 0);
+    assert!(desc0.verify_mac(&auth_key));
+
+    let mut prev_root = desc0.transparency_merkle_root;
+
+    // Sequentially publish 5 compatible versions (accumulating fields additively)
+    let mut fields_str = String::new();
+    for v in 1..=5 {
+        fields_str.push_str(&format!("    {}: dynamic_field_{} string;\n", v + 5, v));
+        let contract_src = format!(
+            r#"
+contract com.chaos.telemetry @version("1.{}.0")
+
+type MetricPoint struct {{
+    1: timestamp u64;
+    2: sensor_id u64;
+    3: reading_milli u64;
+{}    reserved 4, 5;
+}}
+
+entity TelemetryService {{
+    get GetMetric(id: u64) -> MetricPoint;
+    act RecordMetric(point: MetricPoint) -> MetricPoint;
+}}
+"#,
+            v, fields_str
+        );
+
+        let desc = registry
+            .publish_contract(publisher, &contract_src, 10_000 + (v as u64 * 1000), false)
+            .unwrap();
+
+        assert_eq!(desc.log_sequence, v as u64);
+        assert_ne!(desc.transparency_merkle_root, prev_root);
+        assert!(desc.verify_mac(&auth_key));
+        prev_root = desc.transparency_merkle_root;
+    }
+
+    assert_eq!(registry.transparency_log.entries.len(), 6);
+
+    // Invariant 2: Semantic Compatibility Breaking-Change Guard
+    let breaking_contract = r#"
+contract com.chaos.telemetry @version("2.0.0")
+
+type MetricPoint struct {
+    1: timestamp u64;
+    // Removed sensor_id (tag 2) without reserving it!
+    3: reading_milli u64;
+    reserved 4, 5;
+}
+
+entity TelemetryService {
+    get GetMetric(id: u64) -> MetricPoint;
+}
+"#;
+
+    let err = registry
+        .publish_contract(publisher, breaking_contract, 20_000, false)
+        .unwrap_err();
+    assert!(matches!(err, RegistryError::BreakingChangeDetected(_)));
+
+    // Ensure breaking publication is accepted when explicit flag allow_breaking is true
+    let desc_breaking = registry
+        .publish_contract(publisher, breaking_contract, 21_000, true)
+        .expect("breaking change with allow_breaking=true must succeed");
+    assert_eq!(desc_breaking.contract_flags & 0x02, 0x02);
+    assert!(desc_breaking.verify_mac(&auth_key));
+
+    // Invariant 3: Poly-Schema Invariant Preservation
+    let ast = parse_hcs_contract(baseline_contract).unwrap();
+    let openapi = SchemaConverter::to_openapi_3_1(&ast);
+    assert!(openapi.contains("\"title\": \"com.chaos.telemetry\""));
+    assert!(openapi.contains("\"MetricPoint\""));
+
+    let proto = SchemaConverter::to_protobuf_v3(&ast);
+    assert!(proto.contains("package com_chaos_telemetry;"));
+    assert!(proto.contains("message MetricPoint"));
+
+    let gql = SchemaConverter::to_graphql_sdl(&ast);
+    assert!(gql.contains("type MetricPoint"));
+    assert!(gql.contains("GetMetric: String"));
+
+    // Invariant 4: Canonical 208-byte Wire Frame Bit-Tampering Invariants
+    let wire = desc_breaking.to_wire_bytes();
+    assert_eq!(wire.len(), ContractRegistryDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &REGISTRY_MAGIC);
+
+    for byte_offset in [0, 4, 36, 68, 100, 108, 116, 120, 124, 140, 172, 176, 207] {
+        let mut tampered = wire;
+        tampered[byte_offset] ^= 0x01;
+        if let Ok(tampered_desc) = ContractRegistryDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampered byte at offset {} must fail MAC verification",
+                byte_offset
+            );
+        }
+    }
+}
