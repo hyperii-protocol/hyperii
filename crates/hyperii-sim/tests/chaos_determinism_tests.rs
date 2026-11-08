@@ -3871,3 +3871,151 @@ fn integration_stage74_federated_agent_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage75_financial_settlement_chaos_invariants() {
+    use hyperii_hcs::financial_walkthrough::*;
+
+    let mac_key = [0x55u8; 32];
+    let mut engine1 = FinancialWalkthroughEngine::new();
+    let mut engine2 = FinancialWalkthroughEngine::new();
+    let epoch_ns = 1_710_000_000_000_000_000;
+
+    // Invariant 1: Deterministic twin walkthrough produces bit-for-bit identical descriptors
+    let desc1 = engine1
+        .run_complete_walkthrough(&mac_key, epoch_ns)
+        .expect("walkthrough 1");
+    let desc2 = engine2
+        .run_complete_walkthrough(&mac_key, epoch_ns)
+        .expect("walkthrough 2");
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+
+    // Invariant 2: 16-point bit-flip tamper matrix deterministically fails MAC verification
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 10, 17, 18, 26, 34, 66, 98, 114, 146, 208, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xFF;
+
+        let res = FinancialSettlementLifecycleDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&mac_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage76_blind_sync_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::blind_sync_walkthrough::*;
+
+    let mac_key = [0x88u8; 32];
+    let mut engine1 = BlindSyncWalkthroughEngine::new();
+    let mut engine2 = BlindSyncWalkthroughEngine::new();
+    let epoch_ns = 1_725_000_000_000_000_000;
+
+    // Invariant 1: Deterministic twin walkthrough produces bit-for-bit identical descriptors
+    let desc1 = engine1
+        .run_complete_walkthrough(&mac_key, epoch_ns)
+        .expect("walkthrough 1");
+    let desc2 = engine2
+        .run_complete_walkthrough(&mac_key, epoch_ns)
+        .expect("walkthrough 2");
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+
+    // Invariant 2: Delta-CRDT join-semilattice algebraic commutativity & idempotence
+    let mut table_a = DeltaCrdtStateTable::new();
+    table_a.insert_or_update(DeltaCrdtEntry {
+        key: [0x10; 16],
+        val_hash: [0xAA; 32],
+        causal_epoch: 5,
+        origin_node_id: 1,
+    });
+    table_a.insert_or_update(DeltaCrdtEntry {
+        key: [0x20; 16],
+        val_hash: [0xBB; 32],
+        causal_epoch: 15,
+        origin_node_id: 2,
+    });
+
+    let mut table_b = DeltaCrdtStateTable::new();
+    table_b.insert_or_update(DeltaCrdtEntry {
+        key: [0x10; 16],
+        val_hash: [0xCC; 32],
+        causal_epoch: 25, // Higher epoch wins
+        origin_node_id: 3,
+    });
+    table_b.insert_or_update(DeltaCrdtEntry {
+        key: [0x30; 16],
+        val_hash: [0xDD; 32],
+        causal_epoch: 8,
+        origin_node_id: 4,
+    });
+
+    // A merge B
+    let mut a_join_b = table_a.clone();
+    a_join_b.merge(&table_b);
+
+    // B merge A
+    let mut b_join_a = table_b.clone();
+    b_join_a.merge(&table_a);
+
+    // Commutativity: A U B == B U A
+    assert_eq!(
+        a_join_b.compute_state_digest(),
+        b_join_a.compute_state_digest()
+    );
+
+    // Idempotence: A U A == A
+    let mut a_join_a = table_a.clone();
+    a_join_a.merge(&table_a);
+    assert_eq!(
+        table_a.compute_state_digest(),
+        a_join_a.compute_state_digest()
+    );
+
+    // Invariant 3: Jitter dispersion across 100 pseudo-random HGEIs
+    let mut delays = Vec::with_capacity(100);
+    for i in 0..100u8 {
+        let node = HgeiV3([i; 32]);
+        let delay = engine1
+            .compute_reconnect_jitter(&node, 1, 100, 2000)
+            .expect("jitter");
+        assert!((100..=2000).contains(&delay));
+        delays.push(delay);
+    }
+    let min_delay = *delays.iter().min().unwrap();
+    let max_delay = *delays.iter().max().unwrap();
+    assert!(max_delay - min_delay > 500);
+
+    // Invariant 4: 16-point bit-flip tamper matrix deterministically fails MAC verification
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 10, 16, 24, 56, 88, 120, 152, 184, 192, 223,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xAA;
+
+        let res = BlindSyncLifecycleDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&mac_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

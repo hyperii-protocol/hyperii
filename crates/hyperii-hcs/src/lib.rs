@@ -67,6 +67,15 @@ pub use federated_agent::{
     WIRE_LEN as FEDERATED_AGENT_WIRE_LEN,
 };
 
+pub mod financial_walkthrough;
+pub use financial_walkthrough::{
+    EmergencyLiquidityRequest, FinancialError, FinancialSettlementLifecycleDescriptor,
+    FinancialWalkthroughEngine, SettlementInstruction, SettlementReceipt,
+    DOMAIN_FINANCIAL_SETTLEMENT, FINANCIAL_SETTLEMENT_MAGIC, FLAG_CPCP_P1_RESERVED,
+    FLAG_HITL_ENCLAVE_VERIFIED, FLAG_HTLC_ESCROW_RESOLVED, FLAG_RTGS_SETTLED,
+    WIRE_LEN as FINANCIAL_SETTLEMENT_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

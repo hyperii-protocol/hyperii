@@ -65,6 +65,14 @@ pub use oblivious_relay::{
     WIRE_LEN as OBLIVIOUS_RELAY_WIRE_LEN,
 };
 
+pub mod blind_sync_walkthrough;
+pub use blind_sync_walkthrough::{
+    BlindEncryptedChunk, BlindSyncError, BlindSyncLifecycleDescriptor, BlindSyncWalkthroughEngine,
+    DeltaCrdtEntry, DeltaCrdtStateTable, BLIND_SYNC_MAGIC, DOMAIN_BLIND_SYNC,
+    FLAG_CACHE_SLICE_VERIFIED, FLAG_CRDT_JOIN_CONVERGED, FLAG_HERD_JITTER_ENFORCED,
+    FLAG_MULTICAST_COALESCED as FLAG_BLIND_MULTICAST_COALESCED, WIRE_LEN as BLIND_SYNC_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
