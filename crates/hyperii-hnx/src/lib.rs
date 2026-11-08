@@ -41,6 +41,14 @@ pub use congestion::{
     FLAG_GRADIENT_THROTTLED, FLAG_PACING_ACTIVE,
 };
 
+pub mod substrate;
+pub use substrate::{
+    AdmissionDecision, ShmRingBufferEngine, SubstrateBindingDescriptor, SubstrateError,
+    ThunderingHerdSuppressionManager, DOMAIN_SUBSTRATE_BINDING, FLAG_HERD_SUPPRESSION_ACTIVE,
+    FLAG_RING_DRAIN_COMPLETE, FLAG_SHM_ZERO_COPY, FLAG_WFQ_PRIORITY_BOOST, SUBSTRATE_AF_XDP,
+    SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM, SUBSTRATE_UDP, WIRE_LEN as SUBSTRATE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

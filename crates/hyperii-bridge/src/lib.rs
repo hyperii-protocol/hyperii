@@ -32,6 +32,14 @@ pub use intermediary::{
     CAN_RATE_LIMIT, CAN_TRANSIT, DOMAIN_INTERMEDIARY_OBS, INTERMEDIARY_OBS_MAGIC,
 };
 
+pub mod telemetry;
+pub use telemetry::{
+    HlogRingBuffer, HmacTraceForker, OtlpTraceExporter, SpanEvent, TelemetryError,
+    TelemetryTraceDescriptor, TraceForkLink, DOMAIN_TELEMETRY_TRACE, FLAG_OTLP_STREAMED,
+    FLAG_SAMPLED, FLAG_SPAN_ERROR, FLAG_TRACE_FORKED, TELEMETRY_TRACE_MAGIC,
+    WIRE_LEN as TELEMETRY_WIRE_LEN,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LegacyProtocol {
     RestOpenApi,

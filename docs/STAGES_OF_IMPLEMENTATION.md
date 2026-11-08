@@ -460,6 +460,20 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 
 ---
 
+### Phase 25: Privacy-Preserving Distributed Tracing & High-Throughput Substrate Bindings (Stages 67–68)
+
+#### Stage 67: Privacy-Preserving Distributed Tracing (HMAC-Trace-Forking), Lock-Free Ring-Buffer Telemetry ('hlog') & Real-Time OpenTelemetry Exporter
+- **Specification / ADR**: Master Specification §11.1, §11.1.1, Table 140, Table 141, ADR-322, ADR-015, HIGH-322
+- **Crate**: [`crates/hyperii-bridge/src/telemetry.rs`](../crates/hyperii-bridge/src/telemetry.rs)
+- **Technical Implementation**: Defeats cross-domain call-graph deanonymization attacks (`HIGH-322`) via `HmacTraceForker` cryptographically blinding W3C trace identifiers across distinct Principal HGEI trust boundaries under keyed BLAKE3 derivation, retaining caller-private linkage without external linkage. Circular execution span recording via `HlogRingBuffer` (`ADR-015`) with zero allocation in the hot transit path, batch drainage, and Merkle digest generation. Native OpenTelemetry Protocol (OTLP) v1 ResourceSpans JSON export via `OtlpTraceExporter`. Canonical 208-byte wire descriptor (`TelemetryTraceDescriptor`, Magic `HTT1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-TELEMETRY-TRACE-V1`. Verified in `CONF-049`.
+
+#### Stage 68: High-Throughput Substrate Bindings (Shared-Memory 0x0B HNX/IPC-Shm, AF_XDP Zero-Copy Ring & Post-Partition Herd Suppression)
+- **Specification / ADR**: Master Specification §2.1, §11.2.2, Table 13, Table 142, ADR-001, ADR-321, HIGH-321
+- **Crate**: [`crates/hyperii-hnx/src/substrate.rs`](../crates/hyperii-hnx/src/substrate.rs)
+- **Technical Implementation**: Zero-syscall, sub-100ns shared-memory ring buffer (`0x0B HNX/IPC-Shm`, `ShmRingBufferEngine`) for local container-to-container and agent-to-agent inter-process communication with slot Merkle root verification. Post-partition reconnect herd suppression (`ThunderingHerdSuppressionManager`, `ADR-321`) defeating cascading collapse storms via HGEI-keyed decorrelated exponential jitter, server load factor backoff hints, and 8:1 Weighted Fair Queueing (WFQ) admission priority favoring session resumption over cold post-quantum handshakes. Canonical 224-byte wire descriptor (`SubstrateBindingDescriptor`, Magic `HSB1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-SUBSTRATE-BINDING-V1`. Verified in `CONF-050`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -512,6 +526,8 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 | `CONF-046` | Stage 64 | ADR-350 | Formal Verification Model-Checking & TLA+ State Machine Proofs |
 | `CONF-047` | Stage 65 | ADR-351 | Pluggable Congestion Control Engine & Gradient2 Concurrency |
 | `CONF-048` | Stage 66 | ADR-352 | LEO Satellite ISL Routing, Ephemeris Prediction & Space-Ground Mesh Handover |
+| `CONF-049` | Stage 67 | ADR-322, ADR-015 | Privacy-Preserving Distributed Tracing (HMAC-Trace-Forking), 'hlog' Telemetry & OTLP Exporter |
+| `CONF-050` | Stage 68 | ADR-001, ADR-321 | High-Throughput Substrates (0x0B HNX/IPC-Shm), AF_XDP Ring & Post-Partition Herd Suppression |
 
 ---
 

@@ -3201,3 +3201,156 @@ fn integration_stage66_orbital_routing_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage67_telemetry_chaos_invariants() {
+    use hyperii_bridge::telemetry::{
+        HlogRingBuffer, HmacTraceForker, OtlpTraceExporter, SpanEvent, TelemetryTraceDescriptor,
+        FLAG_OTLP_STREAMED, FLAG_SPAN_ERROR, FLAG_TRACE_FORKED, TELEMETRY_TRACE_MAGIC, WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x67u8; 32];
+    let service_node = HgeiV3([0x71; 32]);
+    let target_node = HgeiV3([0x72; 32]);
+
+    // Invariant 1: HMAC Trace-Forking Unlinkability & Proof Roundtrip
+    let forker = HmacTraceForker::new(auth_key);
+    let parent_trace = [0xAA; 16];
+    let blinded_trace = forker.fork_trace_id(&parent_trace, 1, &target_node);
+    assert_ne!(blinded_trace, parent_trace);
+
+    let link = forker.generate_fork_link(&parent_trace, &blinded_trace, 1);
+    assert_eq!(link.parent_trace_id, parent_trace);
+    assert_eq!(link.blinded_trace_id, blinded_trace);
+
+    // Invariant 2: Hlog Circular Buffer Eviction & OTLP Digest
+    let mut hlog = HlogRingBuffer::new(16);
+    for i in 0..30 {
+        hlog.record_span(SpanEvent {
+            span_id: 2000 + i,
+            name: format!("chaos_span_{i}"),
+            start_ns: 1_700_000_000_000 + i * 100,
+            end_ns: 1_700_000_000_050 + i * 100,
+            is_error: i % 7 == 0,
+            attributes: vec![("chaos".to_string(), "true".to_string())],
+        });
+    }
+    assert_eq!(hlog.total_recorded(), 30);
+    assert!(hlog.dropped_count() >= 14);
+
+    let batch = hlog.drain_batch(16);
+    let (_json, batch_hash) = OtlpTraceExporter::export_otlp_json(
+        &batch,
+        &service_node,
+        "1234567890abcdef1234567890abcdef",
+    );
+    assert_ne!(batch_hash, [0u8; 32]);
+
+    // Invariant 3: Canonical 208-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = TelemetryTraceDescriptor::new_signed(
+        FLAG_TRACE_FORKED | FLAG_OTLP_STREAMED | FLAG_SPAN_ERROR,
+        1,
+        1_700_000_555_666,
+        parent_trace,
+        blinded_trace,
+        8888,
+        45_000,
+        service_node,
+        batch_hash,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &TELEMETRY_TRACE_MAGIC);
+
+    for offset in [0, 4, 5, 6, 8, 16, 32, 48, 56, 64, 96, 128, 175, 176, 207] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = TelemetryTraceDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage68_substrate_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::substrate::{
+        AdmissionDecision, ShmRingBufferEngine, SubstrateBindingDescriptor,
+        ThunderingHerdSuppressionManager, FLAG_HERD_SUPPRESSION_ACTIVE, FLAG_SHM_ZERO_COPY,
+        SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM, WIRE_LEN,
+    };
+
+    let auth_key = [0x68u8; 32];
+    let peer_node = HgeiV3([0x81; 32]);
+
+    // Invariant 1: SHM Ring Buffer Wrap-Around & Merkle Invariant
+    let mut shm = ShmRingBufferEngine::new(32);
+    for i in 0..25 {
+        shm.enqueue_frame(vec![i as u8; 32]).expect("enqueue");
+    }
+    let root_1 = shm.compute_ring_merkle_root();
+    for _ in 0..15 {
+        assert!(shm.dequeue_frame().is_some());
+    }
+    for i in 25..40 {
+        shm.enqueue_frame(vec![i as u8; 32])
+            .expect("enqueue wrapped");
+    }
+    let root_2 = shm.compute_ring_merkle_root();
+    assert_ne!(root_1, root_2);
+
+    // Invariant 2: Thundering Herd Jitter & 8:1 WFQ Priority Invariant
+    let mut mgr = ThunderingHerdSuppressionManager::new();
+    let b1 = mgr.compute_reconnect_backoff(1, &peer_node, 10_000);
+    let b2 = mgr.compute_reconnect_backoff(2, &peer_node, 10_000);
+    assert!(b2 >= b1);
+
+    let mut resumptions = 0;
+    let mut colds = 0;
+    for _ in 0..9 {
+        match mgr.schedule_next_admission(true, true) {
+            AdmissionDecision::AdmitSessionResumption => resumptions += 1,
+            AdmissionDecision::AdmitColdHandshake => colds += 1,
+            AdmissionDecision::RejectShed => {}
+        }
+    }
+    assert_eq!(resumptions, 8);
+    assert_eq!(colds, 1);
+
+    // Invariant 3: Canonical 224-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = SubstrateBindingDescriptor::new_signed(
+        SUBSTRATE_IPC_SHM,
+        FLAG_SHM_ZERO_COPY | FLAG_HERD_SUPPRESSION_ACTIVE,
+        3000,
+        1_048_576,
+        128,
+        64,
+        12_000,
+        350,
+        peer_node,
+        [0x99; 16],
+        root_2,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &SUBSTRATE_BINDING_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 16, 24, 32, 40, 44, 48, 80, 96, 128, 191, 192, 223,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = SubstrateBindingDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
