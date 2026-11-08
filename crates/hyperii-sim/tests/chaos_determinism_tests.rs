@@ -4888,3 +4888,168 @@ fn integration_stage88_cross_shard_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage89_ai_split_inference_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::ai_split_inference::{
+        AiSplitInferenceDescriptor, AiSplitInferenceEngine, AI_INFERENCE_MAGIC,
+        AI_INFERENCE_WIRE_LEN, FLAG_ALL_COMPLETED as AI_FLAG_ALL_COMPLETED,
+    };
+
+    let mac_key = [0x89u8; 32];
+    let origin = HgeiV3([0x18u8; 32]);
+    let dest = HgeiV3([0x28u8; 32]);
+    let session_uuid = [0x38u8; 32];
+    let quote_digest = [0x48u8; 32];
+    let activation_data = vec![0x7Au8; 256];
+    let prompt_tokens = b"Deterministic AI split-inference cross-enclave execution test.";
+
+    let engine1 = AiSplitInferenceEngine::new();
+    let engine2 = AiSplitInferenceEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_split_inference(
+            origin,
+            dest,
+            session_uuid,
+            &activation_data,
+            prompt_tokens,
+            4,
+            2048,
+            0,
+            quote_digest,
+            2_500_000,
+            &mac_key,
+        )
+        .expect("engine1 split inference");
+    let desc2 = engine2
+        .run_full_split_inference(
+            origin,
+            dest,
+            session_uuid,
+            &activation_data,
+            prompt_tokens,
+            4,
+            2048,
+            0,
+            quote_digest,
+            2_500_000,
+            &mac_key,
+        )
+        .expect("engine2 split inference");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &AI_INFERENCE_MAGIC);
+    assert_eq!(desc1.stage_flags, AI_FLAG_ALL_COMPLETED);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), AI_INFERENCE_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 200];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x89;
+
+        if let Ok(tampered_desc) = AiSplitInferenceDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage90_identity_bridge_chaos_invariants() {
+    use hyperii_crypto::identity_bridge::{
+        IdentityBridgeDescriptor, IdentityBridgeEngine,
+        FLAG_ALL_COMPLETED as ID_FLAG_ALL_COMPLETED, IDENTITY_BRIDGE_MAGIC,
+        IDENTITY_BRIDGE_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let mac_key = [0x90u8; 32];
+    let subject = HgeiV3([0x19u8; 32]);
+    let issuer = HgeiV3([0x29u8; 32]);
+    let claim_uuid = [0x39u8; 16];
+    let zk_commitment = [0x49u8; 32];
+    let state_root = [0x59u8; 32];
+    let rev_root = [0x00u8; 32];
+    let did_uri = "did:hyperii:hgei1chaosmatrixsovereignbridgeidentity90";
+
+    let engine1 = IdentityBridgeEngine::new();
+    let engine2 = IdentityBridgeEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_identity_bridge(
+            40,
+            41,
+            did_uri,
+            subject,
+            issuer,
+            1,
+            claim_uuid,
+            50_000,
+            25_000,
+            zk_commitment,
+            "cosmos-hub-testnet",
+            state_root,
+            rev_root,
+            2_100_000,
+            &mac_key,
+        )
+        .expect("engine1 identity bridge");
+    let desc2 = engine2
+        .run_full_identity_bridge(
+            40,
+            41,
+            did_uri,
+            subject,
+            issuer,
+            1,
+            claim_uuid,
+            50_000,
+            25_000,
+            zk_commitment,
+            "cosmos-hub-testnet",
+            state_root,
+            rev_root,
+            2_100_000,
+            &mac_key,
+        )
+        .expect("engine2 identity bridge");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &IDENTITY_BRIDGE_MAGIC);
+    assert_eq!(desc1.stage_flags, ID_FLAG_ALL_COMPLETED);
+    assert_eq!(desc1.bridge_sequence_number, 41);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), IDENTITY_BRIDGE_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x90;
+
+        if let Ok(tampered_desc) = IdentityBridgeDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

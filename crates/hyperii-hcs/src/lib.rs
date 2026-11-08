@@ -99,6 +99,17 @@ pub use data_availability::{
     FLAG_SAMPLES_VERIFIED, MAX_DAS_LATENCY_NS, MIN_DAS_SAMPLES, WIRE_LEN as DAS_WIRE_LEN,
 };
 
+pub mod ai_split_inference;
+pub use ai_split_inference::{
+    AiSplitInferenceDescriptor, AiSplitInferenceEngine, AiSplitInferenceError,
+    ACTIVATION_COLUMN_SIZE, AI_INFERENCE_MAGIC, DOMAIN_AI_INFERENCE,
+    FLAG_ALL_COMPLETED as AI_FLAG_ALL_COMPLETED, FLAG_ENCLAVE_ATTESTED as AI_FLAG_ENCLAVE_ATTESTED,
+    FLAG_INFERENCE_FINALIZED as AI_FLAG_INFERENCE_FINALIZED,
+    FLAG_TAINT_VERIFIED as AI_FLAG_TAINT_VERIFIED,
+    FLAG_TENSOR_PARTITIONED as AI_FLAG_TENSOR_PARTITIONED, MAX_AI_INFERENCE_LATENCY_NS,
+    WIRE_LEN as AI_INFERENCE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

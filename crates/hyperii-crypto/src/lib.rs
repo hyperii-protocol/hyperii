@@ -63,6 +63,17 @@ pub use quantum_migration::{
     PQC_LEVEL_ML_DSA_87, QUANTUM_MIGRATION_MAGIC, WIRE_LEN as QUANTUM_MIGRATION_WIRE_LEN,
 };
 
+pub mod identity_bridge;
+pub use identity_bridge::{
+    IdentityBridgeDescriptor, IdentityBridgeEngine, IdentityBridgeError, DOMAIN_IDENTITY_BRIDGE,
+    FLAG_ALL_COMPLETED as IDENTITY_FLAG_ALL_COMPLETED,
+    FLAG_BRIDGE_ACTIVE as IDENTITY_FLAG_BRIDGE_ACTIVE,
+    FLAG_DID_RESOLVED as IDENTITY_FLAG_DID_RESOLVED,
+    FLAG_VC_VALIDATED as IDENTITY_FLAG_VC_VALIDATED,
+    FLAG_ZK_PREDICATE_PROVEN as IDENTITY_FLAG_ZK_PREDICATE_PROVEN, IDENTITY_BRIDGE_MAGIC,
+    MAX_IDENTITY_BRIDGE_LATENCY_NS, WIRE_LEN as IDENTITY_BRIDGE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
