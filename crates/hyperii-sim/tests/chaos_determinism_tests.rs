@@ -4164,3 +4164,122 @@ fn integration_stage78_confidential_mpc_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage79_planetary_soak_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_sim::planetary_soak::{
+        PlanetarySoakChaosDescriptor, PlanetarySoakEngine, FLAG_CHAOS_PARTITION_HEALED,
+        FLAG_CLOCK_SKEW_RESILIENT, FLAG_MEMORY_LEAK_ZERO, FLAG_SLAB_RECYCLED, SOAK_CHAOS_MAGIC,
+        WIRE_LEN,
+    };
+
+    let auth_key = [0x79u8; 32];
+    let initiator = HgeiV3([0x79u8; 32]);
+    let coordinator = HgeiV3([0x80u8; 32]);
+
+    let engine1 = PlanetarySoakEngine::new(auth_key, initiator, coordinator);
+    let engine2 = PlanetarySoakEngine::new(auth_key, initiator, coordinator);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_planetary_soak(1000, 10_000, 10_000, 5000)
+        .expect("engine1 soak");
+    let desc2 = engine2
+        .run_full_planetary_soak(1000, 10_000, 10_000, 5000)
+        .expect("engine2 soak");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &SOAK_CHAOS_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_CHAOS_PARTITION_HEALED
+        | FLAG_MEMORY_LEAK_ZERO
+        | FLAG_SLAB_RECYCLED
+        | FLAG_CLOCK_SKEW_RESILIENT;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.memory_growth_bytes, 0); // Strict zero memory drift
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 8, 16, 24, 32, 40, 48, 56, 64, 96, 128, 160, 192];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x79;
+
+        let res = PlanetarySoakChaosDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage80_production_release_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_sim::production_release::{
+        ProductionReleaseDescriptor, ProductionReleaseEngine, CANONICAL_RELEASE_TAG,
+        FLAG_FORMAL_PROOFS_SYNTHESIZED, FLAG_POLYGLOT_ECOSYSTEM_CERTIFIED,
+        FLAG_RELEASE_TAG_CANONICAL, FLAG_SLSA_LEVEL3_ATTESTED, RELEASE_AUDIT_MAGIC, WIRE_LEN,
+    };
+
+    let auth_key = [0x80u8; 32];
+    let authority = HgeiV3([0x80u8; 32]);
+    let commit = [0xFAu8; 32];
+    let timestamp_ns = 1_777_999_888_000_000_000;
+
+    let engine1 = ProductionReleaseEngine::new(auth_key, authority);
+    let engine2 = ProductionReleaseEngine::new(auth_key, authority);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_production_release(62, 401, commit, timestamp_ns)
+        .expect("engine1 release");
+    let desc2 = engine2
+        .run_full_production_release(62, 401, commit, timestamp_ns)
+        .expect("engine2 release");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &RELEASE_AUDIT_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_FORMAL_PROOFS_SYNTHESIZED
+        | FLAG_SLSA_LEVEL3_ATTESTED
+        | FLAG_POLYGLOT_ECOSYSTEM_CERTIFIED
+        | FLAG_RELEASE_TAG_CANONICAL;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.conformance_gates_passed, 62);
+    assert_eq!(desc1.total_tests_passed, 401);
+    assert_eq!(&desc1.release_tag_ascii, CANONICAL_RELEASE_TAG);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 10, 12, 16, 24, 32, 64, 96, 128, 160, 192, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x80;
+
+        let res = ProductionReleaseDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

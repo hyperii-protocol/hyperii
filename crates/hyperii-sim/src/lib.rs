@@ -43,6 +43,21 @@ pub use formal_proof::{
     PROOF_SYSTEM_KANI_SYMBOLIC_SOLVER, PROOF_SYSTEM_TLA_MODEL_CHECKER,
 };
 
+pub mod planetary_soak;
+pub use planetary_soak::{
+    MockSlabBuffer, PlanetarySoakChaosDescriptor, PlanetarySoakEngine, SoakChaosError,
+    DOMAIN_SOAK_CHAOS, FLAG_CHAOS_PARTITION_HEALED, FLAG_CLOCK_SKEW_RESILIENT,
+    FLAG_MEMORY_LEAK_ZERO, FLAG_SLAB_RECYCLED, SOAK_CHAOS_MAGIC,
+};
+
+pub mod production_release;
+pub use production_release::{
+    ProductionReleaseDescriptor, ProductionReleaseEngine, ProductionReleaseError,
+    CANONICAL_RELEASE_TAG, DOMAIN_RELEASE_AUDIT, FLAG_FORMAL_PROOFS_SYNTHESIZED,
+    FLAG_POLYGLOT_ECOSYSTEM_CERTIFIED, FLAG_RELEASE_TAG_CANONICAL, FLAG_SLSA_LEVEL3_ATTESTED,
+    RELEASE_AUDIT_MAGIC,
+};
+
 /// Deterministic SplitMix64 PRNG so every simulation run is 100% reproducible across OSes.
 pub struct DeterministicPrng {
     state: u64,
