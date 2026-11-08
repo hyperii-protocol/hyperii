@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **58 architectural engineering stages** across **20 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 40 IETF Normative Conformance Gates (`CONF-001` through `CONF-040`).
+This document provides a complete, authoritative historical record and technical breakdown of all **60 architectural engineering stages** across **21 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 42 IETF Normative Conformance Gates (`CONF-001` through `CONF-042`).
 
 ---
 
@@ -27,6 +27,7 @@ Phase 17: Local-First CRDTs & Delay-Tolerant Networking (Stages 51–52)        
 Phase 18: Privacy Profile, Blinding & Sovereign Jurisdiction Path Routing (Stages 53–54) [100% COMPLETE]
 Phase 19: Multipath Transport Mobility & Verifiable Contract Registry (Stages 55–56) [100% COMPLETE]
 Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages 57–58) [100% COMPLETE]
+Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (Stages 59–60) [100% COMPLETE]
 ```
 
 ---
@@ -403,6 +404,20 @@ Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages
 
 ---
 
+### Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (Stages 59–60)
+
+#### Stage 59: Resource Governance, Multi-Tenant Quotas & Verifiable Metering Engine
+- **Specification / ADR**: Master Specification §8.4, Table 149, ADR-345, Feature F18
+- **Crate**: [`crates/hyperii-hcs/src/governance.rs`](../crates/hyperii-hcs/src/governance.rs)
+- **Technical Implementation**: Fine-grained multi-tenant resource quota isolation and verifiable compute metering. Implements high-throughput zero-allocation `TokenBucketLimiter` parameterized over microsecond HLC timestamps with burst allowances, comprehensive tenant governance policies (`ResourceQuotaPolicy` covering request rates, streaming bandwidth, compute/AI token budgets, and micro-credit balances), atomic quota checking and debiting (`TenantGovernanceAccount`), and canonical 192-byte signed wire descriptor (`UsageMeteringReceipt`, Magic `HUM1`) with keyed BLAKE3 MAC verification under `HYPERII-V3-USAGE-METERING-V1`. Verified in `CONF-041`.
+
+#### Stage 60: Human-Meaningful Naming, Petname Systems & Trust UX Verification Protocol
+- **Specification / ADR**: Master Specification §3.4, Table 151, ADR-346, Feature F20
+- **Crate**: [`crates/hyperii-crypto/src/naming.rs`](../crates/hyperii-crypto/src/naming.rs)
+- **Technical Implementation**: Solves Zooko's Triangle via a 3-tier local-first petname architecture, separating global self-certifying identifiers (`HgeiV3`), locally-assigned petnames (`PetnameRegistry`), and third-party entity claims (`EntityClaimDescriptor`). Implements spoof-resistant bi-directional petname binding, out-of-band Short Authentication String verification (`compute_sas_numeric` yielding 6-digit verification codes and `compute_sas_words` deriving 4-word phonetic representations from a 256-word dictionary), key-rotation audit engine detecting KEL sequence rollbacks and split-view fork attacks (`audit_key_transition`), 4-tier trust levels (`SelfAttested`, `PeerReferred`, `DomainVerified`, `TrustAnchor`), and canonical 192-byte wire descriptor (`EntityClaimDescriptor`, Magic `HNC1`) with keyed BLAKE3 MAC verification under `HYPERII-V3-ENTITY-CLAIM-V1`. Verified in `CONF-042`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -447,6 +462,8 @@ Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages
 | `CONF-038` | Stage 56 | ADR-342 | Verifiable Contract Registry & Schema Evolution Engine |
 | `CONF-039` | Stage 57 | ADR-343 | Normative Conformance Profiles & Negotiated Substrate Dialects |
 | `CONF-040` | Stage 58 | ADR-344 | Cryptographic Agility Operations, Downgrade Defense & GREASE |
+| `CONF-041` | Stage 59 | ADR-345 | Resource Governance, Dynamic Quotas & Verifiable Metering Engine |
+| `CONF-042` | Stage 60 | ADR-346 | Human-Meaningful Naming, Petname Systems & Trust UX Verification Protocol |
 
 ---
 

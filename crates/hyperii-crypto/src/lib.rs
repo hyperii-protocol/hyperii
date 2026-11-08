@@ -39,6 +39,13 @@ pub use agility::{
     WIRE_LEN as AGILITY_WIRE_LEN,
 };
 
+pub mod naming;
+pub use naming::{
+    compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, NamingError,
+    PetnameRegistry, TrustLevel, DOMAIN_ENTITY_CLAIM, DOMAIN_SAS_VERIFY, NAMING_MAGIC,
+    SAS_WORDLIST, WIRE_LEN as NAMING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

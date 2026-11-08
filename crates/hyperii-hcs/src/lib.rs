@@ -51,6 +51,13 @@ pub use registry::{
     DOMAIN_CONTRACT_REGISTRY, REGISTRY_MAGIC,
 };
 
+pub mod governance;
+pub use governance::{
+    GovernanceEngine, GovernanceError, ResourceQuotaPolicy, TenantGovernanceAccount,
+    TokenBucketLimiter, UsageMeteringReceipt, DOMAIN_USAGE_METERING, METERING_MAGIC,
+    WIRE_LEN as METERING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

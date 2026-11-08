@@ -2391,3 +2391,171 @@ fn integration_stage58_crypto_agility_downgrade_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage59_resource_governance_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::governance::{
+        GovernanceEngine, ResourceQuotaPolicy, UsageMeteringReceipt, METERING_MAGIC,
+    };
+
+    let auth_key = [0x59u8; 32];
+    let mut engine = GovernanceEngine::new(auth_key);
+
+    let executor = HgeiV3::from_inception_bytes(b"hyperii:chaos:executor");
+    let tenant = HgeiV3::from_inception_bytes(b"hyperii:chaos:tenant");
+
+    let initial_credits = 100_000u64;
+    let policy = ResourceQuotaPolicy {
+        max_requests_per_sec: 100,
+        max_bandwidth_bytes_per_sec: 10 * 1024 * 1024,
+        max_compute_tokens_per_call: 4096,
+        burst_allowance_pct: 150, // 150 token burst cap
+        initial_credit_balance: initial_credits,
+    };
+
+    engine.register_tenant(tenant, policy, 1_000_000);
+
+    // Invariant 1: Multi-Call Burst Rate Enforcement
+    let mut accepted_burst_count = 0;
+    for _ in 0..200 {
+        if engine
+            .record_usage(executor, tenant, 1, 1024, 10, 10, 1_000_000)
+            .is_ok()
+        {
+            accepted_burst_count += 1;
+        }
+    }
+    // With capacity = 150, exactly 150 calls must succeed within the same microsecond timestamp
+    assert_eq!(
+        accepted_burst_count, 150,
+        "Burst rate limiter must accept exactly burst capacity (150) before throttling"
+    );
+
+    // Invariant 2: Mathematical Credit Conservation
+    // Balance after 150 calls of cost 10: 100_000 - 1500 = 98_500
+    let balance_after_burst = engine.accounts.get(&tenant.0).unwrap().credit_balance;
+    assert_eq!(balance_after_burst, 98_500);
+
+    // Top up 50,000 credits
+    engine
+        .accounts
+        .get_mut(&tenant.0)
+        .unwrap()
+        .top_up_credits(50_000);
+    assert_eq!(
+        engine.accounts.get(&tenant.0).unwrap().credit_balance,
+        148_500
+    );
+
+    // Advance time by 10 seconds (10_000_000 us) to fully replenish tokens
+    let receipt = engine
+        .record_usage(executor, tenant, 1, 1024, 50, 500, 11_000_000)
+        .expect("call after replenishment must succeed");
+    assert_eq!(receipt.cumulative_account_balance, 148_000);
+    assert!(engine.verify_receipt(&receipt).is_ok());
+
+    // Invariant 3: Canonical 192-Byte Wire Frame Bit-Tampering Invariants
+    let wire = receipt.to_wire_bytes();
+    assert_eq!(wire.len(), UsageMeteringReceipt::WIRE_LEN);
+    assert_eq!(&wire[0..4], &METERING_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 108, 116, 124, 132, 160, 191] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        if let Ok(tampered_receipt) = UsageMeteringReceipt::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_receipt.verify_mac(&auth_key),
+                "Tampering at offset {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage60_trust_ux_naming_chaos_invariants() {
+    use hyperii_crypto::naming::{
+        compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, NamingError,
+        PetnameRegistry, TrustLevel, NAMING_MAGIC,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x60u8; 32];
+    let mut registry = PetnameRegistry::new();
+
+    // Invariant 1: Massive 100-Peer Collision-Free Petname Mapping
+    for i in 0..100 {
+        let seed = format!("hyperii:chaos:peer:{}", i);
+        let hgei = HgeiV3::from_inception_bytes(seed.as_bytes());
+        let petname = format!("peer-{:03}", i);
+        assert!(registry.assign_petname(&petname, hgei).is_ok());
+        assert_eq!(registry.resolve_petname(&petname), Some(hgei));
+        assert_eq!(registry.get_petname(&hgei), Some(petname.as_str()));
+    }
+
+    // Invariant 2: Out-of-Band SAS Determinism & Collision Resistance across 100 Random Transcripts
+    for i in 0u8..100u8 {
+        let transcript = [i; 32];
+        let num1 = compute_sas_numeric(&transcript);
+        let num2 = compute_sas_numeric(&transcript);
+        assert_eq!(num1, num2);
+        assert!((100_000..=999_999).contains(&num1));
+
+        let words = compute_sas_words(&transcript);
+        assert_eq!(words.len(), 4);
+    }
+
+    // Invariant 3: Byzantine KEL Split-View Injection Quarantining
+    let target_hgei = HgeiV3::from_inception_bytes(b"hyperii:chaos:kel:target");
+    let honest_root = [0x11u8; 32];
+    let duplicitous_root = [0x99u8; 32];
+
+    assert!(registry
+        .audit_key_transition(&target_hgei, 10, &honest_root, false)
+        .is_ok());
+
+    // Sequence regression attempt (seq 9 < seq 10) with conflicting root
+    let regression_err = registry
+        .audit_key_transition(&target_hgei, 9, &duplicitous_root, false)
+        .expect_err("regression must fail with KeyForkDetected");
+    assert_eq!(regression_err, NamingError::KeyForkDetected);
+
+    // Sequence re-broadcast attempt (seq 10 == seq 10) with conflicting root
+    let replay_err = registry
+        .audit_key_transition(&target_hgei, 10, &duplicitous_root, false)
+        .expect_err("replay with conflicting root must fail with KeyForkDetected");
+    assert_eq!(replay_err, NamingError::KeyForkDetected);
+
+    // Invariant 4: Canonical 192-Byte Wire Descriptor Bit-Tampering Invariants
+    let issuer = HgeiV3::from_inception_bytes(b"hyperii:chaos:claim:issuer");
+    let subject = HgeiV3::from_inception_bytes(b"hyperii:chaos:claim:subject");
+    let desc = EntityClaimDescriptor::new_signed(
+        [0x77u8; 32],
+        issuer,
+        subject,
+        TrustLevel::TrustAnchor,
+        ClaimType::DisplayName,
+        1_000_000,
+        9_000_000,
+        b"ClusterRootAuthority",
+        999_111,
+        &auth_key,
+    );
+
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), EntityClaimDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &NAMING_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 102, 104, 112, 120, 152, 160, 191] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        if let Ok(tampered_desc) = EntityClaimDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampering at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

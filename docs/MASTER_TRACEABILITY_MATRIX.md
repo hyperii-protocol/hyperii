@@ -48,6 +48,8 @@
 | **Ch. 40** | Verifiable Contract Registry, Append-Only Transparency Log & Schema Evolution Engine (Stage 56) | `ADR-342` | [`crates/hyperii-hcs/src/registry.rs`](../crates/hyperii-hcs/src/registry.rs) | `CONF-038`, `hyperii registry`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 41** | Normative Conformance Profiles & Negotiated Substrate Dialects (Stage 57) | `ADR-343` | [`crates/hyperii-hnx/src/profiles.rs`](../crates/hyperii-hnx/src/profiles.rs) | `CONF-039`, `hyperii profile`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 42** | Cryptographic Agility Operations, Downgrade Defense & GREASE (Stage 58) | `ADR-344` | [`crates/hyperii-crypto/src/agility.rs`](../crates/hyperii-crypto/src/agility.rs) | `CONF-040`, `hyperii agility`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 43** | Resource Governance, Multi-Tenant Quotas & Verifiable Metering Engine (Stage 59) | `ADR-345` | [`crates/hyperii-hcs/src/governance.rs`](../crates/hyperii-hcs/src/governance.rs) | `CONF-041`, `hyperii quota`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 44** | Human-Meaningful Naming, Petname Systems & Trust UX Verification Protocol (Stage 60) | `ADR-346` | [`crates/hyperii-crypto/src/naming.rs`](../crates/hyperii-crypto/src/naming.rs) | `CONF-042`, `hyperii name`, Gate `[4/9]` & `[7/9]` |
 
 ---
 
