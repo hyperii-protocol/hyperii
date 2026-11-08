@@ -3706,3 +3706,168 @@ fn integration_stage72_oblivious_relay_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage73_iot_lifecycle_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::iot_lifecycle::{
+        IndustrialIotLifecycleDescriptor, IotLifecycleEngine, IOT_BLE_L2CAP_PSM,
+        IOT_LIFECYCLE_MAGIC, WIRE_LEN as IOT_LIFECYCLE_WIRE_LEN,
+    };
+
+    let gw = HgeiV3([0x73; 32]);
+    let robot = HgeiV3([0x74; 32]);
+    let auth_key = [0x75; 32];
+    let engine = IotLifecycleEngine::new(gw, robot, auth_key);
+
+    // Invariant 1: PAwR deterministic slot separation & beacon bounds
+    for i in 0..10u8 {
+        let token = [i + 0x50; 24];
+        let disc = engine.execute_step1_pawr_discovery(token, 16, 32, 250);
+        assert!(disc.subevent_index < 16);
+        assert!(disc.slot_index < 32);
+        assert_eq!(disc.slot_duration_us, 250);
+        assert_eq!(disc.presence_beacon.len(), 28);
+        assert_eq!(&disc.presence_beacon[0..24], &token);
+        assert_eq!(
+            &disc.presence_beacon[26..28],
+            &IOT_BLE_L2CAP_PSM.to_le_bytes()
+        );
+    }
+
+    // Invariant 2: MAHE 2-chunk Bao verification and bit-tamper detection
+    let (chunks, flight_root) = engine.execute_step2_mahe_handshake();
+    assert_eq!(chunks.len(), 2);
+    for chunk in &chunks {
+        assert!(chunk.verify_bao_proof(&flight_root));
+
+        let mut tampered_chunk = chunk.clone();
+        tampered_chunk.payload[5] ^= 0x01;
+        assert!(!tampered_chunk.verify_bao_proof(&flight_root));
+    }
+
+    // Invariant 3: SoA 64-byte alignment & non-overlapping spans
+    let batch = engine
+        .execute_step3_soa_telemetry_ingest(100)
+        .expect("telemetry batch");
+    assert_eq!(batch.col0_lidar_offset % 64, 0);
+    assert_eq!(batch.col1_imu_accel_offset % 64, 0);
+    assert_eq!(batch.col2_imu_gyro_offset % 64, 0);
+    assert_ne!(batch.payload_hash, [0u8; 32]);
+
+    // Invariant 4: Canonical 208-byte wire descriptor bit-tampering sweep
+    let desc = engine
+        .run_complete_walkthrough([0x88; 24], 100)
+        .expect("walkthrough execution");
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), IOT_LIFECYCLE_WIRE_LEN);
+    assert_eq!(&wire[0..4], &IOT_LIFECYCLE_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 10, 12, 16, 24, 56, 88, 120, 152, 175, 176, 207,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        assert!(
+            IndustrialIotLifecycleDescriptor::from_bytes(&tampered, &auth_key).is_err(),
+            "Tamper at byte {} must fail MAC verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage74_federated_agent_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::federated_agent::{
+        BadpBatchValidator, BadpPipeRef, FederatedAgentError, FederatedAgentWorkflowDescriptor,
+        FederatedAgentWorkflowEngine, FederatedFlipGatekeeper, FEDERATED_AGENT_MAGIC,
+        WIRE_LEN as FEDERATED_AGENT_WIRE_LEN,
+    };
+
+    let orch = HgeiV3([0x81; 32]);
+    let delegate = HgeiV3([0x82; 32]);
+    let trace_key = [0x83; 32];
+    let auth_key = [0x84; 32];
+    let engine = FederatedAgentWorkflowEngine::new(orch, delegate, trace_key, auth_key);
+
+    // Invariant 1: Attenuated delegation minting
+    let token = engine.execute_step1_capability_delegation(7500);
+    assert_eq!(token.principal_hgei, orch);
+    assert_eq!(token.delegate_hgei, delegate);
+    assert_eq!(token.max_cost_budget, 7500);
+    assert_ne!(token.token_id, [0u8; 16]);
+
+    // Invariant 2: BADP DAG validation & cycle rejection
+    let mut batch = BadpBatchValidator::new();
+    let s0 = batch.add_slot("Step0", None).expect("slot 0");
+    let s1 = batch
+        .add_slot(
+            "Step1",
+            Some(BadpPipeRef {
+                src_slot: s0,
+                field_tag_path: vec![1],
+            }),
+        )
+        .expect("slot 1");
+    assert_eq!(s1, 1);
+
+    // Cycle / forward reference rejected
+    let cycle_res = batch.add_slot(
+        "Step2",
+        Some(BadpPipeRef {
+            src_slot: 2,
+            field_tag_path: vec![0],
+        }),
+    );
+    assert!(matches!(
+        cycle_res,
+        Err(FederatedAgentError::BadpCycleDetected { .. })
+    ));
+
+    // Invariant 3: FLIP monotonic fencing token advancement & retry coalescing
+    let mut gatekeeper = FederatedFlipGatekeeper::new();
+    let key1 = [0x01; 32];
+    let key2 = [0x02; 32];
+
+    assert!(gatekeeper
+        .commit_mutating_action(key1, 10)
+        .expect("commit 1"));
+    assert!(gatekeeper
+        .commit_mutating_action(key2, 20)
+        .expect("commit 2"));
+
+    // Stale fencing token (< 20) rejected
+    let key3 = [0x03; 32];
+    assert!(matches!(
+        gatekeeper.commit_mutating_action(key3, 15),
+        Err(FederatedAgentError::FencingTokenRegression { .. })
+    ));
+
+    // Duplicate key coalesced
+    assert!(matches!(
+        gatekeeper.commit_mutating_action(key2, 25),
+        Err(FederatedAgentError::DuplicateRetryCoalesced { .. })
+    ));
+
+    // Invariant 4: Canonical 224-byte wire descriptor bit-tampering sweep
+    let parent_trace = [0xAA; 16];
+    let desc = engine
+        .run_complete_workflow(&parent_trace, 42, 2_000_000)
+        .expect("workflow run");
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), FEDERATED_AGENT_WIRE_LEN);
+    assert_eq!(&wire[0..4], &FEDERATED_AGENT_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 12, 16, 24, 56, 88, 120, 152, 184, 191, 192, 223,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        assert!(
+            FederatedAgentWorkflowDescriptor::from_bytes(&tampered, &auth_key).is_err(),
+            "Tamper at byte {} must fail MAC verification",
+            offset
+        );
+    }
+}

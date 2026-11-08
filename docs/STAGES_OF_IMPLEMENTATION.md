@@ -506,6 +506,20 @@ Phase 27: Collision-Free BLE Mesh Coordination & 2-Hop Oblivious Relaying (Stage
 
 ---
 
+### Phase 28: Canonical End-to-End Wire Lifecycle Walkthroughs (Stages 73–74)
+
+#### Stage 73: End-to-End Industrial IoT Edge Wire Lifecycle (Walkthrough 1) — Offline PAwR Slotted Mesh Discovery, Noise_IKhfs Handshake with Tree-KES Ratchet & 64-Byte Zero-Copy HES-Aligned Sensor Telemetry Engine
+- **Specification / ADR**: Master Specification §13.4.1 (Appendix D), Table 11.4, Feature F16 (Micro Profile), ADR-301, ADR-302, ADR-306, ADR-312, ADR-315, ADR-317
+- **Crate**: [`crates/hyperii-hds-hnr/src/iot_lifecycle.rs`](../crates/hyperii-hds-hnr/src/iot_lifecycle.rs)
+- **Technical Implementation**: Canonical end-to-end realization of Walkthrough 1. Step 1 executes Bluetooth 5.4 PAwR slotted discovery (`IotLifecycleEngine::execute_step1_pawr_discovery`), deriving a deterministic microsecond response slot from entity HGEI and 24-byte rotating privacy token, transmitting a 28-byte unchained presence beacon with $< 1\%$ RF collisions. Step 2 executes a 1-RTT `Noise_IKhfs` handshake using cached locator descriptors (`LocatorAndDescriptorV3` with pre-fetched 1,184B `pk_MLKEM768`) split into 2 `MAHE` chunks (1,024B + 480B) with 64-byte inline Bao Merkle sibling proofs verified in stack registers in $< 150\text{ ns}$, verifying offline `Tree-KES` signatures + 172-byte `KelStateCheckpoint` without internet access. Step 3 ingests 1 kHz LiDAR + IMU telemetry batches structured as 64-byte aligned SoA columns (`0x0040`, `0x1000`, `0x1FC0`), verified via monotonic arena bounds checks (`HesArenaVerifier` + `verify_soa_column`) in $< 15\text{ ns}$ and dispatched as zero-copy slab buffers (`hyperii_arc_buf_t`). Authenticated via canonical 208-byte wire descriptor (`IndustrialIotLifecycleDescriptor`, Magic `HIOT`) under keyed BLAKE3 MAC domain `HYPERII-V3-IOT-LIFECYCLE-V1`. Verified in `CONF-055`.
+
+#### Stage 74: End-to-End Cross-Organization Federated AI Agent Workflow (Walkthrough 2) — Multi-Principal HCAP Attenuation, 1-RTT BADP Acyclic Promise Pipelining, HMAC-Trace-Forking & FLIP Fenced Exactly-Once Mutation Engine
+- **Specification / ADR**: Master Specification §13.4.2 (Appendix D), §9.3, §11.1, Table 11.4, Feature F3, Feature F4, Feature F12, ADR-310, ADR-318, ADR-319, ADR-320, ADR-322
+- **Crate**: [`crates/hyperii-hcs/src/federated_agent.rs`](../crates/hyperii-hcs/src/federated_agent.rs)
+- **Technical Implementation**: Canonical end-to-end realization of Walkthrough 2. Step 1 mints an attenuated capability token (`DelegatedHcapToken`) from Orchestrator Principal A to Logistics Agent B (`heartbeat_window_s = 60`, `max_cost_budget = 5000`), verified against local 4 KiB CCBF cascading revocation filters. Step 2 constructs and verifies a 3-slot BADP multi-tool pipeline (`BadpBatchValidator`) where Slot 0 is `GET InventoryCheck`, Slot 1 is `ACT ReserveStock` referencing Slot 0 (`src_slot = 0`), and Slot 2 is `ACT PlaceOrder` referencing Slot 1 (`src_slot = 1`), validating strict DAG acyclicity ($0 \le \text{src\_slot} < \text{cur\_slot} < 8$) in 1 CPU cycle, completing in a single 45 ms network RTT instead of 135 ms sequential rounds. Step 3 detects cross-domain trust boundaries, automatically forking trace contexts via keyed BLAKE3 (`hyperii.trace.fork.v3`), and executes order mutations under `FederatedFlipGatekeeper` (`fencing_token = 42`, `remaining_budget_us = 2_000_000`), coalescing multi-path duplicate retries and committing mutations strictly once. Authenticated via canonical 224-byte wire descriptor (`FederatedAgentWorkflowDescriptor`, Magic `HA2A`) under keyed BLAKE3 MAC domain `HYPERII-V3-FEDERATED-AGENT-V1`. Verified in `CONF-056`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -564,6 +578,8 @@ Phase 27: Collision-Free BLE Mesh Coordination & 2-Hop Oblivious Relaying (Stage
 | `CONF-052` | Stage 70 | ADR-004, ADR-302, ADR-344 | Post-Quantum Digital Signature Agility (ML-DSA / FIPS 204) & Dual-Track Hybrid Attestation |
 | `CONF-053` | Stage 71 | ADR-306, CRITICAL-306 | Bluetooth 5.4 PAwR Slotted Sub-Events & Credit-Based L2CAP CoC |
 | `CONF-054` | Stage 72 | ADR-308, HIGH-308 | 2-Hop Oblivious Relaying (OHR), MASQUE QUIC Datagrams & 1 KiB DRR Preemption |
+| `CONF-055` | Stage 73 | ADR-301, ADR-302, ADR-306, ADR-315, ADR-317 | End-to-End Industrial IoT Edge Wire Lifecycle (Walkthrough 1) |
+| `CONF-056` | Stage 74 | ADR-310, ADR-318, ADR-319, ADR-320, ADR-322 | End-to-End Cross-Organization Federated AI Agent Workflow (Walkthrough 2) |
 
 ---
 

@@ -70,6 +70,15 @@ pub use ble_pawr::{
     WIRE_LEN as BLE_PAWR_WIRE_LEN,
 };
 
+pub mod iot_lifecycle;
+pub use iot_lifecycle::{
+    IndustrialIotLifecycleDescriptor, IotDiscoveryResult, IotLifecycleEngine, IotLifecycleError,
+    MaheFlightChunk, SoaTelemetryBatch, DOMAIN_IOT_LIFECYCLE, FLAG_MAHE_HANDSHAKE_VERIFIED,
+    FLAG_PAWR_DISCOVERED, FLAG_SOA_TELEMETRY_INGESTED, FLAG_TREE_KES_OFFLINE_VALID,
+    IOT_BLE_L2CAP_PSM, IOT_LIFECYCLE_MAGIC, MAHE_TOTAL_FLIGHT_BYTES,
+    WIRE_LEN as IOT_LIFECYCLE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

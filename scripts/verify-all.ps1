@@ -34,7 +34,7 @@ try {
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 345 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 359 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow
@@ -109,6 +109,8 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" pqc attest }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" ble pawr }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" oblivious route }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" iot walkthrough }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" federated workflow }
     $clientJob = Start-Job -ScriptBlock { param($root) Set-Location $root; & "$root\target\release\hyperii.exe" studio 127.0.0.1:8080 13 } -ArgumentList $RepoRoot
     Start-Sleep -Milliseconds 600
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" client 127.0.0.1:8080 }

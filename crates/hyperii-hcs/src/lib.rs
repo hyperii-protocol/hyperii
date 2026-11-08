@@ -58,6 +58,15 @@ pub use governance::{
     WIRE_LEN as METERING_WIRE_LEN,
 };
 
+pub mod federated_agent;
+pub use federated_agent::{
+    BadpBatchValidator, BadpPipeRef, BadpPipelineSlot, DelegatedHcapToken, FederatedAgentError,
+    FederatedAgentWorkflowDescriptor, FederatedAgentWorkflowEngine, FederatedFlipGatekeeper,
+    DOMAIN_FEDERATED_AGENT, DOMAIN_TRACE_FORK, FEDERATED_AGENT_MAGIC, FLAG_BADP_PIPELINE_VALID,
+    FLAG_FLIP_COMMITTED, FLAG_HCAP_DELEGATED, FLAG_TRACE_FORKED, MAX_BADP_SLOTS,
+    WIRE_LEN as FEDERATED_AGENT_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
