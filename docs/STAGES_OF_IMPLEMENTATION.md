@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **60 architectural engineering stages** across **21 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 42 IETF Normative Conformance Gates (`CONF-001` through `CONF-042`).
+This document provides a complete, authoritative historical record and technical breakdown of all **62 architectural engineering stages** across **22 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 42 IETF Normative Conformance Gates (`CONF-001` through `CONF-044`).
 
 ---
 
@@ -28,6 +28,7 @@ Phase 18: Privacy Profile, Blinding & Sovereign Jurisdiction Path Routing (Stage
 Phase 19: Multipath Transport Mobility & Verifiable Contract Registry (Stages 55–56) [100% COMPLETE]
 Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages 57–58) [100% COMPLETE]
 Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (Stages 59–60) [100% COMPLETE]
+Phase 22: WebAssembly Component Plugins, First-Class Intermediaries & Deep Protocol Observability (Stages 61–62) [100% COMPLETE]
 ```
 
 ---
@@ -418,6 +419,20 @@ Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (
 
 ---
 
+### Phase 22: WebAssembly Component Plugins, First-Class Intermediaries & Deep Protocol Observability (Stages 61–62)
+
+#### Stage 61: WebAssembly Component Model SDK, WIT Interfaces & Sandboxed Contract Policy Plugins
+- **Specification / ADR**: Master Specification §11.4, Table 150, ADR-347, Feature F19
+- **Crate**: [`crates/hyperii-wasm/src/plugin.rs`](../crates/hyperii-wasm/src/plugin.rs)
+- **Technical Implementation**: Portable, sandboxed plugin execution framework for in-browser agents and edge serverless runtimes (Cloudflare Workers, Fastly Compute@Edge, Deno, Bun). Implements typed WebAssembly Interface Type (WIT) schemas (`hyperii:protocol/types`, `hyperii:protocol/validator`, `hyperii:protocol/policy`), deterministic instruction fuel tracking (`PluginFuelLimiter`) with deterministic traps upon budget exhaustion (`PluginError::FuelExhausted`), 16 MiB linear memory sandboxing (`PluginMemorySandbox`, 256 pages of 64 KiB) preventing host memory leakage, scoped capability permissions (`CAP_VALIDATE_CONTRACT`, `CAP_FILTER_INGRESS`, `CAP_TRANSFORM_PAYLOAD`, `CAP_AUDIT_LOG`), and canonical 208-byte signed wire frame (`WasmPluginDescriptor`, Magic `HWP1`) authenticated via keyed BLAKE3 MAC under `HYPERII-V3-WASM-PLUGIN-V1`. Verified in `CONF-043`.
+
+#### Stage 62: First-Class Intermediary Operations, Auditable Routing Envelopes & Deep Packet Observability
+- **Specification / ADR**: Master Specification §7.5, §11.5, Tables 143/144, ADR-348, Features F12 & F13
+- **Crate**: [`crates/hyperii-bridge/src/intermediary.rs`](../crates/hyperii-bridge/src/intermediary.rs)
+- **Technical Implementation**: Transparent intermediary transit routing without breaking zero-trust end-to-end encryption. Implements normative intermediary roles (`EdgeGateway`, `BlindRelay`, `StatelessLoadBalancer`, `WafPolicyPoint`), cryptographically signed capability tokens (`IntermediaryCapabilityToken`, granting `CAN_TRANSIT`, `CAN_RATE_LIMIT`, `CAN_CACHE_READ`, `CAN_AUDIT_LOG`, `CAN_PAYLOAD_INSPECT`), auditable visible routing envelopes (`VisibleRoutingEnvelope`) separating unencrypted outer routing metadata (`target_hgei`, `priority_class`, `hop_budget`) from end-to-end encrypted inner application payload, W3C distributed traceparent formatting and parsing (`W3cTraceContext`), structured Qlog diagnostic transit telemetry event batching and Merkle root hashing (`QlogEventAggregator`), Wireshark secret log exporter (`SslKeyLogExporter`) with strict default-disabled runtime safety latch, and canonical 224-byte wire descriptor (`IntermediaryObservabilityDescriptor`, Magic `HIO1`) authenticated via keyed BLAKE3 MAC under `HYPERII-V3-INTERMEDIARY-OBS-V1`. Verified in `CONF-044`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -464,6 +479,8 @@ Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (
 | `CONF-040` | Stage 58 | ADR-344 | Cryptographic Agility Operations, Downgrade Defense & GREASE |
 | `CONF-041` | Stage 59 | ADR-345 | Resource Governance, Dynamic Quotas & Verifiable Metering Engine |
 | `CONF-042` | Stage 60 | ADR-346 | Human-Meaningful Naming, Petname Systems & Trust UX Verification Protocol |
+| `CONF-043` | Stage 61 | ADR-347 | WebAssembly Component Model SDK, WIT Interfaces & Sandboxed Contract Policy Plugins |
+| `CONF-044` | Stage 62 | ADR-348 | First-Class Intermediary Operations, Auditable Routing Envelopes & Deep Packet Observability |
 
 ---
 

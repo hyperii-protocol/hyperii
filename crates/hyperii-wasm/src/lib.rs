@@ -21,6 +21,9 @@ use hyperii_crypto::{blake3_derive_key, blake3_hash, HgeiV3};
 use hyperii_hcs::{lint_hcs_contract, parse_hcs_contract, Tainted};
 use hyperii_hes::{HesArenaVerifier, HesStructView};
 
+pub mod plugin;
+pub use plugin::*;
+
 /// WebAssembly-compatible self-certifying 256-bit HGEI identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WasmHgei {

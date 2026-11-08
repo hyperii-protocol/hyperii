@@ -2559,3 +2559,228 @@ fn integration_stage60_trust_ux_naming_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage61_wasm_plugin_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_wasm::plugin::{
+        PluginError, PluginFuelLimiter, PluginMemorySandbox, WasmPluginDescriptor,
+        WasmPluginEngine, CAP_FILTER_INGRESS, CAP_VALIDATE_CONTRACT, MAX_WASM_MEMORY_PAGES,
+        WASM_PLUGIN_MAGIC,
+    };
+
+    let auth_key = [0x61u8; 32];
+    let mut engine = WasmPluginEngine::new(auth_key);
+
+    // Invariant 1: Multi-Component Registration and Execution Invariants
+    for i in 0..25 {
+        let publisher =
+            HgeiV3::from_inception_bytes(format!("hyperii:chaos:plugin:pub:{}", i).as_bytes());
+        let schema = [i as u8; 32];
+        let bytecode = format!("(component (tag \"chaos_{}\"))", i).into_bytes();
+
+        let desc = engine
+            .register_plugin(
+                publisher,
+                schema,
+                bytecode,
+                10_000,
+                32,
+                CAP_VALIDATE_CONTRACT | CAP_FILTER_INGRESS,
+                1_700_000_000 + i as u64,
+            )
+            .expect("Registration must succeed");
+
+        // Execute validator with variable payloads
+        let payload = vec![i as u8; (i + 1) * 16];
+        let res = engine
+            .execute_validator(&desc.module_digest, &payload, 5)
+            .expect("Execution must succeed within fuel budget");
+
+        assert!(res.status_ok);
+        assert!(res.fuel_consumed >= 100);
+    }
+
+    // Invariant 2: Fuel Limiter Chaos & Trap Determinism
+    for budget in [100u64, 500, 1_000, 5_000] {
+        let mut limiter = PluginFuelLimiter::new(budget);
+        let step = 100u64;
+        let mut steps = 0;
+        while limiter.consume(step).is_ok() {
+            steps += 1;
+        }
+        assert_eq!(steps, budget / step);
+        assert_eq!(limiter.remaining(), budget % step);
+    }
+
+    // Invariant 3: Linear Memory Sandbox Clamping & Ceiling
+    let mut memory = PluginMemorySandbox::new(16);
+    assert_eq!(memory.allocated_pages, 1);
+    assert!(memory.grow_pages(10).is_ok());
+    assert_eq!(memory.allocated_pages, 11);
+    assert!(memory.grow_pages(5).is_ok());
+    assert_eq!(memory.allocated_pages, 16);
+    // Over-allocation must fail
+    assert!(matches!(
+        memory.grow_pages(1),
+        Err(PluginError::MemoryLimitExceeded {
+            max_pages: 16,
+            requested_pages: 17
+        })
+    ));
+
+    let clamped = PluginMemorySandbox::new(50_000);
+    assert_eq!(clamped.max_pages, MAX_WASM_MEMORY_PAGES);
+
+    // Invariant 4: Canonical 208-Byte Wire Descriptor Bit-Tampering Sweep
+    let publisher = HgeiV3::from_inception_bytes(b"hyperii:chaos:wasm:publisher");
+    let desc = WasmPluginDescriptor::new_signed(
+        [0x44; 32],
+        publisher,
+        [0x55; 32],
+        1_700_500_000,
+        50_000,
+        64,
+        CAP_VALIDATE_CONTRACT,
+        &auth_key,
+    );
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), WasmPluginDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &WASM_PLUGIN_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 108, 116, 124, 150, 180, 207] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        if let Ok(tampered_desc) = WasmPluginDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampering at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage62_intermediary_observability_chaos_invariants() {
+    use hyperii_bridge::intermediary::{
+        IntermediaryCapabilityToken, IntermediaryError, IntermediaryObservabilityDescriptor,
+        IntermediaryRole, QlogEvent, QlogEventAggregator, QlogEventKind, SslKeyLogExporter,
+        VisibleRoutingEnvelope, W3cTraceContext, CAN_AUDIT_LOG, CAN_RATE_LIMIT, CAN_TRANSIT,
+        INTERMEDIARY_OBS_MAGIC,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x62u8; 32];
+    let cluster_root = HgeiV3::from_inception_bytes(b"hyperii:chaos:obs:cluster_root");
+
+    // Invariant 1: Multi-Hop Transit Simulation with Strict Hop Budget Bounds
+    let target = HgeiV3::from_inception_bytes(b"hyperii:chaos:obs:target");
+    let payload = b"CHAOS_OBS_E2E_PAYLOAD".to_vec();
+    let initial_budget = 5;
+    let mut env =
+        VisibleRoutingEnvelope::new(target, 3, initial_budget, payload.clone(), &auth_key);
+
+    for hop in 0..initial_budget {
+        assert!(env.verify_integrity(&auth_key));
+        assert_eq!(env.hop_budget, initial_budget - hop);
+        assert!(env.transit_hop(&auth_key));
+    }
+    assert_eq!(env.hop_budget, 0);
+    // Exceeding hop budget must fail
+    assert!(!env.transit_hop(&auth_key));
+    assert_eq!(env.encrypted_payload, payload);
+
+    // Invariant 2: Scoped Intermediary Capability Enforcement
+    let relay = HgeiV3::from_inception_bytes(b"hyperii:chaos:obs:relay");
+    let token = IntermediaryCapabilityToken::new_signed(
+        cluster_root,
+        relay,
+        IntermediaryRole::BlindRelay,
+        CAN_TRANSIT | CAN_RATE_LIMIT,
+        1_800_000_000,
+        &auth_key,
+    );
+    assert!(token.is_valid(1_700_000_000, &auth_key));
+    assert!(token.has_capability(CAN_TRANSIT));
+    assert!(token.has_capability(CAN_RATE_LIMIT));
+    assert!(!token.has_capability(CAN_AUDIT_LOG));
+
+    // Invariant 3: W3C Traceparent Determinism & Roundtrip across 50 Random Contexts
+    for i in 1u8..=50u8 {
+        let ctx = W3cTraceContext {
+            version: 0,
+            trace_id: [i; 16],
+            parent_id: [i.wrapping_mul(3); 8],
+            trace_flags: if i % 2 == 0 { 0x01 } else { 0x00 },
+        };
+        let formatted = ctx.to_traceparent();
+        let parsed = W3cTraceContext::from_traceparent(&formatted).expect("Must parse cleanly");
+        assert_eq!(parsed, ctx);
+    }
+
+    // Invariant 4: Structured Qlog Batch Root Determinism
+    let mut qlog1 = QlogEventAggregator::new();
+    let mut qlog2 = QlogEventAggregator::new();
+    for i in 0..20 {
+        let ev = QlogEvent {
+            timestamp_hlc: 1_700_000_000 + i,
+            kind: if i % 2 == 0 {
+                QlogEventKind::PacketReceived
+            } else {
+                QlogEventKind::PacketForwarded
+            },
+            hop_seq: i,
+            details: format!("Transit hop seq {}", i),
+        };
+        qlog1.record(ev.clone());
+        qlog2.record(ev);
+    }
+    assert_eq!(qlog1.compute_batch_root(), qlog2.compute_batch_root());
+    assert_ne!(qlog1.compute_batch_root(), [0u8; 32]);
+
+    // Invariant 5: Wireshark Key Log Latch Defense
+    let exporter = SslKeyLogExporter::new();
+    assert!(!exporter.is_enabled());
+    assert!(matches!(
+        exporter.export_secret("TEST_SECRET", &[0x11; 32], &[0x22; 32]),
+        Err(IntermediaryError::KeyLogExportDisabled)
+    ));
+    exporter.enable();
+    assert!(exporter
+        .export_secret("TEST_SECRET", &[0x11; 32], &[0x22; 32])
+        .is_ok());
+    exporter.disable();
+    assert!(exporter
+        .export_secret("TEST_SECRET", &[0x11; 32], &[0x22; 32])
+        .is_err());
+
+    // Invariant 6: Canonical 224-Byte Wire Descriptor Bit-Tampering Sweep
+    let desc = IntermediaryObservabilityDescriptor::new_signed(
+        [0x10; 32],
+        cluster_root,
+        target,
+        IntermediaryRole::EdgeGateway,
+        CAN_TRANSIT | CAN_AUDIT_LOG,
+        1,
+        1_700_000_000,
+        [0xAA; 32],
+        [0xBB; 32],
+        &auth_key,
+    );
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), IntermediaryObservabilityDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &INTERMEDIARY_OBS_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 102, 104, 112, 120, 152, 185, 200, 223] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        if let Ok(tampered_desc) = IntermediaryObservabilityDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampering at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

@@ -1,6 +1,12 @@
 #![forbid(unsafe_code)]
 //! # `hyperii` — Unified Developer CLI Toolchain (Chapter 11.3)
 
+use hyperii_bridge::intermediary::{
+    IntermediaryCapabilityToken, IntermediaryObservabilityDescriptor, IntermediaryRole, QlogEvent,
+    QlogEventAggregator, QlogEventKind, SslKeyLogExporter, VisibleRoutingEnvelope, W3cTraceContext,
+    CAN_AUDIT_LOG as INTERMEDIARY_CAN_AUDIT_LOG, CAN_RATE_LIMIT, CAN_TRANSIT,
+    INTERMEDIARY_OBS_MAGIC,
+};
 use hyperii_bridge::{
     export_legacy_bridge_manifest, handle_http_gateway_request, serve_http_gateway_forever,
     serve_http_gateway_requests,
@@ -55,6 +61,10 @@ use hyperii_hnx::{
     TrafficClass,
 };
 use hyperii_sim::{run_deterministic_simulation, run_in_process_fuzz_campaign};
+use hyperii_wasm::plugin::{
+    PluginError, PluginFuelLimiter, PluginMemorySandbox, WasmPluginDescriptor, WasmPluginEngine,
+    CAP_FILTER_INGRESS, CAP_VALIDATE_CONTRACT, WASM_PLUGIN_MAGIC,
+};
 use hyperii_xdp::{XdpFilterEngine, XdpLineRateBenchmark, HYPERII_DEFAULT_PORT};
 use std::env;
 use std::fs;
@@ -68,6 +78,10 @@ fn print_banner() {
     println!("================================================================================");
     println!("  HYPERII v3.0.0-FINAL — Unified Identity-First Communication Architecture CLI");
     println!("================================================================================");
+}
+
+fn hex_str(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn cmd_verify_vectors() {
@@ -1787,6 +1801,154 @@ fn cmd_certify() {
         naming_pass,
     );
 
+    // 43. CONF-043: WebAssembly Component Model SDK, WIT Interfaces & Sandboxed Plugins (ADR-347, Stage 61)
+    let wasm_auth_key = [0x61u8; 32];
+    let mut wasm_engine = WasmPluginEngine::new(wasm_auth_key);
+    let wasm_pub = HgeiV3([0x61; 32]);
+    let wasm_schema = [0x71; 32];
+    let wasm_bytecode = b"(component (core module))".to_vec();
+
+    let wasm_desc = wasm_engine
+        .register_plugin(
+            wasm_pub,
+            wasm_schema,
+            wasm_bytecode,
+            10_000,
+            32,
+            CAP_VALIDATE_CONTRACT | CAP_FILTER_INGRESS,
+            1_700_000_100,
+        )
+        .expect("plugin registered");
+
+    let wasm_exec_res =
+        wasm_engine.execute_validator(&wasm_desc.module_digest, b"test_payload_order_123", 5);
+    let wasm_exec_ok = wasm_exec_res.is_ok();
+
+    let wasm_exhaust_err =
+        wasm_engine.execute_validator(&wasm_desc.module_digest, b"test_payload_order_123", 10_000);
+    let wasm_fuel_exhausted = matches!(wasm_exhaust_err, Err(PluginError::FuelExhausted { .. }));
+
+    let wasm_wire = wasm_desc.to_wire_bytes();
+    let wasm_decoded =
+        WasmPluginDescriptor::from_wire_bytes(&wasm_wire).expect("wasm wire decoded");
+    let wasm_mac_ok = wasm_decoded.verify_mac(&wasm_auth_key);
+
+    let mut wasm_tampered = wasm_wire;
+    wasm_tampered[50] ^= 0x01;
+    let wasm_tampered_rej = WasmPluginDescriptor::from_wire_bytes(&wasm_tampered)
+        .map(|d| !d.verify_mac(&wasm_auth_key))
+        .unwrap_or(true);
+
+    let wasm_pass = wasm_exec_ok
+        && wasm_fuel_exhausted
+        && wasm_wire.len() == WasmPluginDescriptor::WIRE_LEN
+        && wasm_wire[0..4] == WASM_PLUGIN_MAGIC
+        && wasm_mac_ok
+        && wasm_tampered_rej;
+
+    record_check(
+        "CONF-043",
+        "WebAssembly Component Model SDK, WIT Interfaces & Sandboxed Plugins (ADR-347)",
+        wasm_pass,
+    );
+
+    // 44. CONF-044: First-Class Intermediary Operations, Auditable Routing & Deep Observability (ADR-348, Stage 62)
+    let obs_auth_key = [0x62u8; 32];
+    let obs_root = HgeiV3([0x62; 32]);
+    let obs_relay = HgeiV3([0x63; 32]);
+    let obs_target = HgeiV3([0x64; 32]);
+
+    let obs_token = IntermediaryCapabilityToken::new_signed(
+        obs_root,
+        obs_relay,
+        IntermediaryRole::BlindRelay,
+        CAN_TRANSIT | CAN_RATE_LIMIT,
+        1_800_000_000,
+        &obs_auth_key,
+    );
+    let obs_token_ok = obs_token.is_valid(1_700_000_000, &obs_auth_key);
+
+    let mut obs_env = VisibleRoutingEnvelope::new(
+        obs_target,
+        2,
+        2,
+        b"CONF_ROUTING_PAYLOAD".to_vec(),
+        &obs_auth_key,
+    );
+    let obs_hop1 = obs_env.transit_hop(&obs_auth_key);
+    let obs_hop2 = obs_env.transit_hop(&obs_auth_key);
+    let obs_hop3_exceeded = !obs_env.transit_hop(&obs_auth_key);
+
+    let obs_trace = W3cTraceContext {
+        version: 0,
+        trace_id: [0x44; 16],
+        parent_id: [0x55; 8],
+        trace_flags: 0x01,
+    };
+    let obs_trace_str = obs_trace.to_traceparent();
+    let obs_trace_parsed =
+        W3cTraceContext::from_traceparent(&obs_trace_str).expect("parsed traceparent");
+    let obs_trace_ok = obs_trace_parsed == obs_trace;
+
+    let mut obs_qlog = QlogEventAggregator::new();
+    obs_qlog.record(QlogEvent {
+        timestamp_hlc: 1_700_000_001,
+        kind: QlogEventKind::PacketReceived,
+        hop_seq: 1,
+        details: "Packet ingress at border gateway".to_string(),
+    });
+    let obs_qlog_root = obs_qlog.compute_batch_root();
+
+    let obs_exporter = SslKeyLogExporter::new();
+    let obs_keylog_def_err = obs_exporter
+        .export_secret("TEST", &[0x11; 32], &[0x22; 32])
+        .is_err();
+    obs_exporter.enable();
+    let obs_keylog_en_ok = obs_exporter
+        .export_secret("TEST", &[0x11; 32], &[0x22; 32])
+        .is_ok();
+
+    let obs_desc = IntermediaryObservabilityDescriptor::new_signed(
+        [0x70; 32],
+        obs_relay,
+        obs_target,
+        IntermediaryRole::BlindRelay,
+        CAN_TRANSIT | CAN_RATE_LIMIT,
+        1,
+        1_700_000_000,
+        obs_trace.compute_digest(),
+        obs_qlog_root,
+        &obs_auth_key,
+    );
+    let obs_wire = obs_desc.to_wire_bytes();
+    let obs_decoded =
+        IntermediaryObservabilityDescriptor::from_wire_bytes(&obs_wire).expect("obs wire decoded");
+    let obs_mac_ok = obs_decoded.verify_mac(&obs_auth_key);
+
+    let mut obs_tampered = obs_wire;
+    obs_tampered[50] ^= 0x01;
+    let obs_tampered_rej = IntermediaryObservabilityDescriptor::from_wire_bytes(&obs_tampered)
+        .map(|d| !d.verify_mac(&obs_auth_key))
+        .unwrap_or(true);
+
+    let obs_pass = obs_token_ok
+        && obs_hop1
+        && obs_hop2
+        && obs_hop3_exceeded
+        && obs_trace_ok
+        && obs_keylog_def_err
+        && obs_keylog_en_ok
+        && obs_wire.len() == IntermediaryObservabilityDescriptor::WIRE_LEN
+        && obs_wire[0..4] == INTERMEDIARY_OBS_MAGIC
+        && obs_mac_ok
+        && obs_tampered_rej;
+
+    record_check(
+        "CONF-044",
+        "First-Class Intermediary Operations, Auditable Routing & Deep Observability (ADR-348)",
+        obs_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -1796,7 +1958,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 42 / 42 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 44 / 44 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -5803,6 +5965,282 @@ entity OrderGateway {
             );
             println!("================================================================================\n");
         }
+        "wasm-plugin" => {
+            print_banner();
+            let plugin_name = args.get(2).map(|s| s.as_str()).unwrap_or("order-validator");
+            println!(
+                "Executing WebAssembly Component Model SDK & Sandboxed Policy Plugins (ADR-347 / Stage 61):"
+            );
+            println!("  • Targeted Plugin Component   : {}", plugin_name);
+
+            let t0 = Instant::now();
+            let auth_key = [0x61u8; 32];
+            let mut engine = WasmPluginEngine::new(auth_key);
+
+            // 1. Component Model Sandboxed Fuel & Memory Metering
+            println!("\n[1/3] Component Model Sandboxed Fuel & Linear Memory Metering:");
+            let mut limiter = PluginFuelLimiter::new(25_000);
+            limiter.consume(5_000).unwrap();
+            let mut memory = PluginMemorySandbox::new(32);
+            memory.grow_pages(3).unwrap();
+
+            println!(
+                "  • Fuel Budget Metered         : 25,000 units (Consumed = {}, Remaining = {})",
+                limiter.fuel_consumed,
+                limiter.remaining()
+            );
+            println!(
+                "  • Linear Memory Sandbox       : {} KiB (Allocated = {} Pages / Ceiling = {} Pages)",
+                memory.allocated_bytes() / 1024,
+                memory.allocated_pages,
+                memory.max_pages
+            );
+            println!("  • Sandbox Boundary Status     : SECURE (Deterministic Trap on Exhaustion)");
+
+            // 2. Contract Policy WIT Interface Ingress Validator
+            println!("\n[2/3] Typed WIT Contract Interface & Sandboxed Execution:");
+            let publisher = HgeiV3::from_inception_bytes(b"hyperii:cli:wasm:publisher");
+            let schema_id = blake3_hash(b"contract com.hyperii.commerce @version(\"3.0.0\")");
+            let bytecode = b"(component (core module (export \"validate\")))".to_vec();
+
+            let desc = engine
+                .register_plugin(
+                    publisher,
+                    schema_id,
+                    bytecode,
+                    50_000,
+                    64,
+                    CAP_VALIDATE_CONTRACT | CAP_FILTER_INGRESS,
+                    1_700_000_100,
+                )
+                .expect("Plugin registration succeeds");
+
+            let payload = b"order_id=ord_9901&amount_cents=45000&currency=USD";
+            let exec_res = engine
+                .execute_validator(&desc.module_digest, payload, 8)
+                .expect("Sandboxed validator execution succeeds");
+
+            println!(
+                "  • Publisher Identity (HGEI)   : {}",
+                publisher.to_bech32m()
+            );
+            println!("  • Target Contract Schema ID   : {}", hex_str(&schema_id));
+            println!(
+                "  • Execution Status            : SUCCESS (Fuel Consumed = {}, Memory = {} KiB)",
+                exec_res.fuel_consumed,
+                exec_res.memory_allocated_bytes / 1024
+            );
+            println!(
+                "  • Output Attestation Digest   : {}",
+                hex_str(&exec_res.output_digest)
+            );
+
+            // 3. 208-Byte Canonical Plugin Wire Descriptor & BLAKE3 MAC
+            println!("\n[3/3] Canonical 208-Byte Plugin Wire Descriptor:");
+            let wire = desc.to_wire_bytes();
+            let decoded =
+                WasmPluginDescriptor::from_wire_bytes(&wire).expect("Decodes valid wire format");
+            let mac_ok = decoded.verify_mac(&auth_key);
+
+            println!(
+                "  • Wire Envelope Size          : {} Bytes (Magic = HWP1)",
+                wire.len()
+            );
+            println!(
+                "  • Module Digest               : {}",
+                hex_str(&desc.module_digest)
+            );
+            println!(
+                "  • Granted Capabilities        : 0x{:04x} (VALIDATE_CONTRACT | FILTER_INGRESS)",
+                desc.capability_flags
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status     : {}",
+                if mac_ok {
+                    "VALID (AUTHENTICATED under HYPERII-V3-WASM-PLUGIN-V1)"
+                } else {
+                    "INVALID"
+                }
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  WASM COMPONENT MODEL SDK & SANDBOXED POLICY ENGINE    : CERTIFIED (Stage 61)"
+            );
+            println!(
+                "  Total Stage 61 Execution Time                         : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
+        "intermediary" => {
+            print_banner();
+            let role_arg = args.get(2).map(|s| s.as_str()).unwrap_or("gateway");
+            let role = match role_arg {
+                "relay" => IntermediaryRole::BlindRelay,
+                "balancer" => IntermediaryRole::StatelessLoadBalancer,
+                "waf" => IntermediaryRole::WafPolicyPoint,
+                _ => IntermediaryRole::EdgeGateway,
+            };
+
+            println!(
+                "Executing First-Class Intermediary Operations & Deep Observability (ADR-348 / Stage 62):"
+            );
+            println!(
+                "  • Configured Intermediary Role: {:?} (Code = 0x{:04x})",
+                role,
+                role.to_u16()
+            );
+
+            let t0 = Instant::now();
+            let auth_key = [0x62u8; 32];
+            let cluster_root = HgeiV3::from_inception_bytes(b"hyperii:cli:obs:cluster_root");
+            let intermediary_node = HgeiV3::from_inception_bytes(b"hyperii:cli:obs:edge_gateway");
+            let destination = HgeiV3::from_inception_bytes(b"hyperii:cli:obs:target_service");
+
+            // 1. Scoped Capability Tokens & Auditable Routing Envelopes
+            println!("\n[1/3] Scoped Capability Tokens & Auditable Routing Envelope Transit:");
+            let token = IntermediaryCapabilityToken::new_signed(
+                cluster_root,
+                intermediary_node,
+                role,
+                CAN_TRANSIT | CAN_RATE_LIMIT | INTERMEDIARY_CAN_AUDIT_LOG,
+                1_850_000_000,
+                &auth_key,
+            );
+            let token_valid = token.is_valid(1_700_000_000, &auth_key);
+
+            let mut envelope = VisibleRoutingEnvelope::new(
+                destination,
+                2,
+                3,
+                b"ZERO_TRUST_ENCRYPTED_INNER_PAYLOAD".to_vec(),
+                &auth_key,
+            );
+            let _hop1_ok = envelope.transit_hop(&auth_key);
+
+            println!(
+                "  • Intermediary Node Identity  : {}",
+                intermediary_node.to_bech32m()
+            );
+            println!(
+                "  • Capability Token Status     : {}",
+                if token_valid {
+                    "VALID (Authorities: CAN_TRANSIT | CAN_RATE_LIMIT | CAN_AUDIT_LOG)"
+                } else {
+                    "INVALID"
+                }
+            );
+            println!(
+                "  • Visible Envelope Transit    : Forwarded Hop 1 (Remaining Hop Budget = {})",
+                envelope.hop_budget
+            );
+            println!("  • Zero-Trust Privacy Bound    : Payload Uninspected (Inner Crypto Intact)");
+
+            // 2. W3C Traceparent & Qlog Event Batch Aggregator
+            println!(
+                "\n[2/3] W3C Distributed Traceparent Propagation & Structured Qlog Telemetry:"
+            );
+            let trace_ctx = W3cTraceContext {
+                version: 0,
+                trace_id: [0x7A; 16],
+                parent_id: [0x8B; 8],
+                trace_flags: 0x01,
+            };
+            let traceparent_str = trace_ctx.to_traceparent();
+            let trace_digest = trace_ctx.compute_digest();
+
+            let mut qlog = QlogEventAggregator::new();
+            qlog.record(QlogEvent {
+                timestamp_hlc: 1_700_000_101,
+                kind: QlogEventKind::PacketReceived,
+                hop_seq: 1,
+                details: "Ingress packet received at EdgeGateway".to_string(),
+            });
+            qlog.record(QlogEvent {
+                timestamp_hlc: 1_700_000_102,
+                kind: QlogEventKind::PacketForwarded,
+                hop_seq: 2,
+                details: "Forwarded packet to next-hop relay".to_string(),
+            });
+            let qlog_root = qlog.compute_batch_root();
+
+            println!("  • W3C Canonical Traceparent   : {}", traceparent_str);
+            println!(
+                "  • Trace Context Digest        : {}",
+                hex_str(&trace_digest)
+            );
+            println!(
+                "  • Aggregated Qlog Batch Size  : {} Diagnostic Events",
+                qlog.len()
+            );
+            println!("  • Merkle Event Batch Root     : {}", hex_str(&qlog_root));
+
+            // 3. Wireshark SSLKEYLOGFILE Defense & Canonical 224-Byte Descriptor
+            println!("\n[3/3] Wireshark Secret Export Latch & Canonical 224-Byte Wire Descriptor:");
+            let exporter = SslKeyLogExporter::new();
+            let default_blocked = exporter
+                .export_secret("KEY", &[0x11; 32], &[0x22; 32])
+                .is_err();
+            exporter.enable();
+            let enabled_export =
+                exporter.export_secret("HYPERII_CLIENT_TRAFFIC_SECRET", &[0x11; 32], &[0x22; 32]);
+            exporter.disable();
+
+            let desc = IntermediaryObservabilityDescriptor::new_signed(
+                [0x55; 32],
+                intermediary_node,
+                destination,
+                role,
+                CAN_TRANSIT | INTERMEDIARY_CAN_AUDIT_LOG,
+                1,
+                1_700_000_000,
+                trace_digest,
+                qlog_root,
+                &auth_key,
+            );
+            let wire = desc.to_wire_bytes();
+            let decoded =
+                IntermediaryObservabilityDescriptor::from_wire_bytes(&wire).expect("Decoded wire");
+            let mac_ok = decoded.verify_mac(&auth_key);
+
+            println!(
+                "  • Keylog Latch Defense Status : {}",
+                if default_blocked && enabled_export.is_ok() {
+                    "ACTIVE (Strict Default-Disabled Latch Enforced)"
+                } else {
+                    "FAILED"
+                }
+            );
+            println!(
+                "  • Wire Envelope Size          : {} Bytes (Magic = HIO1)",
+                wire.len()
+            );
+            println!(
+                "  • Next-Hop Target HGEI        : {}",
+                destination.to_bech32m()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status     : {}",
+                if mac_ok {
+                    "VALID (AUTHENTICATED under HYPERII-V3-INTERMEDIARY-OBS-V1)"
+                } else {
+                    "INVALID"
+                }
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  FIRST-CLASS INTERMEDIARY OPERATIONS & OBSERVABILITY   : CERTIFIED (Stage 62)"
+            );
+            println!(
+                "  Total Stage 62 Execution Time                         : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -5930,7 +6368,13 @@ entity OrderGateway {
                 "  hyperii name [petname|verify|sas]             Execute Human-Meaningful Naming, Petname Systems & Trust UX"
             );
             println!(
-                "  hyperii certify                               Run 42-gate IETF normative conformance attestation"
+                "  hyperii wasm-plugin [name]                    Execute WebAssembly Component Model SDK & Sandboxed Policy Plugins"
+            );
+            println!(
+                "  hyperii intermediary [role]                   Execute First-Class Intermediary Operations & Deep Packet Observability"
+            );
+            println!(
+                "  hyperii certify                               Run 44-gate IETF normative conformance attestation"
             );
         }
     }

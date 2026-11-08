@@ -24,6 +24,14 @@ pub use transcode::{
     ZeroCopyTranscoder, DOMAIN_TRANSCODE_DESCRIPTOR,
 };
 
+pub mod intermediary;
+pub use intermediary::{
+    IntermediaryCapabilityToken, IntermediaryError, IntermediaryObservabilityDescriptor,
+    IntermediaryRole, QlogEvent, QlogEventAggregator, QlogEventKind, SslKeyLogExporter,
+    VisibleRoutingEnvelope, W3cTraceContext, CAN_AUDIT_LOG, CAN_CACHE_READ, CAN_PAYLOAD_INSPECT,
+    CAN_RATE_LIMIT, CAN_TRANSIT, DOMAIN_INTERMEDIARY_OBS, INTERMEDIARY_OBS_MAGIC,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LegacyProtocol {
     RestOpenApi,
