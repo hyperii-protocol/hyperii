@@ -53,6 +53,14 @@ pub use path_policy::{
     PATH_POLICY_MAGIC,
 };
 
+pub mod orbital;
+pub use orbital::{
+    IslLaserMesh, OrbitalEphemerisPropagator, OrbitalError, OrbitalRoutingDescriptor,
+    SpaceGroundHandoverManager, DOMAIN_ORBITAL_ROUTING, FLAG_DOPPLER_COMPENSATED,
+    FLAG_HANDOVER_PENDING, FLAG_ISL_AFT_ACTIVE, FLAG_ISL_FORWARD_ACTIVE, FLAG_ISL_PORT_ACTIVE,
+    FLAG_ISL_STARBOARD_ACTIVE, ORBITAL_ROUTING_MAGIC, SPEED_OF_LIGHT_M_S,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

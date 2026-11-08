@@ -446,6 +446,20 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 
 ---
 
+### Phase 24: Pluggable Congestion Control Engine & LEO Satellite Orbital Routing (Stages 65–66)
+
+#### Stage 65: Pluggable Congestion Control Engine (BBRv3, L4S/Prague, CUBIC & Gradient2 Concurrency Control)
+- **Specification / ADR**: Master Specification §6.5, Table 154, ADR-351, ADR-017
+- **Crate**: [`crates/hyperii-hnx/src/congestion.rs`](../crates/hyperii-hnx/src/congestion.rs)
+- **Technical Implementation**: Fine-grained per-path congestion control engine (`path_id: u8`) ensuring 1:1 multi-path isolation without cross-stream self-congestion. Pluggable algorithmic backends: `BbrV3Controller` (model-based pacing $BtlBw \times RTprop$ with gain scaling and CWND headroom calculation), `L4S / Prague` (accurate `ECT(1)` / `CE` sub-millisecond marking feedback), and `CUBIC` (RFC 9438 fallback). Adaptive application concurrency control via `Gradient2Controller` tracking responder execution latency ratios ($\text{gradient} = RTT_{\text{noload}} / RTT_{\text{actual}}$), dynamically shedding $P_3\text{Bulk}$ requests when gradient $< 0.80$ and throttling $P_1\text{Interactive}$ requests when gradient $< 0.50$. Canonical 192-byte wire descriptor (`CongestionTelemetryDescriptor`, Magic `HCC1`) authenticated via keyed BLAKE3 MAC under `HYPERII-V3-CONGESTION-V1`. Verified in `CONF-047`.
+
+#### Stage 66: LEO Satellite Inter-Satellite Link (ISL) Routing, Ephemeris Prediction & Space-Ground Mesh Handover
+- **Specification / ADR**: Master Specification §7.6, §11.2, Table 155, ADR-352, Feature F23
+- **Crate**: [`crates/hyperii-hds-hnr/src/orbital.rs`](../crates/hyperii-hds-hnr/src/orbital.rs)
+- **Technical Implementation**: Low-Earth Orbit (LEO) satellite routing and Doppler compensation for non-terrestrial mesh networks. Implements Keplerian orbital ephemeris propagation (`OrbitalEphemerisPropagator`, 550 km altitude, 53° inclination, ~5737s orbital period) computing Earth-Centered Inertial (ECI) position and velocity vectors, Doppler frequency shift compensation across Ka/X-band links ($f_{\text{shift}} = f_0 \frac{v_r}{c}$), 4-way toroidal optical laser inter-satellite link (ISL) grid router (`IslLaserMesh` routing over Forward, Aft, Port, Starboard laser terminals with Manhattan shortest path calculation), make-before-break space-ground elevation tracking (`SpaceGroundHandoverManager`) guaranteeing zero packet loss during inter-satellite transitions, and canonical 208-byte wire descriptor (`OrbitalRoutingDescriptor`, Magic `HOR1`) authenticated via keyed BLAKE3 MAC under `HYPERII-V3-ORBITAL-ROUTING-V1`. Verified in `CONF-048`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -496,6 +510,8 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 | `CONF-044` | Stage 62 | ADR-348 | First-Class Intermediary Operations, Auditable Routing Envelopes & Deep Packet Observability |
 | `CONF-045` | Stage 63 | ADR-349 | Deterministic Network Time Protocol (DNTP) & Monotonic Epoch Fencing |
 | `CONF-046` | Stage 64 | ADR-350 | Formal Verification Model-Checking & TLA+ State Machine Proofs |
+| `CONF-047` | Stage 65 | ADR-351 | Pluggable Congestion Control Engine & Gradient2 Concurrency |
+| `CONF-048` | Stage 66 | ADR-352 | LEO Satellite ISL Routing, Ephemeris Prediction & Space-Ground Mesh Handover |
 
 ---
 

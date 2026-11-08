@@ -33,6 +33,14 @@ pub use dntp::{
     FLAG_OUTLIER_REJECTED, FLAG_PTP_HARDWARE_TIMESTAMP, MAX_ALLOWABLE_SKEW_NS,
 };
 
+pub mod congestion;
+pub use congestion::{
+    BbrV3Controller, CongestionAlgorithm, CongestionError, CongestionTelemetryDescriptor,
+    Gradient2Controller, PathCongestionManager, ALGO_BBR_V3, ALGO_CUBIC, ALGO_L4S_PRAGUE,
+    CONGESTION_MAGIC, DOMAIN_CONGESTION, FLAG_DRAIN_PHASE, FLAG_ECN_MARKED,
+    FLAG_GRADIENT_THROTTLED, FLAG_PACING_ACTIVE,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

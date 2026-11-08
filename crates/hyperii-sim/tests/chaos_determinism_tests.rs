@@ -3021,3 +3021,183 @@ fn integration_stage64_formal_proof_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage65_congestion_chaos_invariants() {
+    use hyperii_hnx::congestion::{
+        BbrV3Controller, CongestionError, CongestionTelemetryDescriptor, Gradient2Controller,
+        PathCongestionManager, ALGO_BBR_V3, CONGESTION_MAGIC, FLAG_PACING_ACTIVE, WIRE_LEN,
+    };
+
+    let auth_key = [0x65u8; 32];
+
+    // Invariant 1: BBRv3 BDP and Pacing Dynamics
+    let mut bbr = BbrV3Controller::new(10_000_000, 20_000_000); // 10 Mbps, 20 ms
+    let bdp_initial = bbr.compute_bdp();
+    assert_eq!(bdp_initial, 25_000); // (10_000_000 * 20_000_000) / (8 * 10^9) = 25,000 bytes
+    let pacing_rate = bbr.compute_pacing_rate();
+    assert_eq!(pacing_rate, 12_500_000); // 10 Mbps * 1.25
+
+    // Ingest ACKs to update BtlBw and RTprop
+    bbr.on_ack(50_000, 15_000_000); // 50 KB delivered in 15 ms -> ~26.66 Mbps
+    assert!(bbr.compute_bdp() >= bdp_initial);
+    assert!(bbr.compute_pacing_rate() >= pacing_rate);
+
+    // Invariant 2: Gradient2 Concurrency Load Shedding Transitions
+    let mut gradient = Gradient2Controller::new(64);
+    // Latency ratio initially 1.0 (baseline 500 us)
+    gradient.update_latency(500);
+    assert!((gradient.compute_gradient() - 1.0).abs() < 1e-4);
+
+    // Latency degradation to 1000 us -> gradient drops
+    gradient.update_latency(1000);
+    gradient.update_latency(1000);
+    gradient.update_latency(1000);
+    let grad = gradient.compute_gradient();
+    assert!(grad < 0.80);
+
+    // P3Bulk shed triggered
+    let res_bulk = gradient.check_admission(true);
+    assert!(matches!(
+        res_bulk,
+        Err(CongestionError::QueueShedTriggered { .. })
+    ));
+
+    // Interactive still admitted under mild degradation
+    assert!(gradient.check_admission(false).is_ok());
+
+    // Invariant 3: Multi-Path Congestion Controller Isolation
+    let mut mgr = PathCongestionManager::new();
+    let p1 = mgr.get_or_create(1);
+    p1.on_ack(100_000, 10_000_000);
+    let cwnd_p1 = p1.compute_cwnd();
+
+    let p2 = mgr.get_or_create(2);
+    let cwnd_p2 = p2.compute_cwnd();
+    assert_ne!(cwnd_p1, cwnd_p2); // path 1 updated, path 2 default
+
+    // Invariant 4: Canonical 192-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = CongestionTelemetryDescriptor::new_signed(
+        1,
+        ALGO_BBR_V3,
+        FLAG_PACING_ACTIVE,
+        9001,
+        25_000_000,
+        18_000_000,
+        45_000,
+        90_000,
+        31_250_000,
+        7_500, // 0.75 gradient
+        15_000_000,
+        2,
+        14,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &CONGESTION_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 7, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 159, 160, 191,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = CongestionTelemetryDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage66_orbital_routing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::orbital::{
+        IslLaserMesh, OrbitalEphemerisPropagator, OrbitalError, OrbitalRoutingDescriptor,
+        SpaceGroundHandoverManager, FLAG_ISL_FORWARD_ACTIVE, ORBITAL_ROUTING_MAGIC, WIRE_LEN,
+    };
+
+    let auth_key = [0x66u8; 32];
+    let ground_station = HgeiV3([0x99; 32]);
+
+    // Invariant 1: Keplerian Orbit Propagation and Doppler Shift Calculation
+    let prop = OrbitalEphemerisPropagator::new_standard_leo();
+    let (pos, vel) = prop.propagate(300.0, 3, 24);
+    let r = (pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]).sqrt();
+    assert!((r - 6921.0).abs() < 1.0); // 550km altitude -> 6921km orbital radius
+
+    let ground_pos = [6371.0, 0.0, 0.0];
+    let doppler =
+        OrbitalEphemerisPropagator::compute_doppler_shift(&pos, &vel, &ground_pos, 28.0e9);
+    assert!(doppler.abs() > 0.0);
+
+    // Invariant 2: 4-Way Toroidal ISL Laser Grid Shortest Path Hops
+    let mesh = IslLaserMesh::new(12, 24);
+    let neighbors = mesh.compute_neighbors(2, 5);
+    assert_eq!(neighbors[0], (2, 6)); // Forward (+1 sat)
+    assert_eq!(neighbors[1], (2, 4)); // Aft (-1 sat)
+    assert_eq!(neighbors[2], (3, 5)); // Port (+1 plane)
+    assert_eq!(neighbors[3], (1, 5)); // Starboard (-1 plane)
+
+    let hops = mesh.compute_shortest_hops(0, 0, 3, 5);
+    assert_eq!(hops, 8); // 3 plane hops + 5 sat hops
+
+    // Invariant 3: Make-Before-Break Space-Ground Elevation Handover
+    let mut handover = SpaceGroundHandoverManager::new(101, 25.0);
+    // Elevation descending towards horizon
+    let res = handover
+        .evaluate_handover(28.0, 102, 45.0)
+        .expect("handover evaluate");
+    assert_eq!(res, Some(102));
+
+    let promoted = handover.commit_handover().expect("commit handover");
+    assert_eq!(promoted, 102);
+    assert_eq!(handover.active_sat_id(), 102);
+
+    // Handover fail if target below horizon
+    let below_err = handover
+        .evaluate_handover(15.0, 103, 50.0)
+        .expect_err("below horizon");
+    assert!(matches!(
+        below_err,
+        OrbitalError::ElevationBelowHorizon { .. }
+    ));
+
+    // Invariant 4: Canonical 208-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = OrbitalRoutingDescriptor::new_signed(
+        2,
+        102,
+        FLAG_ISL_FORWARD_ACTIVE,
+        1700000000,
+        pos[0] as i64,
+        pos[1] as i64,
+        pos[2] as i64,
+        vel[0] as i64,
+        vel[1] as i64,
+        vel[2] as i64,
+        doppler as i64,
+        ground_station,
+        103,
+        1,
+        3500, // 35.00 deg
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &ORBITAL_ROUTING_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 12, 20, 44, 68, 76, 108, 110, 111, 116, 175, 176, 207,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = OrbitalRoutingDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
