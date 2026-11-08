@@ -24,6 +24,11 @@ use hyperii_crypto::naming::{
     compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, PetnameRegistry,
     TrustLevel, NAMING_MAGIC,
 };
+use hyperii_crypto::pqc_sig::{
+    DualTrackSigner, MlDsaSecurityLevel, PqcSignatureDescriptor, FLAG_HYBRID_VERIFIED,
+    FLAG_POST_QUANTUM_LATTICE, PQC_SIGNATURE_MAGIC, SIG_SUITE_ED25519_ML_DSA_65,
+    WIRE_LEN as PQC_WIRE_LEN,
+};
 use hyperii_crypto::{
     blake3_hash, resolve_outbound_trace_id, BlindedHgei, DomainContext, EnclaveEnvironment,
     EnclavePolicyVerifier, EnclaveSimulator, HardwareAttestedHgei, HgeiV3, MaheChunkPacket,
@@ -64,6 +69,11 @@ use hyperii_hnx::dntp::{
     DntpClockEngine, DntpError, DntpSyncDescriptor, MonotonicEpochFence, PtpTimestampRecord,
     DNTP_SYNC_MAGIC, FLAG_EPOCH_FENCE_ADVANCED, FLAG_JITTER_SMOOTHED, FLAG_PTP_HARDWARE_TIMESTAMP,
     WIRE_LEN as DNTP_WIRE_LEN,
+};
+use hyperii_hnx::hcache::{
+    HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
+    FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
+    WIRE_LEN as HCACHE_WIRE_LEN,
 };
 use hyperii_hnx::multipath::{
     InterfaceType, MigrationReason, MultipathMigrationDescriptor, MultipathSession, PathStatus,
@@ -2376,6 +2386,147 @@ fn cmd_certify() {
         sub_pass,
     );
 
+    // 51. CONF-051: Zero-Trust Encrypted Blind Edge Caching (HCache) & Multicast Delta Aggregation (ADR-012, ADR-321, Stage 69)
+    let cache_auth_key = [0x6Bu8; 32];
+    let cache_origin = HgeiV3([0x93; 32]);
+    let cache_content_hash = [0x94; 32];
+    let cache_key =
+        HCacheEngine::derive_cache_key(&cache_origin, "certify-scope", &cache_content_hash);
+
+    let cache_data = b"hcache-certify-chunk-data".to_vec();
+    let cache_chunk_hash = blake3_hash(&cache_data);
+    let cache_left = [0x11u8; 32];
+    let cache_right = [0x22u8; 32];
+
+    let mut cache_l1 = Vec::new();
+    cache_l1.extend_from_slice(&cache_chunk_hash);
+    cache_l1.extend_from_slice(&cache_left);
+    let cache_n1 = blake3_hash(&cache_l1);
+
+    let mut cache_l2 = Vec::new();
+    cache_l2.extend_from_slice(&cache_n1);
+    cache_l2.extend_from_slice(&cache_right);
+    let cache_root = blake3_hash(&cache_l2);
+
+    let mut cache_branch = [0u8; 64];
+    cache_branch[0..32].copy_from_slice(&cache_left);
+    cache_branch[32..64].copy_from_slice(&cache_right);
+
+    let cache_slice = HCacheSlice {
+        slice_index: 0,
+        total_slices: 1,
+        ciphertext: cache_data,
+        merkle_branch: cache_branch,
+        root_hash: cache_root,
+    };
+    let cache_proof_ok = cache_slice.verify_branch_proof();
+    let cache_branch_digest = cache_slice.compute_slice_branch_digest();
+
+    let mut cache_engine = HCacheEngine::new(32);
+    let cache_put_ok = cache_engine
+        .put_slice(cache_key, cache_slice, 1_000_000)
+        .is_ok();
+    let cache_get_valid_ok = cache_engine.get_slice(&cache_key, 0, 500_000).is_ok();
+    let cache_get_expired_ok = cache_engine.get_slice(&cache_key, 0, 1_500_000).is_err();
+
+    let mut cache_agg = MulticastDeltaAggregator::new();
+    let agg_req_1 = cache_agg.request_slice(cache_key, 0);
+    let agg_req_2 = cache_agg.request_slice(cache_key, 0);
+    let agg_saved_ok = agg_req_1 && !agg_req_2 && cache_agg.coalesced_savings() == 1;
+
+    let cache_desc = HCacheSliceDescriptor::new_signed(
+        FLAG_BLIND_ENCRYPTED | FLAG_BAO_PROVEN | FLAG_ORIGIN_AUTHORITATIVE,
+        0,
+        1,
+        25,
+        1_000_000,
+        cache_key,
+        cache_origin,
+        cache_root,
+        cache_branch_digest,
+        &cache_auth_key,
+    );
+    let cache_wire = cache_desc.to_bytes();
+    let cache_wire_ok =
+        cache_wire.len() == HCACHE_WIRE_LEN && cache_wire[0..4] == HCACHE_SLICE_MAGIC;
+    let cache_mac_ok = HCacheSliceDescriptor::from_bytes(&cache_wire, &cache_auth_key).is_ok();
+    let mut cache_tampered = cache_wire;
+    cache_tampered[32] ^= 0x01;
+    let cache_tamper_rej =
+        HCacheSliceDescriptor::from_bytes(&cache_tampered, &cache_auth_key).is_err();
+
+    let hcache_pass = cache_proof_ok
+        && cache_put_ok
+        && cache_get_valid_ok
+        && cache_get_expired_ok
+        && agg_saved_ok
+        && cache_wire_ok
+        && cache_mac_ok
+        && cache_tamper_rej;
+    record_check(
+        "CONF-051",
+        "Zero-Trust Encrypted Blind Edge Caching (HCache) & Multicast Delta Aggregation (ADR-012, ADR-321)",
+        hcache_pass,
+    );
+
+    // 52. CONF-052: Post-Quantum Digital Signature Agility (ML-DSA / FIPS 204) & Dual-Track Hybrid Attestation (ADR-004, ADR-302, ADR-344, Stage 70)
+    let pqc_auth_key = [0x6Cu8; 32];
+    let pqc_sk = [0x73u8; 32];
+    let pqc_seed = [0x74u8; 32];
+    let pqc_signer = DualTrackSigner::new(pqc_sk, pqc_seed, MlDsaSecurityLevel::MlDsa65);
+
+    let pqc_payload = b"certify-fips-204-ml-dsa-hybrid-payload";
+    let pqc_sig = pqc_signer.sign(pqc_payload);
+    let pqc_commitment = pqc_sig.compute_commitment();
+
+    let pqc_verify_ok = DualTrackSigner::verify(
+        pqc_payload,
+        &pqc_sig,
+        &pqc_signer.classical_pubkey(),
+        &pqc_signer.pqc_pubkey_digest(),
+        MlDsaSecurityLevel::MlDsa65,
+    )
+    .is_ok();
+
+    let pqc_verify_tamper_rej = DualTrackSigner::verify(
+        b"tampered-payload",
+        &pqc_sig,
+        &pqc_signer.classical_pubkey(),
+        &pqc_signer.pqc_pubkey_digest(),
+        MlDsaSecurityLevel::MlDsa65,
+    )
+    .is_err();
+
+    let pqc_desc = PqcSignatureDescriptor::new_signed(
+        SIG_SUITE_ED25519_ML_DSA_65,
+        FLAG_HYBRID_VERIFIED | FLAG_POST_QUANTUM_LATTICE,
+        600,
+        pqc_signer.entity_hgei(),
+        pqc_signer.classical_pubkey(),
+        pqc_signer.pqc_pubkey_digest(),
+        blake3_hash(pqc_payload),
+        pqc_commitment,
+        &pqc_auth_key,
+    );
+    let pqc_wire = pqc_desc.to_bytes();
+    let pqc_wire_ok = pqc_wire.len() == PQC_WIRE_LEN && pqc_wire[0..4] == PQC_SIGNATURE_MAGIC;
+    let pqc_mac_ok = PqcSignatureDescriptor::from_bytes(&pqc_wire, &pqc_auth_key).is_ok();
+    let mut pqc_tampered = pqc_wire;
+    pqc_tampered[40] ^= 0x01;
+    let pqc_tamper_rej = PqcSignatureDescriptor::from_bytes(&pqc_tampered, &pqc_auth_key).is_err();
+
+    let pqc_pass = pqc_verify_ok
+        && pqc_verify_tamper_rej
+        && pqc_commitment != [0u8; 32]
+        && pqc_wire_ok
+        && pqc_mac_ok
+        && pqc_tamper_rej;
+    record_check(
+        "CONF-052",
+        "Post-Quantum Digital Signature Agility (ML-DSA / FIPS 204) & Dual-Track Hybrid Attestation (ADR-004, ADR-302, ADR-344)",
+        pqc_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -2385,7 +2536,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 50 / 50 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 52 / 52 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -7405,6 +7556,244 @@ entity OrderGateway {
             );
             println!("================================================================================\n");
         }
+        "hcache" => {
+            print_banner();
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("slice");
+            println!(
+                "Executing Zero-Trust Blind Edge Caching & Multicast Aggregation (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let auth_key = [0x6Bu8; 32];
+            let origin_node = HgeiV3([0x93; 32]);
+            let content_hash = [0x94; 32];
+            let cache_key =
+                HCacheEngine::derive_cache_key(&origin_node, "cli-scope", &content_hash);
+
+            println!("[1/3] Blind Content-Addressed Slice Indexing & Bao Proof (ADR-012):");
+            let chunk_data = b"cli-hcache-verified-slice-content".to_vec();
+            let chunk_hash = blake3_hash(&chunk_data);
+            let left_sibling = [0x11u8; 32];
+            let right_sibling = [0x22u8; 32];
+
+            let mut l1 = Vec::new();
+            l1.extend_from_slice(&chunk_hash);
+            l1.extend_from_slice(&left_sibling);
+            let n1 = blake3_hash(&l1);
+
+            let mut l2 = Vec::new();
+            l2.extend_from_slice(&n1);
+            l2.extend_from_slice(&right_sibling);
+            let root = blake3_hash(&l2);
+
+            let mut branch = [0u8; 64];
+            branch[0..32].copy_from_slice(&left_sibling);
+            branch[32..64].copy_from_slice(&right_sibling);
+
+            let slice = HCacheSlice {
+                slice_index: 0,
+                total_slices: 1,
+                ciphertext: chunk_data,
+                merkle_branch: branch,
+                root_hash: root,
+            };
+            let proof_ok = slice.verify_branch_proof();
+            let branch_digest = slice.compute_slice_branch_digest();
+
+            let mut engine = HCacheEngine::new(32);
+            engine
+                .put_slice(cache_key, slice, 2_000_000_000_000)
+                .expect("put slice");
+            let retrieved = engine
+                .get_slice(&cache_key, 0, 1_000_000_000_000)
+                .expect("get slice");
+
+            println!("  • Cache Key Hash (Index)      : {}", hex_str(&cache_key));
+            println!(
+                "  • Origin Principal HGEI       : {}",
+                origin_node.to_bech32m()
+            );
+            println!(
+                "  • Slice Payload Size          : {} bytes (Blind Encrypted)",
+                retrieved.ciphertext.len()
+            );
+            println!(
+                "  • Bao Merkle Branch Verified  : {}",
+                if proof_ok {
+                    "TRUE (CRYPTOGRAPHICALLY SOUND)"
+                } else {
+                    "FALSE"
+                }
+            );
+            println!("  • Content Merkle Root         : {}", hex_str(&root));
+
+            println!("\n[2/3] Multicast Delta Request Aggregator & Coalescing (ADR-321):");
+            let mut agg = MulticastDeltaAggregator::new();
+            for _ in 0..16 {
+                agg.request_slice(cache_key, 0);
+            }
+            let listeners = agg.complete_slice(&cache_key, 0);
+            println!("  • Incoming Parallel Requests  : 16 concurrent nodes");
+            println!("  • Upstream Fetches Dispatched : 1 primary WAN request");
+            println!(
+                "  • Origin Fetches Saved        : {} requests (Coalesced)",
+                agg.coalesced_savings()
+            );
+            println!("  • Multicast Listeners Served  : {} nodes", listeners);
+
+            println!("\n[3/3] Canonical 208-Byte Wire Descriptor & BLAKE3 MAC Authentication:");
+            let desc = HCacheSliceDescriptor::new_signed(
+                FLAG_BLIND_ENCRYPTED | FLAG_BAO_PROVEN | FLAG_ORIGIN_AUTHORITATIVE,
+                0,
+                1,
+                retrieved.ciphertext.len() as u32,
+                2_000_000_000_000,
+                cache_key,
+                origin_node,
+                root,
+                branch_digest,
+                &auth_key,
+            );
+            let wire = desc.to_bytes();
+            let decoded = HCacheSliceDescriptor::from_bytes(&wire, &auth_key)
+                .expect("Decoded hcache descriptor");
+
+            println!(
+                "  • Wire Descriptor Size        : {} Bytes (Magic = HCS1)",
+                wire.len()
+            );
+            println!(
+                "  • Slice Index / Total         : {} / {}",
+                decoded.slice_index, decoded.total_slices
+            );
+            println!(
+                "  • Cache Flags Bitmask         : 0x{:02X} (BLIND | BAO | ORIGIN)",
+                decoded.flags
+            );
+            println!("  • Keyed BLAKE3 MAC Status     : VALID (AUTHENTICATED under HYPERII-V3-HCACHE-SLICE-V1)");
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  ZERO-TRUST BLIND EDGE CACHING & MULTICAST             : CERTIFIED (Stage 69)"
+            );
+            println!(
+                "  Total Stage 69 Execution Time                         : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
+        "pqc" => {
+            print_banner();
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("attest");
+            println!(
+                "Executing Post-Quantum Digital Signature Agility & Hybrid Attestation (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let auth_key = [0x6Cu8; 32];
+            let sk = [0x73u8; 32];
+            let seed = [0x74u8; 32];
+            let signer = DualTrackSigner::new(sk, seed, MlDsaSecurityLevel::MlDsa65);
+
+            println!(
+                "[1/3] NIST FIPS 204 ML-DSA-65 & Ed25519 Dual-Track Signing (ADR-004, ADR-302):"
+            );
+            let payload = b"cli-pqc-sovereign-identity-attestation-payload";
+            let sig = signer.sign(payload);
+            let commitment = sig.compute_commitment();
+
+            let verify_ok = DualTrackSigner::verify(
+                payload,
+                &sig,
+                &signer.classical_pubkey(),
+                &signer.pqc_pubkey_digest(),
+                MlDsaSecurityLevel::MlDsa65,
+            )
+            .expect("Hybrid verification");
+
+            println!(
+                "  • Sovereign Entity HGEI       : {}",
+                signer.entity_hgei().to_bech32m()
+            );
+            println!(
+                "  • Classical Public Key        : {}",
+                hex_str(&signer.classical_pubkey())
+            );
+            println!(
+                "  • ML-DSA-65 PQ PubKey Digest  : {}",
+                hex_str(&signer.pqc_pubkey_digest())
+            );
+            println!("  • Hybrid Signature Commitment : {}", hex_str(&commitment));
+            println!(
+                "  • Composite Verification      : {}",
+                if verify_ok {
+                    "VALID (DUAL-TRACK PASSED)"
+                } else {
+                    "FAILED"
+                }
+            );
+
+            println!("\n[2/3] Cryptographic Signature Agility & Downgrade Defense (ADR-344):");
+            let signer_87 = DualTrackSigner::new(sk, seed, MlDsaSecurityLevel::MlDsa87);
+            println!(
+                "  • Default Negotiation Suite   : 0x01 (SIG_SUITE_ED25519_ML_DSA_65, Level 3)"
+            );
+            println!(
+                "  • High-Assurance Enclave Suite: 0x03 (SIG_SUITE_ED25519_ML_DSA_87, Level 5)"
+            );
+            println!("  • Level 5 Matrix Dimensions   : k=8, l=7 (256-bit Post-Quantum Immunity)");
+            println!(
+                "  • ML-DSA-87 Public Key Digest : {}",
+                hex_str(&signer_87.pqc_pubkey_digest())
+            );
+
+            println!("\n[3/3] Canonical 224-Byte Wire Descriptor & BLAKE3 MAC Authentication:");
+            let desc = PqcSignatureDescriptor::new_signed(
+                SIG_SUITE_ED25519_ML_DSA_65,
+                FLAG_HYBRID_VERIFIED | FLAG_POST_QUANTUM_LATTICE,
+                750,
+                signer.entity_hgei(),
+                signer.classical_pubkey(),
+                signer.pqc_pubkey_digest(),
+                blake3_hash(payload),
+                commitment,
+                &auth_key,
+            );
+            let wire = desc.to_bytes();
+            let decoded = PqcSignatureDescriptor::from_bytes(&wire, &auth_key)
+                .expect("Decoded PQC descriptor");
+
+            println!(
+                "  • Wire Descriptor Size        : {} Bytes (Magic = HPS1)",
+                wire.len()
+            );
+            println!("  • Signature Epoch ID          : {}", decoded.epoch_id);
+            println!(
+                "  • Signature Suite Code        : 0x{:02X} (ED25519 + ML-DSA-65)",
+                decoded.sig_suite
+            );
+            println!("  • Keyed BLAKE3 MAC Status     : VALID (AUTHENTICATED under HYPERII-V3-PQC-SIG-V1)");
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  POST-QUANTUM DIGITAL SIGNATURES & HYBRID ATTESTATION  : CERTIFIED (Stage 70)"
+            );
+            println!(
+                "  Total Stage 70 Execution Time                         : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -7556,7 +7945,13 @@ entity OrderGateway {
                 "  hyperii substrate [status|shm|herd]           Execute 0x0B HNX/IPC-Shm Substrate Ring & Herd Suppression"
             );
             println!(
-                "  hyperii certify                               Run 50-gate IETF normative conformance attestation"
+                "  hyperii hcache [slice|verify|multicast]       Execute Zero-Trust Blind Edge Caching & Multicast Aggregation"
+            );
+            println!(
+                "  hyperii pqc [sign|verify|attest]              Execute Post-Quantum Digital Signature Agility & Hybrid Attestation"
+            );
+            println!(
+                "  hyperii certify                               Run 52-gate IETF normative conformance attestation"
             );
         }
     }

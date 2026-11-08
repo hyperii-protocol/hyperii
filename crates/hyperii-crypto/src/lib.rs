@@ -46,6 +46,15 @@ pub use naming::{
     SAS_WORDLIST, WIRE_LEN as NAMING_WIRE_LEN,
 };
 
+pub mod pqc_sig;
+pub use pqc_sig::{
+    DualTrackSigner, HybridSignature, MlDsaSecurityLevel, PqcError, PqcSignatureDescriptor,
+    DOMAIN_PQC_SIGNATURE, FLAG_EPOCH_RATCHET_ADVANCED, FLAG_HYBRID_VERIFIED,
+    FLAG_KEL_INCEPTION_SIGNED, FLAG_POST_QUANTUM_LATTICE, PQC_SIGNATURE_MAGIC,
+    SIG_SUITE_ED25519_ML_DSA_65, SIG_SUITE_ED25519_ML_DSA_87, SIG_SUITE_PURE_ML_DSA_65,
+    WIRE_LEN as PQC_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

@@ -3354,3 +3354,193 @@ fn integration_stage68_substrate_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage69_hcache_chaos_invariants() {
+    use hyperii_crypto::{blake3_hash, HgeiV3};
+    use hyperii_hnx::hcache::{
+        HCacheEngine, HCacheError, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator,
+        FLAG_BAO_PROVEN, FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
+        WIRE_LEN,
+    };
+
+    let auth_key = [0x69u8; 32];
+    let origin_node = HgeiV3([0x91; 32]);
+    let content_hash = [0x92; 32];
+    let cache_key = HCacheEngine::derive_cache_key(&origin_node, "chaos-scope", &content_hash);
+
+    // Invariant 1: Blind Cache Storage & Monotonic TTL Eviction Invariant
+    let mut engine = HCacheEngine::new(32);
+    let chunk_data = vec![0xAB; 512];
+    let chunk_hash = blake3_hash(&chunk_data);
+    let left = [0x12; 32];
+    let right = [0x34; 32];
+
+    let mut l1 = Vec::new();
+    l1.extend_from_slice(&chunk_hash);
+    l1.extend_from_slice(&left);
+    let n1 = blake3_hash(&l1);
+
+    let mut l2 = Vec::new();
+    l2.extend_from_slice(&n1);
+    l2.extend_from_slice(&right);
+    let root = blake3_hash(&l2);
+
+    let mut branch = [0u8; 64];
+    branch[0..32].copy_from_slice(&left);
+    branch[32..64].copy_from_slice(&right);
+
+    let slice = HCacheSlice {
+        slice_index: 0,
+        total_slices: 1,
+        ciphertext: chunk_data,
+        merkle_branch: branch,
+        root_hash: root,
+    };
+    assert!(slice.verify_branch_proof());
+
+    let branch_digest = slice.compute_slice_branch_digest();
+    let ttl_ns = 1_000_000;
+    engine
+        .put_slice(cache_key, slice.clone(), ttl_ns)
+        .expect("put");
+
+    // Fetch before expiration
+    let valid_slice = engine.get_slice(&cache_key, 0, 500_000).expect("valid get");
+    assert_eq!(valid_slice.ciphertext, slice.ciphertext);
+
+    // Fetch after expiration must fail
+    let exp_res = engine.get_slice(&cache_key, 0, 1_500_000);
+    assert!(matches!(
+        exp_res,
+        Err(HCacheError::CacheEntryExpired { .. })
+    ));
+
+    // Invariant 2: Multicast Delta Aggregation Request Coalescing Invariant
+    let mut agg = MulticastDeltaAggregator::new();
+    for i in 0..20 {
+        let is_primary = agg.request_slice(cache_key, 0);
+        if i == 0 {
+            assert!(is_primary);
+        } else {
+            assert!(!is_primary);
+        }
+    }
+    assert_eq!(agg.total_requests(), 20);
+    assert_eq!(agg.coalesced_savings(), 19);
+    assert_eq!(agg.complete_slice(&cache_key, 0), 20);
+
+    // Invariant 3: Canonical 208-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = HCacheSliceDescriptor::new_signed(
+        FLAG_BLIND_ENCRYPTED | FLAG_BAO_PROVEN | FLAG_ORIGIN_AUTHORITATIVE,
+        0,
+        1,
+        512,
+        ttl_ns,
+        cache_key,
+        origin_node,
+        root,
+        branch_digest,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &HCACHE_SLICE_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 10, 14, 16, 24, 56, 88, 120, 152, 175, 176, 207,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = HCacheSliceDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage70_pqc_sig_chaos_invariants() {
+    use hyperii_crypto::pqc_sig::{
+        DualTrackSigner, MlDsaSecurityLevel, PqcError, PqcSignatureDescriptor,
+        FLAG_HYBRID_VERIFIED, FLAG_POST_QUANTUM_LATTICE, PQC_SIGNATURE_MAGIC,
+        SIG_SUITE_ED25519_ML_DSA_65, WIRE_LEN,
+    };
+
+    let auth_key = [0x70u8; 32];
+    let sk = [0x71u8; 32];
+    let seed = [0x72u8; 32];
+    let level = MlDsaSecurityLevel::MlDsa65;
+    let signer = DualTrackSigner::new(sk, seed, level);
+
+    // Invariant 1: Dual-Track Signing Integrity
+    let payload = b"chaos-tested-payload-for-post-quantum-invariants";
+    let sig = signer.sign(payload);
+    let commitment = sig.compute_commitment();
+    assert_ne!(commitment, [0u8; 32]);
+
+    assert!(DualTrackSigner::verify(
+        payload,
+        &sig,
+        &signer.classical_pubkey(),
+        &signer.pqc_pubkey_digest(),
+        level
+    )
+    .unwrap());
+
+    // Invariant 2: Independence of Classical & PQ Verification Faults
+    let mut bad_classical = sig.clone();
+    bad_classical.classical_sig[15] ^= 0x01;
+    assert!(matches!(
+        DualTrackSigner::verify(
+            payload,
+            &bad_classical,
+            &signer.classical_pubkey(),
+            &signer.pqc_pubkey_digest(),
+            level
+        ),
+        Err(PqcError::ClassicalSignatureFailed)
+    ));
+
+    let mut bad_pqc = sig.clone();
+    bad_pqc.pqc_sig[25] ^= 0x01;
+    assert!(matches!(
+        DualTrackSigner::verify(
+            payload,
+            &bad_pqc,
+            &signer.classical_pubkey(),
+            &signer.pqc_pubkey_digest(),
+            level
+        ),
+        Err(PqcError::LatticeSignatureFailed)
+    ));
+
+    // Invariant 3: Canonical 224-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = PqcSignatureDescriptor::new_signed(
+        SIG_SUITE_ED25519_ML_DSA_65,
+        FLAG_HYBRID_VERIFIED | FLAG_POST_QUANTUM_LATTICE,
+        500,
+        signer.entity_hgei(),
+        signer.classical_pubkey(),
+        signer.pqc_pubkey_digest(),
+        [0xAA; 32],
+        commitment,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &PQC_SIGNATURE_MAGIC);
+
+    for offset in [0, 4, 5, 6, 8, 16, 48, 80, 112, 144, 175, 176, 191, 192, 223] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = PqcSignatureDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}

@@ -49,6 +49,13 @@ pub use substrate::{
     SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM, SUBSTRATE_UDP, WIRE_LEN as SUBSTRATE_WIRE_LEN,
 };
 
+pub mod hcache;
+pub use hcache::{
+    HCacheEngine, HCacheError, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator,
+    DOMAIN_HCACHE_SLICE, FLAG_BAO_PROVEN, FLAG_BLIND_ENCRYPTED, FLAG_MULTICAST_COALESCED,
+    FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC, WIRE_LEN as HCACHE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

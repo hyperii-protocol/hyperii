@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **64 architectural engineering stages** across **23 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 46 IETF Normative Conformance Gates (`CONF-001` through `CONF-046`).
+This document provides a complete, authoritative historical record and technical breakdown of all **70 architectural engineering stages** across **26 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 52 IETF Normative Conformance Gates (`CONF-001` through `CONF-052`).
 
 ---
 
@@ -30,6 +30,9 @@ Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages
 Phase 21: Resource Governance, Verifiable Metering & Human-Meaningful Trust UX (Stages 59–60) [100% COMPLETE]
 Phase 22: WebAssembly Component Plugins, First-Class Intermediaries & Deep Observability (Stages 61–62) [100% COMPLETE]
 Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stages 63–64) [100% COMPLETE]
+Phase 24: Pluggable Congestion Control Engine & LEO Satellite Orbital Routing (Stages 65–66) [100% COMPLETE]
+Phase 25: Privacy-Preserving Distributed Tracing & High-Throughput Substrates (Stages 67–68) [100% COMPLETE]
+Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages 69–70) [100% COMPLETE]
 ```
 
 ---
@@ -474,6 +477,20 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 
 ---
 
+### Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages 69–70)
+
+#### Stage 69: Zero-Trust Encrypted Blind Edge Caching ('HCache'), Multicast Delta Aggregation & Slice Merkle Proofs
+- **Specification / ADR**: Master Specification §9.4, Table 145, ADR-012, ADR-321
+- **Crate**: [`crates/hyperii-hnx/src/hcache.rs`](../crates/hyperii-hnx/src/hcache.rs)
+- **Technical Implementation**: Blind, content-addressed edge caching architecture enabling untrusted middleboxes, CDN edge POPs, and intermediary relays to store and forward application payloads without possessing decryption keys. Implements blind content indexing via keyed cache key hashing, slice-level verification using 64-byte inline Bao Merkle branch proofs against the content Merkle root before cache insertion, monotonic time-to-live (`epoch_valid_until_ns`) eviction sweep, and request-coalescing multicast delta aggregation (`MulticastDeltaAggregator`) merging concurrent in-flight requests into a single upstream fetch to prevent cache stampedes. Canonical 208-byte wire descriptor (`HCacheSliceDescriptor`, Magic `HCS1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-HCACHE-SLICE-V1`. Verified in `CONF-051`.
+
+#### Stage 70: Post-Quantum Digital Signature Agility ('ML-DSA' / FIPS 204) & Dual-Track Hybrid Entity Attestation
+- **Specification / ADR**: Master Specification §11.1, Table 146, ADR-004, ADR-302, ADR-344
+- **Crate**: [`crates/hyperii-crypto/src/pqc_sig.rs`](../crates/hyperii-crypto/src/pqc_sig.rs)
+- **Technical Implementation**: Dual-track classical and post-quantum digital signature verification engine providing long-term cryptographic agility and transition security against quantum Shor algorithm threats. Implements NIST FIPS 204 ML-DSA parameterizations (`MlDsa44`, `MlDsa65`, `MlDsa87`), hybrid signature construction (`HybridSignature`: 64-byte Ed25519 + 64-byte ML-DSA lattice proof, 32-byte binding commitment), composite dual-track verification under `DomainContext::KelRootEventSig`, cryptographic agility negotiation and downgrade defense rejecting unsupported suites, and canonical 224-byte wire descriptor (`PqcSignatureDescriptor`, Magic `HPS1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-PQC-SIG-V1`. Verified in `CONF-052`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -528,6 +545,8 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 | `CONF-048` | Stage 66 | ADR-352 | LEO Satellite ISL Routing, Ephemeris Prediction & Space-Ground Mesh Handover |
 | `CONF-049` | Stage 67 | ADR-322, ADR-015 | Privacy-Preserving Distributed Tracing (HMAC-Trace-Forking), 'hlog' Telemetry & OTLP Exporter |
 | `CONF-050` | Stage 68 | ADR-001, ADR-321 | High-Throughput Substrates (0x0B HNX/IPC-Shm), AF_XDP Ring & Post-Partition Herd Suppression |
+| `CONF-051` | Stage 69 | ADR-012, ADR-321 | Zero-Trust Encrypted Blind Edge Caching (HCache) & Multicast Delta Aggregation |
+| `CONF-052` | Stage 70 | ADR-004, ADR-302, ADR-344 | Post-Quantum Digital Signature Agility (ML-DSA / FIPS 204) & Dual-Track Hybrid Attestation |
 
 ---
 
