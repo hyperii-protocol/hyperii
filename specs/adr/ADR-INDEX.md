@@ -1,4 +1,4 @@
-# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-321`)
+# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-322`)
 
 Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by an executable implementation and automated regression test in this workspace.
 
@@ -46,3 +46,4 @@ Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by a
 | **`ADR-319`** | Cross-Organization Trace-ID Correlation Leak | Keyed BLAKE3 trace-ID forking across untrusted `HGEI` trust boundaries. | `test_tv4_cross_domain_trace_forking` |
 | **`ADR-320`** | Viral HLC Clock-Push Killing Valid Deadlines | Decoupled `remaining_budget_us: u32` (monotonic) from `causal_hlc: u64` (500ms drift cap). | `test_dual_clock_rejects_viral_hlc_drift_without_killing_deadlines` |
 | **`ADR-321`** | Post-Partition Reconnect Thundering Herd | Decorrelated exponential jitter keyed by `HGEI` (`compute_decorrelated_jitter_ms`). | `compute_decorrelated_jitter_ms` |
+| **`ADR-322`** | Cross-Domain Trace Deanonymization & Call-Graph Leakage | `HmacTraceForker` blinded trace IDs under keyed BLAKE3 derivation (`hyperii.trace.fork.v3`). | `HmacTraceForker::fork_trace_id` |
