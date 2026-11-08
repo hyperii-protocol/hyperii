@@ -2179,3 +2179,215 @@ entity TelemetryService {
         }
     }
 }
+
+#[test]
+fn integration_stage57_conformance_profile_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::profiles::{
+        ConformanceProfile, ProfileBitmask, ProfileNegotiationDescriptor, ProfileNegotiationEngine,
+        PROFILE_MAGIC,
+    };
+
+    let client_hgei = HgeiV3::from_inception_bytes(b"hyperii:chaos:profile:client");
+    let server_hgei = HgeiV3::from_inception_bytes(b"hyperii:chaos:profile:server");
+    let auth_key = [0x55u8; 32];
+    let session_id = [0x66u8; 32];
+
+    // Invariant 1: Multi-Agent Heterogeneous Profile Convergence
+    let profiles = [
+        ConformanceProfile::Micro,
+        ConformanceProfile::Standard,
+        ConformanceProfile::EdgeDc,
+        ConformanceProfile::Regulated,
+    ];
+
+    for mask_val in 1u16..=15u16 {
+        let client_mask = ProfileBitmask::from_bits(mask_val);
+        for server_mask_val in 1u16..=15u16 {
+            let server_mask = ProfileBitmask::from_bits(server_mask_val);
+            let intersection = client_mask.intersection(server_mask);
+
+            let engine = ProfileNegotiationEngine::new(server_mask, auth_key);
+            let selected = engine.negotiate_profile(client_mask);
+            if intersection.is_empty() {
+                assert!(selected.is_err(), "Disjoint bitmasks must fail negotiation");
+            } else {
+                let resolved = selected.expect("Mutual profiles must resolve");
+                assert_eq!(
+                    resolved,
+                    intersection.highest_priority_profile().unwrap(),
+                    "Selected profile must strictly match highest priority in intersection"
+                );
+            }
+        }
+    }
+
+    // Invariant 2: Dynamic Resource Budget Bounds
+    for p in profiles {
+        let budget = p.resource_budget();
+        // Allocation within budget succeeds
+        assert!(ProfileNegotiationEngine::validate_resources(
+            p,
+            budget.max_ram_bytes,
+            budget.max_packet_bytes
+        )
+        .is_ok());
+        // Allocation exceeding budget fails
+        assert!(ProfileNegotiationEngine::validate_resources(
+            p,
+            budget.max_ram_bytes.saturating_add(1),
+            budget.max_packet_bytes
+        )
+        .is_err());
+        assert!(ProfileNegotiationEngine::validate_resources(
+            p,
+            budget.max_ram_bytes,
+            budget.max_packet_bytes.saturating_add(1)
+        )
+        .is_err());
+    }
+
+    // Invariant 3: Canonical 160-Byte Wire Frame Bit-Tampering Invariants
+    let desc = ProfileNegotiationDescriptor::new_signed(
+        session_id,
+        client_hgei,
+        server_hgei,
+        ProfileBitmask::single(ConformanceProfile::EdgeDc).0,
+        ConformanceProfile::EdgeDc as u16,
+        1_700_000_555_000,
+        1024 * 1024,
+        0x01,
+        [0u8; 8],
+        &auth_key,
+    );
+
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), ProfileNegotiationDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &PROFILE_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 102, 104, 112, 116, 128, 159] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        if let Ok(tampered_desc) = ProfileNegotiationDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampered byte at offset {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage58_crypto_agility_downgrade_chaos_invariants() {
+    use hyperii_crypto::agility::{
+        compute_prologue_digest, is_grease_suite, AgilityError, CipherSuiteId,
+        CryptoAgilityDescriptor, CryptoAgilityEngine, AGILITY_MAGIC, GREASE_SUITES,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let engine = CryptoAgilityEngine::new();
+    let client_hgei = HgeiV3::from_inception_bytes(b"hyperii:chaos:agility:client");
+    let server_hgei = HgeiV3::from_inception_bytes(b"hyperii:chaos:agility:server");
+    let auth_key = [0x77u8; 32];
+    let session_id = [0x88u8; 32];
+
+    // Invariant 1: Random GREASE Injection & Resistance
+    for (i, &grease) in GREASE_SUITES.iter().enumerate() {
+        assert!(is_grease_suite(grease));
+
+        let client_prefs = [CipherSuiteId::DefaultNoiseXX, CipherSuiteId::HwAesNoiseXX];
+        let offered = engine.offer_suites(&client_prefs, Some(grease));
+        assert_eq!(offered[0], grease);
+
+        let server_supported = [CipherSuiteId::HwAesNoiseXX, CipherSuiteId::DefaultNoiseXX];
+        let selected = engine
+            .select_server_suite(&offered, &server_supported)
+            .expect("server must successfully negotiate despite GREASE");
+
+        assert_ne!(
+            selected.as_u16(),
+            grease,
+            "Server must never select a GREASE suite"
+        );
+
+        // Adversarial server test: returning GREASE suite must be rejected by client
+        let client_rejection = engine.validate_client_selection(grease, &offered);
+        assert_eq!(
+            client_rejection,
+            Err(AgilityError::GreaseSelectedByServer(grease)),
+            "Client must reject server selecting GREASE on trial {}",
+            i
+        );
+    }
+
+    // Invariant 2: Active MITM Downgrade Stripping Resistance
+    let client_offered = [
+        0x1A1A,
+        CipherSuiteId::Cnsa2RegulatedNoiseXX.as_u16(),
+        CipherSuiteId::HwAesNoiseXX.as_u16(),
+        CipherSuiteId::DefaultNoiseXX.as_u16(),
+    ];
+    let server_supported = [
+        CipherSuiteId::Cnsa2RegulatedNoiseXX,
+        CipherSuiteId::HwAesNoiseXX,
+        CipherSuiteId::DefaultNoiseXX,
+    ];
+    let selected = CipherSuiteId::Cnsa2RegulatedNoiseXX;
+    let proto_v3 = 3u32;
+
+    let honest_digest = compute_prologue_digest(
+        &client_offered,
+        &server_supported.map(|s| s.as_u16()),
+        selected,
+        proto_v3,
+    );
+
+    // MITM attacker tries stripping CNSA 2.0 to force HW-AES or Default
+    let stripped_offered = [
+        0x1A1A,
+        CipherSuiteId::HwAesNoiseXX.as_u16(),
+        CipherSuiteId::DefaultNoiseXX.as_u16(),
+    ];
+    let forced_selected = CipherSuiteId::HwAesNoiseXX;
+    let tampered_digest = compute_prologue_digest(
+        &stripped_offered,
+        &server_supported.map(|s| s.as_u16()),
+        forced_selected,
+        proto_v3,
+    );
+
+    let verify_res = engine.verify_prologue(&honest_digest, &tampered_digest);
+    assert_eq!(
+        verify_res,
+        Err(AgilityError::PrologueMismatch),
+        "Stripping highest assurance suite must be blocked by prologue mismatch"
+    );
+
+    // Invariant 3: Canonical 176-Byte Wire Descriptor Bit-Tampering Invariants
+    let desc = CryptoAgilityDescriptor::new(
+        session_id,
+        client_hgei,
+        server_hgei,
+        selected,
+        0x1A1A,
+        1_700_000_999_888,
+        honest_digest,
+        &auth_key,
+    );
+
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), CryptoAgilityDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &AGILITY_MAGIC);
+
+    for offset in [0, 4, 36, 68, 100, 102, 104, 112, 144, 175] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = CryptoAgilityDescriptor::from_wire_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail decoding or authentication",
+            offset
+        );
+    }
+}

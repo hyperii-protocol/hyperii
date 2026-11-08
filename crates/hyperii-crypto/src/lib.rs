@@ -32,6 +32,13 @@ pub use privacy::{
     DOMAIN_KEY_BLINDING, DOMAIN_PRIVACY_PROFILE, PRIVACY_MAGIC,
 };
 
+pub mod agility;
+pub use agility::{
+    compute_prologue_digest, is_grease_suite, AgilityError, CipherSuiteId, CryptoAgilityDescriptor,
+    CryptoAgilityEngine, SuiteLifecycle, AGILITY_MAGIC, DOMAIN_CRYPTO_AGILITY, GREASE_SUITES,
+    WIRE_LEN as AGILITY_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

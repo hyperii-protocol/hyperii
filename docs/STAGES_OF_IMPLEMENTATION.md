@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **56 architectural engineering stages** across **19 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 38 IETF Normative Conformance Gates (`CONF-001` through `CONF-038`).
+This document provides a complete, authoritative historical record and technical breakdown of all **58 architectural engineering stages** across **20 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 40 IETF Normative Conformance Gates (`CONF-001` through `CONF-040`).
 
 ---
 
@@ -26,6 +26,7 @@ Phase 16: Predictive Topology & Planetary Agent Mesh (Stages 49–50)           
 Phase 17: Local-First CRDTs & Delay-Tolerant Networking (Stages 51–52)               [100% COMPLETE]
 Phase 18: Privacy Profile, Blinding & Sovereign Jurisdiction Path Routing (Stages 53–54) [100% COMPLETE]
 Phase 19: Multipath Transport Mobility & Verifiable Contract Registry (Stages 55–56) [100% COMPLETE]
+Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages 57–58) [100% COMPLETE]
 ```
 
 ---
@@ -388,6 +389,20 @@ Phase 19: Multipath Transport Mobility & Verifiable Contract Registry (Stages 55
 
 ---
 
+### Phase 20: Conformance Profiles & Cryptographic Agility Downgrade Defense (Stages 57–58)
+
+#### Stage 57: Normative Conformance Profiles & Negotiated Substrate Dialects
+- **Specification / ADR**: Master Specification §2.3, ADR-343, Feature F16
+- **Crate**: [`crates/hyperii-hnx/src/profiles.rs`](../crates/hyperii-hnx/src/profiles.rs)
+- **Technical Implementation**: Standardizes single specification with profiles keyed to device capabilities and regulatory needs (`Micro`, `Standard`, `EdgeDc`, `Regulated`) without protocol fragmentation. Implements priority bitmask resolution (`Regulated > EdgeDc > Standard > Micro`), rigorous resource budget enforcement (Micro: 48 KiB RAM / 1200 B packet caps; Edge-DC: 4 GiB RAM / 1 MiB packet caps; Regulated: mandatory TPM 2.0 / RATS hardware enclave attestation and non-repudiation signed receipts), sans-IO profile negotiation engine, and canonical 160-byte wire descriptor (`ProfileNegotiationDescriptor`, Magic `HCP1`) with keyed BLAKE3 MAC verification under `HYPERII-V3-PROFILE-NEGOTIATION-V1`. Verified in `CONF-039`.
+
+#### Stage 58: Cryptographic Agility Operations, Downgrade Defense & GREASE
+- **Specification / ADR**: Master Specification §5.1, Table 17, ADR-344, Feature F17
+- **Crate**: [`crates/hyperii-crypto/src/agility.rs`](../crates/hyperii-crypto/src/agility.rs)
+- **Technical Implementation**: Normative registered cipher suite catalogue covering 5 production hybrid post-quantum suites (`Noise_XXhfs_25519+XWing_ChaChaPoly_BLAKE2s`, `Noise_XXhfs_25519+XWing_AESGCM_SHA256`, `Noise_IKhfs_25519+XWing_ChaChaPoly_BLAKE2s`, `Noise_IKhfs_25519+XWing_AESGCM_SHA256`, `Noise_XXhfs_P384+MLKEM1024_AESGCM_SHA384`). Implements RFC 8701 GREASE anti-ossification (16 reserved `0x?A?A` suite values injected in client advertisements, ignored by servers during selection, and rejected if selected), anti-downgrade Noise prologue transcript binding (`compute_prologue_digest`) defeating active MITM cipher suite stripping or version fallback attacks, lifecycle tracking (`Draft`, `Current`, `Deprecated`, `Sunset`), and canonical 176-byte wire descriptor (`CryptoAgilityDescriptor`, Magic `HCA1`) with keyed BLAKE3 MAC verification under `HYPERII-V3-CRYPTO-AGILITY-V1`. Verified in `CONF-040`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -430,6 +445,8 @@ Phase 19: Multipath Transport Mobility & Verifiable Contract Registry (Stages 55
 | `CONF-036` | Stage 54 | ADR-340 | Policy-Aware Path Routing & Sovereign Jurisdiction Residency |
 | `CONF-037` | Stage 55 | ADR-341 | Multipath Transport & Seamless Mobility Migration Engine |
 | `CONF-038` | Stage 56 | ADR-342 | Verifiable Contract Registry & Schema Evolution Engine |
+| `CONF-039` | Stage 57 | ADR-343 | Normative Conformance Profiles & Negotiated Substrate Dialects |
+| `CONF-040` | Stage 58 | ADR-344 | Cryptographic Agility Operations, Downgrade Defense & GREASE |
 
 ---
 

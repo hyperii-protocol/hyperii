@@ -20,6 +20,12 @@ pub use multipath::{
     DOMAIN_MULTIPATH, DOMAIN_PATH_CHALLENGE, MULTIPATH_MAGIC,
 };
 
+pub mod profiles;
+pub use profiles::{
+    ConformanceProfile, ProfileBitmask, ProfileError, ProfileNegotiationDescriptor,
+    ProfileNegotiationEngine, ProfileResourceBudget, DOMAIN_PROFILE_NEGOTIATION, PROFILE_MAGIC,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
