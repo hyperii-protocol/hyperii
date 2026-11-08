@@ -94,6 +94,15 @@ pub use mesh_self_healing::{
     SELF_HEALING_MAGIC, WIRE_LEN as SELF_HEALING_WIRE_LEN,
 };
 
+pub mod intent_routing;
+pub use intent_routing::{
+    CandidateRelayBid, IntentRoutingDescriptor, IntentRoutingEngine, IntentRoutingError,
+    IntentRoutingPolicy, DOMAIN_INTENT_ROUTING, FLAG_INTENT_DECOMPOSED, FLAG_ROUTE_ACTIVE,
+    FLAG_SLA_LEASE_LATCHED, FLAG_VCG_AUCTION_SETTLED, INTENT_ROUTING_MAGIC,
+    JURISDICTION_APAC_STRICT, JURISDICTION_EU_GDPR, JURISDICTION_GLOBAL_NEUTRAL,
+    JURISDICTION_US_FEDRAMP, WIRE_LEN as INTENT_ROUTING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

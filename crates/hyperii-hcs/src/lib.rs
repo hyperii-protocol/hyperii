@@ -84,6 +84,14 @@ pub use confidential_mpc_walkthrough::{
     WIRE_LEN as ENCLAVE_MPC_WIRE_LEN,
 };
 
+pub mod zk_rollup;
+pub use zk_rollup::{
+    ZkRollupEngine, ZkRollupError, ZkRollupStateDescriptor, DOMAIN_ZK_ROLLUP,
+    FLAG_FRAUD_PROOF_LATCHED, FLAG_ROLLUP_COMMITTED, FLAG_ROLLUP_FINALIZED,
+    FLAG_ZK_BATCH_AGGREGATED, MAX_ROLLUP_BATCH_SIZE, MAX_ROLLUP_LATENCY_NS,
+    WIRE_LEN as ZK_ROLLUP_WIRE_LEN, ZK_ROLLUP_MAGIC,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

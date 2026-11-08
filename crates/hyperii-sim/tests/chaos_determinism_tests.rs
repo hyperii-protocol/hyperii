@@ -4554,3 +4554,168 @@ fn integration_stage84_quantum_migration_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage85_zk_rollup_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::zk_rollup::{
+        ZkRollupEngine, ZkRollupStateDescriptor, FLAG_FRAUD_PROOF_LATCHED, FLAG_ROLLUP_COMMITTED,
+        FLAG_ROLLUP_FINALIZED, FLAG_ZK_BATCH_AGGREGATED, ZK_ROLLUP_MAGIC, ZK_ROLLUP_WIRE_LEN,
+    };
+
+    let auth_key = [0x85u8; 32];
+    let operator = HgeiV3([0x51u8; 32]);
+    let engine1 = ZkRollupEngine::new(auth_key, operator);
+    let engine2 = ZkRollupEngine::new(auth_key, operator);
+
+    let proofs = vec![[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+    let deltas = vec![(101, 1000), (102, -500), (103, 200), (104, -700)];
+    let pre_state = [0xAAu8; 32];
+    let uuid = [0x77u8; 16];
+    let challenge_seed = [0xCCu8; 32];
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_zk_rollup(
+            20,
+            19,
+            &proofs,
+            &deltas,
+            pre_state,
+            2_450_000,
+            1_720_000_000_000_000_000,
+            uuid,
+            challenge_seed,
+        )
+        .expect("engine1 rollup");
+    let desc2 = engine2
+        .run_full_zk_rollup(
+            20,
+            19,
+            &proofs,
+            &deltas,
+            pre_state,
+            2_450_000,
+            1_720_000_000_000_000_000,
+            uuid,
+            challenge_seed,
+        )
+        .expect("engine2 rollup");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &ZK_ROLLUP_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_ZK_BATCH_AGGREGATED
+        | FLAG_ROLLUP_COMMITTED
+        | FLAG_FRAUD_PROOF_LATCHED
+        | FLAG_ROLLUP_FINALIZED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.transaction_batch_size, 4);
+    assert_eq!(desc1.rollup_batch_sequence, 20);
+    assert_eq!(desc1.rollup_execution_latency_ns, 2_450_000);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), ZK_ROLLUP_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 207];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x85;
+
+        let res = ZkRollupStateDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage86_intent_routing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::intent_routing::{
+        CandidateRelayBid, IntentRoutingDescriptor, IntentRoutingEngine, IntentRoutingPolicy,
+        FLAG_INTENT_DECOMPOSED, FLAG_ROUTE_ACTIVE, FLAG_SLA_LEASE_LATCHED,
+        FLAG_VCG_AUCTION_SETTLED, INTENT_ROUTING_MAGIC, INTENT_ROUTING_WIRE_LEN,
+        JURISDICTION_EU_GDPR,
+    };
+
+    let auth_key = [0x86u8; 32];
+    let origin = HgeiV3([0x61u8; 32]);
+    let dest = HgeiV3([0x62u8; 32]);
+    let engine1 = IntentRoutingEngine::new(auth_key, origin, dest);
+    let engine2 = IntentRoutingEngine::new(auth_key, origin, dest);
+
+    let policy = IntentRoutingPolicy {
+        max_latency_us: 30_000,
+        max_price_nanocents: 150_000,
+        required_jurisdiction_mask: JURISDICTION_EU_GDPR,
+        min_carbon_efficiency_bps: 800,
+    };
+
+    let bids = vec![
+        CandidateRelayBid {
+            relay_hgei: HgeiV3([0x71; 32]),
+            bid_price_nanocents: 60_000,
+            reported_latency_us: 15_000,
+            jurisdiction_mask: JURISDICTION_EU_GDPR,
+            carbon_efficiency_bps: 950,
+        },
+        CandidateRelayBid {
+            relay_hgei: HgeiV3([0x72; 32]),
+            bid_price_nanocents: 85_000,
+            reported_latency_us: 18_000,
+            jurisdiction_mask: JURISDICTION_EU_GDPR,
+            carbon_efficiency_bps: 900,
+        },
+    ];
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_intent_routing(&policy, &bids, 1_720_000_888_000_000_000)
+        .expect("engine1 intent routing");
+    let desc2 = engine2
+        .run_full_intent_routing(&policy, &bids, 1_720_000_888_000_000_000)
+        .expect("engine2 intent routing");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &INTENT_ROUTING_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_INTENT_DECOMPOSED
+        | FLAG_VCG_AUCTION_SETTLED
+        | FLAG_SLA_LEASE_LATCHED
+        | FLAG_ROUTE_ACTIVE;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.candidate_relay_bids, 2);
+    assert_eq!(desc1.selected_path_hop_count, 3);
+    assert_eq!(desc1.settled_vcg_clearing_price_nanocents, 85_000); // VCG second price
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), INTENT_ROUTING_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 191];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x86;
+
+        let res = IntentRoutingDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
