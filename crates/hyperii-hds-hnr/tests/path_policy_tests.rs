@@ -288,6 +288,24 @@ fn integration_stage54_240b_wire_codec_and_tamper_rejection() {
     );
     assert!(hop.verify_hop_mac(&relay_secret));
 
+    // Hop token canonical 48-byte wire codec verification
+    let hop_wire = hop.to_bytes();
+    assert_eq!(hop_wire.len(), PathHopToken::WIRE_LEN);
+    assert_eq!(hop_wire.len(), 48);
+    let hop_recovered = PathHopToken::from_bytes(&hop_wire).expect("hop from_bytes succeeds");
+    assert_eq!(hop_recovered.hop_hgei, hop.hop_hgei);
+    assert_eq!(hop_recovered.ingress_if, 10);
+    assert_eq!(hop_recovered.egress_if, 20);
+    assert_eq!(
+        hop_recovered.jurisdiction,
+        JurisdictionClass::CH_BANK_SECRECY
+    );
+    assert_eq!(
+        hop_recovered.carbon_tier,
+        CarbonEfficiencyTier::Renewable100Pct
+    );
+    assert!(hop_recovered.verify_hop_mac(&relay_secret));
+
     let hops = vec![hop];
     let merkle_root = compute_path_merkle_root(&hops);
 

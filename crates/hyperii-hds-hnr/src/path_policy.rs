@@ -232,23 +232,6 @@ impl PathHopToken {
 
     /// Serialize hop token into canonical 48 bytes.
     pub fn to_bytes(&self) -> [u8; Self::WIRE_LEN] {
-        let mut out = [0u8; Self::WIRE_LEN];
-        out[0..32].copy_from_slice(&self.hop_hgei.0);
-        out[32..34].copy_from_slice(&self.ingress_if.to_be_bytes());
-        out[34..36].copy_from_slice(&self.egress_if.to_be_bytes());
-        out[36..44].copy_from_slice(&self.jurisdiction.0.to_be_bytes());
-        out[44] = self.carbon_tier as u8;
-        let lat_bytes = self.hop_latency_us.to_be_bytes();
-        out[45..48].copy_from_slice(&lat_bytes[1..4]);
-        out[40..48].copy_from_slice(&self.hop_mac); // MAC in last 8 bytes
-                                                    // Re-apply layout clearly:
-                                                    // [0..32] HGEI (32)
-                                                    // [32..34] Ingress (2)
-                                                    // [34..36] Egress (2)
-                                                    // [36..38] Jurisdiction lower 2 bytes (2)
-                                                    // [38] Carbon Tier (1)
-                                                    // [39] Reserved (1)
-                                                    // [40..48] Hop MAC (8)
         let mut wire = [0u8; Self::WIRE_LEN];
         wire[0..32].copy_from_slice(&self.hop_hgei.0);
         wire[32..34].copy_from_slice(&self.ingress_if.to_be_bytes());
@@ -258,6 +241,36 @@ impl PathHopToken {
         wire[39] = (self.hop_latency_us.min(255)) as u8;
         wire[40..48].copy_from_slice(&self.hop_mac);
         wire
+    }
+
+    /// Deserialize hop token from canonical 48 bytes.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, PolicyError> {
+        if bytes.len() != Self::WIRE_LEN {
+            return Err(PolicyError::InvalidWireLength {
+                expected: Self::WIRE_LEN,
+                received: bytes.len(),
+            });
+        }
+        let mut hop_hgei_bytes = [0u8; 32];
+        hop_hgei_bytes.copy_from_slice(&bytes[0..32]);
+        let hop_hgei = HgeiV3(hop_hgei_bytes);
+        let ingress_if = u16::from_be_bytes([bytes[32], bytes[33]]);
+        let egress_if = u16::from_be_bytes([bytes[34], bytes[35]]);
+        let jurisdiction_u16 = u16::from_be_bytes([bytes[36], bytes[37]]);
+        let jurisdiction = JurisdictionClass(jurisdiction_u16 as u64);
+        let carbon_tier = CarbonEfficiencyTier::from_u8(bytes[38])?;
+        let hop_latency_us = bytes[39] as u32;
+        let mut hop_mac = [0u8; 8];
+        hop_mac.copy_from_slice(&bytes[40..48]);
+        Ok(Self {
+            hop_hgei,
+            ingress_if,
+            egress_if,
+            jurisdiction,
+            carbon_tier,
+            hop_latency_us,
+            hop_mac,
+        })
     }
 }
 
@@ -700,6 +713,15 @@ mod tests {
 
         assert!(hop1.verify_hop_mac(&relay_secret));
         assert!(!hop1.verify_hop_mac(&[0x66u8; 32]));
+
+        let bytes1 = hop1.to_bytes();
+        assert_eq!(bytes1.len(), PathHopToken::WIRE_LEN);
+        let recovered1 = PathHopToken::from_bytes(&bytes1).expect("hop decode succeeds");
+        assert_eq!(recovered1.hop_hgei, hop1.hop_hgei);
+        assert_eq!(recovered1.ingress_if, hop1.ingress_if);
+        assert_eq!(recovered1.egress_if, hop1.egress_if);
+        assert_eq!(recovered1.carbon_tier, hop1.carbon_tier);
+        assert_eq!(recovered1.hop_mac, hop1.hop_mac);
 
         let hop2 = PathHopToken::new_signed(
             HgeiV3([0x02; 32]),
