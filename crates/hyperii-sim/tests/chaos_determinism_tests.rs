@@ -2784,3 +2784,240 @@ fn integration_stage62_intermediary_observability_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage63_dntp_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::dntp::{
+        DntpClockEngine, DntpError, DntpSyncDescriptor, MonotonicEpochFence, PtpTimestampRecord,
+        DNTP_SYNC_MAGIC, FLAG_EPOCH_FENCE_ADVANCED, FLAG_JITTER_SMOOTHED,
+        FLAG_PTP_HARDWARE_TIMESTAMP, WIRE_LEN,
+    };
+
+    let auth_key = [0x63u8; 32];
+    let client_hgei = HgeiV3([0x31; 32]);
+    let server_hgei = HgeiV3([0x32; 32]);
+
+    // Invariant 1: Twin deterministic PTP calculation across 50 simulated timestamp flights
+    for i in 1u64..=50u64 {
+        let sample = PtpTimestampRecord {
+            t1_egress: 1_000_000 * i,
+            t2_ingress: 1_000_000 * i + 15_000,
+            t3_egress: 1_000_000 * i + 20_000,
+            t4_ingress: 1_000_000 * i + 35_000,
+        };
+        let (offset, rtd) = sample.compute_offset_and_delay();
+        assert_eq!(offset, 0);
+        assert_eq!(rtd, 30_000);
+    }
+
+    // Invariant 2: Monotonic epoch fence rejection of backward time drift
+    let mut fence = MonotonicEpochFence::new(1, 100_000_000);
+    for step in 1u64..=20u64 {
+        let next_epoch = 1 + step;
+        let next_time = 100_000_000 + step * 10_000_000;
+        let res = fence.advance_epoch(next_epoch, next_time, 1_000);
+        assert!(res.is_ok());
+    }
+    // Attempt backward time drift
+    let backward_err = fence
+        .advance_epoch(22, 290_000_000, 0)
+        .expect_err("backward time drift must fail");
+    assert!(matches!(
+        backward_err,
+        DntpError::NonMonotonicTimeDrift { .. }
+    ));
+
+    // Invariant 3: Rogue clock-skew guard (>500 µs threshold)
+    let skew_err = fence
+        .advance_epoch(22, 310_000_000, 500_001)
+        .expect_err("excessive skew must fail");
+    assert!(matches!(skew_err, DntpError::ClockSkewExceeded { .. }));
+
+    // Invariant 4: Outlier filter stability
+    let base = 5_000_000u64;
+    let normal1 = PtpTimestampRecord {
+        t1_egress: base,
+        t2_ingress: base + 10,
+        t3_egress: base + 20,
+        t4_ingress: base + 30, // rtd = 20
+    };
+    let normal2 = PtpTimestampRecord {
+        t1_egress: base + 100,
+        t2_ingress: base + 111,
+        t3_egress: base + 120,
+        t4_ingress: base + 131, // rtd = 20
+    };
+    let spike = PtpTimestampRecord {
+        t1_egress: base + 200,
+        t2_ingress: base + 350,
+        t3_egress: base + 360,
+        t4_ingress: base + 600, // rtd = 390 (huge spike)
+    };
+    let normal3 = PtpTimestampRecord {
+        t1_egress: base + 700,
+        t2_ingress: base + 710,
+        t3_egress: base + 720,
+        t4_ingress: base + 730, // rtd = 20
+    };
+    let filtered = DntpClockEngine::filter_outliers(&[normal1, normal2, spike, normal3])
+        .expect("outlier filtering must succeed");
+    assert_eq!(filtered.len(), 3);
+    assert!(!filtered.contains(&spike));
+
+    // Invariant 5: Canonical 192-Byte Wire Descriptor Bit-Tampering Sweep
+    let desc = DntpSyncDescriptor::new_signed(
+        FLAG_PTP_HARDWARE_TIMESTAMP | FLAG_EPOCH_FENCE_ADVANCED | FLAG_JITTER_SMOOTHED,
+        42,
+        999,
+        client_hgei,
+        server_hgei,
+        1_000_000,
+        1_015_000,
+        1_020_000,
+        1_035_000,
+        0,
+        30_000,
+        250,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &DNTP_SYNC_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 16, 24, 56, 88, 96, 104, 112, 120, 128, 136, 144, 159, 160, 191,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = DntpSyncDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage64_formal_proof_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_sim::formal_proof::{
+        FormalProofAttestationDescriptor, FormalProofEngine, FormalProofError, ProtocolEvent,
+        TlaTraceGenerator, ALL_INVARIANTS_MASK, FORMAL_PROOF_MAGIC, INVARIANT_BOUNDED_CREDIT_SUM,
+        INVARIANT_NO_PHANTOM_WRITES, PROOF_SYSTEM_TLA_MODEL_CHECKER, WIRE_LEN,
+    };
+
+    let auth_key = [0x64u8; 32];
+    let verifier = HgeiV3([0x41; 32]);
+    let agent1 = HgeiV3([0x51; 32]);
+    let spec_sha = [0x66; 32];
+    let nonce = [0x77; 16];
+
+    // Invariant 1: TLA+ Trace Generator Determinism
+    let events = vec![
+        ProtocolEvent::CpcpCreditAllocated {
+            pool_id: 0,
+            amount: 50,
+        },
+        ProtocolEvent::FlipLeaseAcquired {
+            epoch: 1,
+            lease_holder: agent1,
+            fencing_token: 10,
+        },
+        ProtocolEvent::StateMutationCommitted {
+            epoch: 1,
+            fencing_token: 10,
+            state_hash: [0x11; 32],
+        },
+    ];
+    let spec1 = TlaTraceGenerator::generate_tla_spec("ChaosTrace", &events);
+    let spec2 = TlaTraceGenerator::generate_tla_spec("ChaosTrace", &events);
+    assert_eq!(spec1, spec2);
+    assert!(spec1.contains("ChaosTrace"));
+
+    // Invariant 2: Multi-Party Invariant Verification Under State Progression
+    let verified_desc = FormalProofEngine::verify_state_invariants(
+        500, &events, verifier, spec_sha, nonce, &auth_key,
+    )
+    .expect("valid events must verify");
+    assert_eq!(verified_desc.proof_system, PROOF_SYSTEM_TLA_MODEL_CHECKER);
+    assert_eq!(verified_desc.invariant_flags, ALL_INVARIANTS_MASK);
+
+    // Invariant 3: Phantom Write Detection
+    let phantom_events = vec![ProtocolEvent::StateMutationCommitted {
+        epoch: 1,
+        fencing_token: 999, // token not leased
+        state_hash: [0x22; 32],
+    }];
+    let err = FormalProofEngine::verify_state_invariants(
+        500,
+        &phantom_events,
+        verifier,
+        spec_sha,
+        nonce,
+        &auth_key,
+    )
+    .expect_err("phantom write must be caught");
+    match err {
+        FormalProofError::InvariantViolated { invariant_bit, .. } => {
+            assert_eq!(invariant_bit, INVARIANT_NO_PHANTOM_WRITES);
+        }
+        other => panic!("expected InvariantViolated, got {other:?}"),
+    }
+
+    // Invariant 4: Credit Overdraw Detection
+    let overdraw_events = vec![
+        ProtocolEvent::CpcpCreditAllocated {
+            pool_id: 0,
+            amount: 300,
+        },
+        ProtocolEvent::CpcpCreditAllocated {
+            pool_id: 1,
+            amount: 250, // 300 + 250 = 550 > 500
+        },
+    ];
+    let err_overdraw = FormalProofEngine::verify_state_invariants(
+        500,
+        &overdraw_events,
+        verifier,
+        spec_sha,
+        nonce,
+        &auth_key,
+    )
+    .expect_err("overdraw must be caught");
+    match err_overdraw {
+        FormalProofError::InvariantViolated { invariant_bit, .. } => {
+            assert_eq!(invariant_bit, INVARIANT_BOUNDED_CREDIT_SUM);
+        }
+        other => panic!("expected InvariantViolated, got {other:?}"),
+    }
+
+    // Invariant 5: Canonical 208-Byte Wire Descriptor Bit-Tampering Sweep
+    let desc = FormalProofAttestationDescriptor::new_signed(
+        PROOF_SYSTEM_TLA_MODEL_CHECKER,
+        ALL_INVARIANTS_MASK,
+        verifier,
+        spec_sha,
+        25_000,
+        18,
+        350,
+        [0xAA; 32],
+        nonce,
+        &auth_key,
+    );
+    let wire = desc.to_bytes();
+    assert_eq!(wire.len(), WIRE_LEN);
+    assert_eq!(&wire[0..4], &FORMAL_PROOF_MAGIC);
+
+    for offset in [0, 4, 5, 6, 8, 40, 72, 80, 88, 96, 128, 144, 175, 176, 207] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        let res = FormalProofAttestationDescriptor::from_bytes(&tampered, &auth_key);
+        assert!(
+            res.is_err(),
+            "Tampering at byte {} must fail verification",
+            offset
+        );
+    }
+}

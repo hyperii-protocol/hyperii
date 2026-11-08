@@ -34,6 +34,15 @@ pub use planetary_mesh::{
     PLANETARY_MESH_MAGIC,
 };
 
+pub mod formal_proof;
+pub use formal_proof::{
+    FormalProofAttestationDescriptor, FormalProofEngine, FormalProofError, ProtocolEvent,
+    TlaTraceGenerator, ALL_INVARIANTS_MASK, DOMAIN_FORMAL_PROOF, FORMAL_PROOF_MAGIC,
+    INVARIANT_BOUNDED_CREDIT_SUM, INVARIANT_MONOTONIC_EPOCH, INVARIANT_MUTEX_LEASE_HOLD,
+    INVARIANT_NO_PHANTOM_WRITES, INVARIANT_ZERO_DEADLOCK, PROOF_SYSTEM_APALACHE_SMT,
+    PROOF_SYSTEM_KANI_SYMBOLIC_SOLVER, PROOF_SYSTEM_TLA_MODEL_CHECKER,
+};
+
 /// Deterministic SplitMix64 PRNG so every simulation run is 100% reproducible across OSes.
 pub struct DeterministicPrng {
     state: u64,

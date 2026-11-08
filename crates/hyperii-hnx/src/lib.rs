@@ -26,6 +26,13 @@ pub use profiles::{
     ProfileNegotiationEngine, ProfileResourceBudget, DOMAIN_PROFILE_NEGOTIATION, PROFILE_MAGIC,
 };
 
+pub mod dntp;
+pub use dntp::{
+    DntpClockEngine, DntpError, DntpSyncDescriptor, MonotonicEpochFence, PtpTimestampRecord,
+    DNTP_SYNC_MAGIC, DOMAIN_DNTP_SYNC, FLAG_EPOCH_FENCE_ADVANCED, FLAG_JITTER_SMOOTHED,
+    FLAG_OUTLIER_REJECTED, FLAG_PTP_HARDWARE_TIMESTAMP, MAX_ALLOWABLE_SKEW_NS,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
