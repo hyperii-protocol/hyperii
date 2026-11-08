@@ -92,6 +92,13 @@ pub use zk_rollup::{
     WIRE_LEN as ZK_ROLLUP_WIRE_LEN, ZK_ROLLUP_MAGIC,
 };
 
+pub mod data_availability;
+pub use data_availability::{
+    DataAvailabilityDescriptor, DataAvailabilityEngine, DataAvailabilityError, DAS_CHUNK_SIZE,
+    DAS_MAGIC, DOMAIN_DAS, FLAG_BLOB_AVAILABLE, FLAG_BLOB_CODED, FLAG_COMMITMENT_LATCHED,
+    FLAG_SAMPLES_VERIFIED, MAX_DAS_LATENCY_NS, MIN_DAS_SAMPLES, WIRE_LEN as DAS_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

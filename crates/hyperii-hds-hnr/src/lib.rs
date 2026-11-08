@@ -103,6 +103,14 @@ pub use intent_routing::{
     JURISDICTION_US_FEDRAMP, WIRE_LEN as INTENT_ROUTING_WIRE_LEN,
 };
 
+pub mod cross_shard;
+pub use cross_shard::{
+    CrossShardError, CrossShardSettlementDescriptor, CrossShardSettlementEngine, ShardPrepareVote,
+    CROSS_SHARD_MAGIC, DOMAIN_CROSS_SHARD, FLAG_FROST_COORDINATED, FLAG_SETTLEMENT_COMMITTED,
+    FLAG_SHARDS_PREPARED, FLAG_VECTOR_LOCKED, MAX_SETTLEMENT_LATENCY_NS,
+    WIRE_LEN as CROSS_SHARD_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

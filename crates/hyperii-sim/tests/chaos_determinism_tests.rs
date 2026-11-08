@@ -4719,3 +4719,172 @@ fn integration_stage86_intent_routing_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage87_data_availability_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::data_availability::{
+        DataAvailabilityDescriptor, DataAvailabilityEngine, DAS_CHUNK_SIZE, DAS_MAGIC,
+        DAS_WIRE_LEN, FLAG_BLOB_AVAILABLE, FLAG_BLOB_CODED, FLAG_COMMITMENT_LATCHED,
+        FLAG_SAMPLES_VERIFIED,
+    };
+
+    let auth_key = [0x87u8; 32];
+    let node = HgeiV3([0x77u8; 32]);
+    let engine1 = DataAvailabilityEngine::new(auth_key, node);
+    let engine2 = DataAvailabilityEngine::new(auth_key, node);
+
+    let k = 4u16;
+    let mut raw_chunks = Vec::with_capacity(16);
+    for i in 0..16 {
+        raw_chunks.push([((i + 1) * 9) as u8; DAS_CHUNK_SIZE]);
+    }
+
+    let mut samples = Vec::new();
+    for i in 0..16 {
+        samples.push((i / 4, i % 4));
+    }
+
+    let seed = [0x99u8; 32];
+    let uuid = [0x44u8; 32];
+    let epoch_ns = 1_720_000_999_000_000_000;
+    let latency_ns = 1_650_000;
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_das(
+            &raw_chunks,
+            k,
+            &samples,
+            seed,
+            uuid,
+            epoch_ns,
+            latency_ns,
+            5000,
+        )
+        .expect("engine1 das");
+    let desc2 = engine2
+        .run_full_das(
+            &raw_chunks,
+            k,
+            &samples,
+            seed,
+            uuid,
+            epoch_ns,
+            latency_ns,
+            5000,
+        )
+        .expect("engine2 das");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &DAS_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags =
+        FLAG_BLOB_CODED | FLAG_SAMPLES_VERIFIED | FLAG_COMMITMENT_LATCHED | FLAG_BLOB_AVAILABLE;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.matrix_dimension_k, 4);
+    assert_eq!(desc1.samples_verified_count, 16);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), DAS_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 191, 207];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x87;
+
+        let res = DataAvailabilityDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage88_cross_shard_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::cross_shard::{
+        CrossShardSettlementDescriptor, CrossShardSettlementEngine, ShardPrepareVote,
+        CROSS_SHARD_MAGIC, CROSS_SHARD_WIRE_LEN, FLAG_FROST_COORDINATED, FLAG_SETTLEMENT_COMMITTED,
+        FLAG_SHARDS_PREPARED, FLAG_VECTOR_LOCKED,
+    };
+
+    let auth_key = [0x88u8; 32];
+    let coordinator = HgeiV3([0x88u8; 32]);
+    let engine1 = CrossShardSettlementEngine::new(auth_key, coordinator);
+    let engine2 = CrossShardSettlementEngine::new(auth_key, coordinator);
+
+    let votes = vec![
+        ShardPrepareVote {
+            shard_id: 1,
+            shard_hgei: HgeiV3([0x01; 32]),
+            vote_prepared: true,
+            pre_state_root: [0x10; 32],
+            post_state_root: [0x20; 32],
+            fencing_token: 300,
+            lock_digest: [0x30; 32],
+        },
+        ShardPrepareVote {
+            shard_id: 2,
+            shard_hgei: HgeiV3([0x02; 32]),
+            vote_prepared: true,
+            pre_state_root: [0x40; 32],
+            post_state_root: [0x50; 32],
+            fencing_token: 301,
+            lock_digest: [0x60; 32],
+        },
+    ];
+    let shares = vec![[0x71; 32], [0x72; 32]];
+    let tx_uuid = [0x88u8; 16];
+    let epoch_ns = 1_720_001_000_000_000_000;
+    let latency_ns = 2_850_000;
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_cross_shard_settlement(10, 9, &votes, &shares, tx_uuid, epoch_ns, latency_ns)
+        .expect("engine1 settlement");
+    let desc2 = engine2
+        .run_full_cross_shard_settlement(10, 9, &votes, &shares, tx_uuid, epoch_ns, latency_ns)
+        .expect("engine2 settlement");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &CROSS_SHARD_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_SHARDS_PREPARED
+        | FLAG_FROST_COORDINATED
+        | FLAG_VECTOR_LOCKED
+        | FLAG_SETTLEMENT_COMMITTED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.participant_shard_count, 2);
+    assert_eq!(desc1.settlement_sequence, 10);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), CROSS_SHARD_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 207];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x88;
+
+        let res = CrossShardSettlementDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
