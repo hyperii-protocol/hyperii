@@ -1702,3 +1702,226 @@ fn integration_stage52_dtn_custody_chaos_invariants() {
     let parsed_bad_mac = DtnBundleDescriptor::from_wire_bytes(&bad_mac).unwrap();
     assert!(!parsed_bad_mac.verify_mac(&auth_key));
 }
+
+#[test]
+fn integration_stage53_privacy_blinding_chaos_invariants() {
+    use hyperii_crypto::privacy::{
+        BlindedHgei, PaddingTier, PrivacySessionDescriptor, TrafficShaper, PRIVACY_MAGIC,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let root_agent = HgeiV3::from_inception_bytes(b"hyperii:chaos:privacy:agent:root");
+    let target_agent = HgeiV3::from_inception_bytes(b"hyperii:chaos:privacy:agent:target");
+    let auth_key = [0x53u8; 32];
+    let pad_key = [0x73u8; 32];
+
+    // Invariant 1: Uncorrelated epoch derivations (no collision, non-malleability)
+    let mut blinded_map = std::collections::HashSet::new();
+    for epoch in 1..=100 {
+        let b = BlindedHgei::derive(&root_agent, epoch, "chaos_test_run");
+        assert!(blinded_map.insert(b.0), "Epoch collision at {}", epoch);
+    }
+
+    // Invariant 2: Traffic shaper padding roundtrip under randomized payload sizes
+    for sz in [1, 10, 50, 100, 254, 255, 500, 1022, 1023, 2000, 4094] {
+        let payload = vec![(sz % 255) as u8; sz];
+        let tier = PaddingTier::select_for_len(sz).expect("tier selection succeeds");
+        let padded = TrafficShaper::pad(&payload, tier, &pad_key).expect("padding succeeds");
+        assert_eq!(padded.len(), tier.target_bytes());
+        let unpadded = TrafficShaper::unpad(&padded, tier).expect("unpadding succeeds");
+        assert_eq!(unpadded, payload);
+    }
+
+    // Invariant 3: 224-byte wire frame bit tampering across critical byte offsets
+    let desc = PrivacySessionDescriptor::new_signed(
+        [0xD1; 32],
+        BlindedHgei::derive(&root_agent, 10, "test"),
+        BlindedHgei::derive(&target_agent, 10, "test"),
+        10,
+        9999,
+        PaddingTier::Tier1024,
+        2,
+        [0; 10],
+        [0xAA; 32],
+        [0xBB; 32],
+        &auth_key,
+    );
+
+    let wire = desc.to_wire_bytes();
+    assert_eq!(wire.len(), PrivacySessionDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &PRIVACY_MAGIC);
+
+    for byte_offset in [0, 4, 36, 68, 100, 108, 116, 117, 128, 160, 200, 223] {
+        let mut tampered = wire;
+        tampered[byte_offset] ^= 0x01;
+        if let Ok(tampered_desc) = PrivacySessionDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampered byte at offset {} must fail MAC verification",
+                byte_offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage54_policy_routing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::path_policy::{
+        compute_path_merkle_root, CarbonEfficiencyTier, JurisdictionClass, PathHopToken,
+        PolicyAwareRouter, PolicyError, PolicyRoutingDescriptor, PATH_POLICY_MAGIC,
+    };
+
+    let auth_key = [0x54u8; 32];
+    let relay_secret = [0x84u8; 32];
+    let mut router = PolicyAwareRouter::new(auth_key);
+
+    let origin = HgeiV3([0x01; 32]);
+    let egress = HgeiV3([0x02; 32]);
+
+    // Build 5 candidate paths with diverse jurisdictions, carbon tiers, and latencies
+    let jurisdictions = [
+        JurisdictionClass::EU_GDPR,
+        JurisdictionClass::US_FEDRAMP,
+        JurisdictionClass::APAC_STRICT,
+        JurisdictionClass::CH_BANK_SECRECY,
+        JurisdictionClass::NEUTRAL_INTERNATIONAL,
+    ];
+
+    for (p_idx, &jur) in jurisdictions.iter().enumerate() {
+        let path_id = [(p_idx + 1) as u8; 32];
+        let tier = if p_idx % 2 == 0 {
+            CarbonEfficiencyTier::Renewable100Pct
+        } else {
+            CarbonEfficiencyTier::LowCarbon
+        };
+        let lat = ((p_idx + 1) * 100) as u32;
+
+        let hop1 = PathHopToken::new_signed(
+            HgeiV3([(p_idx + 10) as u8; 32]),
+            1,
+            2,
+            jur,
+            tier,
+            lat / 2,
+            &relay_secret,
+        );
+        let hop2 = PathHopToken::new_signed(
+            HgeiV3([(p_idx + 20) as u8; 32]),
+            2,
+            3,
+            jur,
+            tier,
+            lat / 2,
+            &relay_secret,
+        );
+        let hops = vec![hop1, hop2];
+        let root = compute_path_merkle_root(&hops);
+
+        let desc = PolicyRoutingDescriptor::new_signed(
+            path_id,
+            origin,
+            egress,
+            jur.0,
+            10_000,
+            1000,
+            5000,
+            hops.len() as u32,
+            0,
+            root,
+            [0; 36],
+            &auth_key,
+        );
+        router.register_path(desc, hops).unwrap();
+    }
+
+    // Invariant 1: Sovereign boundary containment: strictly query EU_GDPR
+    let eu_path = router
+        .select_optimal_path(
+            &origin,
+            &egress,
+            JurisdictionClass::EU_GDPR.0,
+            10_000,
+            CarbonEfficiencyTier::GridStandard,
+            2000,
+        )
+        .expect("EU path found");
+    assert_eq!(eu_path.descriptor.path_id, [1u8; 32]);
+
+    // Invariant 2: Disallow non-compliant jurisdictions
+    let us_only = router
+        .select_optimal_path(
+            &origin,
+            &egress,
+            JurisdictionClass::US_FEDRAMP.0,
+            10_000,
+            CarbonEfficiencyTier::GridStandard,
+            2000,
+        )
+        .expect("US path found");
+    assert_eq!(us_only.descriptor.path_id, [2u8; 32]);
+
+    // Invariant 3: Merkle commitment tamper detection
+    let tampered_hop = PathHopToken::new_signed(
+        HgeiV3([0xFF; 32]),
+        1,
+        2,
+        JurisdictionClass::EU_GDPR,
+        CarbonEfficiencyTier::Renewable100Pct,
+        50,
+        &relay_secret,
+    );
+    let original_hops = vec![tampered_hop.clone()];
+    let wrong_merkle = [0xEE; 32];
+    let bad_desc = PolicyRoutingDescriptor::new_signed(
+        [0x99; 32],
+        origin,
+        egress,
+        JurisdictionClass::EU_GDPR.0,
+        1000,
+        1000,
+        5000,
+        1,
+        0,
+        wrong_merkle,
+        [0; 36],
+        &auth_key,
+    );
+    assert_eq!(
+        router.register_path(bad_desc, original_hops),
+        Err(PolicyError::PathCommitmentMismatch)
+    );
+
+    // Invariant 4: 240-byte wire frame bit tampering rejection
+    let valid_desc = PolicyRoutingDescriptor::new_signed(
+        [0x77; 32],
+        origin,
+        egress,
+        JurisdictionClass::CH_BANK_SECRECY.0,
+        5000,
+        1000,
+        5000,
+        1,
+        0,
+        compute_path_merkle_root(&[tampered_hop]),
+        [0; 36],
+        &auth_key,
+    );
+    let wire = valid_desc.to_wire_bytes();
+    assert_eq!(wire.len(), PolicyRoutingDescriptor::WIRE_LEN);
+    assert_eq!(&wire[0..4], &PATH_POLICY_MAGIC);
+
+    for byte_offset in [
+        0, 4, 36, 68, 100, 108, 116, 124, 132, 136, 140, 172, 208, 239,
+    ] {
+        let mut tampered = wire;
+        tampered[byte_offset] ^= 0x01;
+        if let Ok(tampered_desc) = PolicyRoutingDescriptor::from_wire_bytes(&tampered) {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tampered byte at offset {} must fail MAC verification",
+                byte_offset
+            );
+        }
+    }
+}

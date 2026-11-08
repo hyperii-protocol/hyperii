@@ -26,6 +26,12 @@ pub use lattice_zk::{
     N_INV, OMEGA, Q, WIRE_LEN as LATTICE_PROOF_WIRE_LEN, WITNESS_BOUND_BETA,
 };
 
+pub mod privacy;
+pub use privacy::{
+    BlindedHgei, PaddingTier, PrivacyError, PrivacySessionDescriptor, TrafficShaper,
+    DOMAIN_KEY_BLINDING, DOMAIN_PRIVACY_PROFILE, PRIVACY_MAGIC,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

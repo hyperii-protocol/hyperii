@@ -46,6 +46,13 @@ pub use dtn_bundle::{
     DtnPriorityClass, SleepSchedule, DOMAIN_DTN_BUNDLE, DTN_MAGIC,
 };
 
+pub mod path_policy;
+pub use path_policy::{
+    compute_path_merkle_root, CarbonEfficiencyTier, JurisdictionClass, PathCandidate, PathHopToken,
+    PolicyAwareRouter, PolicyError, PolicyRoutingDescriptor, DOMAIN_PATH_HOP, DOMAIN_PATH_POLICY,
+    PATH_POLICY_MAGIC,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
