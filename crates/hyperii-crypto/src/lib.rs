@@ -85,6 +85,17 @@ pub use oblivious_pir::{
     WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
 };
 
+pub mod randomness_beacon;
+pub use randomness_beacon::{
+    RandomnessBeaconDescriptor, RandomnessBeaconEngine, RandomnessBeaconError,
+    DOMAIN_RANDOMNESS_BEACON, FLAG_ALL_COMPLETED as BEACON_FLAG_ALL_COMPLETED,
+    FLAG_BEACON_DERIVED as BEACON_FLAG_BEACON_DERIVED,
+    FLAG_EPOCH_LATCHED as BEACON_FLAG_EPOCH_LATCHED,
+    FLAG_SHARES_ACCUMULATED as BEACON_FLAG_SHARES_ACCUMULATED,
+    FLAG_THRESHOLD_SIGNED as BEACON_FLAG_THRESHOLD_SIGNED, MAX_BEACON_LATENCY_NS,
+    RANDOMNESS_BEACON_MAGIC, WIRE_LEN as RANDOMNESS_BEACON_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

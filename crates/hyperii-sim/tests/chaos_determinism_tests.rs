@@ -5212,3 +5212,157 @@ fn integration_stage92_oblivious_pir_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage93_randomness_beacon_chaos_invariants() {
+    use hyperii_crypto::randomness_beacon::{
+        RandomnessBeaconDescriptor, RandomnessBeaconEngine,
+        FLAG_ALL_COMPLETED as BEACON_FLAG_ALL_COMPLETED, RANDOMNESS_BEACON_MAGIC,
+        RANDOMNESS_BEACON_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let mac_key = [0x93u8; 32];
+    let coordinator = HgeiV3([0x19u8; 32]);
+    let prev_beacon = [0x29u8; 32];
+    let shares = vec![[0x31u8; 32], [0x32u8; 32], [0x33u8; 32], [0x34u8; 32]];
+
+    let engine1 = RandomnessBeaconEngine::new();
+    let engine2 = RandomnessBeaconEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_randomness_beacon(
+            400,
+            401,
+            coordinator,
+            prev_beacon,
+            3,
+            4,
+            16,
+            &shares,
+            1_350_000,
+            &mac_key,
+        )
+        .expect("engine1 randomness beacon");
+    let desc2 = engine2
+        .run_full_randomness_beacon(
+            400,
+            401,
+            coordinator,
+            prev_beacon,
+            3,
+            4,
+            16,
+            &shares,
+            1_350_000,
+            &mac_key,
+        )
+        .expect("engine2 randomness beacon");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &RANDOMNESS_BEACON_MAGIC);
+    assert_eq!(desc1.stage_flags, BEACON_FLAG_ALL_COMPLETED);
+    assert_eq!(desc1.beacon_epoch_round, 401);
+    assert_eq!(desc1.threshold_quorum_size, 3);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), RANDOMNESS_BEACON_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 200];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x93;
+
+        if let Ok(tampered_desc) = RandomnessBeaconDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage94_confidential_channel_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::confidential_state_channel::{
+        ConfidentialChannelDescriptor, ConfidentialStateChannelEngine, CONFIDENTIAL_CHANNEL_MAGIC,
+        CONFIDENTIAL_CHANNEL_WIRE_LEN, FLAG_ALL_COMPLETED as CHANNEL_FLAG_ALL_COMPLETED,
+    };
+
+    let mac_key = [0x94u8; 32];
+    let party_a = HgeiV3([0x14u8; 32]);
+    let party_b = HgeiV3([0x24u8; 32]);
+    let blinding = [0x54u8; 32];
+    let session_uuid = [0x64u8; 16];
+
+    let engine1 = ConfidentialStateChannelEngine::new();
+    let engine2 = ConfidentialStateChannelEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_confidential_channel(
+            80,
+            81,
+            party_a,
+            party_b,
+            5_000_000,
+            2_000_000,
+            1_000_000,
+            blinding,
+            3600,
+            session_uuid,
+            2_200_000,
+            &mac_key,
+        )
+        .expect("engine1 confidential channel");
+    let desc2 = engine2
+        .run_full_confidential_channel(
+            80,
+            81,
+            party_a,
+            party_b,
+            5_000_000,
+            2_000_000,
+            1_000_000,
+            blinding,
+            3600,
+            session_uuid,
+            2_200_000,
+            &mac_key,
+        )
+        .expect("engine2 confidential channel");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &CONFIDENTIAL_CHANNEL_MAGIC);
+    assert_eq!(desc1.stage_flags, CHANNEL_FLAG_ALL_COMPLETED);
+    assert_eq!(desc1.channel_turn_sequence, 81);
+    assert_eq!(desc1.channel_participant_count, 2);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), CONFIDENTIAL_CHANNEL_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x94;
+
+        if let Ok(tampered_desc) = ConfidentialChannelDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

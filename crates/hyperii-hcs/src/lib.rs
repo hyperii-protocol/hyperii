@@ -121,6 +121,18 @@ pub use storage_proof::{
     STORAGE_CHUNK_SIZE, STORAGE_PROOF_MAGIC, WIRE_LEN as STORAGE_PROOF_WIRE_LEN,
 };
 
+pub mod confidential_state_channel;
+pub use confidential_state_channel::{
+    ConfidentialChannelDescriptor, ConfidentialChannelError, ConfidentialStateChannelEngine,
+    CONFIDENTIAL_CHANNEL_MAGIC, DOMAIN_CONFIDENTIAL_CHANNEL,
+    FLAG_ALL_COMPLETED as CHANNEL_FLAG_ALL_COMPLETED,
+    FLAG_CHANNEL_LATCHED as CHANNEL_FLAG_CHANNEL_LATCHED,
+    FLAG_CHANNEL_OPENED as CHANNEL_FLAG_CHANNEL_OPENED,
+    FLAG_CONSERVATION_PROVEN as CHANNEL_FLAG_CONSERVATION_PROVEN,
+    FLAG_STATE_EVALUATED as CHANNEL_FLAG_STATE_EVALUATED, MAX_CHANNEL_LATENCY_NS,
+    WIRE_LEN as CONFIDENTIAL_CHANNEL_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
