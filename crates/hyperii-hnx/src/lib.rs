@@ -56,6 +56,15 @@ pub use hcache::{
     FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC, WIRE_LEN as HCACHE_WIRE_LEN,
 };
 
+pub mod oblivious_relay;
+pub use oblivious_relay::{
+    ObliviousRelayDescriptor, ObliviousRelayEngine, OhrEnvelope, OhrError, OhrSession,
+    PreemptiveDrrScheduler, DEFAULT_DRR_QUANTUM_BYTES, DOMAIN_OBLIVIOUS_RELAY, FLAG_EGRESS_ROUTED,
+    FLAG_INGRESS_AUTHENTICATED, FLAG_PREEMPTION_ACTIVE, FLAG_UNLINKABILITY_PRESERVED,
+    OBLIVIOUS_RELAY_MAGIC, RELAY_MODE_MASQUE_DATAGRAM, RELAY_MODE_TCP_DRR_PREEMPTIVE,
+    WIRE_LEN as OBLIVIOUS_RELAY_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

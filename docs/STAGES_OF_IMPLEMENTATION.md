@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **70 architectural engineering stages** across **26 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 52 IETF Normative Conformance Gates (`CONF-001` through `CONF-052`).
+This document provides a complete, authoritative historical record and technical breakdown of all **72 architectural engineering stages** across **27 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 54 IETF Normative Conformance Gates (`CONF-001` through `CONF-054`).
 
 ---
 
@@ -33,6 +33,7 @@ Phase 23: Deterministic Network Time & Formal Verification Model Checking (Stage
 Phase 24: Pluggable Congestion Control Engine & LEO Satellite Orbital Routing (Stages 65–66) [100% COMPLETE]
 Phase 25: Privacy-Preserving Distributed Tracing & High-Throughput Substrates (Stages 67–68) [100% COMPLETE]
 Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages 69–70) [100% COMPLETE]
+Phase 27: Collision-Free BLE Mesh Coordination & 2-Hop Oblivious Relaying (Stages 71–72) [100% COMPLETE]
 ```
 
 ---
@@ -491,6 +492,20 @@ Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages
 
 ---
 
+### Phase 27: Collision-Free BLE Mesh Coordination & 2-Hop Oblivious Relaying (Stages 71–72)
+
+#### Stage 71: Bluetooth 5.4 Periodic Advertising with Responses ('PAwR'), Collision-Free Slotted Sub-Events & Credit-Based L2CAP Connection-Oriented Channels ('L2CAP CoC')
+- **Specification / ADR**: Master Specification §7.3, Table 13, CRITICAL-306, ADR-306, Walkthrough 1 (§13.4.1), Feature F9 / F16
+- **Crate**: [`crates/hyperii-hds-hnr/src/ble_pawr.rs`](../crates/hyperii-hds-hnr/src/ble_pawr.rs)
+- **Technical Implementation**: Eliminates BLE RF packet collisions and channel deafness caused by unslotted chained advertising. Implements minimal 28-byte unchained presence beacons (`AUX_ADV_IND` with rotating 24-byte privacy token, profile flags, and PSM `0x0085`, bounding airtime $\le 300\mu\text{s}$), Bluetooth 5.4 PAwR deterministic collision-free slotted response sub-events (`PawrCoordinator` / `PawrMeshNode` scheduling `AUX_SYNC_SUBEVENT_IND` and `AUX_SYNC_SUBEVENT_RSP`), credit-based L2CAP Connection-Oriented Channel framing (`L2capChannelEngine`) with SDU segmentation and reassembly under MTU/MPS credit flow control, and canonical 208-byte wire descriptor (`BlePawrDescriptor`, Magic `HBP1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-BLE-PAWR-V1`. Verified in `CONF-053`.
+
+#### Stage 72: 2-Hop Oblivious HyperII Relaying ('OHR' — Privacy Tier 3), MASQUE QUIC Datagram Relays & 1 KiB Deficit Round Robin Preemption
+- **Specification / ADR**: Master Specification §7.5, §3.3 (Privacy Tier 3), HIGH-308, ADR-308, Feature F10 / F12
+- **Crate**: [`crates/hyperii-hnx/src/oblivious_relay.rs`](../crates/hyperii-hnx/src/oblivious_relay.rs)
+- **Technical Implementation**: Privacy-preserving dual-relay transit architecture unlinking client physical IP from target application service. Implements 2-hop oblivious encapsulation (`OhrSession` / `ObliviousRelayEngine` routing through Ingress Relay $R_1$ knowing only client IP and Egress Relay $R_2$ knowing only destination service HGEI, guaranteeing zero single-point metadata correlation), primary MASQUE QUIC datagram relay mode (RFC 9221 over UDP:443 with end-to-end BBRv3 congestion control), fallback preemptive 1 KiB Deficit Round Robin scheduler (`PreemptiveDrrScheduler` scheduling queues $Q_0..Q_3$ with 1,024-byte maximum quantum ensuring $<1\mu\text{s}$ preemption of jumbo FLOW streams by urgent Control/ACT RPCs), and canonical 224-byte wire descriptor (`ObliviousRelayDescriptor`, Magic `HOH1`) authenticated via keyed BLAKE3 MAC under domain `HYPERII-V3-OBLIVIOUS-RELAY-V1`. Verified in `CONF-054`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -547,6 +562,8 @@ Phase 26: Zero-Trust Blind Edge Caching & Post-Quantum Signature Agility (Stages
 | `CONF-050` | Stage 68 | ADR-001, ADR-321 | High-Throughput Substrates (0x0B HNX/IPC-Shm), AF_XDP Ring & Post-Partition Herd Suppression |
 | `CONF-051` | Stage 69 | ADR-012, ADR-321 | Zero-Trust Encrypted Blind Edge Caching (HCache) & Multicast Delta Aggregation |
 | `CONF-052` | Stage 70 | ADR-004, ADR-302, ADR-344 | Post-Quantum Digital Signature Agility (ML-DSA / FIPS 204) & Dual-Track Hybrid Attestation |
+| `CONF-053` | Stage 71 | ADR-306, CRITICAL-306 | Bluetooth 5.4 PAwR Slotted Sub-Events & Credit-Based L2CAP CoC |
+| `CONF-054` | Stage 72 | ADR-308, HIGH-308 | 2-Hop Oblivious Relaying (OHR), MASQUE QUIC Datagrams & 1 KiB DRR Preemption |
 
 ---
 

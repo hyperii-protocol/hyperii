@@ -61,6 +61,15 @@ pub use orbital::{
     FLAG_ISL_STARBOARD_ACTIVE, ORBITAL_ROUTING_MAGIC, SPEED_OF_LIGHT_M_S,
 };
 
+pub mod ble_pawr;
+pub use ble_pawr::{
+    BlePawrDescriptor, L2capChannelEngine, PawrCoordinator, PawrError, PawrMeshNode,
+    PawrSlotAssignment, PawrSubeventConfig, BLE_PAWR_MAGIC, DOMAIN_BLE_PAWR,
+    FLAG_L2CAP_COC_ESTABLISHED, FLAG_PAWR_COORDINATOR_ACTIVE, FLAG_SLOT_ASSIGNMENT_VERIFIED,
+    FLAG_UNCHAINED_BEACON_VALID, HYPERII_BLE_L2CAP_PSM, UNCHAINED_BEACON_LEN,
+    WIRE_LEN as BLE_PAWR_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

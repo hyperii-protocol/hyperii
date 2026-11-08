@@ -3544,3 +3544,165 @@ fn integration_stage70_pqc_sig_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage71_ble_pawr_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::ble_pawr::{
+        BlePawrDescriptor, L2capChannelEngine, PawrCoordinator, PawrMeshNode, PawrSubeventConfig,
+        BLE_PAWR_MAGIC, FLAG_L2CAP_COC_ESTABLISHED, FLAG_PAWR_COORDINATOR_ACTIVE,
+        FLAG_SLOT_ASSIGNMENT_VERIFIED, FLAG_UNCHAINED_BEACON_VALID, HYPERII_BLE_L2CAP_PSM,
+        UNCHAINED_BEACON_LEN, WIRE_LEN as BLE_PAWR_WIRE_LEN,
+    };
+
+    let auth_key = [0x71u8; 32];
+    let ch_hgei = HgeiV3([0x10; 32]);
+    let config = PawrSubeventConfig {
+        subevent_count: 16,
+        subevent_interval_us: 10_000,
+        slot_count_per_subevent: 32,
+        slot_duration_us: 250,
+    };
+
+    let mut coordinator = PawrCoordinator::new(ch_hgei, config.clone());
+
+    // Invariant 1: Multi-node registration collision freedom & presence beacon validity
+    for i in 0..16u8 {
+        let node_hgei = HgeiV3([i + 0x40; 32]);
+        let token = [i + 0x80; 24];
+        let node = PawrMeshNode::new(node_hgei, token);
+
+        let beacon = node.generate_unchained_presence_beacon(0x0001, HYPERII_BLE_L2CAP_PSM);
+        assert_eq!(beacon.len(), UNCHAINED_BEACON_LEN);
+        let (p_tok, p_flags, p_psm) = PawrMeshNode::parse_unchained_presence_beacon(&beacon);
+        assert_eq!(p_tok, token);
+        assert_eq!(p_flags, 0x0001);
+        assert_eq!(p_psm, HYPERII_BLE_L2CAP_PSM);
+
+        let slot = coordinator
+            .register_node(&node, 1_700_000_000_000)
+            .expect("register node");
+        assert!(slot.subevent_index < 16);
+        assert!(slot.slot_index < 32);
+    }
+
+    // Invariant 2: Credit-based flow control invariant
+    let mut sender = L2capChannelEngine::new(0x0040, 0x0041, 1024, 128, 5);
+    let mut receiver = L2capChannelEngine::new(0x0041, 0x0040, 1024, 128, 5);
+    let sdu = b"chaos-pawr-l2cap-stream-packet-with-credits";
+    let frames = sender.send_sdu(sdu).expect("send");
+    let mut reassembled = None;
+    for frame in frames {
+        reassembled = receiver.receive_k_frame(&frame).expect("receive");
+    }
+    assert_eq!(reassembled.unwrap(), sdu);
+
+    // Invariant 3: Canonical 208-byte wire descriptor bit-tampering sweep
+    let desc = BlePawrDescriptor::new_signed(
+        FLAG_PAWR_COORDINATOR_ACTIVE
+            | FLAG_SLOT_ASSIGNMENT_VERIFIED
+            | FLAG_L2CAP_COC_ESTABLISHED
+            | FLAG_UNCHAINED_BEACON_VALID,
+        3,
+        14,
+        250,
+        64,
+        1_700_000_000_000,
+        ch_hgei,
+        HgeiV3([0x55; 32]),
+        [0x66; 24],
+        blake3_hash(b"manifest"),
+    );
+
+    let wire = desc.to_bytes(&auth_key);
+    assert_eq!(wire.len(), BLE_PAWR_WIRE_LEN);
+    assert_eq!(&wire[0..4], &BLE_PAWR_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 10, 12, 14, 16, 24, 56, 88, 112, 144, 175, 176,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        assert!(
+            BlePawrDescriptor::from_bytes(&tampered, &auth_key).is_err(),
+            "Tamper at byte {} must fail MAC verification",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage72_oblivious_relay_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::oblivious_relay::{
+        ObliviousRelayDescriptor, ObliviousRelayEngine, OhrSession, PreemptiveDrrScheduler,
+        DEFAULT_DRR_QUANTUM_BYTES, FLAG_EGRESS_ROUTED, FLAG_INGRESS_AUTHENTICATED,
+        FLAG_PREEMPTION_ACTIVE, FLAG_UNLINKABILITY_PRESERVED, OBLIVIOUS_RELAY_MAGIC,
+        RELAY_MODE_TCP_DRR_PREEMPTIVE, WIRE_LEN as OBLIVIOUS_RELAY_WIRE_LEN,
+    };
+
+    let auth_key = [0x72u8; 32];
+    let client = HgeiV3([0xAA; 32]);
+    let r1 = HgeiV3([0xBB; 32]);
+    let r2 = HgeiV3([0xCC; 32]);
+    let target = HgeiV3([0xDD; 32]);
+
+    let k1 = [0x11u8; 32];
+    let k2 = [0x22u8; 32];
+
+    // Invariant 1: 2-Hop Oblivious Unlinking & Delivery
+    let session = OhrSession::new(client, r1, r2, target, 5501);
+    let payload = b"chaos-oblivious-trade-settlement-payload";
+    let outer = session.wrap_packet(payload, &k1, &k2);
+
+    let engine1 = ObliviousRelayEngine::new(r1, k1);
+    let (next_hop, middle) = engine1.process_ingress_hop(&outer).expect("hop 1");
+    assert_eq!(next_hop, r2);
+
+    let engine2 = ObliviousRelayEngine::new(r2, k2);
+    let (final_dest, delivered) = engine2.process_egress_hop(&middle).expect("hop 2");
+    assert_eq!(final_dest, target);
+    assert_eq!(delivered, payload);
+
+    // Invariant 2: Preemptive DRR Strict Priority Preemption
+    let mut sched = PreemptiveDrrScheduler::new(DEFAULT_DRR_QUANTUM_BYTES as usize);
+    sched.enqueue(3, vec![0xFF; 2000]).expect("bulk");
+    sched.enqueue(0, vec![0xEE; 100]).expect("urgent");
+    let batch = sched.dequeue_batch(4096);
+    assert_eq!(batch[0], vec![0xEE; 100]); // Urgent packet preempts bulk
+
+    // Invariant 3: Canonical 224-byte Wire Descriptor Bit-Tampering Sweep
+    let desc = ObliviousRelayDescriptor::new_signed(
+        RELAY_MODE_TCP_DRR_PREEMPTIVE,
+        FLAG_INGRESS_AUTHENTICATED
+            | FLAG_EGRESS_ROUTED
+            | FLAG_PREEMPTION_ACTIVE
+            | FLAG_UNLINKABILITY_PRESERVED,
+        DEFAULT_DRR_QUANTUM_BYTES,
+        0,
+        9901,
+        r1,
+        r2,
+        target,
+        blake3_hash(payload),
+        [0x77; 32],
+    );
+
+    let wire = desc.to_bytes(&auth_key);
+    assert_eq!(wire.len(), OBLIVIOUS_RELAY_WIRE_LEN);
+    assert_eq!(&wire[0..4], &OBLIVIOUS_RELAY_MAGIC);
+
+    for offset in [
+        0, 4, 5, 6, 8, 10, 11, 12, 20, 52, 84, 116, 148, 180, 191, 192,
+    ] {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x01;
+        assert!(
+            ObliviousRelayDescriptor::from_bytes(&tampered, &auth_key).is_err(),
+            "Tamper at byte {} must fail MAC verification",
+            offset
+        );
+    }
+}
