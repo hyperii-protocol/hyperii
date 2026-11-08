@@ -40,6 +40,15 @@ pub use telemetry::{
     WIRE_LEN as TELEMETRY_WIRE_LEN,
 };
 
+pub mod cloud_orchestration;
+pub use cloud_orchestration::{
+    CloudOrchestrationDescriptor, CloudOrchestrationEngine, CloudOrchestrationError,
+    ALL_CLOUD_PROVIDERS, CLOUD_ORCHESTRATION_MAGIC, CLOUD_PROVIDER_AWS, CLOUD_PROVIDER_AZURE,
+    CLOUD_PROVIDER_CLOUDFLARE, CLOUD_PROVIDER_GCP, DOMAIN_CLOUD_ORCHESTRATION,
+    FLAG_EBPF_XDP_ATTACHED, FLAG_HPA_AUTOSCALING_ENGAGED, FLAG_K8S_HELM_PROVISIONED,
+    FLAG_TERRAFORM_ANYCAST_ACTIVE, WIRE_LEN as CLOUD_ORCHESTRATION_WIRE_LEN,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LegacyProtocol {
     RestOpenApi,

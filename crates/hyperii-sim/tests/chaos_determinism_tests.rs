@@ -4283,3 +4283,138 @@ fn integration_stage80_production_release_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage81_cloud_orchestration_chaos_invariants() {
+    use hyperii_bridge::cloud_orchestration::{
+        CloudOrchestrationDescriptor, CloudOrchestrationEngine, ALL_CLOUD_PROVIDERS,
+        CLOUD_ORCHESTRATION_MAGIC, FLAG_EBPF_XDP_ATTACHED, FLAG_HPA_AUTOSCALING_ENGAGED,
+        FLAG_K8S_HELM_PROVISIONED, FLAG_TERRAFORM_ANYCAST_ACTIVE,
+        WIRE_LEN as CLOUD_ORCHESTRATION_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x81u8; 32];
+    let authority = HgeiV3([0x81u8; 32]);
+    let epoch_ns = 1_720_000_000_000_000_000;
+
+    let engine1 = CloudOrchestrationEngine::new(auth_key, authority);
+    let engine2 = CloudOrchestrationEngine::new(auth_key, authority);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_cloud_orchestration(64, ALL_CLOUD_PROVIDERS, 10_000_000, 1_450_000, epoch_ns)
+        .expect("engine1 orchestration");
+    let desc2 = engine2
+        .run_full_cloud_orchestration(64, ALL_CLOUD_PROVIDERS, 10_000_000, 1_450_000, epoch_ns)
+        .expect("engine2 orchestration");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &CLOUD_ORCHESTRATION_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_K8S_HELM_PROVISIONED
+        | FLAG_TERRAFORM_ANYCAST_ACTIVE
+        | FLAG_EBPF_XDP_ATTACHED
+        | FLAG_HPA_AUTOSCALING_ENGAGED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.cluster_pod_replicas, 64);
+    assert_eq!(desc1.active_cloud_providers_bitmask, ALL_CLOUD_PROVIDERS);
+    assert_eq!(desc1.container_cve_count, 0);
+    assert_eq!(desc1.anycast_pop_count, 16);
+    assert_eq!(desc1.ingress_p99_latency_ns, 1_450_000);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), CLOUD_ORCHESTRATION_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 16, 24, 32, 40, 48, 56, 64, 96, 128, 192];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x81;
+
+        let res = CloudOrchestrationDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage82_adversarial_audit_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_sim::adversarial_audit::{
+        AdversarialSecurityAuditDescriptor, AdversarialThreatEngine, ALL_ADVERSARIES_MASK,
+        ALL_STRIDE_CATEGORIES_MASK, FLAG_ADVERSARY_SUITE_A1_A8_TESTED, FLAG_ALL_ATTACKS_MITIGATED,
+        FLAG_SECURITY_CERTIFICATE_SIGNED, FLAG_STRIDE_PENETRATION_PASSED, SECURITY_AUDIT_MAGIC,
+        WIRE_LEN as SECURITY_AUDIT_WIRE_LEN,
+    };
+
+    let auth_key = [0x82u8; 32];
+    let auditor = HgeiV3([0x82u8; 32]);
+    let target = HgeiV3([0x83u8; 32]);
+    let run_id = [0x55u8; 16];
+
+    let engine1 = AdversarialThreatEngine::new(auth_key, auditor, target);
+    let engine2 = AdversarialThreatEngine::new(auth_key, auditor, target);
+
+    // Invariant 1: Multi-Seed Determinism
+    let desc1 = engine1
+        .run_full_adversarial_security_audit(
+            ALL_ADVERSARIES_MASK,
+            ALL_STRIDE_CATEGORIES_MASK,
+            10_000,
+            run_id,
+        )
+        .expect("engine1 audit");
+    let desc2 = engine2
+        .run_full_adversarial_security_audit(
+            ALL_ADVERSARIES_MASK,
+            ALL_STRIDE_CATEGORIES_MASK,
+            10_000,
+            run_id,
+        )
+        .expect("engine2 audit");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &SECURITY_AUDIT_MAGIC);
+    assert!(desc1.verify_mac(&auth_key));
+    assert!(desc2.verify_mac(&auth_key));
+
+    let expected_flags = FLAG_ADVERSARY_SUITE_A1_A8_TESTED
+        | FLAG_ALL_ATTACKS_MITIGATED
+        | FLAG_STRIDE_PENETRATION_PASSED
+        | FLAG_SECURITY_CERTIFICATE_SIGNED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.tested_adversary_bitmask, ALL_ADVERSARIES_MASK);
+    assert_eq!(desc1.stride_categories_covered, 6);
+    assert_eq!(desc1.attacks_launched_count, 80_000);
+    assert_eq!(desc1.attacks_mitigated_count, 80_000);
+    assert_eq!(desc1.audit_run_id, run_id);
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), SECURITY_AUDIT_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x82;
+
+        let res = AdversarialSecurityAuditDescriptor::decode(&tampered);
+        if let Ok(tampered_desc) = res {
+            assert!(
+                !tampered_desc.verify_mac(&auth_key),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
