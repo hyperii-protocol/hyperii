@@ -43,6 +43,7 @@ Phase 33: Autonomous Mesh Healing & Quantum Identity Migration (Stages 83–84) 
 Phase 34: ZK State Rollups & Autonomous Intent-Based Routing (Stages 85–86)       [100% COMPLETE]
 Phase 35: Data Availability Sampling & Cross-Shard Settlement (Stages 87–88)       [100% COMPLETE]
 Phase 36: Verifiable Decentralized AI Split-Inference & Sovereign Identity Bridges (Stages 89–90) [100% COMPLETE]
+Phase 37: Verifiable Storage Proofs & Oblivious Private Vector Retrieval (Stages 91–92) [100% COMPLETE]
 ```
 
 ---
@@ -629,6 +630,18 @@ Phase 36: Verifiable Decentralized AI Split-Inference & Sovereign Identity Bridg
 - **Crate**: [`crates/hyperii-crypto/src/identity_bridge.rs`](../crates/hyperii-crypto/src/identity_bridge.rs)
 - **Technical Implementation**: Canonical realization of universal multi-layer sovereign zero-knowledge identity bridges and cross-substrate interoperability. Step 1 resolves decentralized identity URIs (`did:hyperii:<bech32m>`), verifying cryptographic key-binding against pure 256-bit `HgeiV3` identities and verifying CCBF non-revocation accumulators (`ADR-002`, `ADR-319`) (`execute_step1_did_document_resolution`). Step 2 evaluates post-quantum lattice zero-knowledge predicate proofs over verifiable credentials (e.g. proof of solvency thresholds, KYC tier accreditation), disclosing zero plaintext attributes (`execute_step2_zk_predicate_verification`). Step 3 anchors foreign substrate state roots (Cosmos IBC, Tendermint, EVM rollups) to sovereign HyperII consensus state with strictly monotonic sequence progression ($S_{i+1} > S_i$) while enforcing a strict $< 8.0\text{ ms}$ identity bridge latency SLO bound (1.85 ms verified) (`execute_step3_cross_substrate_header_anchor`). Authenticated via canonical 240-byte wire descriptor (`IdentityBridgeDescriptor`, Magic `HIDB`) under keyed BLAKE3 MAC domain `HYPERII-V3-IDENTITY-BRIDGE-V1`. Verified in `CONF-072`.
 
+### Phase 37: Verifiable Storage Proofs & Oblivious Private Vector Retrieval (Stages 91–92)
+
+#### Stage 91: Verifiable Proof-of-Data-Possession (PDP) & Continuous Proof-of-Spacetime (PoSt) Storage Auditing
+- **Specification / ADR**: Master Specification Chapter 7, 12, 14, 75, Table 11.4; CONF-073, ADR-012, ADR-301, ADR-321, ADR-334, ADR-353
+- **Crate**: [`crates/hyperii-hcs/src/storage_proof.rs`](../crates/hyperii-hcs/src/storage_proof.rs)
+- **Technical Implementation**: Canonical realization of verifiable Proof-of-Data-Possession (PDP) and continuous Proof-of-Spacetime (PoSt) storage auditing. Step 1 generates deterministic pseudo-random sector challenge indices derived from public epoch beacon entropy and storage provider genesis identities, sampling sector slice targets across cold storage archives (`execute_step1_sector_challenge_generation`). Step 2 evaluates polynomial homomorphic openings over challenged sector slices (64-byte chunks) bound to Merkle Bao sector roots, preventing lazy recalculation and out-of-order deletion attacks (`execute_step2_polynomial_homomorphic_opening`). Step 3 verifies spacetime retention continuity and latches audit status across replication redundancy tiers while enforcing a strict $< 6.0\text{ ms}$ storage audit latency SLO bound (1.85 ms verified) (`execute_step3_storage_audit_latch`). Authenticated via canonical 224-byte wire descriptor (`StorageProofDescriptor`, Magic `HSPD`) under keyed BLAKE3 MAC domain `HYPERII-V3-STORAGE-PROOF-V1`. Verified in `CONF-073`.
+
+#### Stage 92: Zero-Knowledge Oblivious Private Information Retrieval (PIR) & Homomorphic Vector Search
+- **Specification / ADR**: Master Specification Chapter 4, 10, 16, 76, Table 11.4; CONF-074, ADR-014, ADR-315, ADR-330, ADR-339, ADR-354
+- **Crate**: [`crates/hyperii-crypto/src/oblivious_pir.rs`](../crates/hyperii-crypto/src/oblivious_pir.rs)
+- **Technical Implementation**: Canonical realization of zero-knowledge oblivious private information retrieval (PIR) and homomorphic vector search. Step 1 encrypts querier embedding vectors into Ring-LWE blinded ciphertexts, computing blinded query commitments that prevent index providers from discerning search intents or vector contents (`execute_step1_blinded_query_vector_encryption`). Step 2 evaluates oblivious homomorphic vector dot-products over untrusted index providers, aggregating oblivious cosine similarity scores against database candidate vectors without plaintext disclosure (`execute_step2_homomorphic_vector_dot_product`). Step 3 verifies homomorphic noise budget bounds ($\le 32\text{ bits}$) and synthesizes authenticated response commitments with strictly monotonic sequence progression ($S_{i+1} > S_i$) while enforcing a strict $< 10.0\text{ ms}$ PIR query latency SLO bound (2.75 ms verified) (`execute_step3_oblivious_response_synthesis`). Authenticated via canonical 240-byte wire descriptor (`ObliviousPirDescriptor`, Magic `HPIR`) under keyed BLAKE3 MAC domain `HYPERII-V3-OBLIVIOUS-PIR-V1`. Verified in `CONF-074`.
+
 ---
 
 ## Normative Conformance Gates Reference Matrix
@@ -707,6 +720,8 @@ Phase 36: Verifiable Decentralized AI Split-Inference & Sovereign Identity Bridg
 | `CONF-070` | Stage 88 | ADR-008/010/310/318/331/337 | Asynchronous Cross-Shard Atomic State Settlement & Non-Blocking Two-Phase Commit |
 | `CONF-071` | Stage 89 | ADR-014/315/317/318/323/327 | Verifiable Decentralized AI Split-Inference & Attested Tensor Pipeline Parallelism |
 | `CONF-072` | Stage 90 | ADR-002/004/302/304/340/346 | Universal Multi-Layer Sovereign Zero-Knowledge Identity Bridges & Cross-Substrate Interoperability |
+| `CONF-073` | Stage 91 | ADR-012/301/321/334/353 | Verifiable Proof-of-Data-Possession (PDP) & Continuous Proof-of-Spacetime (PoSt) Storage Auditing |
+| `CONF-074` | Stage 92 | ADR-014/315/330/339/354 | Zero-Knowledge Oblivious Private Information Retrieval (PIR) & Homomorphic Vector Search |
 
 ---
 

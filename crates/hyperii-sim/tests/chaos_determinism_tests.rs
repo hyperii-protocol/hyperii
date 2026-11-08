@@ -5053,3 +5053,162 @@ fn integration_stage90_identity_bridge_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage91_storage_proof_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::storage_proof::{
+        StorageProofDescriptor, StorageProofEngine,
+        FLAG_ALL_COMPLETED as STORAGE_FLAG_ALL_COMPLETED, STORAGE_PROOF_MAGIC,
+        STORAGE_PROOF_WIRE_LEN,
+    };
+
+    let mac_key = [0x91u8; 32];
+    let provider = HgeiV3([0x19u8; 32]);
+    let auditor = HgeiV3([0x29u8; 32]);
+    let uuid = [0x39u8; 32];
+    let commitment = [0x49u8; 32];
+    let beacon_seed = [0x59u8; 32];
+    let sector_data = vec![0x6Eu8; 512]; // 8 slices of 64 bytes
+
+    let engine1 = StorageProofEngine::new();
+    let engine2 = StorageProofEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_storage_proof(
+            provider,
+            auditor,
+            uuid,
+            &sector_data,
+            commitment,
+            beacon_seed,
+            8,
+            3,
+            1_850_000,
+            &mac_key,
+        )
+        .expect("engine1 storage proof");
+    let desc2 = engine2
+        .run_full_storage_proof(
+            provider,
+            auditor,
+            uuid,
+            &sector_data,
+            commitment,
+            beacon_seed,
+            8,
+            3,
+            1_850_000,
+            &mac_key,
+        )
+        .expect("engine2 storage proof");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &STORAGE_PROOF_MAGIC);
+    assert_eq!(desc1.stage_flags, STORAGE_FLAG_ALL_COMPLETED);
+    assert_eq!(desc1.sector_count, 8);
+    assert_eq!(desc1.replication_tier, 3);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), STORAGE_PROOF_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 200];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x91;
+
+        if let Ok(tampered_desc) = StorageProofDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage92_oblivious_pir_chaos_invariants() {
+    use hyperii_crypto::oblivious_pir::{
+        ObliviousPirDescriptor, ObliviousPirEngine, FLAG_ALL_COMPLETED as PIR_FLAG_ALL_COMPLETED,
+        OBLIVIOUS_PIR_MAGIC, OBLIVIOUS_PIR_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let mac_key = [0x92u8; 32];
+    let querier = HgeiV3([0x31u8; 32]);
+    let provider = HgeiV3([0x41u8; 32]);
+    let query_uuid = [0x52u8; 16];
+    let db_manifest = [0x62u8; 32];
+    let query_vector = vec![0x2Au8; 128];
+    let database_vectors = vec![0x3Bu8; 512];
+
+    let engine1 = ObliviousPirEngine::new();
+    let engine2 = ObliviousPirEngine::new();
+
+    // Invariant 1: Multi-Engine Determinism
+    let desc1 = engine1
+        .run_full_oblivious_pir(
+            50,
+            51,
+            querier,
+            provider,
+            query_uuid,
+            &query_vector,
+            &database_vectors,
+            db_manifest,
+            128,
+            16,
+            2_800_000,
+            &mac_key,
+        )
+        .expect("engine1 oblivious pir");
+    let desc2 = engine2
+        .run_full_oblivious_pir(
+            50,
+            51,
+            querier,
+            provider,
+            query_uuid,
+            &query_vector,
+            &database_vectors,
+            db_manifest,
+            128,
+            16,
+            2_800_000,
+            &mac_key,
+        )
+        .expect("engine2 oblivious pir");
+
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.encode(), desc2.encode());
+    assert_eq!(&desc1.encode()[0..4], &OBLIVIOUS_PIR_MAGIC);
+    assert_eq!(desc1.stage_flags, PIR_FLAG_ALL_COMPLETED);
+    assert_eq!(desc1.pir_sequence_number, 51);
+    assert_eq!(desc1.vector_dimension, 128);
+    assert!(desc1.verify_mac(&mac_key).is_ok());
+    assert!(desc2.verify_mac(&mac_key).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.encode();
+    assert_eq!(wire.len(), OBLIVIOUS_PIR_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x92;
+
+        if let Ok(tampered_desc) = ObliviousPirDescriptor::decode(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&mac_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

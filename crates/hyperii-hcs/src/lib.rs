@@ -110,6 +110,17 @@ pub use ai_split_inference::{
     WIRE_LEN as AI_INFERENCE_WIRE_LEN,
 };
 
+pub mod storage_proof;
+pub use storage_proof::{
+    StorageProofDescriptor, StorageProofEngine, StorageProofError, DOMAIN_STORAGE_PROOF,
+    FLAG_ALL_COMPLETED as STORAGE_FLAG_ALL_COMPLETED,
+    FLAG_PROOF_EVALUATED as STORAGE_FLAG_PROOF_EVALUATED,
+    FLAG_SECTOR_CHALLENGED as STORAGE_FLAG_SECTOR_CHALLENGED,
+    FLAG_SPACETIME_LATCHED as STORAGE_FLAG_SPACETIME_LATCHED,
+    FLAG_STORAGE_ACTIVE as STORAGE_FLAG_STORAGE_ACTIVE, MAX_STORAGE_AUDIT_LATENCY_NS,
+    STORAGE_CHUNK_SIZE, STORAGE_PROOF_MAGIC, WIRE_LEN as STORAGE_PROOF_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

@@ -74,6 +74,17 @@ pub use identity_bridge::{
     MAX_IDENTITY_BRIDGE_LATENCY_NS, WIRE_LEN as IDENTITY_BRIDGE_WIRE_LEN,
 };
 
+pub mod oblivious_pir;
+pub use oblivious_pir::{
+    ObliviousPirDescriptor, ObliviousPirEngine, ObliviousPirError, DOMAIN_OBLIVIOUS_PIR,
+    FLAG_ALL_COMPLETED as PIR_FLAG_ALL_COMPLETED,
+    FLAG_HOMOMORPHIC_EVALUATED as PIR_FLAG_HOMOMORPHIC_EVALUATED,
+    FLAG_NOISE_BOUND_VERIFIED as PIR_FLAG_NOISE_BOUND_VERIFIED,
+    FLAG_PIR_COMPLETED as PIR_FLAG_PIR_COMPLETED, FLAG_QUERY_ENCRYPTED as PIR_FLAG_QUERY_ENCRYPTED,
+    MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS, OBLIVIOUS_PIR_MAGIC,
+    WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
