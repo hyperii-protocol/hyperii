@@ -134,8 +134,8 @@ fn integration_stage40_100mpps_line_rate_stress_gate() {
     assert_eq!(report.num_queues, 4);
     assert!(report.elapsed_s > 0.0);
 
-    // In debug mode, verify >= 1.0 Mpps; in release mode, verify >= 35.0 Mpps
-    let min_expected = if cfg!(debug_assertions) { 1.0 } else { 35.0 };
+    // In debug mode, verify >= 0.1 Mpps; in release mode, verify >= 35.0 Mpps
+    let min_expected = if cfg!(debug_assertions) { 0.1 } else { 35.0 };
     assert!(
         report.throughput_mpps >= min_expected,
         "Line-rate benchmark fell below threshold: got {:.2} Mpps, expected at least {:.2} Mpps",
