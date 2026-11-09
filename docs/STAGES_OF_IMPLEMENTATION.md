@@ -655,6 +655,30 @@ Phase 38: Decentralized Verifiable Randomness & Confidential State Channels (Sta
 - **Crate**: [`crates/hyperii-hcs/src/confidential_state_channel.rs`](../crates/hyperii-hcs/src/confidential_state_channel.rs)
 - **Technical Implementation**: Canonical realization of confidential multi-party homomorphic state channels and asynchronous zero-knowledge settlement. Step 1 establishes off-chain payment/state channels with blinded homomorphic balance commitments (`ADR-331`), ensuring participant balances and collateral limits remain concealed from public observers (`execute_step1_channel_allocation`). Step 2 evaluates off-chain state updates and balance delta transfers, producing a zero-knowledge proof root guaranteeing strict conservation of funds ($\sum C_{\text{in}} = \sum C_{\text{out}}$) and non-negative balance range proofs (`ADR-330`, `ADR-356`) (`execute_step2_homomorphic_balance_transition`). Step 3 provides atomic channel settlement and monotonic turn sequence progression ($T_{i+1} > T_i$), enabling instant cooperative closes or automated timeout-based dispute resolution while strictly enforcing the $< 8.0\text{ ms}$ latency SLO bound (2.15 ms verified) (`execute_step3_channel_settlement_latch`). Authenticated via canonical 240-byte wire descriptor (`ConfidentialChannelDescriptor`, Magic `HCSC`) under keyed BLAKE3 MAC domain `HYPERII-V3-CONFIDENTIAL-CHANNEL-V1`. Verified in `CONF-076`.
 
+### Phase 39: Asymmetric Byzantine SMR Consensus & Secret Shuffle Coordination (Stages 95–96)
+
+#### Stage 95: Asymmetric Byzantine State-Machine Replication (A-SMR) & Narwhal/Bullshark DAG Mempool Pipelining
+- **Specification / ADR**: Master Specification Chapter 8, 10, 18, 79, Table 11.4; CONF-077, ADR-008, ADR-010, ADR-310, ADR-318, ADR-329, ADR-357
+- **Crate**: [`crates/hyperii-hds-hnr/src/asymmetric_smr.rs`](../crates/hyperii-hds-hnr/src/asymmetric_smr.rs)
+- **Technical Implementation**: Canonical realization of asymmetric Byzantine state-machine replication (A-SMR) and Narwhal/Bullshark DAG mempool pipelining. Step 1 constructs DAG round certificates bundling uncommitted transaction payloads, proving batch availability and causal edge parents (`execute_step1_dag_certificate_generation`). Step 2 aggregates stake-weighted validator votes, evaluating quorum certificates over asymmetric validator weights ($W \ge 6,667\text{ bps}$) without requiring synchronous communication rounds (`execute_step2_asymmetric_quorum_voting`). Step 3 executes linear DAG topological commit ordering and latches monotonic round progression ($R_{i+1} > R_i$) while enforcing the $< 10.0\text{ ms}$ consensus latency SLO bound (`execute_step3_linear_commit_and_latch`). Authenticated via canonical 240-byte wire descriptor (`AsymmetricSmrDescriptor`, Magic `HASM`) under keyed BLAKE3 MAC domain `HYPERII-V3-ASYMMETRIC-SMR-V1`. Verified in `CONF-077`.
+
+#### Stage 96: Verifiable Threshold Secret Shuffle & Coercion-Resistant Anonymous Coordination (VSS-Shuffle)
+- **Specification / ADR**: Master Specification Chapter 4, 14, 19, 80, Table 11.4; CONF-078, ADR-004, ADR-014, ADR-302, ADR-330, ADR-339, ADR-358
+- **Crate**: [`crates/hyperii-crypto/src/secret_shuffle.rs`](../crates/hyperii-crypto/src/secret_shuffle.rs)
+- **Technical Implementation**: Canonical realization of verifiable threshold secret shuffle (VSS-Shuffle) and coercion-resistant anonymous coordination. Step 1 permutes and homomorphically re-encrypts input ciphertext vectors under threshold mixer keys, blinding individual participant actions (`execute_step1_reencrypt_and_permute`). Step 2 synthesizes zero-knowledge shuffle arguments verifying correct permutation without revealing the secret permutation vector ($\pi$) (`execute_step2_evaluate_zk_shuffle_argument`). Step 3 executes threshold decryption share recombination ($t \ge 3$ of $n = 5$) and latches monotonic shuffle round progression ($R_{i+1} > R_i$) with $< 12.0\text{ ms}$ latency SLO bound (`execute_step3_threshold_decrypt_and_latch`). Authenticated via canonical 224-byte wire descriptor (`SecretShuffleDescriptor`, Magic `HVSS`) under keyed BLAKE3 MAC domain `HYPERII-V3-SECRET-SHUFFLE-V1`. Verified in `CONF-078`.
+
+### Phase 40: Recursive ZK-SNARK Aggregation & Fair-Sequencing Anti-MEV Orderbooks (Stages 97–98)
+
+#### Stage 97: Recursive ZK-SNARK Proof Aggregation & Monolithic Succinct State Compression
+- **Specification / ADR**: Master Specification Chapter 4, 8, 20, 81, Table 11.4; CONF-079, ADR-004, ADR-008, ADR-304, ADR-316, ADR-331, ADR-359
+- **Crate**: [`crates/hyperii-crypto/src/recursive_proof.rs`](../crates/hyperii-crypto/src/recursive_proof.rs)
+- **Technical Implementation**: Canonical realization of recursive ZK-SNARK proof aggregation and monolithic succinct state compression. Step 1 ingests sub-proof commitments from $K \ge 2$ edge provers and computes the sub-proof Merkle manifest root (`execute_step1_accumulate_sub_proofs`). Step 2 executes a non-interactive recursive folding step deriving the folding cross-term $T$ and updated accumulator state $\text{Acc}_{i+1}$ from challenge scalar $r$ (`execute_step2_recursive_folding_step`). Step 3 synthesizes the master succinct SNARK proof root, binds recursion depth levels, and latches monotonic epoch progression ($R_{i+1} > R_i$) under a strict $< 15.0\text{ ms}$ aggregation latency SLO bound (`execute_step3_synthesize_master_snark_and_latch`). Authenticated via canonical 224-byte wire descriptor (`RecursiveProofAggregationDescriptor`, Magic `HREC`) under keyed BLAKE3 MAC domain `HYPERII-V3-RECURSIVE-PROOF-V1`. Verified in `CONF-079`.
+
+#### Stage 98: Fair-Sequencing Anti-MEV Orderbook & Blind Precedence Consensus Scheduling
+- **Specification / ADR**: Master Specification Chapter 8, 10, 21, 82, Table 11.4; CONF-080, ADR-008, ADR-010, ADR-318, ADR-332, ADR-342, ADR-360
+- **Crate**: [`crates/hyperii-hcs/src/fair_sequencing.rs`](../crates/hyperii-hcs/src/fair_sequencing.rs)
+- **Technical Implementation**: Canonical realization of fair-sequencing anti-MEV orderbooks and blind precedence consensus scheduling. Step 1 ingests threshold-encrypted order payloads and computes deterministic commitment roots (`execute_step1_ingest_encrypted_orders`). Step 2 constructs relative-order precedence DAG roots from blind timestamps, enforcing Byzantine $\gamma$-fair relative ordering without leader front-running or sandwich insertion (`execute_step2_build_precedence_graph`). Step 3 executes simultaneous threshold key reveal, deterministic order batch execution, slippage constraint validation ($\le 50\text{ bps}$), and monotonic slot latching ($S_{i+1} > S_i$) under a strict $< 10.0\text{ ms}$ scheduling latency SLO bound (`execute_step3_reveal_and_execute_batch`). Authenticated via canonical 240-byte wire descriptor (`FairSequencingDescriptor`, Magic `HFSS`) under keyed BLAKE3 MAC domain `HYPERII-V3-FAIR-SEQUENCING-V1`. Verified in `CONF-080`.
+
 ---
 
 ## Normative Conformance Gates Reference Matrix
@@ -739,6 +763,8 @@ Phase 38: Decentralized Verifiable Randomness & Confidential State Channels (Sta
 | `CONF-076` | Stage 94 | ADR-008/014/310/318/331/356 | Confidential Multi-Party Homomorphic State Channels & Asynchronous ZK Settlement |
 | `CONF-077` | Stage 95 | ADR-008/010/310/318/329/357 | Asymmetric Byzantine State-Machine Replication (A-SMR) & Narwhal/Bullshark DAG Mempool Pipelining |
 | `CONF-078` | Stage 96 | ADR-004/014/302/330/339/358 | Verifiable Threshold Secret Shuffle & Coercion-Resistant Anonymous Coordination (VSS-Shuffle) |
+| `CONF-079` | Stage 97 | ADR-004/008/304/316/331/359 | Recursive ZK-SNARK Proof Aggregation & Monolithic Succinct State Compression |
+| `CONF-080` | Stage 98 | ADR-008/010/318/332/342/360 | Fair-Sequencing Anti-MEV Orderbook & Blind Precedence Consensus Scheduling |
 
 ---
 

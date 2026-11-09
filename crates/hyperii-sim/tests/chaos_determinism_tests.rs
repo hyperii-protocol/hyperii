@@ -5560,3 +5560,189 @@ fn integration_stage96_secret_shuffle_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage97_recursive_proof_chaos_invariants() {
+    use hyperii_crypto::recursive_proof::{
+        RecursiveProofAggregationDescriptor, RecursiveProofAggregationEngine,
+        FLAG_ALL_COMPLETED as RECURSIVE_FLAG_ALL_COMPLETED, RECURSIVE_PROOF_MAGIC,
+        RECURSIVE_PROOF_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x97u8; 32];
+    let agg_node = HgeiV3([0x17u8; 32]);
+
+    let engine1 = RecursiveProofAggregationEngine::new(agg_node, auth_key);
+    let engine2 = RecursiveProofAggregationEngine::new(agg_node, auth_key);
+
+    let sub_proofs = vec![[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+
+    let m1 = engine1
+        .execute_step1_accumulate_sub_proofs(1, &sub_proofs)
+        .expect("engine1 step 1");
+    let m2 = engine2
+        .execute_step1_accumulate_sub_proofs(1, &sub_proofs)
+        .expect("engine2 step 1");
+
+    assert_eq!(m1, m2);
+
+    let challenge = [0x55u8; 32];
+    let (c1, a1) = engine1
+        .execute_step2_recursive_folding_step(1, [0u8; 32], m1, &challenge)
+        .expect("engine1 step 2");
+    let (c2, a2) = engine2
+        .execute_step2_recursive_folding_step(1, [0u8; 32], m2, &challenge)
+        .expect("engine2 step 2");
+
+    assert_eq!(c1, c2);
+    assert_eq!(a1, a2);
+
+    let desc1 = engine1
+        .execute_step3_synthesize_master_snark_and_latch(1, 2, 4, m1, c1, a1, 35_000)
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_synthesize_master_snark_and_latch(1, 2, 4, m2, c2, a2, 35_000)
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-Engine Determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.aggregated_proof_count, desc2.aggregated_proof_count);
+    assert_eq!(desc1.recursion_depth_level, desc2.recursion_depth_level);
+    assert_eq!(desc1.aggregation_epoch_round, desc2.aggregation_epoch_round);
+    assert_eq!(desc1.verification_cost_gas, desc2.verification_cost_gas);
+    assert_eq!(desc1.aggregator_node_hgei, desc2.aggregator_node_hgei);
+    assert_eq!(
+        desc1.sub_proofs_manifest_root,
+        desc2.sub_proofs_manifest_root
+    );
+    assert_eq!(
+        desc1.accumulator_cross_term_root,
+        desc2.accumulator_cross_term_root
+    );
+    assert_eq!(
+        desc1.folded_accumulator_state,
+        desc2.folded_accumulator_state
+    );
+    assert_eq!(desc1.master_snark_proof_root, desc2.master_snark_proof_root);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &RECURSIVE_PROOF_MAGIC);
+    assert_eq!(desc1.stage_flags, RECURSIVE_FLAG_ALL_COMPLETED);
+    assert!(engine1.verify_recursive_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_recursive_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), RECURSIVE_PROOF_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 190, 210];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x97;
+
+        if let Ok(tampered_desc) = RecursiveProofAggregationDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage98_fair_sequencing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::fair_sequencing::{
+        FairSequencingDescriptor, FairSequencingEngine, FAIR_SEQUENCING_MAGIC,
+        FAIR_SEQUENCING_WIRE_LEN, FLAG_ALL_COMPLETED as FAIR_FLAG_ALL_COMPLETED,
+    };
+
+    let auth_key = [0x98u8; 32];
+    let sequencer = HgeiV3([0x18u8; 32]);
+
+    let engine1 = FairSequencingEngine::new(sequencer, auth_key);
+    let engine2 = FairSequencingEngine::new(sequencer, auth_key);
+
+    let orders = vec![[0x01u8; 32], [0x02u8; 32], [0x03u8; 32]];
+
+    let c1 = engine1
+        .execute_step1_ingest_encrypted_orders(1, &orders)
+        .expect("engine1 step 1");
+    let c2 = engine2
+        .execute_step1_ingest_encrypted_orders(1, &orders)
+        .expect("engine2 step 1");
+
+    assert_eq!(c1, c2);
+
+    let timestamps = vec![1000, 1005, 1010];
+    let g1 = engine1
+        .execute_step2_build_precedence_graph(1, c1, &timestamps)
+        .expect("engine1 step 2");
+    let g2 = engine2
+        .execute_step2_build_precedence_graph(1, c2, &timestamps)
+        .expect("engine2 step 2");
+
+    assert_eq!(g1, g2);
+
+    let key_share = [0x66u8; 32];
+    let batch_uuid = [0x77u8; 16];
+
+    let desc1 = engine1
+        .execute_step3_reveal_and_execute_batch(1, batch_uuid, 3, c1, g1, &key_share, 15, 50)
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_reveal_and_execute_batch(1, batch_uuid, 3, c2, g2, &key_share, 15, 50)
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-Engine Determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.sequenced_order_count, desc2.sequenced_order_count);
+    assert_eq!(desc1.fair_sequencing_slot, desc2.fair_sequencing_slot);
+    assert_eq!(desc1.mev_arbitrage_delta_bps, desc2.mev_arbitrage_delta_bps);
+    assert_eq!(desc1.sequencer_hgei, desc2.sequencer_hgei);
+    assert_eq!(
+        desc1.encrypted_orders_commitment,
+        desc2.encrypted_orders_commitment
+    );
+    assert_eq!(
+        desc1.blind_precedence_graph_root,
+        desc2.blind_precedence_graph_root
+    );
+    assert_eq!(
+        desc1.threshold_decryption_key_root,
+        desc2.threshold_decryption_key_root
+    );
+    assert_eq!(
+        desc1.ordered_execution_state_hash,
+        desc2.ordered_execution_state_hash
+    );
+    assert_eq!(desc1.sequencing_batch_uuid, desc2.sequencing_batch_uuid);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &FAIR_SEQUENCING_MAGIC);
+    assert_eq!(desc1.stage_flags, FAIR_FLAG_ALL_COMPLETED);
+    assert!(engine1.verify_sequencing_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_sequencing_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), FAIR_SEQUENCING_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x98;
+
+        if let Ok(tampered_desc) = FairSequencingDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

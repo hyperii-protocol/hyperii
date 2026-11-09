@@ -105,6 +105,16 @@ pub use secret_shuffle::{
     SECRET_SHUFFLE_MAGIC, SECRET_SHUFFLE_WIRE_LEN,
 };
 
+pub mod recursive_proof;
+pub use recursive_proof::{
+    compute_recursive_mac, RecursiveProofAggregationDescriptor, RecursiveProofAggregationEngine,
+    RecursiveProofError, DOMAIN_RECURSIVE_PROOF, FLAG_ACCUMULATOR_FOLDED,
+    FLAG_ALL_COMPLETED as RECURSIVE_FLAG_ALL_COMPLETED,
+    FLAG_EPOCH_LATCHED as RECURSIVE_FLAG_EPOCH_LATCHED, FLAG_MASTER_COMPRESSED,
+    FLAG_SUB_PROOFS_COLLECTED, MAX_AGGREGATION_LATENCY_NS, RECURSIVE_PROOF_MAGIC,
+    RECURSIVE_PROOF_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

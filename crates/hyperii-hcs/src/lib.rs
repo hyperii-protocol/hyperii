@@ -133,6 +133,15 @@ pub use confidential_state_channel::{
     WIRE_LEN as CONFIDENTIAL_CHANNEL_WIRE_LEN,
 };
 
+pub mod fair_sequencing;
+pub use fair_sequencing::{
+    compute_sequencing_mac, FairSequencingDescriptor, FairSequencingEngine, FairSequencingError,
+    DOMAIN_FAIR_SEQUENCING, FAIR_SEQUENCING_MAGIC, FAIR_SEQUENCING_WIRE_LEN,
+    FLAG_ALL_COMPLETED as FAIR_FLAG_ALL_COMPLETED, FLAG_BATCH_DECRYPTED,
+    FLAG_EPOCH_LATCHED as FAIR_FLAG_EPOCH_LATCHED, FLAG_ORDERS_ENCRYPTED, FLAG_PRECEDENCE_RANKED,
+    MAX_DEFAULT_SLIPPAGE_BPS, MAX_SEQUENCING_LATENCY_NS,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
