@@ -751,6 +751,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 46: Universal Zero-Knowledge Cross-Rollup Relaying & Inter-Ledger Settlement (Stages 109–110)
+
+#### Stage 109: Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification
+- **Specification / ADR**: Master Specification Chapter 9, 32, Table 11.4; CONF-091, ADR-008, ADR-010, ADR-318, ADR-331, ADR-364, ADR-371
+- **Crate**: [`crates/hyperii-hcs/src/cross_rollup_relay.rs`](../crates/hyperii-hcs/src/cross_rollup_relay.rs)
+- **Technical Implementation**: Canonical realization of universal zero-knowledge cross-rollup state relaying and Merkle inclusion verification across heterogeneous L2/L3 execution environments. Step 1 commits source rollup transaction batches and computes source state Merkle roots (`execute_step1_commit_source_rollup_batch`). Step 2 evaluates succinct zero-knowledge SNARK state inclusion proofs over source state roots and message payloads (`execute_step2_verify_zk_inclusion_proof`). Step 3 latches destination execution context state, anchors post-relay state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{source\_state\_root} \parallel \text{message\_payload\_digest} \parallel \text{source\_rollup\_id} \parallel \text{relay\_sequence})$), advances strictly monotonic relay sequences ($S_{i+1} > S_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_destination_state`). Authenticated via canonical 240-byte wire descriptor (`CrossRollupRelayDescriptor`, Magic `HXRL`) under keyed BLAKE3 MAC domain `HYPERII-V3-CROSS-ROLLUP-V1`. Verified in `CONF-091`.
+
+#### Stage 110: Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge
+- **Specification / ADR**: Master Specification Chapter 9, 33, Table 11.4; CONF-092, ADR-008, ADR-010, ADR-310, ADR-318, ADR-331, ADR-364, ADR-372
+- **Crate**: [`crates/hyperii-hcs/src/inter_ledger.rs`](../crates/hyperii-hcs/src/inter_ledger.rs)
+- **Technical Implementation**: Canonical realization of trustless atomic settlement across distinct sovereign ledgers. Uses cryptographic Hash Time-Locked Contracts (HTLC), threshold multi-party signature certificates, and dispute-fenced escrows to prevent double-spending and stranded cross-ledger liquidity. Step 1 locks source ledger escrow reserves with cryptographic HTLC commitments ($H = \text{BLAKE3}(\text{secret})$), timelock expiry fences, and counterparty validation (`execute_step1_lock_escrow_reserve`). Step 2 verifies destination ledger transaction inclusion receipts and constructs FROST threshold multi-party witness signature certificates (`execute_step2_verify_clearing_witness`). Step 3 verifies secret preimages, releases escrowed reserves, anchors post-clearing state roots ($\text{BLAKE3}(\text{current\_state\_root} \parallel \text{escrow\_lock\_hash} \parallel \text{frost\_witness\_certificate} \parallel \text{asset\_id} \parallel \text{clearing\_epoch})$), advances strictly monotonic clearing epochs ($E_{i+1} > E_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_settle_atomic_clearing`). Authenticated via canonical 240-byte wire descriptor (`InterLedgerDescriptor`, Magic `HILS`) under keyed BLAKE3 MAC domain `HYPERII-V3-INTER-LEDGER-V1`. Verified in `CONF-092`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -845,6 +859,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-088` | Stage 106 | ADR-002/013/302/319/330/368 | Zero-Knowledge Anonymous Attribute Credentials |
 | `CONF-089` | Stage 107 | ADR-008/010/305/308/324/369 | Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement |
 | `CONF-090` | Stage 108 | ADR-008/010/310/324/329/337/370 | Planetary Transoceanic Partition-Healing & Topological Quorum Consensus |
+| `CONF-091` | Stage 109 | ADR-008/010/318/331/364/371 | Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification |
+| `CONF-092` | Stage 110 | ADR-008/010/310/318/331/364/372 | Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance |
 
 ---
 

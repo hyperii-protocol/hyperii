@@ -163,6 +163,22 @@ pub use liquidity_rebalance::{
     TOTAL_BASIS_POINTS as LIQ_TOTAL_BASIS_POINTS,
 };
 
+pub mod cross_rollup_relay;
+pub use cross_rollup_relay::{
+    CrossRollupError, CrossRollupRelayDescriptor, CrossRollupRelayEngine, CROSS_ROLLUP_MAGIC,
+    CROSS_ROLLUP_WIRE_LEN, DOMAIN_CROSS_ROLLUP,
+    FLAG_SETTLEMENT_LATCHED as FLAG_CROSS_ROLLUP_SETTLEMENT_LATCHED, FLAG_SOURCE_BATCH_COMMITTED,
+    FLAG_STATE_TRANSITION_PROVED, FLAG_ZK_INCLUSION_VERIFIED, MAX_CROSS_ROLLUP_LATENCY_NS,
+};
+
+pub mod inter_ledger;
+pub use inter_ledger::{
+    InterLedgerDescriptor, InterLedgerEngine, InterLedgerError, DOMAIN_INTER_LEDGER,
+    FLAG_CLEARING_WITNESS_VERIFIED, FLAG_ESCROW_RESERVE_LOCKED, FLAG_PREIMAGE_REVEALED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_INTER_LEDGER_SETTLEMENT_LATCHED, INTER_LEDGER_MAGIC,
+    INTER_LEDGER_WIRE_LEN, MAX_INTER_LEDGER_LATENCY_NS,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

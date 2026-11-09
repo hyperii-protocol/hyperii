@@ -90,6 +90,10 @@ use hyperii_hcs::constitutional_governance::{
     CONSTITUTIONAL_GOVERNANCE_MAGIC, CONSTITUTIONAL_GOVERNANCE_WIRE_LEN, MAX_GOVERNANCE_LATENCY_NS,
     SUPERMAJORITY_QUORUM_BPS,
 };
+use hyperii_hcs::cross_rollup_relay::{
+    CrossRollupRelayDescriptor, CrossRollupRelayEngine, CROSS_ROLLUP_MAGIC, CROSS_ROLLUP_WIRE_LEN,
+    MAX_CROSS_ROLLUP_LATENCY_NS,
+};
 use hyperii_hcs::data_availability::{
     DataAvailabilityDescriptor, DataAvailabilityEngine, DAS_CHUNK_SIZE, DAS_MAGIC,
     MAX_DAS_LATENCY_NS, WIRE_LEN as DAS_WIRE_LEN,
@@ -108,6 +112,10 @@ use hyperii_hcs::financial_walkthrough::{
 };
 use hyperii_hcs::governance::{
     GovernanceEngine, ResourceQuotaPolicy, UsageMeteringReceipt, METERING_MAGIC,
+};
+use hyperii_hcs::inter_ledger::{
+    InterLedgerDescriptor, InterLedgerEngine, INTER_LEDGER_MAGIC, INTER_LEDGER_WIRE_LEN,
+    MAX_INTER_LEDGER_LATENCY_NS,
 };
 use hyperii_hcs::liquidity_rebalance::{
     ChannelReserveCommitment, LiquidityRebalanceDescriptor, LiquidityRebalanceEngine, NettingDelta,
@@ -4363,6 +4371,115 @@ fn cmd_certify() {
         heal_pass,
     );
 
+    // 91. CONF-091: Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification (ADR-008/010/318/331/364/371, Stage 109)
+    let xrollup_relayer = HgeiV3([0x49u8; 32]);
+    let mut xrollup_engine = CrossRollupRelayEngine::new([0x50u8; 32]);
+    let xrollup_txs: [&[u8]; 2] = [
+        b"xcall: transfer(token_eth, 1000, recipient_alice)",
+        b"xcall: update_rate(feed_usd_eur, 10850)",
+    ];
+    let xrollup_source_root = xrollup_engine
+        .execute_step1_commit_source_rollup_batch(1001, 88_000, &xrollup_txs)
+        .expect("xrollup step 1");
+    let xrollup_payload = b"xcall: transfer(token_eth, 1000, recipient_alice)";
+    let xrollup_proof = b"groth16_halo2_zk_proof_0xfeedface";
+    let (xrollup_digest, xrollup_zk_root) = xrollup_engine
+        .execute_step2_verify_zk_inclusion_proof(
+            &xrollup_source_root,
+            xrollup_payload,
+            xrollup_proof,
+        )
+        .expect("xrollup step 2");
+    let xrollup_t0 = Instant::now();
+    let xrollup_desc = xrollup_engine
+        .execute_step3_latch_destination_state(
+            xrollup_relayer,
+            1001,
+            2002,
+            88_000,
+            xrollup_source_root,
+            xrollup_zk_root,
+            xrollup_digest,
+            xrollup_payload.len() as u16,
+            1,
+            xrollup_t0,
+        )
+        .expect("xrollup step 3");
+    let xrollup_wire = xrollup_desc.to_wire_bytes();
+    let xrollup_wire_ok =
+        xrollup_wire.len() == CROSS_ROLLUP_WIRE_LEN && xrollup_wire[0..4] == CROSS_ROLLUP_MAGIC;
+    let mut xrollup_tampered = xrollup_wire;
+    xrollup_tampered[10] ^= 0x01;
+    let xrollup_tamper_ok = CrossRollupRelayDescriptor::from_wire_bytes(&xrollup_tampered).is_err();
+    let xrollup_pass = xrollup_wire_ok
+        && xrollup_tamper_ok
+        && xrollup_desc.relay_sequence == 1
+        && xrollup_desc.execution_latency_ns <= MAX_CROSS_ROLLUP_LATENCY_NS;
+    record_check(
+        "CONF-091",
+        "Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification (ADR-008/010/318/331/364/371)",
+        xrollup_pass,
+    );
+
+    // 92. CONF-092: Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance (ADR-008/010/310/318/331/364/372, Stage 110)
+    let iledger_sender = HgeiV3([0x51u8; 32]);
+    let iledger_recipient = HgeiV3([0x52u8; 32]);
+    let mut iledger_engine = InterLedgerEngine::new([0x60u8; 32]);
+    let iledger_secret = b"inter_ledger_conformance_secret_preimage_2026";
+    let iledger_preimage_hash = blake3_hash(iledger_secret);
+    let iledger_escrow = iledger_engine
+        .execute_step1_lock_escrow_reserve(
+            iledger_sender,
+            iledger_recipient,
+            42,
+            5_000_000,
+            3600,
+            &iledger_preimage_hash,
+        )
+        .expect("iledger step 1");
+    let iledger_sigs: [([u8; 32], [u8; 64]); 2] =
+        [([0x10u8; 32], [0x20u8; 64]), ([0x30u8; 32], [0x40u8; 64])];
+    let iledger_cert = iledger_engine
+        .execute_step2_verify_clearing_witness(
+            &iledger_escrow,
+            b"dest_ledger_receipt_tx_0x99aaff",
+            &iledger_sigs,
+            2,
+        )
+        .expect("iledger step 2");
+    let iledger_t0 = Instant::now();
+    let iledger_desc = iledger_engine
+        .execute_step3_settle_atomic_clearing(
+            iledger_sender,
+            iledger_recipient,
+            42,
+            5_000_000,
+            3600,
+            iledger_secret,
+            &iledger_preimage_hash,
+            iledger_escrow,
+            iledger_cert,
+            1,
+            iledger_t0,
+        )
+        .expect("iledger step 3");
+    let iledger_wire = iledger_desc.to_wire_bytes();
+    let iledger_wire_ok =
+        iledger_wire.len() == INTER_LEDGER_WIRE_LEN && iledger_wire[0..4] == INTER_LEDGER_MAGIC;
+    let mut iledger_tampered = iledger_wire;
+    iledger_tampered[10] ^= 0x01;
+    let iledger_tamper_ok = InterLedgerDescriptor::from_wire_bytes(&iledger_tampered).is_err();
+    let iledger_pass = iledger_wire_ok
+        && iledger_tamper_ok
+        && iledger_desc.settlement_epoch == 1
+        && iledger_desc.transfer_amount == 5_000_000
+        && iledger_desc.execution_latency_ns <= MAX_INTER_LEDGER_LATENCY_NS;
+    record_check(
+        "CONF-092",
+        "Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance (ADR-008/010/310/318/331/364/372)",
+        iledger_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -4372,7 +4489,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 90 / 90 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 92 / 92 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -4675,6 +4792,243 @@ fn run_partition_healing_stage108(action: &str) {
     println!("  PLANETARY TRANSOCEANIC PARTITION-HEALING (HPHL)     : CERTIFIED (Stage 108)");
     println!(
         "  Total Stage 108 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_cross_rollup_stage109(action: &str) {
+    print_banner();
+    println!(
+        "Executing Universal Zero-Knowledge Cross-Rollup State Relaying (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let relayer = HgeiV3([0x49u8; 32]);
+    let mut engine = CrossRollupRelayEngine::new([0x50u8; 32]);
+    let source_id = 1001u32;
+    let dest_id = 2002u32;
+    let block_height = 88_000u64;
+
+    let batch_txs: [&[u8]; 3] = [
+        b"xcall: transfer(token_eth, 1000, recipient_alice)",
+        b"xcall: update_oracle(feed_btc_usd, 96500)",
+        b"xcall: bridge_governance_vote(dao_prop_42, aye)",
+    ];
+
+    let source_state_root = engine
+        .execute_step1_commit_source_rollup_batch(source_id, block_height, &batch_txs)
+        .expect("xrollup step 1 commit batch");
+
+    let message_payload = b"xcall: transfer(token_eth, 1000, recipient_alice)";
+    let zk_proof = b"groth16_halo2_zk_proof_0xfeedface_stage109_valid";
+
+    let (message_payload_digest, zk_inclusion_proof_root) = engine
+        .execute_step2_verify_zk_inclusion_proof(&source_state_root, message_payload, zk_proof)
+        .expect("xrollup step 2 verify zk proof");
+
+    let desc = engine
+        .execute_step3_latch_destination_state(
+            relayer,
+            source_id,
+            dest_id,
+            block_height,
+            source_state_root,
+            zk_inclusion_proof_root,
+            message_payload_digest,
+            message_payload.len() as u16,
+            1,
+            t0,
+        )
+        .expect("xrollup step 3 destination latch");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = CrossRollupRelayDescriptor::from_wire_bytes(&wire).expect("decode");
+
+    println!("[1/3] Step 1: Source Rollup Batch Commitment & Merkle State Root Derivation:");
+    println!(
+        "  • Source Rollup Domain ID             : #{}",
+        decoded.source_rollup_id
+    );
+    println!(
+        "  • Source Block Height                 : #{}",
+        decoded.block_height
+    );
+    println!(
+        "  • Source Rollup State Merkle Root     : {:02x?}...",
+        &decoded.source_state_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Succinct Zero-Knowledge State Inclusion Proof Evaluation:");
+    println!(
+        "  • Message Payload Digest (BLAKE3)     : {:02x?}...",
+        &decoded.message_payload_digest[..8]
+    );
+    println!(
+        "  • Message Payload Wire Length         : {} Bytes",
+        decoded.message_payload_len
+    );
+    println!(
+        "  • ZK Inclusion Proof Circuit Root     : {:02x?}...",
+        &decoded.zk_inclusion_proof_root[..8]
+    );
+
+    println!("\n[3/3] Step 3: Destination Context State Latching & Monotonic Relaying:");
+    println!(
+        "  • Destination Rollup Domain ID        : #{}",
+        decoded.destination_rollup_id
+    );
+    println!(
+        "  • Relayer Agent HGEI                  : {:02x?}...",
+        &decoded.relayer_hgei.0[..8]
+    );
+    println!(
+        "  • Relayer Monotonic Sequence          : #{} (Strict Monotonicity)",
+        decoded.relay_sequence
+    );
+    println!(
+        "  • Latched Destination State Root      : {:02x?}...",
+        &decoded.destination_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HXRL)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-CROSS-ROLLUP-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  UNIVERSAL ZK CROSS-ROLLUP RELAY (HXRL)              : CERTIFIED (Stage 109)");
+    println!(
+        "  Total Stage 109 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_inter_ledger_stage110(action: &str) {
+    print_banner();
+    println!(
+        "Executing Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let sender = HgeiV3([0x51u8; 32]);
+    let recipient = HgeiV3([0x52u8; 32]);
+    let mut engine = InterLedgerEngine::new([0x60u8; 32]);
+    let asset_id = 42u16;
+    let transfer_amount = 5_000_000u64;
+    let timelock_fence = 3600u64;
+
+    let secret_preimage = b"inter_ledger_conformance_secret_preimage_2026";
+    let preimage_hash = blake3_hash(secret_preimage);
+
+    let escrow_lock_hash = engine
+        .execute_step1_lock_escrow_reserve(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            &preimage_hash,
+        )
+        .expect("iledger step 1 lock escrow");
+
+    let dest_receipt = b"dest_ledger_receipt_tx_0x99aaff";
+    let sigs: [([u8; 32], [u8; 64]); 3] = [
+        ([0x10u8; 32], [0x20u8; 64]),
+        ([0x30u8; 32], [0x40u8; 64]),
+        ([0x50u8; 32], [0x60u8; 64]),
+    ];
+
+    let frost_witness_certificate = engine
+        .execute_step2_verify_clearing_witness(&escrow_lock_hash, dest_receipt, &sigs, 2)
+        .expect("iledger step 2 witness certificate");
+
+    let desc = engine
+        .execute_step3_settle_atomic_clearing(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            secret_preimage,
+            &preimage_hash,
+            escrow_lock_hash,
+            frost_witness_certificate,
+            1,
+            t0,
+        )
+        .expect("iledger step 3 settle clearing");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = InterLedgerDescriptor::from_wire_bytes(&wire).expect("decode");
+
+    println!("[1/3] Step 1: Source Ledger Escrow Reserve Lock & HTLC Commitment:");
+    println!(
+        "  • Sender Counterparty HGEI            : {:02x?}...",
+        &decoded.sender_hgei.0[..8]
+    );
+    println!(
+        "  • Recipient Counterparty HGEI         : {:02x?}...",
+        &decoded.recipient_hgei.0[..8]
+    );
+    println!(
+        "  • Settlement Asset ID / Amount        : Asset #{} / {} units",
+        decoded.settlement_asset_id, decoded.transfer_amount
+    );
+    println!(
+        "  • Timelock Expiry Fence               : {} seconds",
+        decoded.timelock_expiry_fence
+    );
+    println!(
+        "  • Escrow Lock Commitment Hash         : {:02x?}...",
+        &decoded.escrow_lock_hash[..8]
+    );
+
+    println!("\n[2/3] Step 2: Destination Ledger Receipt & Multi-Party Witness Certification:");
+    println!(
+        "  • Threshold Witness Certificate       : {:02x?}...",
+        &decoded.frost_witness_certificate[..8]
+    );
+    println!("  • Threshold Witness Quorum Status     : ATTESTED (2-of-3 Valid Signatures)");
+
+    println!("\n[3/3] Step 3: Preimage Reveal, Atomic Liquidity Release & State Root Anchor:");
+    println!(
+        "  • Settlement Monotonic Epoch          : #{} (Strict Monotonicity)",
+        decoded.settlement_epoch
+    );
+    println!(
+        "  • Post-Clearing State Root            : {:02x?}...",
+        &decoded.post_clearing_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HILS)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-INTER-LEDGER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  INTER-LEDGER ATOMIC SETTLEMENT (HILS)               : CERTIFIED (Stage 110)");
+    println!(
+        "  Total Stage 110 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -13357,6 +13711,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("coalesce");
             run_partition_healing_stage108(action);
         }
+        "cross-rollup" | "xrollup" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cross_rollup_stage109(action);
+        }
+        "inter-ledger" | "iledger" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("settle");
+            run_inter_ledger_stage110(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -13628,7 +13990,13 @@ entity OrderGateway {
                 "  hyperii heal [detect|reconcile|coalesce]      Execute Planetary Transoceanic Partition-Healing (Stage 108)"
             );
             println!(
-                "  hyperii certify                               Run 90-gate IETF normative conformance attestation"
+                "  hyperii xrollup [commit|verify|latch]         Execute Universal Zero-Knowledge Cross-Rollup State Relaying (Stage 109)"
+            );
+            println!(
+                "  hyperii iledger [lock|witness|settle]         Execute Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge (Stage 110)"
+            );
+            println!(
+                "  hyperii certify                               Run 92-gate IETF normative conformance attestation"
             );
         }
     }

@@ -98,6 +98,8 @@
 | **Ch. 90** | Zero-Knowledge Anonymous Attribute Credentials (Stage 106) | `ADR-002`, `ADR-013`, `ADR-302`, `ADR-319`, `ADR-330`, `ADR-368` | [`crates/hyperii-crypto/src/anonymous_credential.rs`](../crates/hyperii-crypto/src/anonymous_credential.rs) | `CONF-088`, `hyperii cred latch`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 91** | Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement (Stage 107) | `ADR-008`, `ADR-010`, `ADR-305`, `ADR-308`, `ADR-324`, `ADR-369` | [`crates/hyperii-hds-hnr/src/autonomous_peering.rs`](../crates/hyperii-hds-hnr/src/autonomous_peering.rs) | `CONF-089`, `hyperii aep latch`, Gate `[4/9]` & `[7/9]` |
 | **Ch. 92** | Planetary Transoceanic Partition-Healing & Topological Quorum Consensus (Stage 108) | `ADR-008`, `ADR-010`, `ADR-310`, `ADR-324`, `ADR-329`, `ADR-337`, `ADR-370` | [`crates/hyperii-hds-hnr/src/partition_healing.rs`](../crates/hyperii-hds-hnr/src/partition_healing.rs) | `CONF-090`, `hyperii heal coalesce`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 93** | Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification (Stage 109) | `ADR-008`, `ADR-010`, `ADR-318`, `ADR-331`, `ADR-364`, `ADR-371` | [`crates/hyperii-hcs/src/cross_rollup_relay.rs`](../crates/hyperii-hcs/src/cross_rollup_relay.rs) | `CONF-091`, `hyperii xrollup latch`, Gate `[4/9]` & `[7/9]` |
+| **Ch. 94** | Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance (Stage 110) | `ADR-008`, `ADR-010`, `ADR-310`, `ADR-318`, `ADR-331`, `ADR-364`, `ADR-372` | [`crates/hyperii-hcs/src/inter_ledger.rs`](../crates/hyperii-hcs/src/inter_ledger.rs) | `CONF-092`, `hyperii iledger settle`, Gate `[4/9]` & `[7/9]` |
 
 ---
 

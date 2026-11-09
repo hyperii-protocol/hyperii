@@ -6973,3 +6973,288 @@ fn integration_stage108_partition_healing_chaos_invariants() {
         Err(PartitionHealingError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage109_cross_rollup_relay_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{
+        CrossRollupError, CrossRollupRelayDescriptor, CrossRollupRelayEngine, CROSS_ROLLUP_MAGIC,
+        CROSS_ROLLUP_WIRE_LEN, FLAG_CROSS_ROLLUP_SETTLEMENT_LATCHED, FLAG_SOURCE_BATCH_COMMITTED,
+        FLAG_STATE_TRANSITION_PROVED, FLAG_ZK_INCLUSION_VERIFIED,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x42u8; 32];
+    let mut engine1 = CrossRollupRelayEngine::new(base_root);
+    let mut engine2 = CrossRollupRelayEngine::new(base_root);
+
+    let relayer = HgeiV3([0x77u8; 32]);
+    let source_id = 501u32;
+    let dest_id = 902u32;
+    let block_height = 120_000u64;
+
+    let batch_txs: [&[u8]; 2] = [
+        b"xcall: mint_synthetic(token_eur, 5000)",
+        b"xcall: sync_liquidity_pool(pool_usdc_eur, 99200)",
+    ];
+
+    let root1 = engine1
+        .execute_step1_commit_source_rollup_batch(source_id, block_height, &batch_txs)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_commit_source_rollup_batch(source_id, block_height, &batch_txs)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let message_payload = b"xcall: mint_synthetic(token_eur, 5000)";
+    let zk_proof = b"groth16_snark_proof_batch_stage109_chaos_deterministic";
+
+    let (digest1, zk1) = engine1
+        .execute_step2_verify_zk_inclusion_proof(&root1, message_payload, zk_proof)
+        .unwrap();
+    let (digest2, zk2) = engine2
+        .execute_step2_verify_zk_inclusion_proof(&root2, message_payload, zk_proof)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+    assert_eq!(zk1, zk2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_destination_state(
+            relayer,
+            source_id,
+            dest_id,
+            block_height,
+            root1,
+            zk1,
+            digest1,
+            message_payload.len() as u16,
+            1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_destination_state(
+            relayer,
+            source_id,
+            dest_id,
+            block_height,
+            root2,
+            zk2,
+            digest2,
+            message_payload.len() as u16,
+            1,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, CROSS_ROLLUP_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_SOURCE_BATCH_COMMITTED
+        | FLAG_ZK_INCLUSION_VERIFIED
+        | FLAG_STATE_TRANSITION_PROVED
+        | FLAG_CROSS_ROLLUP_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.source_rollup_id, desc2.source_rollup_id);
+    assert_eq!(desc1.destination_rollup_id, desc2.destination_rollup_id);
+    assert_eq!(desc1.block_height, desc2.block_height);
+    assert_eq!(desc1.relay_sequence, desc2.relay_sequence);
+    assert_eq!(desc1.relayer_hgei, desc2.relayer_hgei);
+    assert_eq!(desc1.source_state_root, desc2.source_state_root);
+    assert_eq!(desc1.zk_inclusion_proof_root, desc2.zk_inclusion_proof_root);
+    assert_eq!(desc1.message_payload_digest, desc2.message_payload_digest);
+    assert_eq!(desc1.message_payload_len, desc2.message_payload_len);
+    assert_eq!(desc1.destination_state_root, desc2.destination_state_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), CROSS_ROLLUP_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 19, 27, 35, 50, 80, 115, 145, 180, 220,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5C;
+        let res = CrossRollupRelayDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic sequence progression enforcement
+    let reg_res = engine1.execute_step3_latch_destination_state(
+        relayer,
+        source_id,
+        dest_id,
+        block_height,
+        root1,
+        zk1,
+        digest1,
+        message_payload.len() as u16,
+        1, // Same sequence (not monotonic)
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CrossRollupError::InvalidSequenceProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage110_inter_ledger_chaos_invariants() {
+    use hyperii_crypto::{blake3_hash, HgeiV3};
+    use hyperii_hcs::{
+        InterLedgerDescriptor, InterLedgerEngine, InterLedgerError, FLAG_CLEARING_WITNESS_VERIFIED,
+        FLAG_ESCROW_RESERVE_LOCKED, FLAG_INTER_LEDGER_SETTLEMENT_LATCHED, FLAG_PREIMAGE_REVEALED,
+        INTER_LEDGER_MAGIC, INTER_LEDGER_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x55u8; 32];
+    let mut engine1 = InterLedgerEngine::new(base_root);
+    let mut engine2 = InterLedgerEngine::new(base_root);
+
+    let sender = HgeiV3([0x31u8; 32]);
+    let recipient = HgeiV3([0x32u8; 32]);
+    let asset_id = 99u16;
+    let transfer_amount = 7_500_000u64;
+    let timelock_fence = 7200u64;
+
+    let secret_preimage = b"inter_ledger_chaos_secret_preimage_2026_val";
+    let preimage_hash = blake3_hash(secret_preimage);
+
+    let escrow1 = engine1
+        .execute_step1_lock_escrow_reserve(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            &preimage_hash,
+        )
+        .unwrap();
+    let escrow2 = engine2
+        .execute_step1_lock_escrow_reserve(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            &preimage_hash,
+        )
+        .unwrap();
+    assert_eq!(escrow1, escrow2);
+
+    let dest_receipt = b"dest_ledger_tx_proof_0xca77";
+    let sigs: [([u8; 32], [u8; 64]); 2] =
+        [([0x11u8; 32], [0x22u8; 64]), ([0x33u8; 32], [0x44u8; 64])];
+
+    let cert1 = engine1
+        .execute_step2_verify_clearing_witness(&escrow1, dest_receipt, &sigs, 2)
+        .unwrap();
+    let cert2 = engine2
+        .execute_step2_verify_clearing_witness(&escrow2, dest_receipt, &sigs, 2)
+        .unwrap();
+    assert_eq!(cert1, cert2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_settle_atomic_clearing(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            secret_preimage,
+            &preimage_hash,
+            escrow1,
+            cert1,
+            1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_settle_atomic_clearing(
+            sender,
+            recipient,
+            asset_id,
+            transfer_amount,
+            timelock_fence,
+            secret_preimage,
+            &preimage_hash,
+            escrow2,
+            cert2,
+            1,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, INTER_LEDGER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_ESCROW_RESERVE_LOCKED
+        | FLAG_CLEARING_WITNESS_VERIFIED
+        | FLAG_PREIMAGE_REVEALED
+        | FLAG_INTER_LEDGER_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.settlement_asset_id, desc2.settlement_asset_id);
+    assert_eq!(desc1.settlement_epoch, desc2.settlement_epoch);
+    assert_eq!(desc1.transfer_amount, desc2.transfer_amount);
+    assert_eq!(desc1.timelock_expiry_fence, desc2.timelock_expiry_fence);
+    assert_eq!(desc1.sender_hgei, desc2.sender_hgei);
+    assert_eq!(desc1.recipient_hgei, desc2.recipient_hgei);
+    assert_eq!(desc1.escrow_lock_hash, desc2.escrow_lock_hash);
+    assert_eq!(
+        desc1.frost_witness_certificate,
+        desc2.frost_witness_certificate
+    );
+    assert_eq!(
+        desc1.post_clearing_state_root,
+        desc2.post_clearing_state_root
+    );
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), INTER_LEDGER_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 19, 27, 35, 50, 80, 115, 145, 180, 205, 230,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x4E;
+        let res = InterLedgerDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_settle_atomic_clearing(
+        sender,
+        recipient,
+        asset_id,
+        transfer_amount,
+        timelock_fence,
+        secret_preimage,
+        &preimage_hash,
+        escrow1,
+        cert1,
+        1, // Same epoch (not monotonic)
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(InterLedgerError::InvalidEpochProgression { .. })
+    ));
+}
