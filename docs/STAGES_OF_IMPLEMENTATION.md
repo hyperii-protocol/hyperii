@@ -723,6 +723,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 44: Extreme-Environment Resilience & Sovereign Identity Credentials (Stages 105–106)
+
+#### Stage 105: RaptorQ Wire-Level Erasure Coding & Lossless Packet Fountain
+- **Specification / ADR**: Master Specification Chapter 6, 9, 28, Table 11.4; CONF-087, ADR-005, ADR-012, ADR-301, ADR-308, ADR-321, ADR-367
+- **Crate**: [`crates/hyperii-hnx/src/fountain_fec.rs`](../crates/hyperii-hnx/src/fountain_fec.rs)
+- **Technical Implementation**: Canonical realization of RaptorQ wire-level erasure coding and lossless fountain transport for lossy channels (satellite, maritime, edge mesh). Step 1 partitions wire frames into uniform $K$ source symbols and derives the block commitment root (`execute_step1_partition_source_symbols`). Step 2 generates $M$ systematic fountain repair symbols via deterministic linear XOR combinations from generator polynomials (`execute_step2_generate_repair_symbols`). Step 3 decodes from any $K$ received symbols out of $N$ transmitted via Gaussian elimination over $\text{GF}(2)$, reconstructs the full original payload with zero bit loss, advances monotonic sequence progression ($S_{i+1} > S_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_reconstruct_and_latch`). Authenticated via canonical 224-byte wire descriptor (`FountainErasureDescriptor`, Magic `HFEC`) under keyed BLAKE3 MAC domain `HYPERII-V3-FOUNTAIN-FEC-V1`. Verified in `CONF-087`.
+
+#### Stage 106: Zero-Knowledge Anonymous Attribute Credentials (ZK-ABAC / BBS+)
+- **Specification / ADR**: Master Specification Chapter 3, 11, 29, Table 11.4; CONF-088, ADR-002, ADR-013, ADR-302, ADR-319, ADR-330, ADR-368
+- **Crate**: [`crates/hyperii-crypto/src/anonymous_credential.rs`](../crates/hyperii-crypto/src/anonymous_credential.rs)
+- **Technical Implementation**: Canonical realization of zero-knowledge anonymous attribute credentials (ZK-ABAC / BBS+) and unlinkable selective disclosure. Step 1 synthesizes blinded multi-attribute commitments bound to issuer and subject identities, deriving BBS+ signature roots (`execute_step1_blinded_credential_issue`). Step 2 evaluates zero-knowledge predicate proofs over blinded attributes (age verification $\ge 18$, jurisdiction allowlist compliance, clearance level, accreditation) without disclosing underlying attribute values or linking identities (`execute_step2_evaluate_zk_predicate`). Step 3 evaluates Cascading Bloom Filter (`CCBF`) non-revocation accumulators, anchors post-credential state roots, advances strictly monotonic credential epochs ($E_{i+1} > E_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_verify_and_latch_credential`). Authenticated via canonical 240-byte wire descriptor (`AnonymousCredentialDescriptor`, Magic `HABC`) under keyed BLAKE3 MAC domain `HYPERII-V3-ANON-CREDENTIAL-V1`. Verified in `CONF-088`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -813,6 +827,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-084` | Stage 102 | ADR-008/010/310/318/331/364 | Cross-Sovereign Liquidity Rebalancing & Atomic Multi-Token Clearinghouse |
 | `CONF-085` | Stage 103 | ADR-005/303/309/344/365 | Dynamic 0-RTT Anti-Replay Session Resumption & Strike Ratchet |
 | `CONF-086` | Stage 104 | ADR-002/302/327/330/366 | Anonymous Decentralized Rate-Limiting & Cryptographic Nullifiers |
+| `CONF-087` | Stage 105 | ADR-005/012/301/308/321/367 | RaptorQ Wire-Level Erasure Coding & Lossless Packet Fountain |
+| `CONF-088` | Stage 106 | ADR-002/013/302/319/330/368 | Zero-Knowledge Anonymous Attribute Credentials |
 
 ---
 

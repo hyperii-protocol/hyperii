@@ -6463,3 +6463,242 @@ fn integration_stage104_anonymous_rate_limit_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage105_fountain_fec_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::fountain_fec::{
+        FountainErasureDescriptor, FountainFecEngine, FLAG_RECONSTRUCTION_SOLVED,
+        FLAG_REPAIR_GENERATED, FLAG_SETTLEMENT_LATCHED, FLAG_SOURCE_PARTITIONED,
+        FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let mut engine1 = FountainFecEngine::new([0x31u8; 32]);
+    let mut engine2 = FountainFecEngine::new([0x31u8; 32]);
+    let session_hgei = HgeiV3([0x77u8; 32]);
+
+    let payload =
+        b"HyperII Stage 105 Chaos Determinism and Fountain Lossless Invariant Verification Payload";
+    let (sources1, src_root1) = engine1
+        .execute_step1_partition_source_symbols(payload, 16)
+        .unwrap();
+    let (sources2, src_root2) = engine2
+        .execute_step1_partition_source_symbols(payload, 16)
+        .unwrap();
+    assert_eq!(sources1, sources2);
+    assert_eq!(src_root1, src_root2);
+
+    let (repairs1, rep_digest1) = engine1
+        .execute_step2_generate_repair_symbols(&sources1, 8, 0xACE)
+        .unwrap();
+    let (repairs2, rep_digest2) = engine2
+        .execute_step2_generate_repair_symbols(&sources2, 8, 0xACE)
+        .unwrap();
+    assert_eq!(repairs1, repairs2);
+    assert_eq!(rep_digest1, rep_digest2);
+
+    let k = sources1.len();
+    let mut received_indices = Vec::new();
+    for i in 0..k {
+        if i % 2 == 0 {
+            received_indices.push(i);
+        }
+    }
+    for rep in 0..8 {
+        received_indices.push(k + rep);
+    }
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_reconstruct_and_latch(
+            session_hgei,
+            &sources1,
+            &repairs1,
+            &received_indices,
+            payload.len(),
+            16,
+            0xACE,
+            1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_reconstruct_and_latch(
+            session_hgei,
+            &sources2,
+            &repairs2,
+            &received_indices,
+            payload.len(),
+            16,
+            0xACE,
+            1,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.magic, FOUNTAIN_FEC_MAGIC);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_SOURCE_PARTITIONED
+        | FLAG_REPAIR_GENERATED
+        | FLAG_RECONSTRUCTION_SOLVED
+        | FLAG_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.source_symbol_count, desc2.source_symbol_count);
+    assert_eq!(desc1.repair_symbol_count, desc2.repair_symbol_count);
+    assert_eq!(desc1.symbol_size_bytes, desc2.symbol_size_bytes);
+    assert_eq!(desc1.fountain_sequence, desc2.fountain_sequence);
+    assert_eq!(desc1.original_payload_len, desc2.original_payload_len);
+    assert_eq!(desc1.session_hgei, desc2.session_hgei);
+    assert_eq!(desc1.source_block_root, desc2.source_block_root);
+    assert_eq!(desc1.repair_manifest_digest, desc2.repair_manifest_digest);
+    assert_eq!(
+        desc1.reconstructed_payload_digest,
+        desc2.reconstructed_payload_digest
+    );
+    assert_eq!(desc1.state_anchor_root, desc2.state_anchor_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), FOUNTAIN_FEC_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 7, 9, 11, 15, 23, 31, 40, 70, 100, 130, 170, 223];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5C;
+        let res = FountainErasureDescriptor::from_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {} must fail validation",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage106_anonymous_credential_chaos_invariants() {
+    use hyperii_crypto::anonymous_credential::{
+        AnonymousCredentialDescriptor, AnonymousCredentialEngine, CredentialAttributes,
+        ANON_CREDENTIAL_MAGIC, ANON_CREDENTIAL_WIRE_LEN, FLAG_ACCUMULATOR_CHECKED,
+        FLAG_BLINDED_ISSUED, FLAG_SETTLEMENT_LATCHED as FLAG_CRED_SETTLEMENT_LATCHED,
+        FLAG_ZK_PREDICATE_VERIFIED, PREDICATE_AGE_MIN_18, PREDICATE_CLEARANCE_MIN_L2,
+        PREDICATE_JURISDICTION_MASK,
+    };
+    use hyperii_crypto::HgeiV3;
+    use std::time::Instant;
+
+    let mut engine1 = AnonymousCredentialEngine::new([0x41u8; 32]);
+    let mut engine2 = AnonymousCredentialEngine::new([0x41u8; 32]);
+    let issuer = HgeiV3([0x66u8; 32]);
+    let subject = HgeiV3([0x88u8; 32]);
+    let blinding = [0x55u8; 32];
+
+    let attrs = CredentialAttributes {
+        age: 29,
+        jurisdiction_bits: 0x01,
+        clearance_level: 3,
+        is_accredited: true,
+        attribute_entropy: [0x12u8; 32],
+    };
+
+    let (c1, sig1) = engine1
+        .execute_step1_blinded_credential_issue(issuer, subject, &attrs, &blinding)
+        .unwrap();
+    let (c2, sig2) = engine2
+        .execute_step1_blinded_credential_issue(issuer, subject, &attrs, &blinding)
+        .unwrap();
+    assert_eq!(c1, c2);
+    assert_eq!(sig1, sig2);
+
+    let mask = PREDICATE_AGE_MIN_18 | PREDICATE_JURISDICTION_MASK | PREDICATE_CLEARANCE_MIN_L2;
+    let (zk1, count1) = engine1
+        .execute_step2_evaluate_zk_predicate(issuer, subject, &c1, &attrs, &blinding, mask)
+        .unwrap();
+    let (zk2, count2) = engine2
+        .execute_step2_evaluate_zk_predicate(issuer, subject, &c2, &attrs, &blinding, mask)
+        .unwrap();
+    assert_eq!(zk1, zk2);
+    assert_eq!(count1, count2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_verify_and_latch_credential(
+            issuer,
+            subject,
+            c1,
+            zk1,
+            count1,
+            mask,
+            1,
+            3_600_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_verify_and_latch_credential(
+            issuer,
+            subject,
+            c2,
+            zk2,
+            count2,
+            mask,
+            1,
+            3_600_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.magic, ANON_CREDENTIAL_MAGIC);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_BLINDED_ISSUED
+        | FLAG_ZK_PREDICATE_VERIFIED
+        | FLAG_ACCUMULATOR_CHECKED
+        | FLAG_CRED_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.disclosed_attributes_count,
+        desc2.disclosed_attributes_count
+    );
+    assert_eq!(desc1.credential_epoch, desc2.credential_epoch);
+    assert_eq!(desc1.predicate_type_bitmask, desc2.predicate_type_bitmask);
+    assert_eq!(
+        desc1.credential_validity_window_ns,
+        desc2.credential_validity_window_ns
+    );
+    assert_eq!(desc1.issuer_hgei, desc2.issuer_hgei);
+    assert_eq!(desc1.subject_hgei, desc2.subject_hgei);
+    assert_eq!(
+        desc1.blinded_attribute_commitment,
+        desc2.blinded_attribute_commitment
+    );
+    assert_eq!(desc1.zk_predicate_proof_root, desc2.zk_predicate_proof_root);
+    assert_eq!(desc1.accumulator_witness, desc2.accumulator_witness);
+    assert_eq!(
+        desc1.post_credential_state_root,
+        desc2.post_credential_state_root
+    );
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), ANON_CREDENTIAL_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 7, 9, 11, 15, 23, 31, 45, 75, 110, 140, 170, 239];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x3B;
+        let res = AnonymousCredentialDescriptor::from_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {} must fail validation",
+            offset
+        );
+    }
+}

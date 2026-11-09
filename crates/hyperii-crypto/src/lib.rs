@@ -123,6 +123,16 @@ pub use anonymous_rate_limit::{
     FLAG_SETTLEMENT_LATCHED, MAX_ARL_LATENCY_NS,
 };
 
+pub mod anonymous_credential;
+pub use anonymous_credential::{
+    AnonymousCredentialDescriptor, AnonymousCredentialEngine, AnonymousCredentialError,
+    CredentialAttributes, ANON_CREDENTIAL_MAGIC, ANON_CREDENTIAL_WIRE_LEN, DOMAIN_ANON_CREDENTIAL,
+    FLAG_ACCUMULATOR_CHECKED, FLAG_BLINDED_ISSUED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_CREDENTIAL_SETTLEMENT_LATCHED, FLAG_ZK_PREDICATE_VERIFIED,
+    MAX_CREDENTIAL_LATENCY_NS, PREDICATE_ACCREDITED_INVESTOR, PREDICATE_AGE_MIN_18,
+    PREDICATE_CLEARANCE_MIN_L2, PREDICATE_JURISDICTION_MASK,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

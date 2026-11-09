@@ -80,6 +80,13 @@ pub use zero_rtt_ratchet::{
     MAX_ZERO_RTT_LATENCY_NS, ZERO_RTT_RESUMPTION_MAGIC, ZERO_RTT_RESUMPTION_WIRE_LEN,
 };
 
+pub mod fountain_fec;
+pub use fountain_fec::{
+    FountainErasureDescriptor, FountainFecEngine, FountainFecError, DOMAIN_FOUNTAIN_FEC,
+    FLAG_RECONSTRUCTION_SOLVED, FLAG_REPAIR_GENERATED, FLAG_SETTLEMENT_LATCHED,
+    FLAG_SOURCE_PARTITIONED, FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN, MAX_FOUNTAIN_LATENCY_NS,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

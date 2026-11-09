@@ -24,6 +24,12 @@ use hyperii_crypto::agility::{
     compute_prologue_digest, AgilityError, CipherSuiteId, CryptoAgilityDescriptor,
     CryptoAgilityEngine, AGILITY_MAGIC, GREASE_SUITES,
 };
+use hyperii_crypto::anonymous_credential::{
+    AnonymousCredentialDescriptor, AnonymousCredentialEngine, CredentialAttributes,
+    ANON_CREDENTIAL_MAGIC, ANON_CREDENTIAL_WIRE_LEN, MAX_CREDENTIAL_LATENCY_NS,
+    PREDICATE_ACCREDITED_INVESTOR, PREDICATE_AGE_MIN_18, PREDICATE_CLEARANCE_MIN_L2,
+    PREDICATE_JURISDICTION_MASK,
+};
 use hyperii_crypto::anonymous_rate_limit::{
     AnonymousRateLimitDescriptor, AnonymousRateLimitEngine, ANON_RATE_LIMIT_MAGIC,
     ANON_RATE_LIMIT_WIRE_LEN, MAX_ARL_LATENCY_NS,
@@ -190,6 +196,10 @@ use hyperii_hnx::dntp::{
     DntpClockEngine, DntpError, DntpSyncDescriptor, MonotonicEpochFence, PtpTimestampRecord,
     DNTP_SYNC_MAGIC, FLAG_EPOCH_FENCE_ADVANCED, FLAG_JITTER_SMOOTHED, FLAG_PTP_HARDWARE_TIMESTAMP,
     WIRE_LEN as DNTP_WIRE_LEN,
+};
+use hyperii_hnx::fountain_fec::{
+    FountainErasureDescriptor, FountainFecEngine, FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN,
+    MAX_FOUNTAIN_LATENCY_NS,
 };
 use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
@@ -4136,6 +4146,121 @@ fn cmd_certify() {
         arl_pass,
     );
 
+    // 87. CONF-087: RaptorQ Wire-Level Erasure Coding & Lossless Packet Fountain (ADR-005/012/301/308/321/367, Stage 105)
+    let fec_session = HgeiV3([0x55u8; 32]);
+    let mut fec_engine = FountainFecEngine::new([0x66u8; 32]);
+    let fec_payload = b"CERT-STAGE-105-RAPTORQ-WIRE-FEC-TEST-PAYLOAD";
+    let fec_t0 = Instant::now();
+
+    let (fec_sources, _) = fec_engine
+        .execute_step1_partition_source_symbols(fec_payload, 16)
+        .expect("fec step 1");
+    let fec_k = fec_sources.len();
+    let (fec_repairs, _) = fec_engine
+        .execute_step2_generate_repair_symbols(&fec_sources, 6, 0xFECA)
+        .expect("fec step 2");
+
+    let mut fec_indices = Vec::new();
+    for i in 1..fec_k {
+        fec_indices.push(i);
+    }
+    for rep in 0..4 {
+        fec_indices.push(fec_k + rep);
+    }
+
+    let fec_desc = fec_engine
+        .execute_step3_reconstruct_and_latch(
+            fec_session,
+            &fec_sources,
+            &fec_repairs,
+            &fec_indices,
+            fec_payload.len(),
+            16,
+            0xFECA,
+            1,
+            fec_t0,
+        )
+        .expect("fec step 3");
+    let fec_wire = fec_desc.to_bytes();
+    let fec_wire_ok =
+        fec_wire.len() == FOUNTAIN_FEC_WIRE_LEN && fec_wire[0..4] == FOUNTAIN_FEC_MAGIC;
+    let mut fec_tampered = fec_wire;
+    fec_tampered[10] ^= 0x01;
+    let fec_tamper_ok = FountainErasureDescriptor::from_bytes(&fec_tampered).is_err();
+    let fec_pass = fec_wire_ok
+        && fec_tamper_ok
+        && fec_desc.fountain_sequence == 1
+        && fec_desc.original_payload_len == fec_payload.len() as u64
+        && fec_desc.execution_latency_ns <= MAX_FOUNTAIN_LATENCY_NS;
+    record_check(
+        "CONF-087",
+        "RaptorQ Wire-Level Erasure Coding & Lossless Packet Fountain (ADR-005/012/301/308/321/367)",
+        fec_pass,
+    );
+
+    // 88. CONF-088: Zero-Knowledge Anonymous Attribute Credentials (ADR-002/013/302/319/330/368, Stage 106)
+    let cred_issuer = HgeiV3([0x77u8; 32]);
+    let cred_subject = HgeiV3([0x88u8; 32]);
+    let mut cred_engine = AnonymousCredentialEngine::new([0x99u8; 32]);
+    let cred_blinding = [0xAAu8; 32];
+    let cred_attrs = CredentialAttributes {
+        age: 26,
+        jurisdiction_bits: 0x01,
+        clearance_level: 3,
+        is_accredited: true,
+        attribute_entropy: [0xBBu8; 32],
+    };
+    let cred_mask = PREDICATE_AGE_MIN_18 | PREDICATE_CLEARANCE_MIN_L2;
+    let cred_t0 = Instant::now();
+
+    let (cred_commit, _) = cred_engine
+        .execute_step1_blinded_credential_issue(
+            cred_issuer,
+            cred_subject,
+            &cred_attrs,
+            &cred_blinding,
+        )
+        .expect("cred step 1");
+    let (cred_zk_root, cred_count) = cred_engine
+        .execute_step2_evaluate_zk_predicate(
+            cred_issuer,
+            cred_subject,
+            &cred_commit,
+            &cred_attrs,
+            &cred_blinding,
+            cred_mask,
+        )
+        .expect("cred step 2");
+    let cred_desc = cred_engine
+        .execute_step3_verify_and_latch_credential(
+            cred_issuer,
+            cred_subject,
+            cred_commit,
+            cred_zk_root,
+            cred_count,
+            cred_mask,
+            1,
+            86_400_000_000_000,
+            cred_t0,
+        )
+        .expect("cred step 3");
+    let cred_wire = cred_desc.to_bytes();
+    let cred_wire_ok =
+        cred_wire.len() == ANON_CREDENTIAL_WIRE_LEN && cred_wire[0..4] == ANON_CREDENTIAL_MAGIC;
+    let mut cred_tampered = cred_wire;
+    cred_tampered[10] ^= 0x01;
+    let cred_tamper_ok = AnonymousCredentialDescriptor::from_bytes(&cred_tampered).is_err();
+    let cred_pass = cred_wire_ok
+        && cred_tamper_ok
+        && cred_desc.credential_epoch == 1
+        && cred_desc.disclosed_attributes_count == 2
+        && cred_desc.execution_latency_ns <= MAX_CREDENTIAL_LATENCY_NS;
+    record_check(
+        "CONF-088",
+        "Zero-Knowledge Anonymous Attribute Credentials (ADR-002/013/302/319/330/368)",
+        cred_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -4145,7 +4270,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 86 / 86 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 88 / 88 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -12659,6 +12784,239 @@ entity OrderGateway {
             );
             println!("================================================================================\n");
         }
+        "fec" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("reconstruct");
+            print_banner();
+            println!(
+                "Executing RaptorQ Wire-Level Erasure Coding & Lossless Fountain (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let mut engine = FountainFecEngine::new([0x31u8; 32]);
+            let session_hgei = HgeiV3([0x55u8; 32]);
+            let payload = b"HyperII v3.0 Planetary Lossless Fountain Wire Substrate Payload";
+            let symbol_size = 16;
+            let original_len = payload.len();
+
+            let (sources, src_root) = engine
+                .execute_step1_partition_source_symbols(payload, symbol_size)
+                .expect("fec step 1");
+            let k = sources.len();
+            let (repairs, rep_digest) = engine
+                .execute_step2_generate_repair_symbols(&sources, 8, 0x1337)
+                .expect("fec step 2");
+
+            let mut received_indices = Vec::new();
+            for i in 1..k {
+                received_indices.push(i);
+            }
+            for rep in 0..4 {
+                received_indices.push(k + rep);
+            }
+
+            let desc = engine
+                .execute_step3_reconstruct_and_latch(
+                    session_hgei,
+                    &sources,
+                    &repairs,
+                    &received_indices,
+                    original_len,
+                    symbol_size,
+                    0x1337,
+                    1,
+                    t0,
+                )
+                .expect("fec step 3");
+            let wire = desc.to_bytes();
+            let decoded = FountainErasureDescriptor::from_bytes(&wire).expect("decode");
+
+            println!("[1/3] Step 1: Systematic Source Symbol Partitioning & Block Commitment:");
+            println!(
+                "  • Source Symbols Count (K)            : {} Symbols (Uniform {} Bytes)",
+                decoded.source_symbol_count, decoded.symbol_size_bytes
+            );
+            println!(
+                "  • Original Wire Payload Length        : {} Bytes",
+                decoded.original_payload_len
+            );
+            println!(
+                "  • Source Block Merkle Root            : {:02x?}...",
+                &src_root[..8]
+            );
+
+            println!("\n[2/3] Step 2: Systematic Fountain Repair Generation & Manifest Digest:");
+            println!(
+                "  • Repair Fountain Symbols (M)         : {} Symbols (Linear XOR Combinations)",
+                decoded.repair_symbol_count
+            );
+            println!(
+                "  • Repair Manifest Digest              : {:02x?}...",
+                &rep_digest[..8]
+            );
+
+            println!("\n[3/3] Step 3: Zero-Overhead Packet Reconstruction & Settlement Latch:");
+            println!(
+                "  • Fountain Monotonic Sequence         : #{} (Strict Monotonicity)",
+                decoded.fountain_sequence
+            );
+            println!(
+                "  • Post-Fountain State Anchor Root     : {:02x?}...",
+                &decoded.state_anchor_root[..8]
+            );
+            println!(
+                "  • Reconstructed Payload Digest        : {:02x?}...",
+                &decoded.reconstructed_payload_digest[..8]
+            );
+            println!(
+                "  • Wire Descriptor Size                : {} Bytes (Magic = HFEC)",
+                wire.len()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-FOUNTAIN-FEC-V1)"
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  RAPTORQ WIRE-LEVEL ERASURE FOUNTAIN (HFEC)          : CERTIFIED (Stage 105)"
+            );
+            println!(
+                "  Total Stage 105 Execution Time                      : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
+        "cred" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            print_banner();
+            println!(
+                "Executing Zero-Knowledge Anonymous Attribute Credentials (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let mut engine = AnonymousCredentialEngine::new([0x41u8; 32]);
+            let issuer_hgei = HgeiV3([0x77u8; 32]);
+            let subject_hgei = HgeiV3([0x88u8; 32]);
+            let blinding_secret = [0x99u8; 32];
+
+            let attrs = CredentialAttributes {
+                age: 28,
+                jurisdiction_bits: 0x01, // EU_GDPR
+                clearance_level: 3,      // L3
+                is_accredited: true,
+                attribute_entropy: [0x55u8; 32],
+            };
+            let predicate_mask = PREDICATE_AGE_MIN_18
+                | PREDICATE_JURISDICTION_MASK
+                | PREDICATE_CLEARANCE_MIN_L2
+                | PREDICATE_ACCREDITED_INVESTOR;
+
+            let (commitment, sig_root) = engine
+                .execute_step1_blinded_credential_issue(
+                    issuer_hgei,
+                    subject_hgei,
+                    &attrs,
+                    &blinding_secret,
+                )
+                .expect("cred step 1");
+            let (zk_proof_root, disclosed_count) = engine
+                .execute_step2_evaluate_zk_predicate(
+                    issuer_hgei,
+                    subject_hgei,
+                    &commitment,
+                    &attrs,
+                    &blinding_secret,
+                    predicate_mask,
+                )
+                .expect("cred step 2");
+            let desc = engine
+                .execute_step3_verify_and_latch_credential(
+                    issuer_hgei,
+                    subject_hgei,
+                    commitment,
+                    zk_proof_root,
+                    disclosed_count,
+                    predicate_mask,
+                    1,
+                    86_400_000_000_000,
+                    t0,
+                )
+                .expect("cred step 3");
+            let wire = desc.to_bytes();
+            let decoded = AnonymousCredentialDescriptor::from_bytes(&wire).expect("decode");
+
+            println!("[1/3] Step 1: Blinded Multi-Attribute Credential Issuance:");
+            println!(
+                "  • Issuer Authority HGEI               : {:02x?}...",
+                &decoded.issuer_hgei.0[..8]
+            );
+            println!(
+                "  • Subject Identity HGEI               : {:02x?}...",
+                &decoded.subject_hgei.0[..8]
+            );
+            println!(
+                "  • Blinded Attribute Commitment        : {:02x?}... (UNLINKABLE)",
+                &decoded.blinded_attribute_commitment[..8]
+            );
+            println!(
+                "  • BBS+ Signature Root                 : {:02x?}...",
+                &sig_root[..8]
+            );
+
+            println!("\n[2/3] Step 2: Zero-Knowledge Predicate Evaluation & Attribute Proofs:");
+            println!(
+                "  • Disclosed Predicate Attributes      : {} Assertions (Age>=18, Jurisdiction, Clearance>=L2, Accredited)",
+                decoded.disclosed_attributes_count
+            );
+            println!(
+                "  • Predicate Type Bitmask              : 0x{:04X} (ZERO DISCLOSURE)",
+                decoded.predicate_type_bitmask
+            );
+            println!(
+                "  • ZK Predicate Proof Root             : {:02x?}...",
+                &decoded.zk_predicate_proof_root[..8]
+            );
+
+            println!("\n[3/3] Step 3: CCBF Non-Revocation Accumulator & Credential Settlement:");
+            println!(
+                "  • Credential Epoch                    : #{} (Strict Monotonicity)",
+                decoded.credential_epoch
+            );
+            println!(
+                "  • Accumulator Witness Token           : {:02x?}...",
+                &decoded.accumulator_witness[..8]
+            );
+            println!(
+                "  • Post-Credential State Root          : {:02x?}...",
+                &decoded.post_credential_state_root[..8]
+            );
+            println!(
+                "  • Wire Descriptor Size                : {} Bytes (Magic = HABC)",
+                wire.len()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-ANON-CREDENTIAL-V1)"
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  ZERO-KNOWLEDGE ANONYMOUS CREDENTIALS (HABC-BANK)    : CERTIFIED (Stage 106)"
+            );
+            println!(
+                "  Total Stage 106 Execution Time                      : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -12918,7 +13276,13 @@ entity OrderGateway {
                 "  hyperii arl [commit|verify|latch]             Execute Anonymous Decentralized Rate-Limiting (Stage 104)"
             );
             println!(
-                "  hyperii certify                               Run 86-gate IETF normative conformance attestation"
+                "  hyperii fec [partition|repair|reconstruct]    Execute RaptorQ Wire-Level Erasure Fountain (Stage 105)"
+            );
+            println!(
+                "  hyperii cred [issue|evaluate|latch]           Execute ZK Anonymous Attribute Credentials (Stage 106)"
+            );
+            println!(
+                "  hyperii certify                               Run 88-gate IETF normative conformance attestation"
             );
         }
     }
