@@ -150,6 +150,16 @@ pub use qkd_entropy::{
     QKD_ENTROPY_WIRE_LEN,
 };
 
+pub mod fhe_eval;
+pub use fhe_eval::{
+    FheEvaluationDescriptor, FheEvaluationEngine, FheEvaluationError, DOMAIN_FHE_EVALUATION,
+    FHE_EVALUATION_MAGIC, FHE_EVALUATION_WIRE_LEN, FHE_SCHEME_BFV_DISCRETE,
+    FHE_SCHEME_CKKS_APPROXIMATE, FHE_SCHEME_TFHE_BOOLEAN, FLAG_CIPHERTEXT_INGESTED,
+    FLAG_HOMOMORPHIC_EVALUATED, FLAG_NOISE_BUDGET_VERIFIED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_FHE_SETTLEMENT_LATCHED, INITIAL_NOISE_BUDGET_BITS,
+    MAX_FHE_EVALUATION_LATENCY_NS, MIN_NOISE_BUDGET_BITS,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

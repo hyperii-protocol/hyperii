@@ -807,6 +807,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 50: Centennial Protocol Finality & Confidential State Evaluation (Stages 117–118)
+
+#### Stage 117: Post-Quantum Fully Homomorphic Encryption (FHE) & Confidential State Evaluation Engine
+- **Specification / ADR**: Master Specification Chapter 3, 40, Table 11.4; CONF-099, ADR-004, ADR-014, ADR-302, ADR-304, ADR-330, ADR-379
+- **Crate**: [`crates/hyperii-crypto/src/fhe_eval.rs`](../crates/hyperii-crypto/src/fhe_eval.rs)
+- **Technical Implementation**: Canonical realization of zero-trust confidential computation, homomorphic circuit evaluation, and encrypted state transitions over Ring-LWE lattice ciphertexts (BFV discrete arithmetic, CKKS approximate, TFHE boolean) without exposing plaintext user payloads to untrusted evaluators. Step 1 ingests encrypted Ring-LWE ciphertext chunks and evaluation key commitments, computing an input Merkle root (`execute_step1_ingest_ciphertexts`). Step 2 evaluates homomorphic gate circuits, tracks noise growth, enforces noise budget bounds ($\ge 16$ bits), and generates an evaluated result commitment (`execute_step2_evaluate_circuit`). Step 3 advances strictly monotonic evaluation epochs ($E_{i+1} > E_i$), anchors post-evaluation state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{input\_root} \parallel \text{result\_commitment} \parallel \text{client} \parallel \text{evaluator} \parallel \text{epoch} \parallel \text{gates})$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_evaluation_state`). Authenticated via canonical 240-byte wire descriptor (`FheEvaluationDescriptor`, Magic `HFHE`) under keyed BLAKE3 MAC domain `HYPERII-V3-FHE-EVAL-V1`. Verified in `CONF-099`.
+
+#### Stage 118: Centennial Protocol Sealing, Universal Multi-Substrate Anchor & Sovereign Constitutional Finality Kernel
+- **Specification / ADR**: Master Specification Chapter 10, 38, Appendix D; CONF-100, ADR-001, ADR-002, ADR-008, ADR-010, ADR-310, ADR-342, ADR-380
+- **Crate**: [`crates/hyperii-hcs/src/centennial_finality.rs`](../crates/hyperii-hcs/src/centennial_finality.rs)
+- **Technical Implementation**: Canonical realization of the Centennial Grand Finale of the HyperII v3.0 Master Architecture. Cryptographically aggregates all 50 phase roots into a golden Merkle root, verifies multi-substrate quorum certificates across post-quantum threshold validators, enforces strictly monotonic epoch progression, anchors sovereign constitutional finality, and seals the production genesis ledger under canonical 240-byte wire descriptors. Step 1 accumulates all 50 phase roots, validates unbroken monotonic numbering ($1..=50$), and derives the Golden Merkle Tree Root via recursive pairwise folding (`execute_step1_accumulate_phase_roots`). Step 2 verifies threshold multi-substrate quorum certificates across participating validators ($\ge 4$ validators) and computes the quorum witness digest (`execute_step2_verify_quorum_certificate`). Step 3 advances centennial finality epochs ($E_{i+1} > E_i$), synthesizes sovereign final genesis state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{golden\_root} \parallel \text{quorum\_digest} \parallel \text{authority} \parallel \text{coordinator} \parallel \text{epoch} \parallel \text{height})$), enforces the $< 10.0\text{ ms}$ latency SLO bound, and latches production descriptors (`execute_step3_seal_centennial_state`). Authenticated via canonical 240-byte wire descriptor (`CentennialFinalityDescriptor`, Magic `HCNT`) under keyed BLAKE3 MAC domain `HYPERII-V3-CENTENNIAL-FINALITY-V1`. Verified in `CONF-100` (100 / 100 Mandatory Gates Passed, 100% Centennial Complete).
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -909,6 +923,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-096` | Stage 114 | ADR-005/012/301/308/309/321/376 | Active-Active Multipath Dynamic Packet Striping & Interface Bonding Engine |
 | `CONF-097` | Stage 115 | ADR-014/315/317/323/327/377 | Zero-Knowledge AI Model Weight Attestation & Activation Guard Engine |
 | `CONF-098` | Stage 116 | ADR-008/010/305/308/324/340/378 | Multi-Path Traffic Chaffing & Decoy Bouncing Routing Protocol Engine |
+| `CONF-099` | Stage 117 | ADR-004/014/302/304/330/379 | Post-Quantum Fully Homomorphic Encryption (FHE) & Confidential State Evaluation Engine |
+| `CONF-100` | Stage 118 | ADR-001/002/008/010/310/342/380 | Centennial Protocol Sealing, Universal Multi-Substrate Anchor & Sovereign Constitutional Finality Kernel |
 
 ---
 

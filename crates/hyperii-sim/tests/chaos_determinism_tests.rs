@@ -8024,3 +8024,288 @@ fn integration_stage116_traffic_chaff_chaos_invariants() {
         Err(TrafficChaffError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage117_fhe_eval_chaos_invariants() {
+    use hyperii_crypto::fhe_eval::{
+        FheEvaluationDescriptor, FheEvaluationEngine, FheEvaluationError, FHE_EVALUATION_MAGIC,
+        FHE_EVALUATION_WIRE_LEN, FHE_SCHEME_BFV_DISCRETE, FLAG_CIPHERTEXT_INGESTED,
+        FLAG_HOMOMORPHIC_EVALUATED, FLAG_NOISE_BUDGET_VERIFIED, FLAG_SETTLEMENT_LATCHED,
+        INITIAL_NOISE_BUDGET_BITS,
+    };
+    use hyperii_crypto::HgeiV3;
+    use std::time::Instant;
+
+    let client = HgeiV3([0x51; 32]);
+    let evaluator = HgeiV3([0x52; 32]);
+    let initial_root = [0x99; 32];
+
+    let mut engine1 = FheEvaluationEngine::new(initial_root);
+    let mut engine2 = FheEvaluationEngine::new(initial_root);
+
+    let chunks: Vec<&[u8]> = vec![b"ct.bfv.chunk.1", b"ct.bfv.chunk.2", b"ct.bfv.chunk.3"];
+    let eval_key = [0xEE; 32];
+
+    let root1 = engine1
+        .execute_step1_ingest_ciphertexts(
+            client,
+            evaluator,
+            FHE_SCHEME_BFV_DISCRETE,
+            &chunks,
+            eval_key,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_ingest_ciphertexts(
+            client,
+            evaluator,
+            FHE_SCHEME_BFV_DISCRETE,
+            &chunks,
+            eval_key,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let ops: Vec<&[u8]> = vec![b"mult.1", b"add.2", b"relu.3"];
+    let depth = 3u64;
+
+    let (commitment1, rem_noise1, gate_cnt1) = engine1
+        .execute_step2_evaluate_circuit(&root1, &ops, depth, INITIAL_NOISE_BUDGET_BITS)
+        .unwrap();
+    let (commitment2, rem_noise2, gate_cnt2) = engine2
+        .execute_step2_evaluate_circuit(&root2, &ops, depth, INITIAL_NOISE_BUDGET_BITS)
+        .unwrap();
+    assert_eq!(commitment1, commitment2);
+    assert_eq!(rem_noise1, rem_noise2);
+    assert_eq!(gate_cnt1, gate_cnt2);
+
+    let t0 = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_evaluation_state(
+            client,
+            evaluator,
+            1,
+            FHE_SCHEME_BFV_DISCRETE,
+            gate_cnt1,
+            rem_noise1,
+            depth,
+            root1,
+            commitment1,
+            t0,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_evaluation_state(
+            client,
+            evaluator,
+            1,
+            FHE_SCHEME_BFV_DISCRETE,
+            gate_cnt2,
+            rem_noise2,
+            depth,
+            root2,
+            commitment2,
+            t0,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, FHE_EVALUATION_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.stage_flags,
+        FLAG_CIPHERTEXT_INGESTED
+            | FLAG_HOMOMORPHIC_EVALUATED
+            | FLAG_NOISE_BUDGET_VERIFIED
+            | FLAG_SETTLEMENT_LATCHED
+    );
+    assert_eq!(desc1.fhe_scheme_type, desc2.fhe_scheme_type);
+    assert_eq!(desc1.evaluation_epoch, desc2.evaluation_epoch);
+    assert_eq!(desc1.circuit_gate_count, desc2.circuit_gate_count);
+    assert_eq!(
+        desc1.noise_budget_remaining_bits,
+        desc2.noise_budget_remaining_bits
+    );
+    assert_eq!(desc1.multiplicative_depth, desc2.multiplicative_depth);
+    assert_eq!(desc1.client_identity_hgei, desc2.client_identity_hgei);
+    assert_eq!(desc1.evaluator_node_hgei, desc2.evaluator_node_hgei);
+    assert_eq!(
+        desc1.ciphertext_input_merkle_root,
+        desc2.ciphertext_input_merkle_root
+    );
+    assert_eq!(
+        desc1.evaluated_result_commitment,
+        desc2.evaluated_result_commitment
+    );
+    assert_eq!(
+        desc1.post_evaluation_state_root,
+        desc2.post_evaluation_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), FHE_EVALUATION_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x7A;
+        let res = FheEvaluationDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_evaluation_state(
+        client,
+        evaluator,
+        1,
+        FHE_SCHEME_BFV_DISCRETE,
+        gate_cnt1,
+        rem_noise1,
+        depth,
+        root1,
+        commitment1,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(FheEvaluationError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage118_centennial_finality_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::centennial_finality::{
+        CentennialFinalityDescriptor, CentennialFinalityEngine, CentennialFinalityError,
+        CentennialPhaseRootEntry, ValidatorWitnessShare, CENTENNIAL_FINALITY_MAGIC,
+        CENTENNIAL_FINALITY_WIRE_LEN, FLAG_ALL_CENTENNIAL_STAGES, TOTAL_CENTENNIAL_PHASES,
+        TOTAL_CONFORMANCE_GATES,
+    };
+
+    let authority = HgeiV3([0x61; 32]);
+    let coordinator = HgeiV3([0x62; 32]);
+    let base_root = [0x88; 32];
+
+    let mut engine1 = CentennialFinalityEngine::new(authority, coordinator, base_root).unwrap();
+    let mut engine2 = CentennialFinalityEngine::new(authority, coordinator, base_root).unwrap();
+
+    let phases: Vec<CentennialPhaseRootEntry> = (1u16..=50)
+        .map(|i| {
+            let mut r = [0u8; 32];
+            r[0..2].copy_from_slice(&i.to_be_bytes());
+            r[2] = 0xC0;
+            r[31] = 0xDE;
+            CentennialPhaseRootEntry {
+                phase_number: i,
+                phase_state_root: r,
+            }
+        })
+        .collect();
+
+    let golden1 = engine1
+        .execute_step1_accumulate_phase_roots(&phases)
+        .unwrap();
+    let golden2 = engine2
+        .execute_step1_accumulate_phase_roots(&phases)
+        .unwrap();
+    assert_eq!(golden1, golden2);
+
+    let validators: Vec<ValidatorWitnessShare> = (0..5)
+        .map(|i| {
+            let mut h = [0u8; 32];
+            h[0] = 0xFE;
+            h[1] = i as u8;
+            ValidatorWitnessShare {
+                validator_hgei: HgeiV3(h),
+                signature_share: [(i as u8).wrapping_add(0x77); 64],
+            }
+        })
+        .collect();
+
+    let quorum1 = engine1
+        .execute_step2_verify_quorum_certificate(&golden1, &validators)
+        .unwrap();
+    let quorum2 = engine2
+        .execute_step2_verify_quorum_certificate(&golden2, &validators)
+        .unwrap();
+    assert_eq!(quorum1, quorum2);
+
+    let desc1 = engine1
+        .execute_step3_seal_centennial_state(1, golden1, quorum1, 500_000, 5)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_seal_centennial_state(1, golden2, quorum2, 500_000, 5)
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, CENTENNIAL_FINALITY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_CENTENNIAL_STAGES);
+    assert_eq!(desc1.total_phases_sealed, TOTAL_CENTENNIAL_PHASES);
+    assert_eq!(desc1.total_phases_sealed, desc2.total_phases_sealed);
+    assert_eq!(desc1.centennial_epoch, desc2.centennial_epoch);
+    assert_eq!(
+        desc1.participating_validators_count,
+        desc2.participating_validators_count
+    );
+    assert_eq!(desc1.conformance_gates_attested, TOTAL_CONFORMANCE_GATES);
+    assert_eq!(
+        desc1.conformance_gates_attested,
+        desc2.conformance_gates_attested
+    );
+    assert_eq!(
+        desc1.accumulated_block_height,
+        desc2.accumulated_block_height
+    );
+    assert_eq!(desc1.genesis_authority_hgei, desc2.genesis_authority_hgei);
+    assert_eq!(
+        desc1.consensus_coordinator_hgei,
+        desc2.consensus_coordinator_hgei
+    );
+    assert_eq!(desc1.golden_merkle_tree_root, desc2.golden_merkle_tree_root);
+    assert_eq!(desc1.quorum_witness_digest, desc2.quorum_witness_digest);
+    assert_eq!(
+        desc1.final_genesis_state_root,
+        desc2.final_genesis_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), CENTENNIAL_FINALITY_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5C;
+        let res = CentennialFinalityDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_seal_centennial_state(1, golden1, quorum1, 500_001, 5);
+    assert!(matches!(
+        reg_res,
+        Err(CentennialFinalityError::InvalidEpochProgression { .. })
+    ));
+}

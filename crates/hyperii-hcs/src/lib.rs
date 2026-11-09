@@ -198,6 +198,16 @@ pub use ai_weight_attestation::{
     QUANT_FP8_E4M3, QUANT_INT4_AWQ, QUANT_INT8_SYMMETRIC,
 };
 
+pub mod centennial_finality;
+pub use centennial_finality::{
+    CentennialFinalityDescriptor, CentennialFinalityEngine, CentennialFinalityError,
+    CentennialPhaseRootEntry, ValidatorWitnessShare, CENTENNIAL_FINALITY_MAGIC,
+    CENTENNIAL_FINALITY_WIRE_LEN, DOMAIN_CENTENNIAL_FINALITY, FLAG_ALL_CENTENNIAL_STAGES,
+    FLAG_CENTENNIAL_SEALED, FLAG_PHASE_ROOTS_ACCUMULATED, FLAG_QUORUM_CERTIFIED,
+    FLAG_SUBSTRATES_ANCHORED, MAX_CENTENNIAL_FINALITY_LATENCY_NS, MIN_VALIDATORS_COUNT,
+    TOTAL_CENTENNIAL_PHASES, TOTAL_CONFORMANCE_GATES,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
