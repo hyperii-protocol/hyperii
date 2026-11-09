@@ -709,6 +709,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 43: Zero-RTT Resumption & Anonymous Rate-Limiting (Stages 103–104)
+
+#### Stage 103: Dynamic 0-RTT Anti-Replay Session Resumption & Strike Ratchet
+- **Specification / ADR**: Master Specification Chapter 5, 9, 26, Table 11.4; CONF-085, ADR-005, ADR-303, ADR-309, ADR-344, ADR-365
+- **Crate**: [`crates/hyperii-hnx/src/zero_rtt_ratchet.rs`](../crates/hyperii-hnx/src/zero_rtt_ratchet.rs)
+- **Technical Implementation**: Canonical realization of dynamic 0-RTT anti-replay session resumption and forward-secure strike ratcheting. Step 1 issues and validates authenticated session resumption tickets against an in-memory anti-replay strike register (`execute_step1_issue_session_ticket`). Step 2 binds 0-RTT early data payload digests to ratcheted shared secrets without round-trip latency overhead, deriving ratcheted ephemeral symmetric key material (`execute_step2_bind_early_data`). Step 3 retires used resumption tickets, latches forward-secure symmetric ratchet state, enforces strictly monotonic epoch progression ($E_{i+1} > E_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_activate_session_ratchet`). Authenticated via canonical 208-byte wire descriptor (`ZeroRttResumptionDescriptor`, Magic `HZRT`) under keyed BLAKE3 MAC domain `HYPERII-V3-ZERO-RTT-RATCHET-V1`. Verified in `CONF-085`.
+
+#### Stage 104: Anonymous Decentralized Rate-Limiting (ADRL) & Cryptographic Nullifier Token Bank
+- **Specification / ADR**: Master Specification Chapter 3, 11, 27, Table 11.4; CONF-086, ADR-002, ADR-302, ADR-327, ADR-330, ADR-366
+- **Crate**: [`crates/hyperii-crypto/src/anonymous_rate_limit.rs`](../crates/hyperii-crypto/src/anonymous_rate_limit.rs)
+- **Technical Implementation**: Canonical realization of anonymous decentralized rate-limiting (ADRL) and cryptographic nullifier token banks. Step 1 synthesizes unlinkable pseudonym and epoch nullifier commitments ($H_{\text{null}} = \text{BLAKE3}(\text{secret} \parallel \text{epoch} \parallel \text{scope})$) preventing identity leakage or cross-session tracking (`execute_step1_commit_epoch_nullifier`). Step 2 evaluates zero-knowledge quota membership proofs demonstrating valid quota allocations without revealing real user identities or total consumed counts, verifying double-spend strike invariants (`execute_step2_verify_quota_proof`). Step 3 latches spent nullifiers into decentralized strike ledgers, anchors post-spend strike state roots, and advances strictly monotonic rate epochs ($E_{i+1} > E_i$) under a strict $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_nullifier_spend`). Authenticated via canonical 224-byte wire descriptor (`AnonymousRateLimitDescriptor`, Magic `HARL`) under keyed BLAKE3 MAC domain `HYPERII-V3-ANON-RATE-LIMIT-V1`. Verified in `CONF-086`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -797,6 +811,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-082` | Stage 100 | ADR-002/008/302/310/342/345/362 | Constitutional Protocol Governance & Zero-Downtime Bytecode Evolution |
 | `CONF-083` | Stage 101 | ADR-004/005/305/308/340/363 | Zero-Knowledge Decentralized Proof-of-Transit (PoT) & Multi-Hop Path Auditing |
 | `CONF-084` | Stage 102 | ADR-008/010/310/318/331/364 | Cross-Sovereign Liquidity Rebalancing & Atomic Multi-Token Clearinghouse |
+| `CONF-085` | Stage 103 | ADR-005/303/309/344/365 | Dynamic 0-RTT Anti-Replay Session Resumption & Strike Ratchet |
+| `CONF-086` | Stage 104 | ADR-002/302/327/330/366 | Anonymous Decentralized Rate-Limiting & Cryptographic Nullifiers |
 
 ---
 

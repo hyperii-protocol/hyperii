@@ -24,6 +24,10 @@ use hyperii_crypto::agility::{
     compute_prologue_digest, AgilityError, CipherSuiteId, CryptoAgilityDescriptor,
     CryptoAgilityEngine, AGILITY_MAGIC, GREASE_SUITES,
 };
+use hyperii_crypto::anonymous_rate_limit::{
+    AnonymousRateLimitDescriptor, AnonymousRateLimitEngine, ANON_RATE_LIMIT_MAGIC,
+    ANON_RATE_LIMIT_WIRE_LEN, MAX_ARL_LATENCY_NS,
+};
 use hyperii_crypto::identity_bridge::{
     IdentityBridgeDescriptor, IdentityBridgeEngine, IDENTITY_BRIDGE_MAGIC,
     MAX_IDENTITY_BRIDGE_LATENCY_NS, WIRE_LEN as IDENTITY_BRIDGE_WIRE_LEN,
@@ -211,6 +215,10 @@ use hyperii_hnx::substrate::{
     ThunderingHerdSuppressionManager, FLAG_HERD_SUPPRESSION_ACTIVE, FLAG_RING_DRAIN_COMPLETE,
     FLAG_SHM_ZERO_COPY, FLAG_WFQ_PRIORITY_BOOST, SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM,
     WIRE_LEN as SUBSTRATE_WIRE_LEN,
+};
+use hyperii_hnx::zero_rtt_ratchet::{
+    ZeroRttRatchetEngine, ZeroRttResumptionDescriptor, MAX_ZERO_RTT_LATENCY_NS,
+    ZERO_RTT_RESUMPTION_MAGIC, ZERO_RTT_RESUMPTION_WIRE_LEN,
 };
 use hyperii_hnx::{
     open_short_packet, seal_short_packet, ClassCreditPools, DualClockEnvelope, FlipDecision,
@@ -4031,6 +4039,103 @@ fn cmd_certify() {
         liq_pass,
     );
 
+    // 85. CONF-085: Dynamic 0-RTT Anti-Replay Session Resumption & Strike Ratchet (ADR-005/303/309/344/365, Stage 103)
+    let zrtt_client = HgeiV3([0x33u8; 32]);
+    let zrtt_server = HgeiV3([0x44u8; 32]);
+    let mut zrtt_engine = ZeroRttRatchetEngine::new();
+    let zrtt_seed = b"cert_zrtt_ticket_seed_001";
+    let zrtt_early_data = b"GET /v3/cert HTTP/3.0\r\n";
+    let zrtt_nonce = [0x55u8; 16];
+    let zrtt_t0 = Instant::now();
+
+    let zrtt_ticket_hash = zrtt_engine
+        .execute_step1_issue_session_ticket(zrtt_seed, 3600, 1)
+        .expect("zrtt step 1");
+    let (zrtt_early_dig, zrtt_key) = zrtt_engine
+        .execute_step2_bind_early_data(&zrtt_ticket_hash, zrtt_early_data, &zrtt_nonce)
+        .expect("zrtt step 2");
+    let zrtt_desc = zrtt_engine
+        .execute_step3_activate_session_ratchet(
+            zrtt_client,
+            zrtt_server,
+            zrtt_ticket_hash,
+            zrtt_early_dig,
+            zrtt_key,
+            zrtt_early_data.len() as u16,
+            1,
+            1,
+            3600,
+            zrtt_t0,
+        )
+        .expect("zrtt step 3");
+    let zrtt_wire = zrtt_desc.to_bytes();
+    let zrtt_wire_ok = zrtt_wire.len() == ZERO_RTT_RESUMPTION_WIRE_LEN
+        && zrtt_wire[0..4] == ZERO_RTT_RESUMPTION_MAGIC;
+    let mut zrtt_tampered = zrtt_wire;
+    zrtt_tampered[10] ^= 0x01;
+    let zrtt_tamper_ok = ZeroRttResumptionDescriptor::from_bytes(&zrtt_tampered).is_err();
+    let zrtt_replay_rejected = zrtt_engine
+        .execute_step1_issue_session_ticket(zrtt_seed, 3600, 1)
+        .is_err();
+    let zrtt_pass = zrtt_wire_ok
+        && zrtt_tamper_ok
+        && zrtt_replay_rejected
+        && zrtt_desc.resumption_epoch == 1
+        && zrtt_desc.execution_latency_ns <= MAX_ZERO_RTT_LATENCY_NS;
+    record_check(
+        "CONF-085",
+        "Dynamic 0-RTT Anti-Replay Session Resumption & Strike Ratchet (ADR-005/303/309/344/365)",
+        zrtt_pass,
+    );
+
+    // 86. CONF-086: Anonymous Decentralized Rate-Limiting (ADRL) & Cryptographic Nullifier Token Bank (ADR-002/302/327/330/366, Stage 104)
+    let arl_limiter = HgeiV3([0x66u8; 32]);
+    let mut arl_engine = AnonymousRateLimitEngine::new();
+    let arl_secret = [0x77u8; 32];
+    let arl_zk_root = [0x88u8; 32];
+    let arl_scope = b"/v3/act/commerce";
+    let arl_t0 = Instant::now();
+
+    let (arl_nullifier, arl_scope_dig) = arl_engine
+        .execute_step1_commit_epoch_nullifier(&arl_secret, 1, arl_scope)
+        .expect("arl step 1");
+    arl_engine
+        .execute_step2_verify_quota_proof(&arl_nullifier, &arl_zk_root, 5, 100, 1)
+        .expect("arl step 2");
+    let arl_desc = arl_engine
+        .execute_step3_latch_nullifier_spend(
+            arl_limiter,
+            arl_nullifier,
+            arl_zk_root,
+            arl_scope_dig,
+            5,
+            95,
+            1,
+            60_000_000_000,
+            arl_t0,
+        )
+        .expect("arl step 3");
+    let arl_wire = arl_desc.to_bytes();
+    let arl_wire_ok =
+        arl_wire.len() == ANON_RATE_LIMIT_WIRE_LEN && arl_wire[0..4] == ANON_RATE_LIMIT_MAGIC;
+    let mut arl_tampered = arl_wire;
+    arl_tampered[10] ^= 0x01;
+    let arl_tamper_ok = AnonymousRateLimitDescriptor::from_bytes(&arl_tampered).is_err();
+    let arl_double_spend_rejected = arl_engine
+        .execute_step1_commit_epoch_nullifier(&arl_secret, 1, arl_scope)
+        .is_err();
+    let arl_pass = arl_wire_ok
+        && arl_tamper_ok
+        && arl_double_spend_rejected
+        && arl_desc.rate_epoch == 1
+        && arl_desc.consumed_quota_units == 5
+        && arl_desc.execution_latency_ns <= MAX_ARL_LATENCY_NS;
+    record_check(
+        "CONF-086",
+        "Anonymous Decentralized Rate-Limiting & Cryptographic Nullifiers (ADR-002/302/327/330/366)",
+        arl_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -4040,7 +4145,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 84 / 84 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 86 / 86 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -12356,6 +12461,204 @@ entity OrderGateway {
             );
             println!("================================================================================\n");
         }
+        "zrtt" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("ratchet");
+            print_banner();
+            println!(
+                "Executing Dynamic 0-RTT Anti-Replay Resumption & Strike Ratchet (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let mut engine = ZeroRttRatchetEngine::new();
+            let client_hgei = HgeiV3([0x33u8; 32]);
+            let server_hgei = HgeiV3([0x44u8; 32]);
+            let ticket_seed = b"cli_resumption_ticket_seed_001";
+            let early_data = b"GET /v3/accounts/profile HTTP/3.0\r\nHost: edge.hyperii\r\n";
+            let client_nonce = [0x55u8; 16];
+
+            let ticket_hash = engine
+                .execute_step1_issue_session_ticket(ticket_seed, 7200, 1)
+                .expect("zrtt step 1");
+            let (early_digest, ratchet_key) = engine
+                .execute_step2_bind_early_data(&ticket_hash, early_data, &client_nonce)
+                .expect("zrtt step 2");
+            let desc = engine
+                .execute_step3_activate_session_ratchet(
+                    client_hgei,
+                    server_hgei,
+                    ticket_hash,
+                    early_digest,
+                    ratchet_key,
+                    early_data.len() as u16,
+                    1,
+                    1,
+                    7200,
+                    t0,
+                )
+                .expect("zrtt step 3");
+            let wire = desc.to_bytes();
+            let decoded = ZeroRttResumptionDescriptor::from_bytes(&wire).expect("decode");
+
+            println!("[1/3] Step 1: Session Ticket Issuance & Strike Register Anti-Replay Check:");
+            println!(
+                "  • Client Node HGEI                    : {:02x?}...",
+                &decoded.client_hgei.0[..8]
+            );
+            println!(
+                "  • Server Node HGEI                    : {:02x?}...",
+                &decoded.server_hgei.0[..8]
+            );
+            println!(
+                "  • Session Ticket Hash                 : {:02x?}...",
+                &decoded.session_ticket_hash[..8]
+            );
+            println!(
+                "  • Strike Register Bucket              : #{} (REPLAY PROTECTED)",
+                decoded.strike_register_bucket
+            );
+
+            println!("\n[2/3] Step 2: 0-RTT Early Data Payload Binding & Ephemeral Ratchet:");
+            println!(
+                "  • Early Data Payload Length           : {} Bytes",
+                decoded.early_data_len
+            );
+            println!(
+                "  • Early Data Payload Digest           : {:02x?}...",
+                &decoded.early_data_digest[..8]
+            );
+            println!(
+                "  • Ratchet Ephemeral Key Token         : {:02x?}...",
+                &decoded.ratchet_ephemeral_key[..8]
+            );
+
+            println!("\n[3/3] Step 3: Forward-Secure Ratchet Activation & Monotonic Latch:");
+            println!(
+                "  • Resumption Epoch                    : #{} (Strict Monotonicity)",
+                decoded.resumption_epoch
+            );
+            println!(
+                "  • Ticket Lifetime Remaining           : {} Seconds",
+                decoded.ticket_lifetime_secs
+            );
+            println!(
+                "  • Wire Descriptor Size                : {} Bytes (Magic = HZRT)",
+                wire.len()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-ZERO-RTT-RATCHET-V1)"
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  DYNAMIC 0-RTT SESSION RESUMPTION (HZRT-RATCHET)     : CERTIFIED (Stage 103)"
+            );
+            println!(
+                "  Total Stage 103 Execution Time                      : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
+        "arl" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            print_banner();
+            println!(
+                "Executing Anonymous Decentralized Rate-Limiting & Nullifier Bank (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let mut engine = AnonymousRateLimitEngine::new();
+            let limiter_hgei = HgeiV3([0x66u8; 32]);
+            let client_secret = [0x88u8; 32];
+            let zk_root = [0x99u8; 32];
+            let scope = b"/v3/ai/split-inference";
+
+            let (nullifier, scope_digest) = engine
+                .execute_step1_commit_epoch_nullifier(&client_secret, 1, scope)
+                .expect("arl step 1");
+            engine
+                .execute_step2_verify_quota_proof(&nullifier, &zk_root, 10, 500, 1)
+                .expect("arl step 2");
+            let desc = engine
+                .execute_step3_latch_nullifier_spend(
+                    limiter_hgei,
+                    nullifier,
+                    zk_root,
+                    scope_digest,
+                    10,
+                    490,
+                    1,
+                    60_000_000_000,
+                    t0,
+                )
+                .expect("arl step 3");
+            let wire = desc.to_bytes();
+            let decoded = AnonymousRateLimitDescriptor::from_bytes(&wire).expect("decode");
+
+            println!("[1/3] Step 1: Unlinkable Epoch Nullifier Commitment Generation:");
+            println!(
+                "  • Rate Limiter Gateway HGEI           : {:02x?}...",
+                &decoded.rate_limiter_hgei.0[..8]
+            );
+            println!(
+                "  • Epoch Nullifier Commitment          : {:02x?}... (UNLINKABLE)",
+                &decoded.epoch_nullifier_commitment[..8]
+            );
+            println!(
+                "  • Scope Domain Digest                 : {:02x?}...",
+                &decoded.scope_domain_digest[..8]
+            );
+
+            println!("\n[2/3] Step 2: Zero-Knowledge Quota Proof & Double-Spend Audit:");
+            println!(
+                "  • Consumed Quota Units                : {} Units",
+                decoded.consumed_quota_units
+            );
+            println!(
+                "  • Remaining Quota Units               : {} Units (Available)",
+                decoded.remaining_quota_units
+            );
+            println!(
+                "  • ZK Quota Proof Root                 : {:02x?}...",
+                &decoded.zk_quota_proof_root[..8]
+            );
+
+            println!("\n[3/3] Step 3: Atomic Nullifier Latching & Strike State Anchoring:");
+            println!(
+                "  • Rate-Limiting Epoch                 : #{} (Strict Monotonicity)",
+                decoded.rate_epoch
+            );
+            println!(
+                "  • Post-Spend Strike Root              : {:02x?}...",
+                &decoded.post_spend_strike_root[..8]
+            );
+            println!(
+                "  • Wire Descriptor Size                : {} Bytes (Magic = HARL)",
+                wire.len()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-ANON-RATE-LIMIT-V1)"
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  ANONYMOUS DECENTRALIZED RATE-LIMITING (HARL-BANK)   : CERTIFIED (Stage 104)"
+            );
+            println!(
+                "  Total Stage 104 Execution Time                      : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -12609,7 +12912,13 @@ entity OrderGateway {
                 "  hyperii liquidity [reserve|net|settle]        Execute Cross-Sovereign Liquidity Rebalancing (Stage 102)"
             );
             println!(
-                "  hyperii certify                               Run 84-gate IETF normative conformance attestation"
+                "  hyperii zrtt [ticket|resume|ratchet]          Execute Dynamic 0-RTT Anti-Replay Resumption (Stage 103)"
+            );
+            println!(
+                "  hyperii arl [commit|verify|latch]             Execute Anonymous Decentralized Rate-Limiting (Stage 104)"
+            );
+            println!(
+                "  hyperii certify                               Run 86-gate IETF normative conformance attestation"
             );
         }
     }

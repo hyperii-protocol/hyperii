@@ -115,6 +115,14 @@ pub use recursive_proof::{
     RECURSIVE_PROOF_WIRE_LEN,
 };
 
+pub mod anonymous_rate_limit;
+pub use anonymous_rate_limit::{
+    AnonymousRateLimitDescriptor, AnonymousRateLimitEngine, AnonymousRateLimitError,
+    ANON_RATE_LIMIT_MAGIC, ANON_RATE_LIMIT_WIRE_LEN, DOMAIN_ANON_RATE_LIMIT,
+    FLAG_DOUBLE_SPEND_CHECKED, FLAG_NULLIFIER_COMMITTED, FLAG_QUOTA_PROOF_VERIFIED,
+    FLAG_SETTLEMENT_LATCHED, MAX_ARL_LATENCY_NS,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

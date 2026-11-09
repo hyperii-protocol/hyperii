@@ -73,6 +73,13 @@ pub use blind_sync_walkthrough::{
     FLAG_MULTICAST_COALESCED as FLAG_BLIND_MULTICAST_COALESCED, WIRE_LEN as BLIND_SYNC_WIRE_LEN,
 };
 
+pub mod zero_rtt_ratchet;
+pub use zero_rtt_ratchet::{
+    ZeroRttError, ZeroRttRatchetEngine, ZeroRttResumptionDescriptor, DOMAIN_ZERO_RTT_RATCHET,
+    FLAG_EARLY_DATA_BOUND, FLAG_RATCHET_LATCHED, FLAG_REPLAY_FILTER_CHECKED, FLAG_TICKET_ISSUED,
+    MAX_ZERO_RTT_LATENCY_NS, ZERO_RTT_RESUMPTION_MAGIC, ZERO_RTT_RESUMPTION_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

@@ -6249,3 +6249,217 @@ fn integration_stage102_liquidity_rebalance_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage103_zero_rtt_ratchet_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::zero_rtt_ratchet::{
+        ZeroRttRatchetEngine, ZeroRttResumptionDescriptor, FLAG_EARLY_DATA_BOUND,
+        FLAG_RATCHET_LATCHED, FLAG_REPLAY_FILTER_CHECKED, FLAG_TICKET_ISSUED,
+        ZERO_RTT_RESUMPTION_MAGIC, ZERO_RTT_RESUMPTION_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let mut engine1 = ZeroRttRatchetEngine::new();
+    let mut engine2 = ZeroRttRatchetEngine::new();
+
+    let client_hgei = HgeiV3([0x51; 32]);
+    let server_hgei = HgeiV3([0x52; 32]);
+    let ticket_seed = b"chaos_zero_rtt_ticket_seed_invariant";
+    let early_data = b"POST /v3/hcs/pipeline HTTP/3.0\r\n";
+    let client_nonce = [0x77u8; 16];
+
+    let t1 = engine1
+        .execute_step1_issue_session_ticket(ticket_seed, 3600, 100)
+        .unwrap();
+    let t2 = engine2
+        .execute_step1_issue_session_ticket(ticket_seed, 3600, 100)
+        .unwrap();
+    assert_eq!(t1, t2);
+
+    let (d1, k1) = engine1
+        .execute_step2_bind_early_data(&t1, early_data, &client_nonce)
+        .unwrap();
+    let (d2, k2) = engine2
+        .execute_step2_bind_early_data(&t2, early_data, &client_nonce)
+        .unwrap();
+    assert_eq!(d1, d2);
+    assert_eq!(k1, k2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_activate_session_ratchet(
+            client_hgei,
+            server_hgei,
+            t1,
+            d1,
+            k1,
+            early_data.len() as u16,
+            1,
+            100,
+            3600,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_activate_session_ratchet(
+            client_hgei,
+            server_hgei,
+            t2,
+            d2,
+            k2,
+            early_data.len() as u16,
+            1,
+            100,
+            3600,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.magic, ZERO_RTT_RESUMPTION_MAGIC);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_TICKET_ISSUED
+        | FLAG_REPLAY_FILTER_CHECKED
+        | FLAG_EARLY_DATA_BOUND
+        | FLAG_RATCHET_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.early_data_len, desc2.early_data_len);
+    assert_eq!(desc1.resumption_epoch, desc2.resumption_epoch);
+    assert_eq!(desc1.strike_register_bucket, desc2.strike_register_bucket);
+    assert_eq!(desc1.ticket_lifetime_secs, desc2.ticket_lifetime_secs);
+    assert_eq!(desc1.client_hgei, desc2.client_hgei);
+    assert_eq!(desc1.server_hgei, desc2.server_hgei);
+    assert_eq!(desc1.session_ticket_hash, desc2.session_ticket_hash);
+    assert_eq!(desc1.early_data_digest, desc2.early_data_digest);
+    assert_eq!(desc1.ratchet_ephemeral_key, desc2.ratchet_ephemeral_key);
+
+    // Invariant 2: 16-point bit-flip tamper rejection matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), ZERO_RTT_RESUMPTION_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 23, 31, 45, 75, 110, 140, 165, 185, 207,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xA3;
+        let res = ZeroRttResumptionDescriptor::from_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at byte {} must fail validation",
+            offset
+        );
+    }
+}
+
+#[test]
+fn integration_stage104_anonymous_rate_limit_chaos_invariants() {
+    use hyperii_crypto::anonymous_rate_limit::{
+        AnonymousRateLimitDescriptor, AnonymousRateLimitEngine, ANON_RATE_LIMIT_MAGIC,
+        ANON_RATE_LIMIT_WIRE_LEN, FLAG_DOUBLE_SPEND_CHECKED, FLAG_NULLIFIER_COMMITTED,
+        FLAG_QUOTA_PROOF_VERIFIED, FLAG_SETTLEMENT_LATCHED,
+    };
+    use hyperii_crypto::HgeiV3;
+    use std::time::Instant;
+
+    let mut engine1 = AnonymousRateLimitEngine::new();
+    let mut engine2 = AnonymousRateLimitEngine::new();
+
+    let limiter_hgei = HgeiV3([0x61; 32]);
+    let client_secret = [0x82; 32];
+    let zk_root = [0xB5; 32];
+    let scope = b"/v3/transcode/protobuf";
+
+    let (n1, s1) = engine1
+        .execute_step1_commit_epoch_nullifier(&client_secret, 1, scope)
+        .unwrap();
+    let (n2, s2) = engine2
+        .execute_step1_commit_epoch_nullifier(&client_secret, 1, scope)
+        .unwrap();
+    assert_eq!(n1, n2);
+    assert_eq!(s1, s2);
+
+    assert!(engine1
+        .execute_step2_verify_quota_proof(&n1, &zk_root, 4, 100, 1)
+        .is_ok());
+    assert!(engine2
+        .execute_step2_verify_quota_proof(&n2, &zk_root, 4, 100, 1)
+        .is_ok());
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_nullifier_spend(
+            limiter_hgei,
+            n1,
+            zk_root,
+            s1,
+            4,
+            96,
+            1,
+            60_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_nullifier_spend(
+            limiter_hgei,
+            n2,
+            zk_root,
+            s2,
+            4,
+            96,
+            1,
+            60_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.magic, ANON_RATE_LIMIT_MAGIC);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_NULLIFIER_COMMITTED
+        | FLAG_QUOTA_PROOF_VERIFIED
+        | FLAG_DOUBLE_SPEND_CHECKED
+        | FLAG_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.consumed_quota_units, desc2.consumed_quota_units);
+    assert_eq!(desc1.rate_epoch, desc2.rate_epoch);
+    assert_eq!(desc1.remaining_quota_units, desc2.remaining_quota_units);
+    assert_eq!(
+        desc1.epoch_validity_window_ns,
+        desc2.epoch_validity_window_ns
+    );
+    assert_eq!(desc1.rate_limiter_hgei, desc2.rate_limiter_hgei);
+    assert_eq!(
+        desc1.epoch_nullifier_commitment,
+        desc2.epoch_nullifier_commitment
+    );
+    assert_eq!(desc1.zk_quota_proof_root, desc2.zk_quota_proof_root);
+    assert_eq!(desc1.scope_domain_digest, desc2.scope_domain_digest);
+    assert_eq!(desc1.post_spend_strike_root, desc2.post_spend_strike_root);
+
+    // Invariant 2: 16-point bit-flip tamper rejection matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), ANON_RATE_LIMIT_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 23, 31, 45, 75, 110, 140, 175, 200, 223,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xA4;
+        let res = AnonymousRateLimitDescriptor::from_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at byte {} must fail validation",
+            offset
+        );
+    }
+}
