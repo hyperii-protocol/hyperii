@@ -679,6 +679,18 @@ Phase 38: Decentralized Verifiable Randomness & Confidential State Channels (Sta
 - **Crate**: [`crates/hyperii-hcs/src/fair_sequencing.rs`](../crates/hyperii-hcs/src/fair_sequencing.rs)
 - **Technical Implementation**: Canonical realization of fair-sequencing anti-MEV orderbooks and blind precedence consensus scheduling. Step 1 ingests threshold-encrypted order payloads and computes deterministic commitment roots (`execute_step1_ingest_encrypted_orders`). Step 2 constructs relative-order precedence DAG roots from blind timestamps, enforcing Byzantine $\gamma$-fair relative ordering without leader front-running or sandwich insertion (`execute_step2_build_precedence_graph`). Step 3 executes simultaneous threshold key reveal, deterministic order batch execution, slippage constraint validation ($\le 50\text{ bps}$), and monotonic slot latching ($S_{i+1} > S_i$) under a strict $< 10.0\text{ ms}$ scheduling latency SLO bound (`execute_step3_reveal_and_execute_batch`). Authenticated via canonical 240-byte wire descriptor (`FairSequencingDescriptor`, Magic `HFSS`) under keyed BLAKE3 MAC domain `HYPERII-V3-FAIR-SEQUENCING-V1`. Verified in `CONF-080`.
 
+### Phase 41: Multi-Hop Onion Mixnet & Constitutional Protocol Evolution (Stages 99–100)
+
+#### Stage 99: Homomorphic Multi-Hop Onion Mixnet & Traffic-Analysis Resistant Covert Transport
+- **Specification / ADR**: Master Specification Chapter 4, 14, 22, 83, Table 11.4; CONF-081, ADR-004, ADR-005, ADR-305, ADR-308, ADR-339, ADR-361
+- **Crate**: [`crates/hyperii-hds-hnr/src/onion_mixnet.rs`](../crates/hyperii-hds-hnr/src/onion_mixnet.rs)
+- **Technical Implementation**: Canonical realization of homomorphic multi-hop onion mixnet and traffic-analysis resistant covert transport. Step 1 encapsulates payloads into layered Sphinx-like onion wrappers using ephemeral Diffie-Hellman blinding keys, constant-sized 1280-byte framing, and Poisson delay injection (`execute_step1_encapsulate_onion_packet`). Step 2 evaluates hop-by-hop cryptographic peels, injects dummy cover traffic cells, and evaluates forward-secure replay tag elimination (`execute_step2_peel_and_mix_hop`). Step 3 unwraps terminal payloads at exit relays, latches monotonic circuit slot progression ($S_{i+1} > S_i$), and enforces the $< 12.0\text{ ms}$ latency SLO bound (`execute_step3_terminal_deliver_and_latch`). Authenticated via canonical 224-byte wire descriptor (`OnionMixnetDescriptor`, Magic `HMIX`) under keyed BLAKE3 MAC domain `HYPERII-V3-ONION-MIXNET-V1`. Verified in `CONF-081`.
+
+#### Stage 100: Centennial Autonomous Governance Kernel & Constitutional Protocol Evolution
+- **Specification / ADR**: Master Specification Chapter 8, 10, 23, 84, Table 11.4; CONF-082, ADR-002, ADR-008, ADR-302, ADR-310, ADR-342, ADR-345, ADR-362
+- **Crate**: [`crates/hyperii-hcs/src/constitutional_governance.rs`](../crates/hyperii-hcs/src/constitutional_governance.rs)
+- **Technical Implementation**: Canonical realization of the centennial autonomous governance kernel and constitutional protocol evolution at the 100-stage milestone. Step 1 submits immutable protocol upgrade proposals binding formal TLA+ constraint digests, executable bytecodes, and quadratic voting stake commitments (`execute_step1_submit_constitutional_proposal`). Step 2 verifies zero-knowledge quadratic voting tallies, enforces timelock safety fences, and evaluates super-majority quorums ($Q \ge 7,500\text{ bps}$, 75%) (`execute_step2_verify_quadratic_tally`). Step 3 executes zero-downtime bytecode state transitions, anchors constitutional Merkle roots, and latches monotonic constitutional epochs ($E_{i+1} > E_i$) under a strict $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_activate_protocol_upgrade_and_latch`). Authenticated via canonical 240-byte wire descriptor (`ConstitutionalGovernanceDescriptor`, Magic `HGOV`) under keyed BLAKE3 MAC domain `HYPERII-V3-CONSTITUTIONAL-GOVERNANCE-V1`. Verified in `CONF-082`.
+
 ---
 
 ## Normative Conformance Gates Reference Matrix
@@ -765,6 +777,8 @@ Phase 38: Decentralized Verifiable Randomness & Confidential State Channels (Sta
 | `CONF-078` | Stage 96 | ADR-004/014/302/330/339/358 | Verifiable Threshold Secret Shuffle & Coercion-Resistant Anonymous Coordination (VSS-Shuffle) |
 | `CONF-079` | Stage 97 | ADR-004/008/304/316/331/359 | Recursive ZK-SNARK Proof Aggregation & Monolithic Succinct State Compression |
 | `CONF-080` | Stage 98 | ADR-008/010/318/332/342/360 | Fair-Sequencing Anti-MEV Orderbook & Blind Precedence Consensus Scheduling |
+| `CONF-081` | Stage 99 | ADR-004/005/305/308/339/361 | Multi-Hop Onion Mixnet & Blind Forward-Secure Sphinx Packet Relay |
+| `CONF-082` | Stage 100 | ADR-002/008/302/310/342/345/362 | Constitutional Protocol Governance & Zero-Downtime Bytecode Evolution |
 
 ---
 

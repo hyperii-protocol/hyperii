@@ -5746,3 +5746,237 @@ fn integration_stage98_fair_sequencing_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage99_onion_mixnet_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::onion_mixnet::{
+        OnionMixnetDescriptor, OnionMixnetEngine, FLAG_ALL_COMPLETED as FLAG_MIXNET_ALL_COMPLETED,
+        ONION_MIXNET_MAGIC, ONION_MIXNET_WIRE_LEN,
+    };
+
+    let auth_key = [0x99u8; 32];
+    let relay = HgeiV3([0x33u8; 32]);
+
+    let engine1 = OnionMixnetEngine::new(relay, auth_key);
+    let engine2 = OnionMixnetEngine::new(relay, auth_key);
+
+    let route = vec![[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+    let payload = b"chaos_onion_mixnet_test_payload_stage99";
+
+    let (ephem1, tag1) = engine1
+        .execute_step1_encapsulate_onion_packet(1, payload, &route, 350)
+        .expect("engine1 step 1");
+    let (ephem2, tag2) = engine2
+        .execute_step1_encapsulate_onion_packet(1, payload, &route, 350)
+        .expect("engine2 step 1");
+    assert_eq!(ephem1, ephem2);
+    assert_eq!(tag1, tag2);
+
+    let cover_seed = [0x77u8; 32];
+    let inner1 = engine1
+        .execute_step2_peel_and_mix_hop(1, tag1, ephem1, &cover_seed)
+        .expect("engine1 step 2");
+    let inner2 = engine2
+        .execute_step2_peel_and_mix_hop(1, tag2, ephem2, &cover_seed)
+        .expect("engine2 step 2");
+    assert_eq!(inner1, inner2);
+
+    let desc1 = engine1
+        .execute_step3_terminal_deliver_and_latch(
+            1,
+            route.len() as u16,
+            350,
+            1280,
+            ephem1,
+            tag1,
+            inner1,
+            payload,
+        )
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_terminal_deliver_and_latch(
+            1,
+            route.len() as u16,
+            350,
+            1280,
+            ephem2,
+            tag2,
+            inner2,
+            payload,
+        )
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.mix_hop_count, desc2.mix_hop_count);
+    assert_eq!(desc1.onion_circuit_slot, desc2.onion_circuit_slot);
+    assert_eq!(desc1.poisson_delay_micros, desc2.poisson_delay_micros);
+    assert_eq!(desc1.packet_payload_bytes, desc2.packet_payload_bytes);
+    assert_eq!(desc1.relay_node_hgei, desc2.relay_node_hgei);
+    assert_eq!(desc1.outer_ephemeral_pubkey, desc2.outer_ephemeral_pubkey);
+    assert_eq!(desc1.blind_routing_tag, desc2.blind_routing_tag);
+    assert_eq!(desc1.inner_forward_mac, desc2.inner_forward_mac);
+    assert_eq!(
+        desc1.delivered_payload_digest,
+        desc2.delivered_payload_digest
+    );
+
+    assert_eq!(&desc1.to_bytes()[0..4], &ONION_MIXNET_MAGIC);
+    assert_eq!(desc1.stage_flags, FLAG_MIXNET_ALL_COMPLETED);
+    assert!(engine1.verify_mixnet_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_mixnet_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), ONION_MIXNET_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 190, 210];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x99;
+
+        if let Ok(tampered_desc) = OnionMixnetDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage100_constitutional_governance_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::constitutional_governance::{
+        ConstitutionalGovernanceDescriptor, ConstitutionalGovernanceEngine,
+        CONSTITUTIONAL_GOVERNANCE_MAGIC, CONSTITUTIONAL_GOVERNANCE_WIRE_LEN,
+        FLAG_ALL_COMPLETED as GOV_FLAG_ALL_COMPLETED, SUPERMAJORITY_QUORUM_BPS,
+    };
+
+    let auth_key = [0xA0u8; 32];
+    let governor = HgeiV3([0x44u8; 32]);
+
+    let engine1 = ConstitutionalGovernanceEngine::new(governor, auth_key);
+    let engine2 = ConstitutionalGovernanceEngine::new(governor, auth_key);
+
+    let validators = vec![
+        (HgeiV3([0x01u8; 32]), 40_000),
+        (HgeiV3([0x02u8; 32]), 60_000),
+    ];
+    let proposal_payload = b"centennial_constitutional_amendment_chaos_test";
+    let invariant_hash = [0x55u8; 32];
+
+    let (prop1, quad1) = engine1
+        .execute_step1_submit_constitutional_proposal(
+            1,
+            proposal_payload,
+            invariant_hash,
+            &validators,
+        )
+        .expect("engine1 step 1");
+    let (prop2, quad2) = engine2
+        .execute_step1_submit_constitutional_proposal(
+            1,
+            proposal_payload,
+            invariant_hash,
+            &validators,
+        )
+        .expect("engine2 step 1");
+    assert_eq!(prop1, prop2);
+    assert_eq!(quad1, quad2);
+
+    let root1 = engine1
+        .execute_step2_verify_quadratic_tally(1, prop1, quad1, 8500, SUPERMAJORITY_QUORUM_BPS)
+        .expect("engine1 step 2");
+    let root2 = engine2
+        .execute_step2_verify_quadratic_tally(1, prop2, quad2, 8500, SUPERMAJORITY_QUORUM_BPS)
+        .expect("engine2 step 2");
+    assert_eq!(root1, root2);
+
+    let proposal_uuid = [0xEEu8; 16];
+    let bytecode = b"upgrade_runtime_centennial_state_bytecode";
+
+    let desc1 = engine1
+        .execute_step3_activate_protocol_upgrade_and_latch(
+            1,
+            proposal_uuid,
+            validators.len() as u16,
+            8500,
+            1_700_000_000_000_000_000,
+            prop1,
+            quad1,
+            root1,
+            bytecode,
+        )
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_activate_protocol_upgrade_and_latch(
+            1,
+            proposal_uuid,
+            validators.len() as u16,
+            8500,
+            1_700_000_000_000_000_000,
+            prop2,
+            quad2,
+            root2,
+            bytecode,
+        )
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.participating_validator_count,
+        desc2.participating_validator_count
+    );
+    assert_eq!(desc1.constitutional_epoch, desc2.constitutional_epoch);
+    assert_eq!(desc1.approval_stake_bps, desc2.approval_stake_bps);
+    assert_eq!(desc1.activation_timestamp_ns, desc2.activation_timestamp_ns);
+    assert_eq!(desc1.governor_node_hgei, desc2.governor_node_hgei);
+    assert_eq!(desc1.proposal_invariant_hash, desc2.proposal_invariant_hash);
+    assert_eq!(
+        desc1.quadratic_voting_commitment,
+        desc2.quadratic_voting_commitment
+    );
+    assert_eq!(
+        desc1.constitutional_merkle_root,
+        desc2.constitutional_merkle_root
+    );
+    assert_eq!(
+        desc1.executed_bytecode_state_hash,
+        desc2.executed_bytecode_state_hash
+    );
+    assert_eq!(
+        desc1.governance_proposal_uuid,
+        desc2.governance_proposal_uuid
+    );
+
+    assert_eq!(&desc1.to_bytes()[0..4], &CONSTITUTIONAL_GOVERNANCE_MAGIC);
+    assert_eq!(desc1.stage_flags, GOV_FLAG_ALL_COMPLETED);
+    assert!(engine1.verify_governance_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_governance_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), CONSTITUTIONAL_GOVERNANCE_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 192, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xA0;
+
+        if let Ok(tampered_desc) = ConstitutionalGovernanceDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

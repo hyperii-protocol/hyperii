@@ -142,6 +142,16 @@ pub use fair_sequencing::{
     MAX_DEFAULT_SLIPPAGE_BPS, MAX_SEQUENCING_LATENCY_NS,
 };
 
+pub mod constitutional_governance;
+pub use constitutional_governance::{
+    compute_governance_mac, ConstitutionalGovernanceDescriptor, ConstitutionalGovernanceEngine,
+    ConstitutionalGovernanceError, CONSTITUTIONAL_GOVERNANCE_MAGIC,
+    CONSTITUTIONAL_GOVERNANCE_WIRE_LEN, DOMAIN_CONSTITUTIONAL_GOVERNANCE,
+    FLAG_ALL_COMPLETED as GOV_FLAG_ALL_COMPLETED, FLAG_CONSTITUTION_LATCHED,
+    FLAG_PROPOSAL_INGESTED, FLAG_QUORUM_VERIFIED, FLAG_STAKE_TALLIED, MAX_GOVERNANCE_LATENCY_NS,
+    SUPERMAJORITY_QUORUM_BPS, TOTAL_BASIS_POINTS as GOV_TOTAL_BASIS_POINTS,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

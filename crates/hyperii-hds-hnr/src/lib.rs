@@ -120,6 +120,14 @@ pub use asymmetric_smr::{
     MIN_QUORUM_WEIGHT_BPS, TOTAL_STAKE_BASIS_POINTS,
 };
 
+pub mod onion_mixnet;
+pub use onion_mixnet::{
+    compute_onion_mixnet_mac, OnionMixnetDescriptor, OnionMixnetEngine, OnionMixnetError,
+    DOMAIN_ONION_MIXNET, FLAG_ALL_COMPLETED as FLAG_MIXNET_ALL_COMPLETED, FLAG_COVER_MIXED,
+    FLAG_ONION_ENCAPSULATED, FLAG_REPLAY_TAGGED, FLAG_TERMINAL_LATCHED, MAX_MIXNET_LATENCY_NS,
+    MIN_MIX_HOP_COUNT, ONION_MIXNET_MAGIC, ONION_MIXNET_WIRE_LEN, STANDARD_CELL_SIZE_BYTES,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
