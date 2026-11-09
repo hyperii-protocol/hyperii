@@ -9149,3 +9149,292 @@ fn integration_stage124_photonic_interconnect_chaos_invariants() {
         Err(PhotonicInterconnectError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage125_dna_molecular_storage_chaos_invariants() {
+    use hyperii_crypto::dna_molecular_storage::{
+        DnaMolecularStorageDescriptor, DnaMolecularStorageEngine, DnaMolecularStorageError,
+        OligoStrandEntry, SequencingReadClusterEntry, CODON_SCHEME_DNA_FOUNTAIN_LUBY,
+        DNA_MOLECULAR_STORAGE_MAGIC, DNA_MOLECULAR_STORAGE_WIRE_LEN, FLAG_ALL_DNA_STORAGE_STAGES,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let synthesizer = HgeiV3([0xD1u8; 32]);
+    let vault = HgeiV3([0xD2u8; 32]);
+    let genesis = [0x66u8; 32];
+
+    let mut engine1 = DnaMolecularStorageEngine::new(synthesizer, vault, genesis).unwrap();
+    let mut engine2 = DnaMolecularStorageEngine::new(synthesizer, vault, genesis).unwrap();
+
+    let strands: Vec<OligoStrandEntry> = (0..8)
+        .map(|i| OligoStrandEntry {
+            strand_index: i,
+            strand_length_nt: 200,
+            homopolymer_run_nt: 2 + ((i % 2) as u16),
+            gc_content_bps: 4_900 + ((i % 3) as u16) * 50,
+            quaternary_payload_digest: [(i as u8).wrapping_add(0x31); 32],
+        })
+        .collect();
+
+    let pool_root1 = engine1
+        .execute_step1_synthesize_oligo_strands(CODON_SCHEME_DNA_FOUNTAIN_LUBY, &strands)
+        .unwrap();
+    let pool_root2 = engine2
+        .execute_step1_synthesize_oligo_strands(CODON_SCHEME_DNA_FOUNTAIN_LUBY, &strands)
+        .unwrap();
+    assert_eq!(pool_root1, pool_root2);
+
+    let clusters: Vec<SequencingReadClusterEntry> = (0..4)
+        .map(|i| SequencingReadClusterEntry {
+            cluster_id: i + 1,
+            coverage_depth: 25,
+            corrected_indel_errors: 1,
+            ecc_consensus_digest: [(i as u8).wrapping_add(0x71); 32],
+        })
+        .collect();
+
+    let ecc_digest1 = engine1
+        .execute_step2_verify_sequencing_ecc(64, &clusters)
+        .unwrap();
+    let ecc_digest2 = engine2
+        .execute_step2_verify_sequencing_ecc(64, &clusters)
+        .unwrap();
+    assert_eq!(ecc_digest1, ecc_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_molecular_archive_state(
+            1,
+            CODON_SCHEME_DNA_FOUNTAIN_LUBY,
+            16_384,
+            3_276_800,
+            3,
+            5_000,
+            64,
+            pool_root1,
+            ecc_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_molecular_archive_state(
+            1,
+            CODON_SCHEME_DNA_FOUNTAIN_LUBY,
+            16_384,
+            3_276_800,
+            3,
+            5_000,
+            64,
+            pool_root2,
+            ecc_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, DNA_MOLECULAR_STORAGE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_DNA_STORAGE_STAGES);
+    assert_eq!(desc1.codon_scheme, desc2.codon_scheme);
+    assert_eq!(desc1.archival_epoch, desc2.archival_epoch);
+    assert_eq!(desc1.oligo_strand_count, desc2.oligo_strand_count);
+    assert_eq!(desc1.payload_base_pairs, desc2.payload_base_pairs);
+    assert_eq!(desc1.max_homopolymer_run_nt, desc2.max_homopolymer_run_nt);
+    assert_eq!(desc1.gc_content_bps, desc2.gc_content_bps);
+    assert_eq!(
+        desc1.reed_solomon_parity_shards,
+        desc2.reed_solomon_parity_shards
+    );
+    assert_eq!(desc1.synthesizer_node_hgei, desc2.synthesizer_node_hgei);
+    assert_eq!(desc1.sequencer_vault_hgei, desc2.sequencer_vault_hgei);
+    assert_eq!(desc1.oligo_pool_merkle_root, desc2.oligo_pool_merkle_root);
+    assert_eq!(desc1.sequencing_ecc_digest, desc2.sequencing_ecc_digest);
+    assert_eq!(
+        desc1.post_archival_state_root,
+        desc2.post_archival_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), DNA_MOLECULAR_STORAGE_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 21, 23, 26, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = DnaMolecularStorageDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_molecular_archive_state(
+        1,
+        CODON_SCHEME_DNA_FOUNTAIN_LUBY,
+        16_384,
+        3_276_800,
+        3,
+        5_000,
+        64,
+        pool_root1,
+        ecc_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DnaMolecularStorageError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage126_quantum_entanglement_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::quantum_entanglement_routing::{
+        BellSwapRepeaterReceipt, ElementaryEprLinkEntry, QuantumEntanglementDescriptor,
+        QuantumEntanglementEngine, QuantumEntanglementError, FLAG_ALL_QUANTUM_ENTANGLEMENT_STAGES,
+        QUANTUM_ENTANGLEMENT_MAGIC, QUANTUM_ENTANGLEMENT_WIRE_LEN,
+        REPEATER_GENERATION_2G_QEC_CSS_ENCODED,
+    };
+
+    let alice = HgeiV3([0xE1u8; 32]);
+    let bob = HgeiV3([0xE2u8; 32]);
+    let genesis = [0x77u8; 32];
+
+    let mut engine1 = QuantumEntanglementEngine::new(alice, bob, genesis).unwrap();
+    let mut engine2 = QuantumEntanglementEngine::new(alice, bob, genesis).unwrap();
+
+    let links: Vec<ElementaryEprLinkEntry> = (0..8)
+        .map(|i| ElementaryEprLinkEntry {
+            segment_index: i,
+            bell_fidelity_permille: 950 + (i % 4) * 5,
+            chsh_violation_milli: 2_620 + (i % 4) * 15,
+            heralding_coincidence_digest: [(i as u8).wrapping_add(0x31); 32],
+        })
+        .collect();
+
+    let epr_root1 = engine1
+        .execute_step1_purify_elementary_epr_links(REPEATER_GENERATION_2G_QEC_CSS_ENCODED, &links)
+        .unwrap();
+    let epr_root2 = engine2
+        .execute_step1_purify_elementary_epr_links(REPEATER_GENERATION_2G_QEC_CSS_ENCODED, &links)
+        .unwrap();
+    assert_eq!(epr_root1, epr_root2);
+
+    let receipts: Vec<BellSwapRepeaterReceipt> = (0..4)
+        .map(|i| BellSwapRepeaterReceipt {
+            hop_index: i,
+            repeater_node_hgei: HgeiV3([(i as u8).wrapping_add(0x41); 32]),
+            pauli_correction_frame: (i % 4) as u8,
+            memory_dwell_us: 1_500 + (i as u32) * 200,
+            bsm_syndrome_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let swap_digest1 = engine1
+        .execute_step2_execute_bell_state_swapping(&receipts)
+        .unwrap();
+    let swap_digest2 = engine2
+        .execute_step2_execute_bell_state_swapping(&receipts)
+        .unwrap();
+    assert_eq!(swap_digest1, swap_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_entanglement_route_state(
+            1,
+            REPEATER_GENERATION_2G_QEC_CSS_ENCODED,
+            4,
+            512,
+            955,
+            2_640,
+            6_600,
+            epr_root1,
+            swap_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_entanglement_route_state(
+            1,
+            REPEATER_GENERATION_2G_QEC_CSS_ENCODED,
+            4,
+            512,
+            955,
+            2_640,
+            6_600,
+            epr_root2,
+            swap_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, QUANTUM_ENTANGLEMENT_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_QUANTUM_ENTANGLEMENT_STAGES);
+    assert_eq!(desc1.repeater_architecture, desc2.repeater_architecture);
+    assert_eq!(desc1.entanglement_epoch, desc2.entanglement_epoch);
+    assert_eq!(desc1.repeater_hop_count, desc2.repeater_hop_count);
+    assert_eq!(desc1.distilled_epr_pairs, desc2.distilled_epr_pairs);
+    assert_eq!(
+        desc1.bell_state_fidelity_permille,
+        desc2.bell_state_fidelity_permille
+    );
+    assert_eq!(desc1.chsh_violation_milli, desc2.chsh_violation_milli);
+    assert_eq!(
+        desc1.memory_coherence_elapsed_us,
+        desc2.memory_coherence_elapsed_us
+    );
+    assert_eq!(desc1.alice_terminal_hgei, desc2.alice_terminal_hgei);
+    assert_eq!(desc1.bob_terminal_hgei, desc2.bob_terminal_hgei);
+    assert_eq!(
+        desc1.epr_purification_merkle_root,
+        desc2.epr_purification_merkle_root
+    );
+    assert_eq!(desc1.bell_swap_pauli_digest, desc2.bell_swap_pauli_digest);
+    assert_eq!(
+        desc1.post_teleportation_state_root,
+        desc2.post_teleportation_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), QUANTUM_ENTANGLEMENT_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 21, 23, 26, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumEntanglementDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_entanglement_route_state(
+        1,
+        REPEATER_GENERATION_2G_QEC_CSS_ENCODED,
+        4,
+        512,
+        955,
+        2_640,
+        6_600,
+        epr_root1,
+        swap_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumEntanglementError::InvalidEpochProgression { .. })
+    ));
+}
