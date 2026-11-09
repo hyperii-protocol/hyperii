@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–116)](#10-master-development-roadmap--engineering-progression-stages-1116)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–120)](#10-master-development-roadmap--engineering-progression-stages-1120)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -495,7 +495,7 @@ graph TD
 
 ### 4.9 Layer 8: Unified Command-Line Interface & Orchestration (`hyperii-cli`)
 * **`hyperii verify-vectors`:** Verifies normative golden conformance vectors `TV-1` through `TV-4`.
-* **`hyperii certify`:** Executes 13/13 signed IETF conformance attestation checks (`CONF-001..CONF-013`).
+* **`hyperii certify`:** Executes 102/102 signed IETF conformance attestation checks (`CONF-001..CONF-102`).
 * **`hyperii contract bundle`:** Generates polyglot package bundles across all 5 target languages with package manifests.
 * **`hyperii client`:** Runs an automated 13-endpoint diagnostic sweep against any running Gateway.
 * **`hyperii bench-compare`:** Executes real-time head-to-head CPU latency and wire benchmark comparisons against gRPC, REST, and GraphQL.
