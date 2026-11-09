@@ -6702,3 +6702,274 @@ fn integration_stage106_anonymous_credential_chaos_invariants() {
         );
     }
 }
+
+#[test]
+fn integration_stage107_autonomous_peering_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::autonomous_peering::{
+        AutonomousPeeringDescriptor, AutonomousPeeringEngine, AutonomousPeeringError,
+        AUTONOMOUS_PEERING_MAGIC, AUTONOMOUS_PEERING_WIRE_LEN, FLAG_ANTI_LOOP_CHECKED,
+        FLAG_PATH_VECTOR_EVALUATED, FLAG_SESSION_INITIATED, FLAG_SETTLEMENT_LATCHED,
+        PEERING_JURISDICTION_APAC_CROSSBORDER, PEERING_JURISDICTION_EU_GDPR,
+        PEERING_JURISDICTION_GLOBAL,
+    };
+    use std::time::Instant;
+
+    let local_peer = HgeiV3([0x12; 32]);
+    let remote_peer = HgeiV3([0x34; 32]);
+    let initial_root = [0x56; 32];
+
+    let mut engine1 = AutonomousPeeringEngine::new(initial_root);
+    let mut engine2 = AutonomousPeeringEngine::new(initial_root);
+
+    let prefixes = ["10.240.0.0/16", "10.241.0.0/16", "fd00:hyperii::/48"];
+    let r1 = engine1
+        .execute_step1_initiate_peering_session(local_peer, remote_peer, &prefixes)
+        .unwrap();
+    let r2 = engine2
+        .execute_step1_initiate_peering_session(local_peer, remote_peer, &prefixes)
+        .unwrap();
+
+    assert_eq!(r1, r2);
+
+    let hops = [
+        HgeiV3([0x12; 32]),
+        HgeiV3([0x55; 32]),
+        HgeiV3([0x66; 32]),
+        HgeiV3([0x34; 32]),
+    ];
+    let jur_mask = PEERING_JURISDICTION_GLOBAL
+        | PEERING_JURISDICTION_EU_GDPR
+        | PEERING_JURISDICTION_APAC_CROSSBORDER;
+
+    let (digest1, bloom1, hops_cnt1) = engine1
+        .execute_step2_evaluate_path_vector_route(&hops, jur_mask, jur_mask)
+        .unwrap();
+    let (digest2, bloom2, hops_cnt2) = engine2
+        .execute_step2_evaluate_path_vector_route(&hops, jur_mask, jur_mask)
+        .unwrap();
+
+    assert_eq!(digest1, digest2);
+    assert_eq!(bloom1, bloom2);
+    assert_eq!(hops_cnt1, hops_cnt2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_peering_route(
+            local_peer,
+            remote_peer,
+            r1,
+            digest1,
+            bloom1,
+            hops_cnt1,
+            jur_mask,
+            1,
+            3_600_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_peering_route(
+            local_peer,
+            remote_peer,
+            r2,
+            digest2,
+            bloom2,
+            hops_cnt2,
+            jur_mask,
+            1,
+            3_600_000_000_000,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, AUTONOMOUS_PEERING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_SESSION_INITIATED
+        | FLAG_PATH_VECTOR_EVALUATED
+        | FLAG_ANTI_LOOP_CHECKED
+        | FLAG_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.hop_count, desc2.hop_count);
+    assert_eq!(desc1.peering_sequence, desc2.peering_sequence);
+    assert_eq!(desc1.jurisdiction_bitmask, desc2.jurisdiction_bitmask);
+    assert_eq!(
+        desc1.route_validity_window_ns,
+        desc2.route_validity_window_ns
+    );
+    assert_eq!(desc1.local_peer_hgei, desc2.local_peer_hgei);
+    assert_eq!(desc1.remote_peer_hgei, desc2.remote_peer_hgei);
+    assert_eq!(desc1.prefix_filter_root, desc2.prefix_filter_root);
+    assert_eq!(desc1.path_vector_digest, desc2.path_vector_digest);
+    assert_eq!(desc1.route_bloom_filter, desc2.route_bloom_filter);
+    assert_eq!(desc1.post_peering_state_root, desc2.post_peering_state_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), AUTONOMOUS_PEERING_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 9, 15, 23, 31, 45, 75, 110, 140, 170, 200, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x3B;
+        let res = AutonomousPeeringDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {} must fail validation",
+            offset
+        );
+    }
+
+    // Invariant 3: Loop detection caught deterministically
+    let looped_hops = [
+        HgeiV3([0x12; 32]),
+        HgeiV3([0x55; 32]),
+        HgeiV3([0x12; 32]), // Loop
+    ];
+    let loop_err =
+        engine1.execute_step2_evaluate_path_vector_route(&looped_hops, jur_mask, jur_mask);
+    assert!(matches!(
+        loop_err,
+        Err(AutonomousPeeringError::RoutingLoopDetected { .. })
+    ));
+}
+
+#[test]
+fn integration_stage108_partition_healing_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::partition_healing::{
+        PartitionHealingDescriptor, PartitionHealingEngine, PartitionHealingError,
+        FLAG_PARTITION_CUT_DETECTED, FLAG_QUORUM_COALESCED, FLAG_RECONNECTION_RECONCILED,
+        FLAG_SETTLEMENT_LATCHED, PARTITION_HEALING_MAGIC, PARTITION_HEALING_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let coord = HgeiV3([0x99; 32]);
+    let initial_root = [0x77; 32];
+    let partition_id = 999u32;
+    let local_vclock = 42_000_000u64;
+
+    let mut engine1 = PartitionHealingEngine::new(initial_root);
+    let mut engine2 = PartitionHealingEngine::new(initial_root);
+
+    let severed_edges = [([0xAA; 32], [0xBB; 32]), ([0xCC; 32], [0xDD; 32])];
+
+    // Step 1: Detect partition cut deterministically
+    let cut1 = engine1
+        .execute_step1_detect_partition_cut(coord, partition_id, &severed_edges, local_vclock)
+        .unwrap();
+    let cut2 = engine2
+        .execute_step1_detect_partition_cut(coord, partition_id, &severed_edges, local_vclock)
+        .unwrap();
+    assert_eq!(cut1, cut2);
+
+    // Step 2: Reconcile partition delta deterministically
+    let remote_root = [0x88; 32];
+    let delta_keys = ["route:asia:tokyo", "route:europe:frankfurt"];
+    let delta_values: [&[u8]; 2] = [b"pop-tyo", b"pop-fra"];
+
+    let (div1, crdt1, count1) = engine1
+        .execute_step2_reconcile_partition_delta(&cut1, &remote_root, &delta_keys, &delta_values)
+        .unwrap();
+    let (div2, crdt2, count2) = engine2
+        .execute_step2_reconcile_partition_delta(&cut2, &remote_root, &delta_keys, &delta_values)
+        .unwrap();
+
+    assert_eq!(div1, div2);
+    assert_eq!(crdt1, crdt2);
+    assert_eq!(count1, count2);
+
+    // Step 3: Coalesce mesh deterministically
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_coalesce_mesh_and_latch(
+            coord,
+            partition_id,
+            cut1,
+            div1,
+            crdt1,
+            count1,
+            1,
+            local_vclock,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_coalesce_mesh_and_latch(
+            coord,
+            partition_id,
+            cut2,
+            div2,
+            crdt2,
+            count2,
+            1,
+            local_vclock,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, PARTITION_HEALING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_PARTITION_CUT_DETECTED
+        | FLAG_RECONNECTION_RECONCILED
+        | FLAG_QUORUM_COALESCED
+        | FLAG_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.reconciled_nodes_count, desc2.reconciled_nodes_count);
+    assert_eq!(desc1.healing_epoch, desc2.healing_epoch);
+    assert_eq!(desc1.partition_id, desc2.partition_id);
+    assert_eq!(desc1.vector_clock_tick, desc2.vector_clock_tick);
+    assert_eq!(desc1.coordinator_hgei, desc2.coordinator_hgei);
+    assert_eq!(desc1.partition_cut_root, desc2.partition_cut_root);
+    assert_eq!(desc1.divergent_state_digest, desc2.divergent_state_digest);
+    assert_eq!(desc1.crdt_delta_merkle_root, desc2.crdt_delta_merkle_root);
+    assert_eq!(
+        desc1.coalesced_mesh_state_root,
+        desc2.coalesced_mesh_state_root
+    );
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), PARTITION_HEALING_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 23, 31, 45, 75, 110, 140, 175, 200, 223,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x3B;
+        let res = PartitionHealingDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {} must fail validation",
+            offset
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_coalesce_mesh_and_latch(
+        coord,
+        partition_id,
+        cut1,
+        div1,
+        crdt1,
+        count1,
+        1, // Same epoch (not monotonic)
+        local_vclock,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(PartitionHealingError::InvalidEpochProgression { .. })
+    ));
+}

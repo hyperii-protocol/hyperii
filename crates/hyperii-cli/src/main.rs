@@ -135,6 +135,11 @@ use hyperii_hds_hnr::asymmetric_smr::{
     AsymmetricSmrDescriptor, AsymmetricSmrEngine, ASYMMETRIC_SMR_MAGIC, ASYMMETRIC_SMR_WIRE_LEN,
     MAX_SMR_LATENCY_NS,
 };
+use hyperii_hds_hnr::autonomous_peering::{
+    AutonomousPeeringDescriptor, AutonomousPeeringEngine, AUTONOMOUS_PEERING_MAGIC,
+    AUTONOMOUS_PEERING_WIRE_LEN, MAX_PEERING_LATENCY_NS, PEERING_JURISDICTION_EU_GDPR,
+    PEERING_JURISDICTION_GLOBAL,
+};
 use hyperii_hds_hnr::ble_pawr::{
     BlePawrDescriptor, L2capChannelEngine, PawrCoordinator, PawrMeshNode, PawrSubeventConfig,
     BLE_PAWR_MAGIC, FLAG_L2CAP_COC_ESTABLISHED, FLAG_PAWR_COORDINATOR_ACTIVE,
@@ -164,6 +169,10 @@ use hyperii_hds_hnr::onion_mixnet::{
 use hyperii_hds_hnr::orbital::{
     IslLaserMesh, OrbitalEphemerisPropagator, OrbitalRoutingDescriptor, SpaceGroundHandoverManager,
     FLAG_ISL_FORWARD_ACTIVE, ORBITAL_ROUTING_MAGIC, WIRE_LEN as ORBITAL_WIRE_LEN,
+};
+use hyperii_hds_hnr::partition_healing::{
+    PartitionHealingDescriptor, PartitionHealingEngine, MAX_HEALING_LATENCY_NS,
+    PARTITION_HEALING_MAGIC, PARTITION_HEALING_WIRE_LEN,
 };
 use hyperii_hds_hnr::proof_of_transit::{
     ProofOfTransitDescriptor, ProofOfTransitEngine, MAX_TRANSIT_LATENCY_NS, MIN_TRANSIT_HOP_COUNT,
@@ -4261,6 +4270,99 @@ fn cmd_certify() {
         cred_pass,
     );
 
+    // 89. CONF-089: Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement (ADR-008/010/305/308/324/369, Stage 107)
+    let aep_local = HgeiV3([0x31u8; 32]);
+    let aep_remote = HgeiV3([0x32u8; 32]);
+    let mut aep_engine = AutonomousPeeringEngine::new([0x33u8; 32]);
+    let aep_prefixes = ["10.240.0.0/16", "10.241.0.0/16", "fd00:hyperii::/48"];
+    let aep_filter_root = aep_engine
+        .execute_step1_initiate_peering_session(aep_local, aep_remote, &aep_prefixes)
+        .expect("aep step 1");
+    let aep_hops = [aep_local, HgeiV3([0x33u8; 32]), aep_remote];
+    let aep_jur_mask = PEERING_JURISDICTION_GLOBAL | PEERING_JURISDICTION_EU_GDPR;
+    let (aep_pvd, aep_bloom, aep_hop_cnt) = aep_engine
+        .execute_step2_evaluate_path_vector_route(&aep_hops, aep_jur_mask, aep_jur_mask)
+        .expect("aep step 2");
+    let aep_t0 = Instant::now();
+    let aep_desc = aep_engine
+        .execute_step3_latch_peering_route(
+            aep_local,
+            aep_remote,
+            aep_filter_root,
+            aep_pvd,
+            aep_bloom,
+            aep_hop_cnt,
+            aep_jur_mask,
+            1,
+            86_400_000_000_000,
+            aep_t0,
+        )
+        .expect("aep step 3");
+    let aep_wire = aep_desc.to_wire_bytes();
+    let aep_wire_ok =
+        aep_wire.len() == AUTONOMOUS_PEERING_WIRE_LEN && aep_wire[0..4] == AUTONOMOUS_PEERING_MAGIC;
+    let mut aep_tampered = aep_wire;
+    aep_tampered[10] ^= 0x01;
+    let aep_tamper_ok = AutonomousPeeringDescriptor::from_wire_bytes(&aep_tampered).is_err();
+    let aep_pass = aep_wire_ok
+        && aep_tamper_ok
+        && aep_desc.peering_sequence == 1
+        && aep_desc.hop_count == 3
+        && aep_desc.execution_latency_ns <= MAX_PEERING_LATENCY_NS;
+    record_check(
+        "CONF-089",
+        "Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement (ADR-008/010/305/308/324/369)",
+        aep_pass,
+    );
+
+    // 90. CONF-090: Planetary Transoceanic Partition-Healing & Topological Quorum Consensus (ADR-008/010/310/324/329/337/370, Stage 108)
+    let heal_coord = HgeiV3([0x41u8; 32]);
+    let mut heal_engine = PartitionHealingEngine::new([0x42u8; 32]);
+    let heal_edges = [([0x11u8; 32], [0x22u8; 32]), ([0x33u8; 32], [0x44u8; 32])];
+    let heal_cut_root = heal_engine
+        .execute_step1_detect_partition_cut(heal_coord, 101, &heal_edges, 1_000_000)
+        .expect("heal step 1");
+    let heal_keys = ["route:transoceanic:atlantic", "route:transoceanic:pacific"];
+    let heal_values: [&[u8]; 2] = [b"pop-lon", b"pop-tyo"];
+    let (heal_div, heal_crdt, heal_count) = heal_engine
+        .execute_step2_reconcile_partition_delta(
+            &heal_cut_root,
+            &[0x55u8; 32],
+            &heal_keys,
+            &heal_values,
+        )
+        .expect("heal step 2");
+    let heal_t0 = Instant::now();
+    let heal_desc = heal_engine
+        .execute_step3_coalesce_mesh_and_latch(
+            heal_coord,
+            101,
+            heal_cut_root,
+            heal_div,
+            heal_crdt,
+            heal_count,
+            1,
+            1_000_000,
+            heal_t0,
+        )
+        .expect("heal step 3");
+    let heal_wire = heal_desc.to_wire_bytes();
+    let heal_wire_ok =
+        heal_wire.len() == PARTITION_HEALING_WIRE_LEN && heal_wire[0..4] == PARTITION_HEALING_MAGIC;
+    let mut heal_tampered = heal_wire;
+    heal_tampered[10] ^= 0x01;
+    let heal_tamper_ok = PartitionHealingDescriptor::from_wire_bytes(&heal_tampered).is_err();
+    let heal_pass = heal_wire_ok
+        && heal_tamper_ok
+        && heal_desc.healing_epoch == 1
+        && heal_desc.reconciled_nodes_count == 2
+        && heal_desc.execution_latency_ns <= MAX_HEALING_LATENCY_NS;
+    record_check(
+        "CONF-090",
+        "Planetary Transoceanic Partition-Healing & Topological Quorum Consensus (ADR-008/010/310/324/329/337/370)",
+        heal_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -4270,7 +4372,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 88 / 88 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 90 / 90 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -4457,6 +4559,125 @@ fn cmd_client(target_addr: &str) {
     } else {
         std::process::exit(1);
     }
+}
+
+fn run_partition_healing_stage108(action: &str) {
+    print_banner();
+    println!(
+        "Executing Planetary Transoceanic Partition-Healing & Topological Quorum Consensus (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let coordinator = HgeiV3([0x41u8; 32]);
+    let mut engine = PartitionHealingEngine::new([0x42u8; 32]);
+    let severed_edges = [
+        ([0x11u8; 32], [0x22u8; 32]),
+        ([0x33u8; 32], [0x44u8; 32]),
+        ([0x55u8; 32], [0x66u8; 32]),
+    ];
+    let partition_id = 101u32;
+    let local_vclock = 1_000_000u64;
+
+    let partition_cut_root = engine
+        .execute_step1_detect_partition_cut(coordinator, partition_id, &severed_edges, local_vclock)
+        .expect("heal step 1 detect cut");
+
+    let delta_keys = [
+        "route:transoceanic:atlantic-ac1",
+        "route:transoceanic:pacific-ncp",
+        "route:transoceanic:indian-smw5",
+    ];
+    let delta_values: [&[u8]; 3] = [b"pop-lon-01", b"pop-tyo-04", b"pop-sin-02"];
+
+    let (divergent_state_digest, crdt_delta_merkle_root, reconciled_count) = engine
+        .execute_step2_reconcile_partition_delta(
+            &partition_cut_root,
+            &[0x77u8; 32],
+            &delta_keys,
+            &delta_values,
+        )
+        .expect("heal step 2 delta reconciliation");
+
+    let desc = engine
+        .execute_step3_coalesce_mesh_and_latch(
+            coordinator,
+            partition_id,
+            partition_cut_root,
+            divergent_state_digest,
+            crdt_delta_merkle_root,
+            reconciled_count,
+            1,
+            local_vclock,
+            t0,
+        )
+        .expect("heal step 3 mesh coalescence");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = PartitionHealingDescriptor::from_wire_bytes(&wire).expect("decode");
+
+    println!("[1/3] Step 1: Transoceanic Partition Cut Boundary Detection:");
+    println!(
+        "  • Coordinator Node HGEI               : {:02x?}...",
+        &decoded.coordinator_hgei.0[..8]
+    );
+    println!(
+        "  • Partition Cluster ID                : #{}",
+        decoded.partition_id
+    );
+    println!(
+        "  • Vector Clock Snapshot Tick          : #{}",
+        decoded.vector_clock_tick
+    );
+    println!(
+        "  • Partition Cut Merkle Root           : {:02x?}...",
+        &decoded.partition_cut_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Delta-CRDT Reconnection & State Divergence Reconciliation:");
+    println!(
+        "  • Reconciled Topological Nodes        : {} Nodes",
+        decoded.reconciled_nodes_count
+    );
+    println!(
+        "  • Divergent State Digest              : {:02x?}...",
+        &decoded.divergent_state_digest[..8]
+    );
+    println!(
+        "  • CRDT Delta Merkle Root              : {:02x?}...",
+        &decoded.crdt_delta_merkle_root[..8]
+    );
+
+    println!("\n[3/3] Step 3: Quorum State Coalescence & Monotonic Epoch Latching:");
+    println!(
+        "  • Healing Monotonic Epoch             : #{} (Strict Monotonicity)",
+        decoded.healing_epoch
+    );
+    println!(
+        "  • Coalesced Global Mesh State Root    : {:02x?}...",
+        &decoded.coalesced_mesh_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HPHL)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-PARTITION-HEALING-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  PLANETARY TRANSOCEANIC PARTITION-HEALING (HPHL)     : CERTIFIED (Stage 108)");
+    println!(
+        "  Total Stage 108 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
 }
 
 fn main() {
@@ -10561,8 +10782,12 @@ entity OrderGateway {
             println!("================================================================================\n");
         }
         "heal" => {
-            print_banner();
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("status");
+            if action == "detect" || action == "reconcile" || action == "coalesce" {
+                run_partition_healing_stage108(action);
+                return;
+            }
+            print_banner();
             println!(
                 "Executing Autonomous Self-Healing Mesh & Dynamic Quorum Re-Balancing (Action: {})",
                 action
@@ -13017,6 +13242,121 @@ entity OrderGateway {
             );
             println!("================================================================================\n");
         }
+        "aep" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            print_banner();
+            println!(
+                "Executing Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement (Action: {})",
+                action
+            );
+            println!(
+                "--------------------------------------------------------------------------------"
+            );
+
+            let t0 = Instant::now();
+            let mut engine = AutonomousPeeringEngine::new([0x33u8; 32]);
+            let local_peer = HgeiV3([0x11u8; 32]);
+            let remote_peer = HgeiV3([0x22u8; 32]);
+            let prefixes = ["10.240.0.0/16", "10.241.0.0/16", "fd00:hyperii::/48"];
+
+            let prefix_filter_root = engine
+                .execute_step1_initiate_peering_session(local_peer, remote_peer, &prefixes)
+                .expect("aep session initiation");
+
+            let hops = [local_peer, HgeiV3([0x55u8; 32]), remote_peer];
+            let jur_mask = PEERING_JURISDICTION_GLOBAL | PEERING_JURISDICTION_EU_GDPR;
+            let (path_vector_digest, route_bloom_filter, hop_count) = engine
+                .execute_step2_evaluate_path_vector_route(&hops, jur_mask, jur_mask)
+                .expect("aep path-vector route evaluation");
+
+            let desc = engine
+                .execute_step3_latch_peering_route(
+                    local_peer,
+                    remote_peer,
+                    prefix_filter_root,
+                    path_vector_digest,
+                    route_bloom_filter,
+                    hop_count,
+                    jur_mask,
+                    1,
+                    86_400_000_000_000,
+                    t0,
+                )
+                .expect("aep route latch");
+
+            let wire = desc.to_wire_bytes();
+            let decoded = AutonomousPeeringDescriptor::from_wire_bytes(&wire).expect("decode");
+
+            println!("[1/3] Step 1: Mutual Sovereign Peering Session Initiation & Prefix Filter:");
+            println!(
+                "  • Local Peer HGEI                     : {:02x?}...",
+                &decoded.local_peer_hgei.0[..8]
+            );
+            println!(
+                "  • Remote Peer HGEI                    : {:02x?}...",
+                &decoded.remote_peer_hgei.0[..8]
+            );
+            println!(
+                "  • Advertised Prefix Filter Root       : {:02x?}...",
+                &decoded.prefix_filter_root[..8]
+            );
+
+            println!(
+                "\n[2/3] Step 2: Multi-Path Vector Evaluation & 128-Bit Bloom Loop Detection:"
+            );
+            println!(
+                "  • Path-Vector Hop Count               : {} Hops",
+                decoded.hop_count
+            );
+            println!(
+                "  • Jurisdiction Bitmask                : 0x{:08X}",
+                decoded.jurisdiction_bitmask
+            );
+            println!(
+                "  • Path-Vector Cryptographic Digest    : {:02x?}...",
+                &decoded.path_vector_digest[..8]
+            );
+            println!(
+                "  • Anti-Loop 128-Bit Bloom Filter      : {:02x?}...",
+                &decoded.route_bloom_filter[..8]
+            );
+
+            println!("\n[3/3] Step 3: Bilateral Route Table Latching & Post-Peering State Anchor:");
+            println!(
+                "  • Peering Monotonic Sequence          : #{} (Strict Monotonicity)",
+                decoded.peering_sequence
+            );
+            println!(
+                "  • Post-Peering State Root             : {:02x?}...",
+                &decoded.post_peering_state_root[..8]
+            );
+            println!(
+                "  • Route Validity Window               : {} ns",
+                decoded.route_validity_window_ns
+            );
+            println!(
+                "  • Wire Descriptor Size                : {} Bytes (Magic = HAEP)",
+                wire.len()
+            );
+            println!(
+                "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-AUTONOMOUS-PEERING-V1)"
+            );
+
+            let total_elapsed = t0.elapsed();
+            println!("\n================================================================================");
+            println!(
+                "  AUTONOMOUS EDGE PEERING PROTOCOL (HAEP)             : CERTIFIED (Stage 107)"
+            );
+            println!(
+                "  Total Stage 107 Execution Time                      : {:.2} ms",
+                total_elapsed.as_secs_f64() * 1000.0
+            );
+            println!("================================================================================\n");
+        }
+        "partition-heal" | "pheal" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("coalesce");
+            run_partition_healing_stage108(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -13282,7 +13622,13 @@ entity OrderGateway {
                 "  hyperii cred [issue|evaluate|latch]           Execute ZK Anonymous Attribute Credentials (Stage 106)"
             );
             println!(
-                "  hyperii certify                               Run 88-gate IETF normative conformance attestation"
+                "  hyperii aep [initiate|route|latch]            Execute Autonomous Edge Peering Protocol (Stage 107)"
+            );
+            println!(
+                "  hyperii heal [detect|reconcile|coalesce]      Execute Planetary Transoceanic Partition-Healing (Stage 108)"
+            );
+            println!(
+                "  hyperii certify                               Run 90-gate IETF normative conformance attestation"
             );
         }
     }

@@ -138,6 +138,25 @@ pub use proof_of_transit::{
     PROOF_OF_TRANSIT_WIRE_LEN,
 };
 
+pub mod autonomous_peering;
+pub use autonomous_peering::{
+    AutonomousPeeringDescriptor, AutonomousPeeringEngine, AutonomousPeeringError,
+    AUTONOMOUS_PEERING_MAGIC, AUTONOMOUS_PEERING_WIRE_LEN, DOMAIN_AUTONOMOUS_PEERING,
+    FLAG_ANTI_LOOP_CHECKED, FLAG_PATH_VECTOR_EVALUATED,
+    FLAG_SESSION_INITIATED as FLAG_PEERING_SESSION_INITIATED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_PEERING_SETTLEMENT_LATCHED, MAX_PEERING_LATENCY_NS,
+    PEERING_JURISDICTION_APAC_CROSSBORDER, PEERING_JURISDICTION_EU_GDPR,
+    PEERING_JURISDICTION_GLOBAL, PEERING_JURISDICTION_US_FEDRAMP,
+};
+
+pub mod partition_healing;
+pub use partition_healing::{
+    PartitionHealingDescriptor, PartitionHealingEngine, PartitionHealingError,
+    DOMAIN_PARTITION_HEALING, FLAG_PARTITION_CUT_DETECTED, FLAG_QUORUM_COALESCED,
+    FLAG_RECONNECTION_RECONCILED, FLAG_SETTLEMENT_LATCHED as FLAG_HEALING_SETTLEMENT_LATCHED,
+    MAX_HEALING_LATENCY_NS, PARTITION_HEALING_MAGIC, PARTITION_HEALING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

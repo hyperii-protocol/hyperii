@@ -737,6 +737,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 45: Autonomous Inter-Domain Peering & Planetary Partition-Healing (Stages 107–108)
+
+#### Stage 107: Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement
+- **Specification / ADR**: Master Specification Chapter 4, 7, 30, Table 11.4; CONF-089, ADR-008, ADR-010, ADR-305, ADR-308, ADR-324, ADR-369
+- **Crate**: [`crates/hyperii-hds-hnr/src/autonomous_peering.rs`](../crates/hyperii-hds-hnr/src/autonomous_peering.rs)
+- **Technical Implementation**: Canonical realization of the Autonomous Edge Peering (AEP) protocol and sovereign multi-jurisdiction route exchange. Step 1 initiates mutual sovereign peering sessions between border gateway nodes, validating disjoint local and remote peer HGEIs and committing advertised prefix filters into cryptographic Merkle roots (`execute_step1_initiate_peering_session`). Step 2 evaluates multi-hop path-vector route announcements, constructs 128-bit Bloom filters for $O(1)$ cyclic loop detection, and enforces sovereign regulatory jurisdiction masks (`execute_step2_evaluate_path_vector_route`). Step 3 latches bilateral route table bindings into local forwarding information bases (FIB), anchors post-peering state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{prefix\_filter\_root} \parallel \text{peering\_sequence})$), advances strictly monotonic peering sequences ($S_{i+1} > S_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_peering_route`). Authenticated via canonical 240-byte wire descriptor (`AutonomousPeeringDescriptor`, Magic `HAEP`) under keyed BLAKE3 MAC domain `HYPERII-V3-AUTONOMOUS-PEERING-V1`. Verified in `CONF-089`.
+
+#### Stage 108: Planetary Transoceanic Partition-Healing & Topological Quorum Consensus
+- **Specification / ADR**: Master Specification Chapter 4, 7, 31, Table 11.4; CONF-090, ADR-008, ADR-010, ADR-310, ADR-324, ADR-329, ADR-337, ADR-370
+- **Crate**: [`crates/hyperii-hds-hnr/src/partition_healing.rs`](../crates/hyperii-hds-hnr/src/partition_healing.rs)
+- **Technical Implementation**: Canonical realization of planetary transoceanic partition-healing and topological quorum consensus. Guarantees zero data loss, zero split-brain execution, and automated reconciliation when transoceanic optical trunk lines or planetary mesh links are severed. Step 1 detects partition cut boundaries, captures vector clock snapshots, and commits severed topological edges into cryptographic Merkle roots (`execute_step1_detect_partition_cut`). Step 2 exchanges reconnection beacons upon link restoration, evaluates divergent state roots across isolated sub-swarms, and computes delta-CRDT reconciliation proofs without split-brain anomalies (`execute_step2_reconcile_partition_delta`). Step 3 coalesces quorum state roots, atomically merges routing trees into the unified global mesh, advances strictly monotonic healing epochs ($E_{i+1} > E_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_coalesce_mesh_and_latch`). Authenticated via canonical 224-byte wire descriptor (`PartitionHealingDescriptor`, Magic `HPHL`) under keyed BLAKE3 MAC domain `HYPERII-V3-PARTITION-HEALING-V1`. Verified in `CONF-090`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -829,6 +843,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-086` | Stage 104 | ADR-002/302/327/330/366 | Anonymous Decentralized Rate-Limiting & Cryptographic Nullifiers |
 | `CONF-087` | Stage 105 | ADR-005/012/301/308/321/367 | RaptorQ Wire-Level Erasure Coding & Lossless Packet Fountain |
 | `CONF-088` | Stage 106 | ADR-002/013/302/319/330/368 | Zero-Knowledge Anonymous Attribute Credentials |
+| `CONF-089` | Stage 107 | ADR-008/010/305/308/324/369 | Autonomous Edge Peering Protocol & Dynamic Anti-Loop Route Settlement |
+| `CONF-090` | Stage 108 | ADR-008/010/310/324/329/337/370 | Planetary Transoceanic Partition-Healing & Topological Quorum Consensus |
 
 ---
 
