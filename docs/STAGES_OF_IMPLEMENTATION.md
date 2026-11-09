@@ -737,6 +737,8 @@ Phase 38: Decentralized Verifiable Randomness & Confidential State Channels (Sta
 | `CONF-074` | Stage 92 | ADR-014/315/330/339/354 | Zero-Knowledge Oblivious Private Information Retrieval (PIR) & Homomorphic Vector Search |
 | `CONF-075` | Stage 93 | ADR-004/302/327/330/355 | Decentralized Verifiable Randomness Beacons (dVRF) & Threshold Timed-Commitments |
 | `CONF-076` | Stage 94 | ADR-008/014/310/318/331/356 | Confidential Multi-Party Homomorphic State Channels & Asynchronous ZK Settlement |
+| `CONF-077` | Stage 95 | ADR-008/010/310/318/329/357 | Asymmetric Byzantine State-Machine Replication (A-SMR) & Narwhal/Bullshark DAG Mempool Pipelining |
+| `CONF-078` | Stage 96 | ADR-004/014/302/330/339/358 | Verifiable Threshold Secret Shuffle & Coercion-Resistant Anonymous Coordination (VSS-Shuffle) |
 
 ---
 

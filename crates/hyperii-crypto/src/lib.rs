@@ -96,6 +96,15 @@ pub use randomness_beacon::{
     RANDOMNESS_BEACON_MAGIC, WIRE_LEN as RANDOMNESS_BEACON_WIRE_LEN,
 };
 
+pub mod secret_shuffle;
+pub use secret_shuffle::{
+    compute_shuffle_mac, SecretShuffleDescriptor, SecretShuffleEngine, SecretShuffleError,
+    DOMAIN_SECRET_SHUFFLE, FLAG_ALL_COMPLETED as SHUFFLE_FLAG_ALL_COMPLETED,
+    FLAG_CIPHERTEXTS_MIXED, FLAG_EPOCH_LATCHED as SHUFFLE_FLAG_EPOCH_LATCHED,
+    FLAG_PERMUTATION_PROVEN, FLAG_THRESHOLD_DECRYPTED, MAX_SHUFFLE_LATENCY_NS,
+    SECRET_SHUFFLE_MAGIC, SECRET_SHUFFLE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

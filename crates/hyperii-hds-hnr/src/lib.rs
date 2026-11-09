@@ -111,6 +111,15 @@ pub use cross_shard::{
     WIRE_LEN as CROSS_SHARD_WIRE_LEN,
 };
 
+pub mod asymmetric_smr;
+pub use asymmetric_smr::{
+    compute_smr_mac, AsymmetricSmrDescriptor, AsymmetricSmrEngine, AsymmetricSmrError,
+    ASYMMETRIC_SMR_MAGIC, ASYMMETRIC_SMR_WIRE_LEN, DOMAIN_ASYMMETRIC_SMR,
+    FLAG_ALL_COMPLETED as FLAG_SMR_ALL_COMPLETED, FLAG_CONSENSUS_LATCHED, FLAG_DAG_BATCH_PROPOSED,
+    FLAG_LINEAR_ORDER_COMMITTED, FLAG_STAKE_QUORUM_CERTIFIED, MAX_SMR_LATENCY_NS,
+    MIN_QUORUM_WEIGHT_BPS, TOTAL_STAKE_BASIS_POINTS,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

@@ -5366,3 +5366,197 @@ fn integration_stage94_confidential_channel_chaos_invariants() {
         }
     }
 }
+
+#[test]
+fn integration_stage95_asymmetric_smr_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::asymmetric_smr::{
+        AsymmetricSmrDescriptor, AsymmetricSmrEngine, ASYMMETRIC_SMR_MAGIC,
+        ASYMMETRIC_SMR_WIRE_LEN, FLAG_ALL_COMPLETED as FLAG_SMR_ALL_COMPLETED,
+    };
+
+    let auth_key = [0x95u8; 32];
+    let proposer = HgeiV3([0x15u8; 32]);
+
+    let engine1 = AsymmetricSmrEngine::new(proposer, auth_key);
+    let engine2 = AsymmetricSmrEngine::new(proposer, auth_key);
+
+    let txs = vec![
+        &b"state_transition_chaos_1"[..],
+        &b"state_transition_chaos_2"[..],
+    ];
+    let (p1, b1) = engine1
+        .execute_step1_dag_certificate_generation(1, &[], &txs)
+        .expect("engine1 step 1");
+    let (p2, b2) = engine2
+        .execute_step1_dag_certificate_generation(1, &[], &txs)
+        .expect("engine2 step 1");
+
+    assert_eq!(p1, p2);
+    assert_eq!(b1, b2);
+
+    let vals = vec![
+        (HgeiV3([0x21u8; 32]), 4000u16, [0x31u8; 32]),
+        (HgeiV3([0x22u8; 32]), 4000u16, [0x32u8; 32]),
+    ];
+
+    let (q1, w1) = engine1
+        .execute_step2_asymmetric_quorum_voting(1, &b1, &vals)
+        .expect("engine1 step 2");
+    let (q2, w2) = engine2
+        .execute_step2_asymmetric_quorum_voting(1, &b2, &vals)
+        .expect("engine2 step 2");
+
+    assert_eq!(q1, q2);
+    assert_eq!(w1, w2);
+
+    let desc1 = engine1
+        .execute_step3_linear_commit_and_latch(1, 1000, 2, p1, b1, q1, w1, b"state_delta")
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_linear_commit_and_latch(1, 1000, 2, p2, b2, q2, w2, b"state_delta")
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-Engine Determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.validator_stake_weight, desc2.validator_stake_weight);
+    assert_eq!(desc1.dag_round_sequence, desc2.dag_round_sequence);
+    assert_eq!(desc1.batch_transaction_count, desc2.batch_transaction_count);
+    assert_eq!(desc1.consensus_epoch_slot, desc2.consensus_epoch_slot);
+    assert_eq!(desc1.leader_proposer_hgei, desc2.leader_proposer_hgei);
+    assert_eq!(desc1.causal_parents_digest, desc2.causal_parents_digest);
+    assert_eq!(desc1.batch_transactions_root, desc2.batch_transactions_root);
+    assert_eq!(
+        desc1.asymmetric_quorum_signature,
+        desc2.asymmetric_quorum_signature
+    );
+    assert_eq!(desc1.state_commit_hash, desc2.state_commit_hash);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &ASYMMETRIC_SMR_MAGIC);
+    assert_eq!(desc1.stage_flags, FLAG_SMR_ALL_COMPLETED);
+    assert!(engine1.verify_consensus_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_consensus_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), ASYMMETRIC_SMR_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 12, 16, 24, 32, 64, 96, 128, 160, 190, 210];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x95;
+
+        if let Ok(tampered_desc) = AsymmetricSmrDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+#[test]
+fn integration_stage96_secret_shuffle_chaos_invariants() {
+    use hyperii_crypto::secret_shuffle::{
+        SecretShuffleDescriptor, SecretShuffleEngine,
+        FLAG_ALL_COMPLETED as SHUFFLE_FLAG_ALL_COMPLETED, SECRET_SHUFFLE_MAGIC,
+        SECRET_SHUFFLE_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let auth_key = [0x96u8; 32];
+    let coord = HgeiV3([0x16u8; 32]);
+
+    let engine1 = SecretShuffleEngine::new(coord, auth_key, 3, 5).expect("engine1 init");
+    let engine2 = SecretShuffleEngine::new(coord, auth_key, 3, 5).expect("engine2 init");
+
+    let ciphers = vec![[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+    let seed = [0x88u8; 32];
+
+    let (s1, in_c1, out_r1) = engine1
+        .execute_step1_reencrypt_and_permute(1, &ciphers, &seed)
+        .expect("engine1 step 1");
+    let (s2, in_c2, out_r2) = engine2
+        .execute_step1_reencrypt_and_permute(1, &ciphers, &seed)
+        .expect("engine2 step 1");
+
+    assert_eq!(s1, s2);
+    assert_eq!(in_c1, in_c2);
+    assert_eq!(out_r1, out_r2);
+
+    let zk1 = engine1
+        .execute_step2_evaluate_zk_shuffle_argument(1, in_c1, out_r1, b"witness_1")
+        .expect("engine1 step 2");
+    let zk2 = engine2
+        .execute_step2_evaluate_zk_shuffle_argument(1, in_c2, out_r2, b"witness_1")
+        .expect("engine2 step 2");
+
+    assert_eq!(zk1, zk2);
+
+    let shares = vec![
+        (1u16, [0x01u8; 32]),
+        (2u16, [0x02u8; 32]),
+        (3u16, [0x03u8; 32]),
+    ];
+    let uuid = [0x55u8; 16];
+
+    let desc1 = engine1
+        .execute_step3_threshold_decrypt_and_latch(1, uuid, 4, in_c1, out_r1, zk1, &shares)
+        .expect("engine1 step 3");
+    let desc2 = engine2
+        .execute_step3_threshold_decrypt_and_latch(1, uuid, 4, in_c2, out_r2, zk2, &shares)
+        .expect("engine2 step 3");
+
+    // Invariant 1: Multi-Engine Determinism
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.shuffled_element_count, desc2.shuffled_element_count);
+    assert_eq!(desc1.mixer_threshold_quorum, desc2.mixer_threshold_quorum);
+    assert_eq!(desc1.total_mixer_nodes, desc2.total_mixer_nodes);
+    assert_eq!(desc1.shuffle_round_id, desc2.shuffle_round_id);
+    assert_eq!(desc1.coordinator_hgei, desc2.coordinator_hgei);
+    assert_eq!(
+        desc1.input_ciphertexts_commitment,
+        desc2.input_ciphertexts_commitment
+    );
+    assert_eq!(
+        desc1.shuffled_ciphertexts_root,
+        desc2.shuffled_ciphertexts_root
+    );
+    assert_eq!(
+        desc1.zk_shuffle_argument_root,
+        desc2.zk_shuffle_argument_root
+    );
+    assert_eq!(
+        desc1.threshold_decryption_digest,
+        desc2.threshold_decryption_digest
+    );
+    assert_eq!(desc1.anonymous_session_uuid, desc2.anonymous_session_uuid);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &SECRET_SHUFFLE_MAGIC);
+    assert_eq!(desc1.stage_flags, SHUFFLE_FLAG_ALL_COMPLETED);
+    assert!(engine1.verify_shuffle_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_shuffle_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), SECRET_SHUFFLE_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 64, 96, 128, 160, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x96;
+
+        if let Ok(tampered_desc) = SecretShuffleDescriptor::from_bytes(&tampered) {
+            assert!(
+                tampered_desc.verify_mac(&auth_key).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
