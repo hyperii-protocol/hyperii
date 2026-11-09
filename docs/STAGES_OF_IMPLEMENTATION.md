@@ -779,6 +779,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 48: Quantum Entropy Sovereignty & Active-Active Multipath Bonding (Stages 113–114)
+
+#### Stage 113: Quantum Key Distribution (QKD) Hardware Interlock & Out-of-Band Entropy Ingestion Engine
+- **Specification / ADR**: Master Specification Chapter 3, 36, Table 11.4; CONF-095, ADR-004, ADR-011, ADR-301, ADR-302, ADR-330, ADR-375
+- **Crate**: [`crates/hyperii-crypto/src/qkd_entropy.rs`](../crates/hyperii-crypto/src/qkd_entropy.rs)
+- **Technical Implementation**: Canonical realization of trustless out-of-band physical quantum entropy ingestion, optical quantum key distribution interfaces (BB84, E91, Decoy-State, and Quantum Random Number Generators), and Shor-Preskill eavesdropping detection. Step 1 ingests raw physical quantum entropy, enforces QBER threshold validation ($\le 11.0\%$ bound, $110,000,000\text{ ppb}$), and derives conditioned entropy seed digests (`execute_step1_ingest_raw_entropy`). Step 2 extracts conditioned one-time session keys via information-theoretic privacy amplification (`execute_step2_extract_conditioned_key`). Step 3 advances strictly monotonic entropy epochs ($E_{i+1} > E_i$), anchors post-entropy state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{seed\_digest} \parallel \text{key\_commitment} \parallel \text{station} \parallel \text{epoch})$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_advance_epoch_and_latch`). Authenticated via canonical 224-byte wire descriptor (`QkdEntropyDescriptor`, Magic `HQKD`) under keyed BLAKE3 MAC domain `HYPERII-V3-QKD-ENTROPY-V1`. Verified in `CONF-095`.
+
+#### Stage 114: Active-Active Multipath Dynamic Packet Striping & Sub-Millisecond Interface Bonding Engine
+- **Specification / ADR**: Master Specification Chapter 4, 37, Table 11.4; CONF-096, ADR-005, ADR-012, ADR-301, ADR-308, ADR-309, ADR-321, ADR-376
+- **Crate**: [`crates/hyperii-hnx/src/multipath_bonding.rs`](../crates/hyperii-hnx/src/multipath_bonding.rs)
+- **Technical Implementation**: Canonical realization of active-active dynamic wire chunk striping and sub-millisecond link aggregation across heterogeneous physical and wireless network interfaces (100GbE terrestrial optical trunks, LEO satellite uplinks, 5G NR mmWave cellular, and Wi-Fi 7 wireless multi-link). Step 1 samples active-active interface telemetry, enforces disjoint endpoint validation, and partitions payloads into $K$ deterministic striped chunks computing payload Merkle roots (`execute_step1_sample_and_partition`). Step 2 schedules dynamic deficit round-robin reassembly weighted by sub-RTT path telemetry and reconstructs payloads with zero loss or out-of-order stalls (`execute_step2_schedule_and_reconstruct`). Step 3 advances strictly monotonic bonding sequences ($S_{i+1} > S_i$), anchors post-bonding state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{payload\_root} \parallel \text{manifest\_digest} \parallel \text{local} \parallel \text{remote} \parallel \text{sequence})$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_bonding_state`). Authenticated via canonical 240-byte wire descriptor (`MultipathBondingDescriptor`, Magic `HMPB`) under keyed BLAKE3 MAC domain `HYPERII-V3-MULTIPATH-BONDING-V1`. Verified in `CONF-096`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -877,6 +891,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-092` | Stage 110 | ADR-008/010/310/318/331/364/372 | Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance |
 | `CONF-093` | Stage 111 | ADR-004/011/302/304/330/349/373 | Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon Engine |
 | `CONF-094` | Stage 112 | ADR-002/008/013/310/319/327/374 | Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine |
+| `CONF-095` | Stage 113 | ADR-004/011/301/302/330/375 | Quantum Key Distribution (QKD) Hardware Interlock & Entropy Ingestion Engine |
+| `CONF-096` | Stage 114 | ADR-005/012/301/308/309/321/376 | Active-Active Multipath Dynamic Packet Striping & Interface Bonding Engine |
 
 ---
 

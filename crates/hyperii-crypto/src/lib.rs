@@ -141,6 +141,15 @@ pub use verifiable_delay::{
     VERIFIABLE_DELAY_MAGIC, VERIFIABLE_DELAY_WIRE_LEN,
 };
 
+pub mod qkd_entropy;
+pub use qkd_entropy::{
+    QkdEntropyDescriptor, QkdEntropyEngine, QkdEntropyError, DOMAIN_QKD_ENTROPY,
+    FLAG_CONDITIONING_EXTRACTED, FLAG_ENTROPY_INGESTED, FLAG_KEY_DERIVED,
+    FLAG_QKD_SETTLEMENT_LATCHED, MAX_QKD_ENTROPY_LATENCY_NS, MAX_TOLERABLE_QBER_PPB, PROTOCOL_BB84,
+    PROTOCOL_DECOY_STATE, PROTOCOL_E91, PROTOCOL_HSM_QUANTUM_RNG, QKD_ENTROPY_MAGIC,
+    QKD_ENTROPY_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

@@ -7512,3 +7512,265 @@ fn integration_stage112_account_abstraction_chaos_invariants() {
         Err(AccountAbstractionError::InvalidNonceProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage113_qkd_entropy_chaos_invariants() {
+    use hyperii_crypto::{
+        HgeiV3, QkdEntropyDescriptor, QkdEntropyEngine, QkdEntropyError,
+        FLAG_CONDITIONING_EXTRACTED, FLAG_ENTROPY_INGESTED, FLAG_KEY_DERIVED,
+        FLAG_QKD_SETTLEMENT_LATCHED, PROTOCOL_BB84, QKD_ENTROPY_MAGIC, QKD_ENTROPY_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x53u8; 32];
+    let mut engine1 = QkdEntropyEngine::with_state(0, base_root);
+    let mut engine2 = QkdEntropyEngine::with_state(0, base_root);
+
+    let station = HgeiV3([0x33u8; 32]);
+    let raw_entropy = [0x88u8; 64];
+    let qber_ppb = 40_000_000u64; // 4.0%
+    let session_salt = [0x44u8; 32];
+    let raw_bits = 512u64;
+    let epoch = 1u32;
+
+    let digest1 = engine1
+        .execute_step1_ingest_raw_entropy(station, PROTOCOL_BB84, &raw_entropy, qber_ppb)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step1_ingest_raw_entropy(station, PROTOCOL_BB84, &raw_entropy, qber_ppb)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let key1 = engine1
+        .execute_step2_extract_conditioned_key(&digest1, &session_salt)
+        .unwrap();
+    let key2 = engine2
+        .execute_step2_extract_conditioned_key(&digest2, &session_salt)
+        .unwrap();
+    assert_eq!(key1, key2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_advance_epoch_and_latch(
+            station,
+            PROTOCOL_BB84,
+            raw_bits,
+            qber_ppb,
+            epoch,
+            digest1,
+            key1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_advance_epoch_and_latch(
+            station,
+            PROTOCOL_BB84,
+            raw_bits,
+            qber_ppb,
+            epoch,
+            digest2,
+            key2,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, QKD_ENTROPY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.stage_flags,
+        FLAG_ENTROPY_INGESTED
+            | FLAG_CONDITIONING_EXTRACTED
+            | FLAG_KEY_DERIVED
+            | FLAG_QKD_SETTLEMENT_LATCHED
+    );
+    assert_eq!(desc1.qkd_protocol_type, desc2.qkd_protocol_type);
+    assert_eq!(desc1.entropy_epoch, desc2.entropy_epoch);
+    assert_eq!(
+        desc1.quantum_bit_error_rate_ppb,
+        desc2.quantum_bit_error_rate_ppb
+    );
+    assert_eq!(desc1.raw_entropy_bits, desc2.raw_entropy_bits);
+    assert_eq!(desc1.qkd_station_hgei, desc2.qkd_station_hgei);
+    assert_eq!(desc1.entropy_seed_digest, desc2.entropy_seed_digest);
+    assert_eq!(
+        desc1.derived_quantum_key_commitment,
+        desc2.derived_quantum_key_commitment
+    );
+    assert_eq!(desc1.post_entropy_state_root, desc2.post_entropy_state_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), QKD_ENTROPY_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 15, 22, 30, 45, 75, 110, 140, 170, 200, 223,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5C;
+        let res = QkdEntropyDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_advance_epoch_and_latch(
+        station,
+        PROTOCOL_BB84,
+        raw_bits,
+        qber_ppb,
+        1, // Same epoch (not monotonic)
+        digest1,
+        key1,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QkdEntropyError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage114_multipath_bonding_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::{
+        MultipathBondingDescriptor, MultipathBondingEngine, MultipathBondingError,
+        FLAG_BONDING_SETTLEMENT_LATCHED, FLAG_INTERFACES_SAMPLED, FLAG_PACKET_STRIPED,
+        FLAG_REASSEMBLY_VERIFIED, INTERFACE_100GBE_FIBER, INTERFACE_5G_NR_CELLULAR,
+        INTERFACE_LEO_SATELLITE, MULTIPATH_BONDING_MAGIC, MULTIPATH_BONDING_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x64u8; 32];
+    let mut engine1 = MultipathBondingEngine::with_state(0, base_root);
+    let mut engine2 = MultipathBondingEngine::with_state(0, base_root);
+
+    let local = HgeiV3([0x51u8; 32]);
+    let remote = HgeiV3([0x52u8; 32]);
+    let payload = b"Chaos determinism payload across active-active bonded interfaces";
+    let mask = INTERFACE_100GBE_FIBER | INTERFACE_LEO_SATELLITE | INTERFACE_5G_NR_CELLULAR;
+    let chunk_count = 3u32;
+    let rtts = vec![450u32, 23_000, 14_000];
+    let sequence = 1u32;
+    let agg_bw_mbps = 135_000u64;
+    let min_rtt_us = 450u32;
+
+    let (root1, chunks1) = engine1
+        .execute_step1_sample_and_partition(local, remote, payload, mask, chunk_count)
+        .unwrap();
+    let (root2, chunks2) = engine2
+        .execute_step1_sample_and_partition(local, remote, payload, mask, chunk_count)
+        .unwrap();
+    assert_eq!(root1, root2);
+    assert_eq!(chunks1, chunks2);
+
+    let (manifest1, reassembled1) = engine1
+        .execute_step2_schedule_and_reconstruct(&chunks1, &rtts, mask)
+        .unwrap();
+    let (manifest2, reassembled2) = engine2
+        .execute_step2_schedule_and_reconstruct(&chunks2, &rtts, mask)
+        .unwrap();
+    assert_eq!(manifest1, manifest2);
+    assert_eq!(reassembled1, reassembled2);
+    assert_eq!(reassembled1, payload);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_bonding_state(
+            local,
+            remote,
+            sequence,
+            mask,
+            chunk_count,
+            agg_bw_mbps,
+            min_rtt_us,
+            root1,
+            manifest1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_bonding_state(
+            local,
+            remote,
+            sequence,
+            mask,
+            chunk_count,
+            agg_bw_mbps,
+            min_rtt_us,
+            root2,
+            manifest2,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, MULTIPATH_BONDING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.stage_flags,
+        FLAG_INTERFACES_SAMPLED
+            | FLAG_PACKET_STRIPED
+            | FLAG_REASSEMBLY_VERIFIED
+            | FLAG_BONDING_SETTLEMENT_LATCHED
+    );
+    assert_eq!(desc1.active_interface_mask, desc2.active_interface_mask);
+    assert_eq!(desc1.bonding_sequence, desc2.bonding_sequence);
+    assert_eq!(desc1.stripe_chunk_count, desc2.stripe_chunk_count);
+    assert_eq!(
+        desc1.aggregated_bandwidth_mbps,
+        desc2.aggregated_bandwidth_mbps
+    );
+    assert_eq!(desc1.min_path_rtt_us, desc2.min_path_rtt_us);
+    assert_eq!(desc1.local_endpoint_hgei, desc2.local_endpoint_hgei);
+    assert_eq!(desc1.remote_endpoint_hgei, desc2.remote_endpoint_hgei);
+    assert_eq!(desc1.payload_merkle_root, desc2.payload_merkle_root);
+    assert_eq!(
+        desc1.reassembly_manifest_digest,
+        desc2.reassembly_manifest_digest
+    );
+    assert_eq!(desc1.post_bonding_state_root, desc2.post_bonding_state_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), MULTIPATH_BONDING_WIRE_LEN);
+
+    let tamper_offsets = [0, 3, 4, 5, 7, 9, 13, 18, 25, 30, 40, 72, 110, 140, 170, 220];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x4B;
+        let res = MultipathBondingDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic sequence progression enforcement
+    let reg_res = engine1.execute_step3_latch_bonding_state(
+        local,
+        remote,
+        1, // Same sequence (not monotonic)
+        mask,
+        chunk_count,
+        agg_bw_mbps,
+        min_rtt_us,
+        root1,
+        manifest1,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(MultipathBondingError::InvalidSequenceProgression { .. })
+    ));
+}

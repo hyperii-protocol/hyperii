@@ -87,6 +87,15 @@ pub use fountain_fec::{
     FLAG_SOURCE_PARTITIONED, FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN, MAX_FOUNTAIN_LATENCY_NS,
 };
 
+pub mod multipath_bonding;
+pub use multipath_bonding::{
+    MultipathBondingDescriptor, MultipathBondingEngine, MultipathBondingError,
+    DOMAIN_MULTIPATH_BONDING, FLAG_BONDING_SETTLEMENT_LATCHED, FLAG_INTERFACES_SAMPLED,
+    FLAG_PACKET_STRIPED, FLAG_REASSEMBLY_VERIFIED, INTERFACE_100GBE_FIBER,
+    INTERFACE_5G_NR_CELLULAR, INTERFACE_LEO_SATELLITE, INTERFACE_WIFI7_WIRELESS,
+    MAX_MULTIPATH_BONDING_LATENCY_NS, MULTIPATH_BONDING_MAGIC, MULTIPATH_BONDING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
