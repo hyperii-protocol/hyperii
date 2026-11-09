@@ -793,6 +793,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 49: Zero-Knowledge AI Model Weight Attestation & Multi-Path Traffic Chaffing (Stages 115–116)
+
+#### Stage 115: Zero-Knowledge AI Model Weight Attestation & Activation Guard Engine
+- **Specification / ADR**: Master Specification Chapter 8, 38, Table 11.4; CONF-097, ADR-014, ADR-315, ADR-317, ADR-323, ADR-327, ADR-377
+- **Crate**: [`crates/hyperii-hcs/src/ai_weight_attestation.rs`](../crates/hyperii-hcs/src/ai_weight_attestation.rs)
+- **Technical Implementation**: Canonical realization of cryptographic proof of model weight provenance, quantized tensor chunk integrity verification, and runtime inference execution guard proofs for decentralized AI execution. Step 1 ingests quantized model weight chunks (INT8 Symmetric, FP8 E4M3, INT4 AWQ, FP16 Full), validates model parameter boundaries, and computes a 32-byte weight Merkle tree root (`execute_step1_commit_weight_chunks`). Step 2 evaluates intermediate layer activation receipt digests against zero-knowledge SNARK inference guard proofs (`execute_step2_verify_activation_receipt`). Step 3 anchors post-attestation state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{weight\_root} \parallel \text{receipt\_digest} \parallel \text{provider} \parallel \text{worker} \parallel \text{nonce})$), advances strictly monotonic attestation nonces ($N_{i+1} > N_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_attestation_state`). Authenticated via canonical 240-byte wire descriptor (`AiWeightAttestationDescriptor`, Magic `HAWA`) under keyed BLAKE3 MAC domain `HYPERII-V3-AI-WEIGHT-ATTESTATION-V1`. Verified in `CONF-097`.
+
+#### Stage 116: Multi-Path Traffic Chaffing & Decoy Bouncing Routing Protocol
+- **Specification / ADR**: Master Specification Chapter 7, 39, Table 11.4; CONF-098, ADR-008, ADR-010, ADR-305, ADR-308, ADR-324, ADR-340, ADR-378
+- **Crate**: [`crates/hyperii-hds-hnr/src/traffic_chaff.rs`](../crates/hyperii-hds-hnr/src/traffic_chaff.rs)
+- **Technical Implementation**: Canonical realization of defense-in-depth against global passive adversary (GPA) traffic analysis, flow correlation, and metadata deanonymization across untrusted ISP backbones. Coordinates multi-path decoy bouncing, constant-rate packet churn (isochronous chaff injection), and cryptographic epoch latches. Step 1 commits candidate decoy bouncing paths into balanced Merkle trees across diverse routing strategies (Random Walk, Decorrelated Split, Constant Frame Churn) (`execute_step1_commit_bounce_path`). Step 2 injects Poisson-distributed dummy chaff packet schedules enforcing constant isochronous packet rates (`execute_step2_inject_chaff_schedule`). Step 3 advances strictly monotonic chaff epochs ($E_{i+1} > E_i$), synthesizes post-chaff state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{bounce\_root} \parallel \text{chaff\_digest} \parallel \text{source} \parallel \text{ingress} \parallel \text{epoch})$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_latch_chaff_state`). Authenticated via canonical 240-byte wire descriptor (`TrafficChaffDescriptor`, Magic `HCHF`) under keyed BLAKE3 MAC domain `HYPERII-V3-TRAFFIC-CHAFF-V1`. Verified in `CONF-098`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -893,6 +907,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-094` | Stage 112 | ADR-002/008/013/310/319/327/374 | Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine |
 | `CONF-095` | Stage 113 | ADR-004/011/301/302/330/375 | Quantum Key Distribution (QKD) Hardware Interlock & Entropy Ingestion Engine |
 | `CONF-096` | Stage 114 | ADR-005/012/301/308/309/321/376 | Active-Active Multipath Dynamic Packet Striping & Interface Bonding Engine |
+| `CONF-097` | Stage 115 | ADR-014/315/317/323/327/377 | Zero-Knowledge AI Model Weight Attestation & Activation Guard Engine |
+| `CONF-098` | Stage 116 | ADR-008/010/305/308/324/340/378 | Multi-Path Traffic Chaffing & Decoy Bouncing Routing Protocol Engine |
 
 ---
 

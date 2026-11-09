@@ -189,6 +189,15 @@ pub use account_abstraction::{
     RULE_WEBAUTHN_PASSKEY,
 };
 
+pub mod ai_weight_attestation;
+pub use ai_weight_attestation::{
+    AiWeightAttestationDescriptor, AiWeightAttestationEngine, AiWeightAttestationError,
+    AI_WEIGHT_ATTESTATION_MAGIC, AI_WEIGHT_ATTESTATION_WIRE_LEN, DOMAIN_AI_WEIGHT_ATTESTATION,
+    FLAG_ATTESTATION_SETTLEMENT_LATCHED, FLAG_INFERENCE_GUARD_PROVED, FLAG_QUANTIZATION_VERIFIED,
+    FLAG_WEIGHT_HASH_COMMITTED, MAX_AI_WEIGHT_ATTESTATION_LATENCY_NS, QUANT_FP16_FULL,
+    QUANT_FP8_E4M3, QUANT_INT4_AWQ, QUANT_INT8_SYMMETRIC,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

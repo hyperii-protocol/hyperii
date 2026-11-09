@@ -7774,3 +7774,253 @@ fn integration_stage114_multipath_bonding_chaos_invariants() {
         Err(MultipathBondingError::InvalidSequenceProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage115_ai_weight_attestation_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{
+        AiWeightAttestationDescriptor, AiWeightAttestationEngine, AiWeightAttestationError,
+        AI_WEIGHT_ATTESTATION_MAGIC, AI_WEIGHT_ATTESTATION_WIRE_LEN,
+        FLAG_ATTESTATION_SETTLEMENT_LATCHED, FLAG_INFERENCE_GUARD_PROVED,
+        FLAG_QUANTIZATION_VERIFIED, FLAG_WEIGHT_HASH_COMMITTED, QUANT_INT8_SYMMETRIC,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x5Au8; 32];
+    let mut engine1 = AiWeightAttestationEngine::new(base_root);
+    let mut engine2 = AiWeightAttestationEngine::new(base_root);
+
+    let provider = HgeiV3([0x1A; 32]);
+    let worker = HgeiV3([0x2B; 32]);
+    let quant_mode = QUANT_INT8_SYMMETRIC;
+    let param_count = 70_000_000_000u64;
+    let tensor_chunks: Vec<&[u8]> = vec![
+        b"layer0.weight.int8.tensor.chunk.0",
+        b"layer0.weight.int8.tensor.chunk.1",
+        b"layer1.weight.int8.tensor.chunk.0",
+        b"layer1.weight.int8.tensor.chunk.1",
+    ];
+
+    let root1 = engine1
+        .execute_step1_commit_weight_chunks(
+            provider,
+            worker,
+            quant_mode,
+            param_count,
+            &tensor_chunks,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_commit_weight_chunks(
+            provider,
+            worker,
+            quant_mode,
+            param_count,
+            &tensor_chunks,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let checkpoint_count = 2u64;
+    let activations: Vec<&[u8]> = vec![b"act.layer0.receipt", b"act.layer1.receipt"];
+    let zk_guard_proof = b"zk.snark.validity.proof.layer0.layer1";
+
+    let receipt1 = engine1
+        .execute_step2_verify_activation_receipt(&root1, &activations, zk_guard_proof)
+        .unwrap();
+    let receipt2 = engine2
+        .execute_step2_verify_activation_receipt(&root2, &activations, zk_guard_proof)
+        .unwrap();
+    assert_eq!(receipt1, receipt2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_attestation_state(
+            provider,
+            worker,
+            1, // Nonce 1
+            quant_mode,
+            param_count,
+            checkpoint_count,
+            root1,
+            receipt1,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_attestation_state(
+            provider,
+            worker,
+            1, // Nonce 1
+            quant_mode,
+            param_count,
+            checkpoint_count,
+            root2,
+            receipt2,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, AI_WEIGHT_ATTESTATION_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.stage_flags,
+        FLAG_WEIGHT_HASH_COMMITTED
+            | FLAG_QUANTIZATION_VERIFIED
+            | FLAG_INFERENCE_GUARD_PROVED
+            | FLAG_ATTESTATION_SETTLEMENT_LATCHED
+    );
+    assert_eq!(desc1.quantization_mode, desc2.quantization_mode);
+    assert_eq!(desc1.attestation_nonce, desc2.attestation_nonce);
+    assert_eq!(desc1.model_parameter_count, desc2.model_parameter_count);
+    assert_eq!(
+        desc1.activation_checkpoint_count,
+        desc2.activation_checkpoint_count
+    );
+    assert_eq!(desc1.model_provider_hgei, desc2.model_provider_hgei);
+    assert_eq!(desc1.inference_worker_hgei, desc2.inference_worker_hgei);
+    assert_eq!(desc1.weight_merkle_root, desc2.weight_merkle_root);
+    assert_eq!(
+        desc1.activation_receipt_digest,
+        desc2.activation_receipt_digest
+    );
+    assert_eq!(
+        desc1.post_attestation_state_root,
+        desc2.post_attestation_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), AI_WEIGHT_ATTESTATION_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 15, 25, 32, 50, 80, 115, 145, 180, 200, 220,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x3D;
+        let res = AiWeightAttestationDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic nonce progression enforcement
+    let reg_res = engine1.execute_step3_latch_attestation_state(
+        provider,
+        worker,
+        1, // Same nonce
+        quant_mode,
+        param_count,
+        checkpoint_count,
+        root1,
+        receipt1,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(AiWeightAttestationError::InvalidNonceProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage116_traffic_chaff_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::{
+        TrafficChaffDescriptor, TrafficChaffEngine, TrafficChaffError, FLAG_BOUNCE_ROUTE_COMMITTED,
+        FLAG_CHAFF_INJECTED, FLAG_CHAFF_SETTLEMENT_LATCHED, FLAG_CONSTANT_RATE_ENFORCED,
+        STRATEGY_DECORRELATED_SPLIT, TRAFFIC_CHAFF_MAGIC, TRAFFIC_CHAFF_WIRE_LEN,
+    };
+
+    let source = HgeiV3([0x31; 32]);
+    let ingress = HgeiV3([0x32; 32]);
+    let base_root = [0x7Cu8; 32];
+    let mut engine1 = TrafficChaffEngine::new(source, ingress, 0, base_root).unwrap();
+    let mut engine2 = TrafficChaffEngine::new(source, ingress, 0, base_root).unwrap();
+
+    let candidate_hops = vec![HgeiV3([0x41; 32]), HgeiV3([0x42; 32]), HgeiV3([0x43; 32])];
+    let strategy = STRATEGY_DECORRELATED_SPLIT;
+
+    let root1 = engine1
+        .execute_step1_commit_bounce_path(strategy, &candidate_hops)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_commit_bounce_path(strategy, &candidate_hops)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let dummy_count = 100u32;
+    let rate_pps = 25_000u64;
+    let intervals = [1200u64, 1500, 1800, 900];
+
+    let digest1 = engine1
+        .execute_step2_inject_chaff_schedule(dummy_count, rate_pps, &intervals)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_inject_chaff_schedule(dummy_count, rate_pps, &intervals)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let desc1 = engine1.execute_step3_latch_chaff_state(1).unwrap();
+    let desc2 = engine2.execute_step3_latch_chaff_state(1).unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, TRAFFIC_CHAFF_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.stage_flags,
+        FLAG_BOUNCE_ROUTE_COMMITTED
+            | FLAG_CHAFF_INJECTED
+            | FLAG_CONSTANT_RATE_ENFORCED
+            | FLAG_CHAFF_SETTLEMENT_LATCHED
+    );
+    assert_eq!(desc1.bouncing_strategy, desc2.bouncing_strategy);
+    assert_eq!(desc1.chaff_epoch, desc2.chaff_epoch);
+    assert_eq!(desc1.bounce_hop_count, desc2.bounce_hop_count);
+    assert_eq!(
+        desc1.dummy_chaff_packet_count,
+        desc2.dummy_chaff_packet_count
+    );
+    assert_eq!(
+        desc1.target_isochronous_rate_pps,
+        desc2.target_isochronous_rate_pps
+    );
+    assert_eq!(desc1.source_router_hgei, desc2.source_router_hgei);
+    assert_eq!(desc1.ingress_mesh_hgei, desc2.ingress_mesh_hgei);
+    assert_eq!(desc1.bounce_path_merkle_root, desc2.bounce_path_merkle_root);
+    assert_eq!(desc1.chaff_schedule_digest, desc2.chaff_schedule_digest);
+    assert_eq!(desc1.post_chaff_state_root, desc2.post_chaff_state_root);
+    assert_eq!(desc1.reserved, desc2.reserved);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), TRAFFIC_CHAFF_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x6E;
+        let res = TrafficChaffDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_chaff_state(1); // Same epoch
+    assert!(matches!(
+        reg_res,
+        Err(TrafficChaffError::InvalidEpochProgression { .. })
+    ));
+}

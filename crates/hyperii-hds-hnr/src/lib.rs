@@ -157,6 +157,15 @@ pub use partition_healing::{
     MAX_HEALING_LATENCY_NS, PARTITION_HEALING_MAGIC, PARTITION_HEALING_WIRE_LEN,
 };
 
+pub mod traffic_chaff;
+pub use traffic_chaff::{
+    TrafficChaffDescriptor, TrafficChaffEngine, TrafficChaffError, DOMAIN_TRAFFIC_CHAFF,
+    FLAG_BOUNCE_ROUTE_COMMITTED, FLAG_CHAFF_INJECTED, FLAG_CONSTANT_RATE_ENFORCED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_CHAFF_SETTLEMENT_LATCHED, MAX_TRAFFIC_CHAFF_LATENCY_NS,
+    STRATEGY_CONSTANT_FRAME_CHURN, STRATEGY_DECORRELATED_SPLIT, STRATEGY_RANDOM_WALK,
+    TRAFFIC_CHAFF_MAGIC, TRAFFIC_CHAFF_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
