@@ -128,6 +128,16 @@ pub use onion_mixnet::{
     MIN_MIX_HOP_COUNT, ONION_MIXNET_MAGIC, ONION_MIXNET_WIRE_LEN, STANDARD_CELL_SIZE_BYTES,
 };
 
+pub mod proof_of_transit;
+pub use proof_of_transit::{
+    ProofOfTransitDescriptor, ProofOfTransitEngine, ProofOfTransitError,
+    FLAG_ALL_COMPLETED as FLAG_POT_ALL_COMPLETED, FLAG_SLA_COMPLIANT, FLAG_TRANSIT_LATCHED,
+    FLAG_WITNESS_ACCUMULATED, FLAG_ZK_PATH_VERIFIED, MAX_TRANSIT_LATENCY_NS, MIN_TRANSIT_HOP_COUNT,
+    POT_JURISDICTION_APAC_CROSSBORDER, POT_JURISDICTION_EU_GDPR, POT_JURISDICTION_GLOBAL_SLA_TIER1,
+    POT_JURISDICTION_US_FEDRAMP, PROOF_OF_TRANSIT_DOMAIN, PROOF_OF_TRANSIT_MAGIC,
+    PROOF_OF_TRANSIT_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

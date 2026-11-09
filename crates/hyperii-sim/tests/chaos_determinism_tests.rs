@@ -5980,3 +5980,272 @@ fn integration_stage100_constitutional_governance_chaos_invariants() {
         }
     }
 }
+
+// ============================================================================
+// STAGE 101: ZERO-KNOWLEDGE PROOF-OF-TRANSIT CHAOS INVARIANTS
+// ============================================================================
+
+#[test]
+fn integration_stage101_proof_of_transit_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::proof_of_transit::{
+        ProofOfTransitDescriptor, ProofOfTransitEngine,
+        FLAG_ALL_COMPLETED as FLAG_POT_ALL_COMPLETED, POT_JURISDICTION_EU_GDPR,
+        POT_JURISDICTION_GLOBAL_SLA_TIER1, PROOF_OF_TRANSIT_MAGIC, PROOF_OF_TRANSIT_WIRE_LEN,
+    };
+
+    let auth_key = [0xC1u8; 32];
+    let origin = HgeiV3([0x11u8; 32]);
+    let dest = HgeiV3([0x22u8; 32]);
+
+    let mut engine1 = ProofOfTransitEngine::new(origin, auth_key);
+    let mut engine2 = ProofOfTransitEngine::new(origin, auth_key);
+
+    let hops = vec![
+        HgeiV3([0x31u8; 32]),
+        HgeiV3([0x32u8; 32]),
+        HgeiV3([0x33u8; 32]),
+        HgeiV3([0x34u8; 32]),
+    ];
+    let payload = b"chaos_pot_attested_traffic_payload";
+
+    let path_com1 = engine1
+        .execute_step1_accumulate_hop_witness(&hops, payload)
+        .expect("step 1 engine 1");
+    let path_com2 = engine2
+        .execute_step1_accumulate_hop_witness(&hops, payload)
+        .expect("step 1 engine 2");
+    assert_eq!(path_com1, path_com2);
+
+    let jurisdiction_mask = POT_JURISDICTION_EU_GDPR | POT_JURISDICTION_GLOBAL_SLA_TIER1;
+    let zk_root1 = engine1
+        .execute_step2_verify_zk_path_proof(&path_com1, jurisdiction_mask, jurisdiction_mask)
+        .expect("step 2 engine 1");
+    let zk_root2 = engine2
+        .execute_step2_verify_zk_path_proof(&path_com2, jurisdiction_mask, jurisdiction_mask)
+        .expect("step 2 engine 2");
+    assert_eq!(zk_root1, zk_root2);
+
+    let payload_digest = hyperii_crypto::blake3_hash(payload);
+    let desc1 = engine1
+        .execute_step3_latch_transit_sla(
+            origin,
+            dest,
+            1,
+            hops.len() as u16,
+            jurisdiction_mask,
+            3500,
+            10_000,
+            path_com1,
+            zk_root1,
+            payload_digest,
+        )
+        .expect("step 3 engine 1");
+    let desc2 = engine2
+        .execute_step3_latch_transit_sla(
+            origin,
+            dest,
+            1,
+            hops.len() as u16,
+            jurisdiction_mask,
+            3500,
+            10_000,
+            path_com2,
+            zk_root2,
+            payload_digest,
+        )
+        .expect("step 3 engine 2");
+
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.traversed_hop_count, desc2.traversed_hop_count);
+    assert_eq!(desc1.transit_sequence_id, desc2.transit_sequence_id);
+    assert_eq!(
+        desc1.jurisdiction_compliance_mask,
+        desc2.jurisdiction_compliance_mask
+    );
+    assert_eq!(
+        desc1.cumulative_latency_micros,
+        desc2.cumulative_latency_micros
+    );
+    assert_eq!(desc1.origin_node_hgei, desc2.origin_node_hgei);
+    assert_eq!(desc1.destination_node_hgei, desc2.destination_node_hgei);
+    assert_eq!(desc1.blinded_path_commitment, desc2.blinded_path_commitment);
+    assert_eq!(desc1.zk_transit_proof_root, desc2.zk_transit_proof_root);
+    assert_eq!(desc1.packet_payload_digest, desc2.packet_payload_digest);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &PROOF_OF_TRANSIT_MAGIC);
+    assert_eq!(desc1.stage_flags, FLAG_POT_ALL_COMPLETED);
+    assert!(engine1.verify_transit_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_transit_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), PROOF_OF_TRANSIT_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 23, 31, 45, 75, 110, 140, 175, 200, 223,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xA1;
+
+        if let Ok(tampered_desc) = ProofOfTransitDescriptor::from_bytes(&tampered) {
+            assert!(
+                engine1.verify_transit_descriptor(&tampered_desc).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}
+
+// ============================================================================
+// STAGE 102: CROSS-SOVEREIGN LIQUIDITY REBALANCING CHAOS INVARIANTS
+// ============================================================================
+
+#[test]
+fn integration_stage102_liquidity_rebalance_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::liquidity_rebalance::{
+        ChannelReserveCommitment, LiquidityRebalanceDescriptor, LiquidityRebalanceEngine,
+        NettingDelta, FLAG_ALL_COMPLETED as LIQ_FLAG_ALL_COMPLETED, LIQUIDITY_REBALANCE_MAGIC,
+        LIQUIDITY_REBALANCE_WIRE_LEN,
+    };
+
+    let auth_key = [0xC2u8; 32];
+    let clearinghouse = HgeiV3([0x33u8; 32]);
+
+    let mut engine1 = LiquidityRebalanceEngine::new(clearinghouse, auth_key);
+    let mut engine2 = LiquidityRebalanceEngine::new(clearinghouse, auth_key);
+
+    let ch1 = [0x01u8; 32];
+    let ch2 = [0x02u8; 32];
+    let ch3 = [0x03u8; 32];
+
+    let reserves = vec![
+        ChannelReserveCommitment {
+            channel_id: ch1,
+            collateral_cents: 300_000,
+            borrowed_cents: 100_000,
+        },
+        ChannelReserveCommitment {
+            channel_id: ch2,
+            collateral_cents: 400_000,
+            borrowed_cents: 200_000,
+        },
+        ChannelReserveCommitment {
+            channel_id: ch3,
+            collateral_cents: 500_000,
+            borrowed_cents: 250_000,
+        },
+    ];
+
+    let reserve_root1 = engine1
+        .execute_step1_commit_channel_reserves(&reserves)
+        .expect("reserves 1");
+    let reserve_root2 = engine2
+        .execute_step1_commit_channel_reserves(&reserves)
+        .expect("reserves 2");
+    assert_eq!(reserve_root1, reserve_root2);
+
+    let deltas = vec![
+        NettingDelta {
+            channel_id: ch1,
+            delta_cents: 60_000,
+        },
+        NettingDelta {
+            channel_id: ch2,
+            delta_cents: -40_000,
+        },
+        NettingDelta {
+            channel_id: ch3,
+            delta_cents: -20_000,
+        },
+    ];
+
+    let (net1, sol1, vol1) = engine1
+        .execute_step2_multilateral_netting(&deltas, &reserve_root1)
+        .expect("netting 1");
+    let (net2, sol2, vol2) = engine2
+        .execute_step2_multilateral_netting(&deltas, &reserve_root2)
+        .expect("netting 2");
+    assert_eq!(net1, net2);
+    assert_eq!(sol1, sol2);
+    assert_eq!(vol1, vol2);
+
+    let batch_uuid = [0xABu8; 16];
+    let desc1 = engine1
+        .execute_step3_activate_rebalance_settlement(
+            1,
+            reserves.len() as u16,
+            vol1,
+            1_700_000_555_000,
+            reserve_root1,
+            net1,
+            sol1,
+            batch_uuid,
+        )
+        .expect("settlement 1");
+    let desc2 = engine2
+        .execute_step3_activate_rebalance_settlement(
+            1,
+            reserves.len() as u16,
+            vol2,
+            1_700_000_555_000,
+            reserve_root2,
+            net2,
+            sol2,
+            batch_uuid,
+        )
+        .expect("settlement 2");
+
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(
+        desc1.participating_channel_count,
+        desc2.participating_channel_count
+    );
+    assert_eq!(desc1.rebalance_epoch, desc2.rebalance_epoch);
+    assert_eq!(desc1.cleared_volume_cents, desc2.cleared_volume_cents);
+    assert_eq!(desc1.settlement_timestamp_ns, desc2.settlement_timestamp_ns);
+    assert_eq!(desc1.clearinghouse_node_hgei, desc2.clearinghouse_node_hgei);
+    assert_eq!(desc1.collateral_reserve_root, desc2.collateral_reserve_root);
+    assert_eq!(
+        desc1.multilateral_netting_digest,
+        desc2.multilateral_netting_digest
+    );
+    assert_eq!(desc1.zk_solvency_proof_root, desc2.zk_solvency_proof_root);
+    assert_eq!(
+        desc1.post_rebalance_state_root,
+        desc2.post_rebalance_state_root
+    );
+    assert_eq!(desc1.rebalance_batch_uuid, desc2.rebalance_batch_uuid);
+
+    assert_eq!(&desc1.to_bytes()[0..4], &LIQUIDITY_REBALANCE_MAGIC);
+    assert_eq!(desc1.stage_flags, LIQ_FLAG_ALL_COMPLETED);
+    assert!(engine1.verify_rebalance_descriptor(&desc1).is_ok());
+    assert!(engine2.verify_rebalance_descriptor(&desc2).is_ok());
+
+    // Invariant 2: 16-point bit-flip tamper matrix
+    let wire = desc1.to_bytes();
+    assert_eq!(wire.len(), LIQUIDITY_REBALANCE_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 15, 23, 31, 45, 75, 110, 140, 175, 200, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0xA2;
+
+        if let Ok(tampered_desc) = LiquidityRebalanceDescriptor::from_bytes(&tampered) {
+            assert!(
+                engine1.verify_rebalance_descriptor(&tampered_desc).is_err(),
+                "Tamper at byte {} must fail MAC verification",
+                offset
+            );
+        }
+    }
+}

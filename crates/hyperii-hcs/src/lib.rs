@@ -152,6 +152,17 @@ pub use constitutional_governance::{
     SUPERMAJORITY_QUORUM_BPS, TOTAL_BASIS_POINTS as GOV_TOTAL_BASIS_POINTS,
 };
 
+pub mod liquidity_rebalance;
+pub use liquidity_rebalance::{
+    compute_liquidity_rebalance_mac, ChannelReserveCommitment, LiquidityRebalanceDescriptor,
+    LiquidityRebalanceEngine, LiquidityRebalanceError, NettingDelta,
+    FLAG_ALL_COMPLETED as LIQ_FLAG_ALL_COMPLETED, FLAG_MULTILATERAL_NETTED,
+    FLAG_RESERVES_COMMITTED, FLAG_SETTLEMENT_LATCHED, FLAG_SOLVENCY_VERIFIED,
+    LIQUIDITY_REBALANCE_DOMAIN, LIQUIDITY_REBALANCE_MAGIC, LIQUIDITY_REBALANCE_WIRE_LEN,
+    MAX_REBALANCE_LATENCY_NS, MIN_COLLATERAL_RATIO_BPS, MIN_REBALANCE_CHANNELS,
+    TOTAL_BASIS_POINTS as LIQ_TOTAL_BASIS_POINTS,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
