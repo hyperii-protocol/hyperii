@@ -8309,3 +8309,303 @@ fn integration_stage118_centennial_finality_chaos_invariants() {
         Err(CentennialFinalityError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage119_threshold_fhe_chaos_invariants() {
+    use hyperii_crypto::threshold_fhe::{
+        PartialDecryptionShareEntry, ParticipantKeyShareEntry, ThresholdFheDescriptor,
+        ThresholdFheEngine, ThresholdFheError, FLAG_ALL_THRESHOLD_FHE_STAGES, SCHEME_THRESHOLD_BFV,
+        THRESHOLD_FHE_MAGIC, THRESHOLD_FHE_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let coordinator = HgeiV3([0x71; 32]);
+    let committee = HgeiV3([0x72; 32]);
+    let base_root = [0x55; 32];
+
+    let mut engine1 = ThresholdFheEngine::new(coordinator, committee, base_root).unwrap();
+    let mut engine2 = ThresholdFheEngine::new(coordinator, committee, base_root).unwrap();
+
+    let key_shares: Vec<ParticipantKeyShareEntry> = (0..5)
+        .map(|i| {
+            let mut h = [0u8; 32];
+            h[0] = 0xC1;
+            h[1] = i as u8;
+            ParticipantKeyShareEntry {
+                participant_id: (i + 1) as u32,
+                participant_hgei: HgeiV3(h),
+                public_commitment: [(i as u8).wrapping_add(0x35); 32],
+            }
+        })
+        .collect();
+
+    let key_root1 = engine1
+        .execute_step1_distribute_key_shares(SCHEME_THRESHOLD_BFV, &key_shares, 3)
+        .unwrap();
+    let key_root2 = engine2
+        .execute_step1_distribute_key_shares(SCHEME_THRESHOLD_BFV, &key_shares, 3)
+        .unwrap();
+    assert_eq!(key_root1, key_root2);
+
+    let partial_shares: Vec<PartialDecryptionShareEntry> = (0..3)
+        .map(|i| {
+            let mut h = [0u8; 32];
+            h[0] = 0xD1;
+            h[1] = i as u8;
+            PartialDecryptionShareEntry {
+                participant_id: (i + 1) as u32,
+                participant_hgei: HgeiV3(h),
+                partial_decryption_vector: [(i as u8).wrapping_add(0x45); 32],
+                zero_knowledge_proof: [(i as u8).wrapping_add(0x55); 32],
+            }
+        })
+        .collect();
+
+    let cipher_digest = [0x66; 32];
+    let digest1 = engine1
+        .execute_step2_submit_partial_decryptions(&cipher_digest, &partial_shares, 3)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_submit_partial_decryptions(&cipher_digest, &partial_shares, 3)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let payload = b"CHAOS_DETERMINISTIC_THRESHOLD_FHE_PLAINTEXT_PAYLOAD_119";
+    let desc1 = engine1
+        .execute_step3_reconstruct_and_latch(
+            1,
+            SCHEME_THRESHOLD_BFV,
+            3,
+            3,
+            key_root1,
+            digest1,
+            128,
+            payload,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_reconstruct_and_latch(
+            1,
+            SCHEME_THRESHOLD_BFV,
+            3,
+            3,
+            key_root2,
+            digest2,
+            128,
+            payload,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, THRESHOLD_FHE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_THRESHOLD_FHE_STAGES);
+    assert_eq!(desc1.fhe_scheme_type, desc2.fhe_scheme_type);
+    assert_eq!(desc1.threshold_epoch, desc2.threshold_epoch);
+    assert_eq!(
+        desc1.threshold_quorum_required,
+        desc2.threshold_quorum_required
+    );
+    assert_eq!(
+        desc1.participating_shares_count,
+        desc2.participating_shares_count
+    );
+    assert_eq!(
+        desc1.ciphertext_noise_budget_bits,
+        desc2.ciphertext_noise_budget_bits
+    );
+    assert_eq!(
+        desc1.coordinator_identity_hgei,
+        desc2.coordinator_identity_hgei
+    );
+    assert_eq!(
+        desc1.committee_authority_hgei,
+        desc2.committee_authority_hgei
+    );
+    assert_eq!(
+        desc1.key_commitment_merkle_root,
+        desc2.key_commitment_merkle_root
+    );
+    assert_eq!(
+        desc1.partial_decryptions_digest,
+        desc2.partial_decryptions_digest
+    );
+    assert_eq!(
+        desc1.reconstructed_plaintext_state_root,
+        desc2.reconstructed_plaintext_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), THRESHOLD_FHE_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x3D;
+        let res = ThresholdFheDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_reconstruct_and_latch(
+        1,
+        SCHEME_THRESHOLD_BFV,
+        3,
+        3,
+        key_root1,
+        digest1,
+        128,
+        payload,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(ThresholdFheError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage120_deep_space_dtn_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::deep_space_dtn::{
+        BundleChunkReceipt, ContactPlanWindowEntry, DeepSpaceDtnDescriptor, DeepSpaceDtnEngine,
+        DeepSpaceDtnError, BASELINE_EARTH_MARS, DEEP_SPACE_DTN_MAGIC, DEEP_SPACE_DTN_WIRE_LEN,
+        FLAG_ALL_DEEP_SPACE_STAGES,
+    };
+
+    let ground = HgeiV3([0x81; 32]);
+    let craft = HgeiV3([0x82; 32]);
+    let base_root = [0x66; 32];
+
+    let mut engine1 = DeepSpaceDtnEngine::new(ground, craft, base_root).unwrap();
+    let mut engine2 = DeepSpaceDtnEngine::new(ground, craft, base_root).unwrap();
+
+    let windows: Vec<ContactPlanWindowEntry> = (0..4)
+        .map(|i| ContactPlanWindowEntry {
+            window_id: (i + 1) as u32,
+            start_epoch_s: 1775000000 + (i as u64) * 3600,
+            duration_s: 1800,
+            link_data_rate_kbps: 80_000,
+            optical_channel_id: 2,
+        })
+        .collect();
+
+    let contact_root1 = engine1
+        .execute_step1_predict_contact_windows(BASELINE_EARTH_MARS, &windows)
+        .unwrap();
+    let contact_root2 = engine2
+        .execute_step1_predict_contact_windows(BASELINE_EARTH_MARS, &windows)
+        .unwrap();
+    assert_eq!(contact_root1, contact_root2);
+
+    let chunks: Vec<BundleChunkReceipt> = (0..6)
+        .map(|i| BundleChunkReceipt {
+            chunk_index: i as u32,
+            chunk_hash: [(i as u8).wrapping_add(0x55); 32],
+            custody_signature: [(i as u8).wrapping_add(0x66); 64],
+        })
+        .collect();
+
+    let bundle_id = [0x99; 32];
+    let custody_digest1 = engine1
+        .execute_step2_bundle_custody_transfer(&bundle_id, &chunks)
+        .unwrap();
+    let custody_digest2 = engine2
+        .execute_step2_bundle_custody_transfer(&bundle_id, &chunks)
+        .unwrap();
+    assert_eq!(custody_digest1, custody_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_deep_space_state(
+            1,
+            BASELINE_EARTH_MARS,
+            6,
+            720,
+            18_000,
+            contact_root1,
+            custody_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_deep_space_state(
+            1,
+            BASELINE_EARTH_MARS,
+            6,
+            720,
+            18_000,
+            contact_root2,
+            custody_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Absolute bitwise determinism
+    assert_eq!(desc1.magic, DEEP_SPACE_DTN_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_DEEP_SPACE_STAGES);
+    assert_eq!(desc1.planetary_baseline, desc2.planetary_baseline);
+    assert_eq!(desc1.dsn_epoch, desc2.dsn_epoch);
+    assert_eq!(desc1.bundle_chunk_count, desc2.bundle_chunk_count);
+    assert_eq!(
+        desc1.one_way_light_time_seconds,
+        desc2.one_way_light_time_seconds
+    );
+    assert_eq!(
+        desc1.relativistic_doppler_drift_ppb,
+        desc2.relativistic_doppler_drift_ppb
+    );
+    assert_eq!(desc1.ground_station_hgei, desc2.ground_station_hgei);
+    assert_eq!(desc1.spacecraft_node_hgei, desc2.spacecraft_node_hgei);
+    assert_eq!(
+        desc1.contact_schedule_merkle_root,
+        desc2.contact_schedule_merkle_root
+    );
+    assert_eq!(desc1.custody_receipt_digest, desc2.custody_receipt_digest);
+    assert_eq!(desc1.post_transit_state_root, desc2.post_transit_state_root);
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), DEEP_SPACE_DTN_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x4B;
+        let res = DeepSpaceDtnDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_deep_space_state(
+        1,
+        BASELINE_EARTH_MARS,
+        6,
+        720,
+        18_000,
+        contact_root1,
+        custody_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DeepSpaceDtnError::InvalidEpochProgression { .. })
+    ));
+}

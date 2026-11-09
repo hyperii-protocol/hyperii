@@ -160,6 +160,16 @@ pub use fhe_eval::{
     MAX_FHE_EVALUATION_LATENCY_NS, MIN_NOISE_BUDGET_BITS,
 };
 
+pub mod threshold_fhe;
+pub use threshold_fhe::{
+    PartialDecryptionShareEntry, ParticipantKeyShareEntry, ThresholdFheDescriptor,
+    ThresholdFheEngine, ThresholdFheError, DOMAIN_THRESHOLD_FHE, FLAG_ALL_THRESHOLD_FHE_STAGES,
+    FLAG_KEY_SHARES_COMMITTED, FLAG_PARTIAL_DECRYPTIONS_VERIFIED, FLAG_PLAINTEXT_RECONSTRUCTED,
+    FLAG_THRESHOLD_SETTLEMENT_LATCHED, MAX_THRESHOLD_FHE_LATENCY_NS, MIN_THRESHOLD_QUORUM,
+    MIN_TOTAL_PARTICIPANTS, SCHEME_THRESHOLD_BFV, SCHEME_THRESHOLD_CKKS, SCHEME_THRESHOLD_TFHE,
+    THRESHOLD_FHE_MAGIC, THRESHOLD_FHE_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

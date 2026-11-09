@@ -821,6 +821,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 51: Distributed Threshold FHE Decryption & Deep Space Optical Routing (Stages 119–120)
+
+#### Stage 119: Post-Quantum Distributed Threshold FHE Decryption & Verifiable Key Generation Engine
+- **Specification / ADR**: Master Specification Chapter 3, 40, Table 11.5; CONF-101, ADR-004, ADR-014, ADR-302, ADR-304, ADR-330, ADR-381
+- **Crate**: [`crates/hyperii-crypto/src/threshold_fhe.rs`](../crates/hyperii-crypto/src/threshold_fhe.rs)
+- **Technical Implementation**: Canonical realization of multi-party threshold fully homomorphic decryption and verifiable key generation, eliminating single points of failure in confidential computing clusters. Implements $(t, n)$ verifiable secret sharing (VSS) public commitments, partial decryption share submission with zero-knowledge proof commitments, and plaintext state anchoring without exposing individual secret key shares. Step 1 distributes participant key shares, validates the scheme (BFV / CKKS / TFHE) and threshold quorum constraints ($n \ge 4$, $3 \le t \le n$), and derives the Key Commitment Merkle Root (`execute_step1_distribute_key_shares`). Step 2 collects partial decryption shares $\mu_i$ with their ZK proof bytes, enforces quorum satisfaction ($\ge t$ shares), and binds every share and proof into the domain-separated partial decryptions digest (`execute_step2_submit_partial_decryptions`). Step 3 advances strictly monotonic threshold epochs ($E_{i+1} > E_i$), re-checks quorum, anchors the reconstructed plaintext state root ($\text{BLAKE3}(\text{prev\_root} \parallel \text{key\_root} \parallel \text{partial\_digest} \parallel \text{coord} \parallel \text{comm} \parallel \text{epoch} \parallel \text{noise\_budget} \parallel \text{BLAKE3}(\text{plaintext}))$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_reconstruct_and_latch`). Authenticated via canonical 240-byte wire descriptor (`ThresholdFheDescriptor`, Magic `HTFD`) under keyed BLAKE3 MAC domain `HYPERII-V3-THRESHOLD-FHE-V1`. Verified in `CONF-101`.
+
+#### Stage 120: Inter-Planetary Deep Space Optical Transport & Relativistic Disruption-Tolerant Synchronization Engine
+- **Specification / ADR**: Master Specification Chapter 7, 26, Table 7.3; CONF-102, ADR-005, ADR-011, ADR-301, ADR-308, ADR-320, ADR-338, ADR-382
+- **Crate**: [`crates/hyperii-hnx/src/deep_space_dtn.rs`](../crates/hyperii-hnx/src/deep_space_dtn.rs)
+- **Technical Implementation**: Canonical realization of inter-planetary deep-space optical communication, relativistic time-dilation synchronization, and disruption-tolerant bundle routing across interplanetary baselines (Earth-Moon, Earth-Mars, Cis-Lunar, Heliocentric). Tolerates massive round-trip propagation delays (up to tens of minutes) and relativistic Doppler clock drifts ($\pm 500{,}000\text{ ppb}$). Step 1 models orbital contact plan windows and derives the Contact Schedule Merkle Root (`execute_step1_predict_contact_windows`). Step 2 performs bundle chunk custody transfers, binding each chunk hash and custody signature into the custody receipt digest for non-repudiation (`execute_step2_bundle_custody_transfer`). Step 3 advances strictly monotonic DSN epochs ($E_{i+1} > E_i$), rejects zero-chunk bundles and Doppler drift beyond $\pm 500{,}000\text{ ppb}$, binds the light-time and drift values into the post-transit state root ($\text{BLAKE3}(\text{prev\_root} \parallel \text{schedule\_root} \parallel \text{custody\_digest} \parallel \text{ground} \parallel \text{spacecraft} \parallel \text{epoch} \parallel \text{light\_time} \parallel \text{drift})$), and enforces the $< 10.0\text{ ms}$ local compute latency SLO bound (`execute_step3_latch_deep_space_state`). Authenticated via canonical 240-byte wire descriptor (`DeepSpaceDtnDescriptor`, Magic `HDSD`) under keyed BLAKE3 MAC domain `HYPERII-V3-DEEP-SPACE-DTN-V1`. Verified in `CONF-102`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -925,6 +939,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-098` | Stage 116 | ADR-008/010/305/308/324/340/378 | Multi-Path Traffic Chaffing & Decoy Bouncing Routing Protocol Engine |
 | `CONF-099` | Stage 117 | ADR-004/014/302/304/330/379 | Post-Quantum Fully Homomorphic Encryption (FHE) & Confidential State Evaluation Engine |
 | `CONF-100` | Stage 118 | ADR-001/002/008/010/310/342/380 | Centennial Protocol Sealing, Universal Multi-Substrate Anchor & Sovereign Constitutional Finality Kernel |
+| `CONF-101` | Stage 119 | ADR-004/014/302/304/330/381 | Post-Quantum Distributed Threshold FHE Decryption & Verifiable Key Generation Engine |
+| `CONF-102` | Stage 120 | ADR-005/011/301/308/320/338/382 | Inter-Planetary Deep Space Optical Transport & Relativistic Disruption-Tolerant Synchronization Engine |
 
 ---
 

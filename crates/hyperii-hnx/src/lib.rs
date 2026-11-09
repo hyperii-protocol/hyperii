@@ -96,6 +96,17 @@ pub use multipath_bonding::{
     MAX_MULTIPATH_BONDING_LATENCY_NS, MULTIPATH_BONDING_MAGIC, MULTIPATH_BONDING_WIRE_LEN,
 };
 
+pub mod deep_space_dtn;
+pub use deep_space_dtn::{
+    BundleChunkReceipt, ContactPlanWindowEntry, DeepSpaceDtnDescriptor, DeepSpaceDtnEngine,
+    DeepSpaceDtnError, BASELINE_CIS_LUNAR_ORBITAL, BASELINE_DEEP_SPACE_HELIOCENTRIC,
+    BASELINE_EARTH_MARS, BASELINE_EARTH_MOON, DEEP_SPACE_DTN_MAGIC, DEEP_SPACE_DTN_WIRE_LEN,
+    DOMAIN_DEEP_SPACE_DTN, FLAG_ALL_DEEP_SPACE_STAGES, FLAG_BUNDLE_CUSTODY_TRANSFERRED,
+    FLAG_CONTACT_WINDOW_PREDICTED, FLAG_DEEP_SPACE_SETTLEMENT_LATCHED,
+    FLAG_RELATIVISTIC_DOPPLER_SYNCED, MAX_DEEP_SPACE_DTN_LATENCY_NS,
+    MAX_PERMISSIBLE_DOPPLER_DRIFT_PPB,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
