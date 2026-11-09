@@ -8882,3 +8882,270 @@ fn integration_stage122_subsea_mesh_chaos_invariants() {
         Err(SubseaMeshError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage123_neuromorphic_spike_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::neuromorphic_spike::{
+        AerSpikeEventEntry, MembraneLayerReceipt, NeuromorphicSpikeDescriptor,
+        NeuromorphicSpikeEngine, NeuromorphicSpikeError, FLAG_ALL_NEUROMORPHIC_SPIKE_STAGES,
+        NEUROMORPHIC_SPIKE_MAGIC, NEUROMORPHIC_SPIKE_WIRE_LEN, NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+    };
+
+    let sensor = HgeiV3([0xD1u8; 32]);
+    let processor = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = NeuromorphicSpikeEngine::new(sensor, processor, [0x44u8; 32]).unwrap();
+    let mut engine2 = NeuromorphicSpikeEngine::new(sensor, processor, [0x44u8; 32]).unwrap();
+
+    let events: Vec<AerSpikeEventEntry> = (0..4)
+        .map(|i| AerSpikeEventEntry {
+            synapse_id: 10 + i,
+            timestamp_us: 1_000 + (i as u64) * 200,
+            polarity: (i % 2) as u8,
+            dendritic_weight_q16: 16_384,
+        })
+        .collect();
+
+    let train_root1 = engine1
+        .execute_step1_ingest_aer_spike_train(NEURON_MODEL_LEAKY_INTEGRATE_FIRE, &events)
+        .unwrap();
+    let train_root2 = engine2
+        .execute_step1_ingest_aer_spike_train(NEURON_MODEL_LEAKY_INTEGRATE_FIRE, &events)
+        .unwrap();
+    assert_eq!(train_root1, train_root2);
+
+    let receipts: Vec<MembraneLayerReceipt> = (0..3)
+        .map(|lvl| MembraneLayerReceipt {
+            layer_index: lvl,
+            fired_spikes_count: 48,
+            membrane_potential_uv: -52_000,
+            zk_snn_proof_digest: [(lvl as u8).wrapping_add(0x41); 32],
+        })
+        .collect();
+
+    let mem_digest1 = engine1
+        .execute_step2_evaluate_membrane_potential(120, 480, &receipts)
+        .unwrap();
+    let mem_digest2 = engine2
+        .execute_step2_evaluate_membrane_potential(120, 480, &receipts)
+        .unwrap();
+    assert_eq!(mem_digest1, mem_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_neuromorphic_state(
+            1,
+            NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+            4_096,
+            144,
+            120,
+            480,
+            train_root1,
+            mem_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_neuromorphic_state(
+            1,
+            NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+            4_096,
+            144,
+            120,
+            480,
+            train_root2,
+            mem_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, NEUROMORPHIC_SPIKE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_NEUROMORPHIC_SPIKE_STAGES);
+    assert_eq!(desc1.neuron_model, desc2.neuron_model);
+    assert_eq!(desc1.spike_epoch, desc2.spike_epoch);
+    assert_eq!(desc1.active_synapse_count, desc2.active_synapse_count);
+    assert_eq!(desc1.total_fired_spikes, desc2.total_fired_spikes);
+    assert_eq!(desc1.refractory_period_us, desc2.refractory_period_us);
+    assert_eq!(desc1.mean_firing_rate_hz, desc2.mean_firing_rate_hz);
+    assert_eq!(desc1.event_sensor_hgei, desc2.event_sensor_hgei);
+    assert_eq!(desc1.snn_processor_hgei, desc2.snn_processor_hgei);
+    assert_eq!(desc1.spike_train_merkle_root, desc2.spike_train_merkle_root);
+    assert_eq!(
+        desc1.membrane_integration_digest,
+        desc2.membrane_integration_digest
+    );
+    assert_eq!(
+        desc1.post_inference_state_root,
+        desc2.post_inference_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), NEUROMORPHIC_SPIKE_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 22, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = NeuromorphicSpikeDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_neuromorphic_state(
+        1,
+        NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+        4_096,
+        144,
+        120,
+        480,
+        train_root1,
+        mem_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(NeuromorphicSpikeError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage124_photonic_interconnect_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::photonic_interconnect::{
+        PhotonicFlitStripeEntry, PhotonicInterconnectDescriptor, PhotonicInterconnectEngine,
+        PhotonicInterconnectError, WdmLambdaChannelEntry, FABRIC_SILICON_MICRORING_DWDM,
+        FLAG_ALL_PHOTONIC_INTERCONNECT_STAGES, PHOTONIC_INTERCONNECT_MAGIC,
+        PHOTONIC_INTERCONNECT_WIRE_LEN,
+    };
+
+    let src_die = HgeiV3([0xE1u8; 32]);
+    let dst_die = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = PhotonicInterconnectEngine::new(src_die, dst_die, [0x55u8; 32]).unwrap();
+    let mut engine2 = PhotonicInterconnectEngine::new(src_die, dst_die, [0x55u8; 32]).unwrap();
+
+    let channels: Vec<WdmLambdaChannelEntry> = (0..8)
+        .map(|i| WdmLambdaChannelEntry {
+            channel_index: i,
+            wavelength_pm: 1_550_000 + (i as u32) * 800,
+            optical_snr_cb: 260,
+            ring_heater_dac_mv: 880,
+        })
+        .collect();
+
+    let wdm_root1 = engine1
+        .execute_step1_calibrate_wdm_lambda_grid(FABRIC_SILICON_MICRORING_DWDM, &channels)
+        .unwrap();
+    let wdm_root2 = engine2
+        .execute_step1_calibrate_wdm_lambda_grid(FABRIC_SILICON_MICRORING_DWDM, &channels)
+        .unwrap();
+    assert_eq!(wdm_root1, wdm_root2);
+
+    let flits: Vec<PhotonicFlitStripeEntry> = (0..4)
+        .map(|seq| PhotonicFlitStripeEntry {
+            flit_sequence: seq,
+            lambda_channel_mask: 0xFF,
+            chromatic_dispersion_fs: 3_500,
+            flit_payload_digest: [(seq as u8).wrapping_add(0x41); 32],
+        })
+        .collect();
+
+    let stripe_digest1 = engine1.execute_step2_stripe_photonic_flits(&flits).unwrap();
+    let stripe_digest2 = engine2.execute_step2_stripe_photonic_flits(&flits).unwrap();
+    assert_eq!(stripe_digest1, stripe_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_photonic_fabric_state(
+            1,
+            FABRIC_SILICON_MICRORING_DWDM,
+            8,
+            64,
+            3_500,
+            1_600,
+            wdm_root1,
+            stripe_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_photonic_fabric_state(
+            1,
+            FABRIC_SILICON_MICRORING_DWDM,
+            8,
+            64,
+            3_500,
+            1_600,
+            wdm_root2,
+            stripe_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, PHOTONIC_INTERCONNECT_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_PHOTONIC_INTERCONNECT_STAGES);
+    assert_eq!(desc1.photonic_fabric_type, desc2.photonic_fabric_type);
+    assert_eq!(desc1.photonic_epoch, desc2.photonic_epoch);
+    assert_eq!(desc1.active_lambda_channels, desc2.active_lambda_channels);
+    assert_eq!(desc1.striped_flit_count, desc2.striped_flit_count);
+    assert_eq!(
+        desc1.chromatic_dispersion_skew_fs,
+        desc2.chromatic_dispersion_skew_fs
+    );
+    assert_eq!(
+        desc1.aggregate_bandwidth_gbps,
+        desc2.aggregate_bandwidth_gbps
+    );
+    assert_eq!(desc1.source_chiplet_hgei, desc2.source_chiplet_hgei);
+    assert_eq!(desc1.target_chiplet_hgei, desc2.target_chiplet_hgei);
+    assert_eq!(desc1.wdm_grid_merkle_root, desc2.wdm_grid_merkle_root);
+    assert_eq!(desc1.flit_stripe_digest, desc2.flit_stripe_digest);
+    assert_eq!(desc1.post_fabric_state_root, desc2.post_fabric_state_root);
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), PHOTONIC_INTERCONNECT_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 22, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = PhotonicInterconnectDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_photonic_fabric_state(
+        1,
+        FABRIC_SILICON_MICRORING_DWDM,
+        8,
+        64,
+        3_500,
+        1_600,
+        wdm_root1,
+        stripe_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(PhotonicInterconnectError::InvalidEpochProgression { .. })
+    ));
+}

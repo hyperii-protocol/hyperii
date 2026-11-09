@@ -208,6 +208,18 @@ pub use centennial_finality::{
     TOTAL_CENTENNIAL_PHASES, TOTAL_CONFORMANCE_GATES,
 };
 
+pub mod neuromorphic_spike;
+pub use neuromorphic_spike::{
+    AerSpikeEventEntry, MembraneLayerReceipt, NeuromorphicSpikeDescriptor, NeuromorphicSpikeEngine,
+    NeuromorphicSpikeError, DOMAIN_NEUROMORPHIC_SPIKE, FLAG_ALL_NEUROMORPHIC_SPIKE_STAGES,
+    FLAG_HOMEOSTASIS_BOUND_VERIFIED, FLAG_MEMBRANE_POTENTIAL_EVALUATED,
+    FLAG_NEUROMORPHIC_SETTLEMENT_LATCHED, FLAG_SPIKE_TRAIN_INGESTED, MAX_FIRING_RATE_HZ,
+    MAX_NEUROMORPHIC_SPIKE_LATENCY_NS, MIN_REFRACTORY_PERIOD_US, NEUROMORPHIC_SPIKE_MAGIC,
+    NEUROMORPHIC_SPIKE_WIRE_LEN, NEURON_MODEL_HODGKIN_HUXLEY_CONDUCTANCE,
+    NEURON_MODEL_IZHIKEVICH_SPIKING, NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+    NEURON_MODEL_STDP_PLASTIC_SYNAPSE,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

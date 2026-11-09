@@ -107,6 +107,19 @@ pub use deep_space_dtn::{
     MAX_PERMISSIBLE_DOPPLER_DRIFT_PPB,
 };
 
+pub mod photonic_interconnect;
+pub use photonic_interconnect::{
+    PhotonicFlitStripeEntry, PhotonicInterconnectDescriptor, PhotonicInterconnectEngine,
+    PhotonicInterconnectError, WdmLambdaChannelEntry, DOMAIN_PHOTONIC_INTERCONNECT,
+    FABRIC_HOLLOW_CORE_PHOTONIC_CRYSTAL, FABRIC_SILICON_MICRORING_DWDM,
+    FABRIC_TERAHERTZ_PLASMONIC_WAVEGUIDE, FABRIC_UCIE_CO_PACKAGED_OPTICS,
+    FLAG_ALL_PHOTONIC_INTERCONNECT_STAGES, FLAG_DISPERSION_SKEW_VERIFIED,
+    FLAG_PHOTONIC_FLITS_STRIPED, FLAG_PHOTONIC_SETTLEMENT_LATCHED, FLAG_WDM_GRID_CALIBRATED,
+    MAX_DISPERSION_SKEW_FS, MAX_PHOTONIC_INTERCONNECT_LATENCY_NS, MAX_WAVELENGTH_PM,
+    MIN_OPTICAL_SNR_CB, MIN_WAVELENGTH_PM, PHOTONIC_INTERCONNECT_MAGIC,
+    PHOTONIC_INTERCONNECT_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

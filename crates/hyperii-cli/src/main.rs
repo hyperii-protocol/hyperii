@@ -157,6 +157,11 @@ use hyperii_hcs::liquidity_rebalance::{
     LIQUIDITY_REBALANCE_MAGIC, LIQUIDITY_REBALANCE_WIRE_LEN, MAX_REBALANCE_LATENCY_NS,
     MIN_REBALANCE_CHANNELS,
 };
+use hyperii_hcs::neuromorphic_spike::{
+    AerSpikeEventEntry, MembraneLayerReceipt, NeuromorphicSpikeDescriptor, NeuromorphicSpikeEngine,
+    MAX_NEUROMORPHIC_SPIKE_LATENCY_NS, NEUROMORPHIC_SPIKE_MAGIC, NEUROMORPHIC_SPIKE_WIRE_LEN,
+    NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+};
 use hyperii_hcs::registry::{
     ContractRegistry, ContractRegistryDescriptor, SchemaConverter, REGISTRY_MAGIC,
 };
@@ -286,6 +291,11 @@ use hyperii_hnx::oblivious_relay::{
     DEFAULT_DRR_QUANTUM_BYTES, FLAG_EGRESS_ROUTED, FLAG_INGRESS_AUTHENTICATED,
     FLAG_PREEMPTION_ACTIVE, FLAG_UNLINKABILITY_PRESERVED, OBLIVIOUS_RELAY_MAGIC,
     RELAY_MODE_TCP_DRR_PREEMPTIVE, WIRE_LEN as OBLIVIOUS_RELAY_WIRE_LEN,
+};
+use hyperii_hnx::photonic_interconnect::{
+    PhotonicFlitStripeEntry, PhotonicInterconnectDescriptor, PhotonicInterconnectEngine,
+    WdmLambdaChannelEntry, FABRIC_SILICON_MICRORING_DWDM, MAX_PHOTONIC_INTERCONNECT_LATENCY_NS,
+    PHOTONIC_INTERCONNECT_MAGIC, PHOTONIC_INTERCONNECT_WIRE_LEN,
 };
 use hyperii_hnx::profiles::{
     ConformanceProfile, ProfileBitmask, ProfileNegotiationDescriptor, ProfileNegotiationEngine,
@@ -5177,6 +5187,140 @@ fn cmd_certify() {
         subsea_pass,
     );
 
+    // 105. CONF-105: Zero-Knowledge Neuromorphic Spike-Train Event Inference & Asynchronous SNN Membrane Attestation Engine (ADR-004/013/014/318/348/377/385, Stage 123)
+    let mut snn_engine =
+        NeuromorphicSpikeEngine::new(HgeiV3([0xD1u8; 32]), HgeiV3([0xD2u8; 32]), [0x66u8; 32])
+            .expect("snn new");
+    let snn_spikes = vec![
+        AerSpikeEventEntry {
+            synapse_id: 0x0010_0001,
+            timestamp_us: 1_000,
+            polarity: 1,
+            dendritic_weight_q16: 1_500,
+        },
+        AerSpikeEventEntry {
+            synapse_id: 0x0010_0002,
+            timestamp_us: 1_120,
+            polarity: 1,
+            dendritic_weight_q16: 2_200,
+        },
+    ];
+    let snn_spike_root = snn_engine
+        .execute_step1_ingest_aer_spike_train(NEURON_MODEL_LEAKY_INTEGRATE_FIRE, &snn_spikes)
+        .expect("snn step 1");
+    let snn_receipts: Vec<MembraneLayerReceipt> = (0..4)
+        .map(|i| MembraneLayerReceipt {
+            layer_index: i,
+            fired_spikes_count: 256,
+            membrane_potential_uv: -55_000,
+            zk_snn_proof_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+    let snn_membrane_digest = snn_engine
+        .execute_step2_evaluate_membrane_potential(120, 450, &snn_receipts)
+        .expect("snn step 2");
+    let snn_desc = snn_engine
+        .execute_step3_latch_neuromorphic_state(
+            1,
+            NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+            65_536,
+            1_024,
+            120,
+            450,
+            snn_spike_root,
+            snn_membrane_digest,
+        )
+        .expect("snn step 3");
+    let snn_wire = snn_desc.to_wire_bytes();
+    let snn_wire_ok =
+        snn_wire.len() == NEUROMORPHIC_SPIKE_WIRE_LEN && snn_wire[0..4] == NEUROMORPHIC_SPIKE_MAGIC;
+    let mut snn_tampered = snn_wire;
+    snn_tampered[10] ^= 0x01;
+    let snn_tamper_ok = NeuromorphicSpikeDescriptor::from_wire_bytes(&snn_tampered).is_err();
+    let snn_pass = snn_wire_ok
+        && snn_tamper_ok
+        && snn_desc.spike_epoch == 1
+        && snn_desc.neuron_model == NEURON_MODEL_LEAKY_INTEGRATE_FIRE
+        && snn_desc.active_synapse_count == 65_536
+        && snn_desc.total_fired_spikes == 1_024
+        && snn_desc.refractory_period_us == 120
+        && snn_desc.mean_firing_rate_hz == 450
+        && snn_desc.spike_train_merkle_root == snn_spike_root
+        && snn_desc.membrane_integration_digest == snn_membrane_digest
+        && snn_desc.execution_latency_ns <= MAX_NEUROMORPHIC_SPIKE_LATENCY_NS;
+    record_check(
+        "CONF-105",
+        "Zero-Knowledge Neuromorphic Spike-Train Event Inference & Asynchronous SNN Membrane Attestation Engine (ADR-004/013/014/318/348/377/385)",
+        snn_pass,
+    );
+
+    // 106. CONF-106: Co-Packaged Silicon Photonics & Terahertz Die-to-Die WDM Interconnect Engine (ADR-001/005/309/311/360/376/386, Stage 124)
+    let mut pho_engine =
+        PhotonicInterconnectEngine::new(HgeiV3([0xE1u8; 32]), HgeiV3([0xE2u8; 32]), [0x77u8; 32])
+            .expect("pho new");
+    let pho_channels = vec![
+        WdmLambdaChannelEntry {
+            channel_index: 0,
+            wavelength_pm: 1_550_120,
+            optical_snr_cb: 285,
+            ring_heater_dac_mv: 820,
+        },
+        WdmLambdaChannelEntry {
+            channel_index: 1,
+            wavelength_pm: 1_550_920,
+            optical_snr_cb: 290,
+            ring_heater_dac_mv: 835,
+        },
+    ];
+    let pho_grid_root = pho_engine
+        .execute_step1_calibrate_wdm_lambda_grid(FABRIC_SILICON_MICRORING_DWDM, &pho_channels)
+        .expect("pho step 1");
+    let pho_flits: Vec<PhotonicFlitStripeEntry> = (0..4)
+        .map(|i| PhotonicFlitStripeEntry {
+            flit_sequence: (i + 1) as u64,
+            lambda_channel_mask: 0xFFFF_FFFF_FFFF_FFFF,
+            chromatic_dispersion_fs: 12_500,
+            flit_payload_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+    let pho_stripe_digest = pho_engine
+        .execute_step2_stripe_photonic_flits(&pho_flits)
+        .expect("pho step 2");
+    let pho_desc = pho_engine
+        .execute_step3_latch_photonic_fabric_state(
+            1,
+            FABRIC_SILICON_MICRORING_DWDM,
+            64,
+            4_096,
+            12_500,
+            16_000,
+            pho_grid_root,
+            pho_stripe_digest,
+        )
+        .expect("pho step 3");
+    let pho_wire = pho_desc.to_wire_bytes();
+    let pho_wire_ok = pho_wire.len() == PHOTONIC_INTERCONNECT_WIRE_LEN
+        && pho_wire[0..4] == PHOTONIC_INTERCONNECT_MAGIC;
+    let mut pho_tampered = pho_wire;
+    pho_tampered[10] ^= 0x01;
+    let pho_tamper_ok = PhotonicInterconnectDescriptor::from_wire_bytes(&pho_tampered).is_err();
+    let pho_pass = pho_wire_ok
+        && pho_tamper_ok
+        && pho_desc.photonic_epoch == 1
+        && pho_desc.photonic_fabric_type == FABRIC_SILICON_MICRORING_DWDM
+        && pho_desc.active_lambda_channels == 64
+        && pho_desc.striped_flit_count == 4_096
+        && pho_desc.chromatic_dispersion_skew_fs == 12_500
+        && pho_desc.aggregate_bandwidth_gbps == 16_000
+        && pho_desc.wdm_grid_merkle_root == pho_grid_root
+        && pho_desc.flit_stripe_digest == pho_stripe_digest
+        && pho_desc.execution_latency_ns <= MAX_PHOTONIC_INTERCONNECT_LATENCY_NS;
+    record_check(
+        "CONF-106",
+        "Co-Packaged Silicon Photonics & Terahertz Die-to-Die WDM Interconnect Engine (ADR-001/005/309/311/360/376/386)",
+        pho_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5186,7 +5330,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 104 / 104 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 106 / 106 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -7152,6 +7296,276 @@ fn run_subsea_mesh_stage122(action: &str) {
     println!("  SUBSEA EXTREME-MEDIUM MESH ENGINE (HSSM)            : CERTIFIED (Stage 122)");
     println!(
         "  Total Stage 122 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_neuromorphic_spike_stage123(action: &str) {
+    print_banner();
+    println!(
+        "Executing Zero-Knowledge Neuromorphic Spike-Train Event Inference Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let sensor = HgeiV3([0xD1u8; 32]);
+    let processor = HgeiV3([0xD2u8; 32]);
+    let mut engine =
+        NeuromorphicSpikeEngine::new(sensor, processor, [0x66u8; 32]).expect("snn new");
+
+    let spikes = vec![
+        AerSpikeEventEntry {
+            synapse_id: 0x0010_0001,
+            timestamp_us: 1_000,
+            polarity: 1,
+            dendritic_weight_q16: 1_500,
+        },
+        AerSpikeEventEntry {
+            synapse_id: 0x0010_0002,
+            timestamp_us: 1_120,
+            polarity: 1,
+            dendritic_weight_q16: 2_200,
+        },
+    ];
+
+    let spike_root = engine
+        .execute_step1_ingest_aer_spike_train(NEURON_MODEL_LEAKY_INTEGRATE_FIRE, &spikes)
+        .expect("snn step 1");
+
+    let receipts: Vec<MembraneLayerReceipt> = (0..4)
+        .map(|i| MembraneLayerReceipt {
+            layer_index: i,
+            fired_spikes_count: 256,
+            membrane_potential_uv: -55_000,
+            zk_snn_proof_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let membrane_digest = engine
+        .execute_step2_evaluate_membrane_potential(120, 450, &receipts)
+        .expect("snn step 2");
+
+    let desc = engine
+        .execute_step3_latch_neuromorphic_state(
+            1,
+            NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
+            65_536,
+            1_024,
+            120,
+            450,
+            spike_root,
+            membrane_digest,
+        )
+        .expect("snn step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = NeuromorphicSpikeDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.spike_train_merkle_root, spike_root);
+    assert_eq!(decoded.membrane_integration_digest, membrane_digest);
+
+    println!("[1/3] Step 1: AER Asynchronous Spike-Train Ingestion & Causal Ordering:");
+    println!(
+        "  • Event-Driven Sensor HGEI            : {:02x?}...",
+        &decoded.event_sensor_hgei.0[..8]
+    );
+    println!(
+        "  • Neuromorphic SNN Processor HGEI     : {:02x?}...",
+        &decoded.snn_processor_hgei.0[..8]
+    );
+    println!(
+        "  • Spiking Neuron Dynamics Model       : Leaky Integrate-and-Fire (LIF, id = {})",
+        decoded.neuron_model
+    );
+    println!(
+        "  • Spike Train Merkle Root             : {:02x?}...",
+        &decoded.spike_train_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Synaptic Membrane Integration & Refractory Homeostasis Guard:");
+    println!(
+        "  • Active Synaptic Connections         : {} synapses",
+        decoded.active_synapse_count
+    );
+    println!(
+        "  • Total Fired Output Spikes           : {} spikes",
+        decoded.total_fired_spikes
+    );
+    println!(
+        "  • Enforced Refractory Period          : {} us (Min required: >= 50 us)",
+        decoded.refractory_period_us
+    );
+    println!(
+        "  • Homeostatic Mean Firing Rate        : {} Hz (Cap: <= 10,000 Hz)",
+        decoded.mean_firing_rate_hz
+    );
+    println!(
+        "  • Membrane Integration & ZK Digest    : {:02x?}...",
+        &decoded.membrane_integration_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Inference State Root Latching & Epoch Progression:");
+    println!(
+        "  • Neuromorphic Spike Epoch            : #{} (Strict Monotonicity)",
+        decoded.spike_epoch
+    );
+    println!(
+        "  • Latched Post-Inference State Root   : {:02x?}...",
+        &decoded.post_inference_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HNSP)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-NEUROMORPHIC-SPIKE-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  NEUROMORPHIC SPIKE INFERENCE ENGINE (HNSP)          : CERTIFIED (Stage 123)");
+    println!(
+        "  Total Stage 123 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_photonic_interconnect_stage124(action: &str) {
+    print_banner();
+    println!(
+        "Executing Co-Packaged Silicon Photonics & Terahertz WDM Interconnect Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let src_chiplet = HgeiV3([0xE1u8; 32]);
+    let dst_chiplet = HgeiV3([0xE2u8; 32]);
+    let mut engine =
+        PhotonicInterconnectEngine::new(src_chiplet, dst_chiplet, [0x77u8; 32]).expect("pho new");
+
+    let channels = vec![
+        WdmLambdaChannelEntry {
+            channel_index: 0,
+            wavelength_pm: 1_550_120,
+            optical_snr_cb: 285,
+            ring_heater_dac_mv: 820,
+        },
+        WdmLambdaChannelEntry {
+            channel_index: 1,
+            wavelength_pm: 1_550_920,
+            optical_snr_cb: 290,
+            ring_heater_dac_mv: 835,
+        },
+    ];
+
+    let grid_root = engine
+        .execute_step1_calibrate_wdm_lambda_grid(FABRIC_SILICON_MICRORING_DWDM, &channels)
+        .expect("pho step 1");
+
+    let flits: Vec<PhotonicFlitStripeEntry> = (0..4)
+        .map(|i| PhotonicFlitStripeEntry {
+            flit_sequence: (i + 1) as u64,
+            lambda_channel_mask: 0xFFFF_FFFF_FFFF_FFFF,
+            chromatic_dispersion_fs: 12_500,
+            flit_payload_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let stripe_digest = engine
+        .execute_step2_stripe_photonic_flits(&flits)
+        .expect("pho step 2");
+
+    let desc = engine
+        .execute_step3_latch_photonic_fabric_state(
+            1,
+            FABRIC_SILICON_MICRORING_DWDM,
+            64,
+            4_096,
+            12_500,
+            16_000,
+            grid_root,
+            stripe_digest,
+        )
+        .expect("pho step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = PhotonicInterconnectDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.wdm_grid_merkle_root, grid_root);
+    assert_eq!(decoded.flit_stripe_digest, stripe_digest);
+
+    println!("[1/3] Step 1: ITU-T C/L-Band DWDM Wavelength Grid & Thermal Phase-Lock:");
+    println!(
+        "  • Source Photonic Chiplet HGEI        : {:02x?}...",
+        &decoded.source_chiplet_hgei.0[..8]
+    );
+    println!(
+        "  • Target Photonic Chiplet HGEI        : {:02x?}...",
+        &decoded.target_chiplet_hgei.0[..8]
+    );
+    println!(
+        "  • Photonic Physical Fabric Type       : Silicon Microring DWDM (id = {})",
+        decoded.photonic_fabric_type
+    );
+    println!(
+        "  • WDM Lambda Grid Merkle Root         : {:02x?}...",
+        &decoded.wdm_grid_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Parallel Multi-Lambda Flit Striping & Dispersion Deskew:");
+    println!(
+        "  • Active Locked WDM Channels          : {} wavelengths",
+        decoded.active_lambda_channels
+    );
+    println!(
+        "  • Striped Zero-Copy Photonic Flits    : {} flits",
+        decoded.striped_flit_count
+    );
+    println!(
+        "  • Chromatic Dispersion Deskew         : {} fs (Max allowed: <= 50,000 fs)",
+        decoded.chromatic_dispersion_skew_fs
+    );
+    println!(
+        "  • Aggregate Die-to-Die Bandwidth      : {} Gbps (16.0 Tbps)",
+        decoded.aggregate_bandwidth_gbps
+    );
+    println!(
+        "  • Photonic Flit Stripe Digest         : {:02x?}...",
+        &decoded.flit_stripe_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Fabric State Root Latching & Epoch Progression:");
+    println!(
+        "  • Photonic Fabric Monotonic Epoch     : #{} (Strict Monotonicity)",
+        decoded.photonic_epoch
+    );
+    println!(
+        "  • Latched Post-Fabric State Root      : {:02x?}...",
+        &decoded.post_fabric_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HPHO)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-PHOTONIC-INTERCONNECT-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  PHOTONIC WDM INTERCONNECT ENGINE (HPHO)             : CERTIFIED (Stage 124)");
+    println!(
+        "  Total Stage 124 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -15890,6 +16304,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_subsea_mesh_stage122(action);
         }
+        "neuromorphic-spike" | "snn" | "neuromorphic" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("infer");
+            run_neuromorphic_spike_stage123(action);
+        }
+        "photonic-interconnect" | "photonic" | "wdm" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("stripe");
+            run_photonic_interconnect_stage124(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -16203,7 +16625,13 @@ entity OrderGateway {
                 "  hyperii subsea [profile|route|latch]          Execute Subsea Acoustic & Magneto-Inductive Mesh Routing Engine (Stage 122)"
             );
             println!(
-                "  hyperii certify                               Run 104-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii snn [ingest|evaluate|infer]           Execute Zero-Knowledge Neuromorphic Spike-Train Event Inference Engine (Stage 123)"
+            );
+            println!(
+                "  hyperii photonic [calibrate|stripe|latch]     Execute Co-Packaged Silicon Photonics & Terahertz WDM Interconnect Engine (Stage 124)"
+            );
+            println!(
+                "  hyperii certify                               Run 106-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
