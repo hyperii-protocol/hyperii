@@ -8609,3 +8609,276 @@ fn integration_stage120_deep_space_dtn_chaos_invariants() {
         Err(DeepSpaceDtnError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage121_oblivious_ram_chaos_invariants() {
+    use hyperii_crypto::oblivious_ram::{
+        ObliviousRamDescriptor, ObliviousRamEngine, ObliviousRamError, OramPathBucketEntry,
+        OramPositionEntry, FLAG_ALL_OBLIVIOUS_RAM_STAGES, OBLIVIOUS_RAM_MAGIC,
+        OBLIVIOUS_RAM_WIRE_LEN, ORAM_SCHEME_PATH_BINARY,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let controller = HgeiV3([0x91u8; 32]);
+    let enclave = HgeiV3([0x92u8; 32]);
+
+    let mut engine1 = ObliviousRamEngine::new(controller, enclave, [0x44u8; 32]).unwrap();
+    let mut engine2 = ObliviousRamEngine::new(controller, enclave, [0x44u8; 32]).unwrap();
+
+    let pos_entries: Vec<OramPositionEntry> = (0..8)
+        .map(|i| OramPositionEntry {
+            logical_block_id: i,
+            assigned_leaf_index: 512 + i as u64,
+            bucket_nonce_commitment: [(i as u8).wrapping_add(0x11); 32],
+        })
+        .collect();
+
+    let pos_root1 = engine1
+        .execute_step1_initialize_position_map(ORAM_SCHEME_PATH_BINARY, 20, &pos_entries)
+        .unwrap();
+    let pos_root2 = engine2
+        .execute_step1_initialize_position_map(ORAM_SCHEME_PATH_BINARY, 20, &pos_entries)
+        .unwrap();
+    assert_eq!(pos_root1, pos_root2);
+
+    let buckets: Vec<OramPathBucketEntry> = (0..20)
+        .map(|lvl| OramPathBucketEntry {
+            tree_level: lvl,
+            encrypted_bucket_digest: [(lvl as u8).wrapping_add(0x31); 32],
+            re_encryption_proof_digest: [(lvl as u8).wrapping_add(0x51); 32],
+        })
+        .collect();
+
+    let path_digest1 = engine1
+        .execute_step2_execute_oblivious_path_access(515, 18, &buckets)
+        .unwrap();
+    let path_digest2 = engine2
+        .execute_step2_execute_oblivious_path_access(515, 18, &buckets)
+        .unwrap();
+    assert_eq!(path_digest1, path_digest2);
+
+    let desc1 = engine1
+        .execute_step3_evict_stash_and_latch(
+            1,
+            ORAM_SCHEME_PATH_BINARY,
+            20,
+            18,
+            80,
+            pos_root1,
+            path_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_evict_stash_and_latch(
+            1,
+            ORAM_SCHEME_PATH_BINARY,
+            20,
+            18,
+            80,
+            pos_root2,
+            path_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, OBLIVIOUS_RAM_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_OBLIVIOUS_RAM_STAGES);
+    assert_eq!(desc1.oram_scheme_type, desc2.oram_scheme_type);
+    assert_eq!(desc1.access_epoch, desc2.access_epoch);
+    assert_eq!(desc1.tree_height, desc2.tree_height);
+    assert_eq!(desc1.stash_occupancy_blocks, desc2.stash_occupancy_blocks);
+    assert_eq!(
+        desc1.blocks_re_encrypted_count,
+        desc2.blocks_re_encrypted_count
+    );
+    assert_eq!(desc1.memory_controller_hgei, desc2.memory_controller_hgei);
+    assert_eq!(desc1.client_enclave_hgei, desc2.client_enclave_hgei);
+    assert_eq!(
+        desc1.position_map_merkle_root,
+        desc2.position_map_merkle_root
+    );
+    assert_eq!(desc1.path_eviction_digest, desc2.path_eviction_digest);
+    assert_eq!(
+        desc1.post_eviction_state_root,
+        desc2.post_eviction_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), OBLIVIOUS_RAM_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 25, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = ObliviousRamDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_evict_stash_and_latch(
+        1,
+        ORAM_SCHEME_PATH_BINARY,
+        20,
+        18,
+        80,
+        pos_root1,
+        path_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(ObliviousRamError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage122_subsea_mesh_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::subsea_mesh::{
+        SubseaMeshDescriptor, SubseaMeshEngine, SubseaMeshError, SubseaRelayHopEntry,
+        ThermoclineLayerSample, FLAG_ALL_SUBSEA_MESH_STAGES, MEDIUM_HYDRO_ACOUSTIC_SONAR,
+        SUBSEA_MESH_MAGIC, SUBSEA_MESH_WIRE_LEN,
+    };
+
+    let gateway = HgeiV3([0xC1u8; 32]);
+    let auv = HgeiV3([0xC2u8; 32]);
+
+    let mut engine1 = SubseaMeshEngine::new(gateway, auv, [0x55u8; 32]).unwrap();
+    let mut engine2 = SubseaMeshEngine::new(gateway, auv, [0x55u8; 32]).unwrap();
+
+    let samples = vec![
+        ThermoclineLayerSample {
+            depth_meters: 100,
+            sound_speed_mps: 1_515,
+            ambient_noise_db: 64,
+            salinity_ppt: 35,
+        },
+        ThermoclineLayerSample {
+            depth_meters: 1_500,
+            sound_speed_mps: 1_488,
+            ambient_noise_db: 56,
+            salinity_ppt: 35,
+        },
+    ];
+
+    let profile_root1 = engine1
+        .execute_step1_profile_thermocline_channel(MEDIUM_HYDRO_ACOUSTIC_SONAR, &samples)
+        .unwrap();
+    let profile_root2 = engine2
+        .execute_step1_profile_thermocline_channel(MEDIUM_HYDRO_ACOUSTIC_SONAR, &samples)
+        .unwrap();
+    assert_eq!(profile_root1, profile_root2);
+
+    let hops: Vec<SubseaRelayHopEntry> = (0..4)
+        .map(|i| SubseaRelayHopEntry {
+            hop_index: i,
+            relay_node_hgei: HgeiV3([(i as u8).wrapping_add(0x41); 32]),
+            multipath_delay_spread_us: 30_000,
+            fec_parity_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let hop_digest1 = engine1
+        .execute_step2_route_acoustic_hop_chain(&[0x88u8; 32], &hops)
+        .unwrap();
+    let hop_digest2 = engine2
+        .execute_step2_route_acoustic_hop_chain(&[0x88u8; 32], &hops)
+        .unwrap();
+    assert_eq!(hop_digest1, hop_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_subsea_mesh_state(
+            1,
+            MEDIUM_HYDRO_ACOUSTIC_SONAR,
+            4,
+            1_500,
+            30_000,
+            18_400,
+            profile_root1,
+            hop_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_subsea_mesh_state(
+            1,
+            MEDIUM_HYDRO_ACOUSTIC_SONAR,
+            4,
+            1_500,
+            30_000,
+            18_400,
+            profile_root2,
+            hop_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, SUBSEA_MESH_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_SUBSEA_MESH_STAGES);
+    assert_eq!(desc1.physical_medium, desc2.physical_medium);
+    assert_eq!(desc1.subsea_epoch, desc2.subsea_epoch);
+    assert_eq!(desc1.acoustic_hop_count, desc2.acoustic_hop_count);
+    assert_eq!(desc1.operating_depth_meters, desc2.operating_depth_meters);
+    assert_eq!(
+        desc1.multipath_delay_spread_us,
+        desc2.multipath_delay_spread_us
+    );
+    assert_eq!(desc1.effective_bitrate_bps, desc2.effective_bitrate_bps);
+    assert_eq!(desc1.surface_gateway_hgei, desc2.surface_gateway_hgei);
+    assert_eq!(desc1.subsea_auv_hgei, desc2.subsea_auv_hgei);
+    assert_eq!(
+        desc1.channel_profile_merkle_root,
+        desc2.channel_profile_merkle_root
+    );
+    assert_eq!(desc1.hop_chain_digest, desc2.hop_chain_digest);
+    assert_eq!(desc1.post_routing_state_root, desc2.post_routing_state_root);
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), SUBSEA_MESH_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 22, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = SubseaMeshDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_subsea_mesh_state(
+        1,
+        MEDIUM_HYDRO_ACOUSTIC_SONAR,
+        4,
+        1_500,
+        30_000,
+        18_400,
+        profile_root1,
+        hop_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SubseaMeshError::InvalidEpochProgression { .. })
+    ));
+}

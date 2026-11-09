@@ -166,6 +166,17 @@ pub use traffic_chaff::{
     TRAFFIC_CHAFF_MAGIC, TRAFFIC_CHAFF_WIRE_LEN,
 };
 
+pub mod subsea_mesh;
+pub use subsea_mesh::{
+    SubseaMeshDescriptor, SubseaMeshEngine, SubseaMeshError, SubseaRelayHopEntry,
+    ThermoclineLayerSample, DOMAIN_SUBSEA_MESH, FLAG_ACOUSTIC_HOPS_ROUTED,
+    FLAG_ALL_SUBSEA_MESH_STAGES, FLAG_REVERBERATION_BOUND_VERIFIED, FLAG_SUBSEA_SETTLEMENT_LATCHED,
+    FLAG_THERMOCLINE_PROFILED, MAX_MULTIPATH_DELAY_SPREAD_US, MAX_SOUND_SPEED_MPS,
+    MAX_SUBSEA_MESH_LATENCY_NS, MEDIUM_BLUE_GREEN_OPTICAL, MEDIUM_HYBRID_ACOUSTIC_OPTICAL,
+    MEDIUM_HYDRO_ACOUSTIC_SONAR, MEDIUM_MAGNETO_INDUCTIVE_ULF, MIN_SOUND_SPEED_MPS,
+    SUBSEA_MESH_MAGIC, SUBSEA_MESH_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================

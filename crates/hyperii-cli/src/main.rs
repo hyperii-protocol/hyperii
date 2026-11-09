@@ -50,6 +50,11 @@ use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
 };
+use hyperii_crypto::oblivious_ram::{
+    ObliviousRamDescriptor, ObliviousRamEngine, OramPathBucketEntry, OramPositionEntry,
+    MAX_OBLIVIOUS_RAM_LATENCY_NS, OBLIVIOUS_RAM_MAGIC, OBLIVIOUS_RAM_WIRE_LEN,
+    ORAM_SCHEME_PATH_BINARY,
+};
 use hyperii_crypto::pqc_sig::{
     DualTrackSigner, MlDsaSecurityLevel, PqcSignatureDescriptor, FLAG_HYBRID_VERIFIED,
     FLAG_POST_QUANTUM_LATTICE, PQC_SIGNATURE_MAGIC, SIG_SUITE_ED25519_ML_DSA_65,
@@ -220,6 +225,11 @@ use hyperii_hds_hnr::proof_of_transit::{
 use hyperii_hds_hnr::satellite_walkthrough::{
     SatelliteDtnLifecycleDescriptor, SatelliteWalkthroughEngine, SATELLITE_DTN_MAGIC,
     WIRE_LEN as SATELLITE_DTN_WIRE_LEN,
+};
+use hyperii_hds_hnr::subsea_mesh::{
+    SubseaMeshDescriptor, SubseaMeshEngine, SubseaRelayHopEntry, ThermoclineLayerSample,
+    MAX_SUBSEA_MESH_LATENCY_NS, MEDIUM_HYDRO_ACOUSTIC_SONAR, SUBSEA_MESH_MAGIC,
+    SUBSEA_MESH_WIRE_LEN,
 };
 use hyperii_hds_hnr::traffic_chaff::{
     TrafficChaffDescriptor, TrafficChaffEngine, MAX_TRAFFIC_CHAFF_LATENCY_NS,
@@ -5041,6 +5051,132 @@ fn cmd_certify() {
         dsn_pass,
     );
 
+    // 103. CONF-103: Post-Quantum Oblivious RAM (ORAM) & Access-Pattern-Free Encrypted Memory Controller (ADR-004/014/302/304/330/339/383, Stage 121)
+    let oram_ctrl = HgeiV3([0x91u8; 32]);
+    let oram_enclave = HgeiV3([0x92u8; 32]);
+    let mut oram_engine =
+        ObliviousRamEngine::new(oram_ctrl, oram_enclave, [0x44u8; 32]).expect("oram new");
+    let oram_positions: Vec<OramPositionEntry> = (0..4)
+        .map(|i| OramPositionEntry {
+            logical_block_id: i,
+            assigned_leaf_index: 256 + i as u64,
+            bucket_nonce_commitment: [(i as u8).wrapping_add(0x21); 32],
+        })
+        .collect();
+    let oram_pos_root = oram_engine
+        .execute_step1_initialize_position_map(ORAM_SCHEME_PATH_BINARY, 16, &oram_positions)
+        .expect("oram step 1");
+    let oram_buckets: Vec<OramPathBucketEntry> = (0..16)
+        .map(|lvl| OramPathBucketEntry {
+            tree_level: lvl,
+            encrypted_bucket_digest: [(lvl as u8).wrapping_add(0x31); 32],
+            re_encryption_proof_digest: [(lvl as u8).wrapping_add(0x51); 32],
+        })
+        .collect();
+    let oram_evict_digest = oram_engine
+        .execute_step2_execute_oblivious_path_access(258, 12, &oram_buckets)
+        .expect("oram step 2");
+    let oram_desc = oram_engine
+        .execute_step3_evict_stash_and_latch(
+            1,
+            ORAM_SCHEME_PATH_BINARY,
+            16,
+            12,
+            64,
+            oram_pos_root,
+            oram_evict_digest,
+        )
+        .expect("oram step 3");
+    let oram_wire = oram_desc.to_wire_bytes();
+    let oram_wire_ok =
+        oram_wire.len() == OBLIVIOUS_RAM_WIRE_LEN && oram_wire[0..4] == OBLIVIOUS_RAM_MAGIC;
+    let mut oram_tampered = oram_wire;
+    oram_tampered[10] ^= 0x01;
+    let oram_tamper_ok = ObliviousRamDescriptor::from_wire_bytes(&oram_tampered).is_err();
+    let oram_pass = oram_wire_ok
+        && oram_tamper_ok
+        && oram_desc.access_epoch == 1
+        && oram_desc.oram_scheme_type == ORAM_SCHEME_PATH_BINARY
+        && oram_desc.tree_height == 16
+        && oram_desc.stash_occupancy_blocks == 12
+        && oram_desc.blocks_re_encrypted_count == 64
+        && oram_desc.position_map_merkle_root == oram_pos_root
+        && oram_desc.path_eviction_digest == oram_evict_digest
+        && oram_desc.execution_latency_ns <= MAX_OBLIVIOUS_RAM_LATENCY_NS;
+    record_check(
+        "CONF-103",
+        "Post-Quantum Oblivious RAM (ORAM) & Access-Pattern-Free Encrypted Memory Controller (ADR-004/014/302/304/330/339/383)",
+        oram_pass,
+    );
+
+    // 104. CONF-104: Subsea Acoustic & Magneto-Inductive Extreme-Medium Mesh Routing Engine (ADR-005/008/305/306/308/338/384, Stage 122)
+    let subsea_gw = HgeiV3([0xC1u8; 32]);
+    let subsea_auv = HgeiV3([0xC2u8; 32]);
+    let mut subsea_engine =
+        SubseaMeshEngine::new(subsea_gw, subsea_auv, [0x55u8; 32]).expect("subsea new");
+    let subsea_samples = vec![
+        ThermoclineLayerSample {
+            depth_meters: 100,
+            sound_speed_mps: 1_512,
+            ambient_noise_db: 64,
+            salinity_ppt: 35,
+        },
+        ThermoclineLayerSample {
+            depth_meters: 1_800,
+            sound_speed_mps: 1_488,
+            ambient_noise_db: 56,
+            salinity_ppt: 35,
+        },
+    ];
+    let subsea_profile_root = subsea_engine
+        .execute_step1_profile_thermocline_channel(MEDIUM_HYDRO_ACOUSTIC_SONAR, &subsea_samples)
+        .expect("subsea step 1");
+    let subsea_hops: Vec<SubseaRelayHopEntry> = (0..4)
+        .map(|i| SubseaRelayHopEntry {
+            hop_index: i,
+            relay_node_hgei: HgeiV3([(i as u8).wrapping_add(0x41); 32]),
+            multipath_delay_spread_us: 30_000,
+            fec_parity_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+    let subsea_hop_digest = subsea_engine
+        .execute_step2_route_acoustic_hop_chain(&[0x88u8; 32], &subsea_hops)
+        .expect("subsea step 2");
+    let subsea_desc = subsea_engine
+        .execute_step3_latch_subsea_mesh_state(
+            1,
+            MEDIUM_HYDRO_ACOUSTIC_SONAR,
+            4,
+            1_800,
+            30_000,
+            18_400,
+            subsea_profile_root,
+            subsea_hop_digest,
+        )
+        .expect("subsea step 3");
+    let subsea_wire = subsea_desc.to_wire_bytes();
+    let subsea_wire_ok =
+        subsea_wire.len() == SUBSEA_MESH_WIRE_LEN && subsea_wire[0..4] == SUBSEA_MESH_MAGIC;
+    let mut subsea_tampered = subsea_wire;
+    subsea_tampered[10] ^= 0x01;
+    let subsea_tamper_ok = SubseaMeshDescriptor::from_wire_bytes(&subsea_tampered).is_err();
+    let subsea_pass = subsea_wire_ok
+        && subsea_tamper_ok
+        && subsea_desc.subsea_epoch == 1
+        && subsea_desc.physical_medium == MEDIUM_HYDRO_ACOUSTIC_SONAR
+        && subsea_desc.acoustic_hop_count == 4
+        && subsea_desc.operating_depth_meters == 1_800
+        && subsea_desc.multipath_delay_spread_us == 30_000
+        && subsea_desc.effective_bitrate_bps == 18_400
+        && subsea_desc.channel_profile_merkle_root == subsea_profile_root
+        && subsea_desc.hop_chain_digest == subsea_hop_digest
+        && subsea_desc.execution_latency_ns <= MAX_SUBSEA_MESH_LATENCY_NS;
+    record_check(
+        "CONF-104",
+        "Subsea Acoustic & Magneto-Inductive Extreme-Medium Mesh Routing Engine (ADR-005/008/305/306/308/338/384)",
+        subsea_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5050,7 +5186,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 102 / 102 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 104 / 104 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -6761,6 +6897,261 @@ fn run_deep_space_dtn_stage120(action: &str) {
     println!("  DEEP SPACE OPTICAL TRANSPORT ENGINE (HDSD)          : CERTIFIED (Stage 120)");
     println!(
         "  Total Stage 120 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_oblivious_ram_stage121(action: &str) {
+    print_banner();
+    println!(
+        "Executing Post-Quantum Oblivious RAM (ORAM) Memory Controller (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let controller = HgeiV3([0x91u8; 32]);
+    let enclave = HgeiV3([0x92u8; 32]);
+    let mut engine = ObliviousRamEngine::new(controller, enclave, [0x44u8; 32]).expect("oram new");
+
+    let positions: Vec<OramPositionEntry> = (0..8)
+        .map(|i| OramPositionEntry {
+            logical_block_id: i,
+            assigned_leaf_index: 512 + i as u64,
+            bucket_nonce_commitment: [(i as u8).wrapping_add(0x21); 32],
+        })
+        .collect();
+
+    let pos_root = engine
+        .execute_step1_initialize_position_map(ORAM_SCHEME_PATH_BINARY, 20, &positions)
+        .expect("oram step 1");
+
+    let buckets: Vec<OramPathBucketEntry> = (0..20)
+        .map(|lvl| OramPathBucketEntry {
+            tree_level: lvl,
+            encrypted_bucket_digest: [(lvl as u8).wrapping_add(0x31); 32],
+            re_encryption_proof_digest: [(lvl as u8).wrapping_add(0x51); 32],
+        })
+        .collect();
+
+    let evict_digest = engine
+        .execute_step2_execute_oblivious_path_access(515, 18, &buckets)
+        .expect("oram step 2");
+
+    let desc = engine
+        .execute_step3_evict_stash_and_latch(
+            1,
+            ORAM_SCHEME_PATH_BINARY,
+            20,
+            18,
+            80,
+            pos_root,
+            evict_digest,
+        )
+        .expect("oram step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = ObliviousRamDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.position_map_merkle_root, pos_root);
+    assert_eq!(decoded.path_eviction_digest, evict_digest);
+
+    println!("[1/3] Step 1: Randomized Block-to-Leaf Position Map Commitment:");
+    println!(
+        "  • Memory Controller Identity HGEI     : {:02x?}...",
+        &decoded.memory_controller_hgei.0[..8]
+    );
+    println!(
+        "  • Client Enclave Identity HGEI        : {:02x?}...",
+        &decoded.client_enclave_hgei.0[..8]
+    );
+    println!(
+        "  • Oblivious RAM Tree Scheme           : Path ORAM Binary Tree (mode = {})",
+        decoded.oram_scheme_type
+    );
+    println!(
+        "  • Position Map Merkle Root            : {:02x?}...",
+        &decoded.position_map_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Indistinguishable Tree-Path Read-Modify-Write Access:");
+    println!(
+        "  • Binary ORAM Tree Height             : {} levels (Bounds: 4..=40)",
+        decoded.tree_height
+    );
+    println!(
+        "  • Stash Occupancy Blocks              : {} blocks (Max allowed: <= 128)",
+        decoded.stash_occupancy_blocks
+    );
+    println!(
+        "  • Re-Encrypted Bucket Blocks          : {} blocks",
+        decoded.blocks_re_encrypted_count
+    );
+    println!(
+        "  • Path Eviction & Re-Encrypt Digest   : {:02x?}...",
+        &decoded.path_eviction_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Stash Eviction & Post-Eviction State Root Latching:");
+    println!(
+        "  • Oblivious RAM Monotonic Epoch       : #{} (Strict Monotonicity)",
+        decoded.access_epoch
+    );
+    println!(
+        "  • Latched Post-Eviction State Root    : {:02x?}...",
+        &decoded.post_eviction_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HORM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-OBLIVIOUS-RAM-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  POST-QUANTUM OBLIVIOUS RAM CONTROLLER (HORM)        : CERTIFIED (Stage 121)");
+    println!(
+        "  Total Stage 121 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_subsea_mesh_stage122(action: &str) {
+    print_banner();
+    println!(
+        "Executing Subsea Acoustic & Magneto-Inductive Mesh Routing Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let gateway = HgeiV3([0xC1u8; 32]);
+    let auv = HgeiV3([0xC2u8; 32]);
+    let mut engine = SubseaMeshEngine::new(gateway, auv, [0x55u8; 32]).expect("subsea new");
+
+    let samples = vec![
+        ThermoclineLayerSample {
+            depth_meters: 100,
+            sound_speed_mps: 1_515,
+            ambient_noise_db: 64,
+            salinity_ppt: 35,
+        },
+        ThermoclineLayerSample {
+            depth_meters: 1_800,
+            sound_speed_mps: 1_488,
+            ambient_noise_db: 56,
+            salinity_ppt: 35,
+        },
+    ];
+
+    let profile_root = engine
+        .execute_step1_profile_thermocline_channel(MEDIUM_HYDRO_ACOUSTIC_SONAR, &samples)
+        .expect("subsea step 1");
+
+    let hops: Vec<SubseaRelayHopEntry> = (0..4)
+        .map(|i| SubseaRelayHopEntry {
+            hop_index: i,
+            relay_node_hgei: HgeiV3([(i as u8).wrapping_add(0x41); 32]),
+            multipath_delay_spread_us: 30_000,
+            fec_parity_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let hop_digest = engine
+        .execute_step2_route_acoustic_hop_chain(&[0x88u8; 32], &hops)
+        .expect("subsea step 2");
+
+    let desc = engine
+        .execute_step3_latch_subsea_mesh_state(
+            1,
+            MEDIUM_HYDRO_ACOUSTIC_SONAR,
+            4,
+            1_800,
+            30_000,
+            18_400,
+            profile_root,
+            hop_digest,
+        )
+        .expect("subsea step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = SubseaMeshDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.channel_profile_merkle_root, profile_root);
+    assert_eq!(decoded.hop_chain_digest, hop_digest);
+
+    println!("[1/3] Step 1: Thermocline Sound Velocity Profiling & Channel Merkle Root:");
+    println!(
+        "  • Surface Gateway Buoy HGEI           : {:02x?}...",
+        &decoded.surface_gateway_hgei.0[..8]
+    );
+    println!(
+        "  • Subsea AUV Node HGEI                : {:02x?}...",
+        &decoded.subsea_auv_hgei.0[..8]
+    );
+    println!(
+        "  • Subsea Physical Medium              : Hydro-Acoustic Sonar (id = {})",
+        decoded.physical_medium
+    );
+    println!(
+        "  • Channel Profile Merkle Root         : {:02x?}...",
+        &decoded.channel_profile_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Acoustic Multi-Hop Relay Chain & Reverberation Guard:");
+    println!(
+        "  • Acoustic Relay Hops Traversed       : {} hops",
+        decoded.acoustic_hop_count
+    );
+    println!(
+        "  • Operating Benthic Depth             : {} meters",
+        decoded.operating_depth_meters
+    );
+    println!(
+        "  • Multipath Reverberation Spread      : {} us (Max allowed: <= 250,000 us)",
+        decoded.multipath_delay_spread_us
+    );
+    println!(
+        "  • Effective Subsea Bitrate            : {} bps",
+        decoded.effective_bitrate_bps
+    );
+    println!(
+        "  • Acoustic Hop Chain Digest           : {:02x?}...",
+        &decoded.hop_chain_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Routing State Root Latching & Epoch Progression:");
+    println!(
+        "  • Subsea Mesh Monotonic Epoch         : #{} (Strict Monotonicity)",
+        decoded.subsea_epoch
+    );
+    println!(
+        "  • Latched Post-Routing State Root     : {:02x?}...",
+        &decoded.post_routing_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HSSM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SUBSEA-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SUBSEA EXTREME-MEDIUM MESH ENGINE (HSSM)            : CERTIFIED (Stage 122)");
+    println!(
+        "  Total Stage 122 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -15491,6 +15882,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_deep_space_dtn_stage120(action);
         }
+        "oblivious-ram" | "oram" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("evict");
+            run_oblivious_ram_stage121(action);
+        }
+        "subsea-mesh" | "subsea" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_subsea_mesh_stage122(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -15798,7 +16197,13 @@ entity OrderGateway {
                 "  hyperii dsn [schedule|transfer|latch]         Execute Inter-Planetary Deep Space Optical Transport Engine (Stage 120)"
             );
             println!(
-                "  hyperii certify                               Run 102-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii oram [init|access|evict]              Execute Post-Quantum Oblivious RAM (ORAM) Memory Controller (Stage 121)"
+            );
+            println!(
+                "  hyperii subsea [profile|route|latch]          Execute Subsea Acoustic & Magneto-Inductive Mesh Routing Engine (Stage 122)"
+            );
+            println!(
+                "  hyperii certify                               Run 104-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

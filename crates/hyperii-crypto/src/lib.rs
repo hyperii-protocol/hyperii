@@ -170,6 +170,16 @@ pub use threshold_fhe::{
     THRESHOLD_FHE_MAGIC, THRESHOLD_FHE_WIRE_LEN,
 };
 
+pub mod oblivious_ram;
+pub use oblivious_ram::{
+    ObliviousRamDescriptor, ObliviousRamEngine, ObliviousRamError, OramPathBucketEntry,
+    OramPositionEntry, DOMAIN_OBLIVIOUS_RAM, FLAG_ALL_OBLIVIOUS_RAM_STAGES,
+    FLAG_ORAM_SETTLEMENT_LATCHED, FLAG_PATH_ACCESS_EXECUTED, FLAG_POSITION_MAP_INITIALIZED,
+    FLAG_STASH_EVICTED_AND_REMAPPED, MAX_OBLIVIOUS_RAM_LATENCY_NS, MAX_ORAM_TREE_HEIGHT,
+    MAX_STASH_OCCUPANCY_BLOCKS, MIN_ORAM_TREE_HEIGHT, OBLIVIOUS_RAM_MAGIC, OBLIVIOUS_RAM_WIRE_LEN,
+    ORAM_SCHEME_CIRCUIT_COMPACT, ORAM_SCHEME_HIERARCHICAL_RING, ORAM_SCHEME_PATH_BINARY,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
