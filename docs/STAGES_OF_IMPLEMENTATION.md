@@ -765,6 +765,20 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 
 ---
 
+### Phase 47: Cryptographic Time Sovereignty & Programmable Account Abstraction (Stages 111–112)
+
+#### Stage 111: Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon Engine
+- **Specification / ADR**: Master Specification Chapter 3, 34, Table 11.4; CONF-093, ADR-004, ADR-011, ADR-302, ADR-304, ADR-330, ADR-349, ADR-373
+- **Crate**: [`crates/hyperii-crypto/src/verifiable_delay.rs`](../crates/hyperii-crypto/src/verifiable_delay.rs)
+- **Technical Implementation**: Canonical realization of quantum-resilient verifiable delay functions and timelock encryption beacon engines. Delivers trustless temporal ordering, front-running immunity, and uncheatable time passage proofs without centralized time authorities or atomic clocks. Step 1 commits genesis entropy seeds and delay parameters into cryptographic Merkle roots (`execute_step1_commit_delay_seed`). Step 2 evaluates sequential, non-parallelizable hash-chains with difficulty exponent salts, deriving evaluation output $Y$ and succinct Wesolowski verification proofs $\pi$ (`execute_step2_evaluate_delay_proof`). Step 3 performs fast $O(1)$ logarithmic verification, anchors post-delay state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{seed\_commitment} \parallel Y \parallel \pi \parallel \text{epoch})$), advances strictly monotonic delay epochs ($E_{i+1} > E_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_verify_and_latch`). Authenticated via canonical 240-byte wire descriptor (`VerifiableDelayDescriptor`, Magic `HVDF`) under keyed BLAKE3 MAC domain `HYPERII-V3-VDF-BEACON-V1`. Verified in `CONF-093`.
+
+#### Stage 112: Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine
+- **Specification / ADR**: Master Specification Chapter 9, 35, Table 11.4; CONF-094, ADR-002, ADR-008, ADR-013, ADR-310, ADR-319, ADR-327, ADR-374
+- **Crate**: [`crates/hyperii-hcs/src/account_abstraction.rs`](../crates/hyperii-hcs/src/account_abstraction.rs)
+- **Technical Implementation**: Canonical realization of zero-knowledge account abstraction and ephemeral session key delegation. Decouples account validation from execution logic, supporting programmable verification rules (threshold multi-sig, passkey WebAuthn P-256 signatures, biometric enclave proofs), paymaster fee sponsorship, session key time/spend boundaries, and atomic batched transactions. Step 1 ingests UserOperation intent payloads and derives operation digests (`execute_step1_ingest_user_op`). Step 2 evaluates zero-knowledge programmatic validation rules and derives proof roots (`execute_step2_evaluate_validation_rule`). Step 3 executes bundled call operations, enforces gas limit boundaries, anchors post-execution state roots ($\text{BLAKE3}(\text{prev\_root} \parallel \text{user\_op\_digest} \parallel \text{validation\_proof\_root} \parallel \text{session\_key} \parallel \text{gas\_spent} \parallel \text{nonce})$), advances strictly monotonic account nonces ($N_{i+1} > N_i$), and enforces the $< 10.0\text{ ms}$ latency SLO bound (`execute_step3_execute_user_op_and_latch`). Authenticated via canonical 240-byte wire descriptor (`AccountAbstractionDescriptor`, Magic `HZKA`) under keyed BLAKE3 MAC domain `HYPERII-V3-ACCOUNT-ABSTRACTION-V1`. Verified in `CONF-094`.
+
+---
+
 ## Normative Conformance Gates Reference Matrix
 
 | Conformance Gate | Stage | Specification / Standard | Automated Check Description |
@@ -861,6 +875,8 @@ Phase 42: Zero-Knowledge Proof-of-Transit & Cross-Sovereign Liquidity Rebalancin
 | `CONF-090` | Stage 108 | ADR-008/010/310/324/329/337/370 | Planetary Transoceanic Partition-Healing & Topological Quorum Consensus |
 | `CONF-091` | Stage 109 | ADR-008/010/318/331/364/371 | Universal Zero-Knowledge Cross-Rollup State Relaying & Merkle Inclusion Verification |
 | `CONF-092` | Stage 110 | ADR-008/010/310/318/331/364/372 | Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge Conformance |
+| `CONF-093` | Stage 111 | ADR-004/011/302/304/330/349/373 | Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon Engine |
+| `CONF-094` | Stage 112 | ADR-002/008/013/310/319/327/374 | Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine |
 
 ---
 

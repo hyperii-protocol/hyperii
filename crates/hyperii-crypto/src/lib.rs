@@ -133,6 +133,14 @@ pub use anonymous_credential::{
     PREDICATE_CLEARANCE_MIN_L2, PREDICATE_JURISDICTION_MASK,
 };
 
+pub mod verifiable_delay;
+pub use verifiable_delay::{
+    VerifiableDelayDescriptor, VerifiableDelayEngine, VerifiableDelayError,
+    DOMAIN_VERIFIABLE_DELAY, FLAG_DELAY_EVALUATED, FLAG_PROOF_GENERATED, FLAG_SEED_COMMITTED,
+    FLAG_SETTLEMENT_LATCHED as FLAG_VDF_SETTLEMENT_LATCHED, MAX_VERIFIABLE_DELAY_LATENCY_NS,
+    VERIFIABLE_DELAY_MAGIC, VERIFIABLE_DELAY_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

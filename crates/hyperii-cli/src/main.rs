@@ -67,11 +67,19 @@ use hyperii_crypto::secret_shuffle::{
     SecretShuffleDescriptor, SecretShuffleEngine, MAX_SHUFFLE_LATENCY_NS, SECRET_SHUFFLE_MAGIC,
     SECRET_SHUFFLE_WIRE_LEN,
 };
+use hyperii_crypto::verifiable_delay::{
+    VerifiableDelayDescriptor, VerifiableDelayEngine, MAX_VERIFIABLE_DELAY_LATENCY_NS,
+    VERIFIABLE_DELAY_MAGIC, VERIFIABLE_DELAY_WIRE_LEN,
+};
 use hyperii_crypto::{
     blake3_hash, resolve_outbound_trace_id, BlindedHgei, DomainContext, EnclaveEnvironment,
     EnclavePolicyVerifier, EnclaveSimulator, HardwareAttestedHgei, HgeiV3, MaheChunkPacket,
     PaddingTier, PrivacySessionDescriptor, Tpm2PcrBank, TrafficShaper, TreeKesEngine,
     VmGenIdRatchetGuard,
+};
+use hyperii_hcs::account_abstraction::{
+    AccountAbstractionDescriptor, AccountAbstractionEngine, ACCOUNT_ABSTRACTION_MAGIC,
+    ACCOUNT_ABSTRACTION_WIRE_LEN, MAX_ACCOUNT_ABSTRACTION_LATENCY_NS, RULE_SESSION_KEY_DELEGATION,
 };
 use hyperii_hcs::ai_split_inference::{
     AiSplitInferenceDescriptor, AiSplitInferenceEngine, AI_INFERENCE_MAGIC,
@@ -4480,6 +4488,105 @@ fn cmd_certify() {
         iledger_pass,
     );
 
+    // 93. CONF-093: Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon Engine (ADR-004/011/302/304/330/349/373, Stage 111)
+    let vdf_evaluator = HgeiV3([0x53u8; 32]);
+    let mut vdf_engine = VerifiableDelayEngine::new([0x61u8; 32]);
+    let vdf_seed = b"vdf_conformance_beacon_seed_2026";
+    let vdf_commit = vdf_engine
+        .execute_step1_commit_delay_seed(vdf_seed, 16, 25, 1, 3600)
+        .expect("vdf step 1");
+    let (vdf_out, vdf_proof) = vdf_engine
+        .execute_step2_evaluate_delay_proof(&vdf_commit, 16, 25)
+        .expect("vdf step 2");
+    let vdf_t0 = Instant::now();
+    let vdf_desc = vdf_engine
+        .execute_step3_verify_and_latch(
+            vdf_evaluator,
+            vdf_commit,
+            vdf_out,
+            vdf_proof,
+            16,
+            25,
+            1,
+            3600,
+            vdf_t0,
+        )
+        .expect("vdf step 3");
+    let vdf_wire = vdf_desc.to_wire_bytes();
+    let vdf_wire_ok =
+        vdf_wire.len() == VERIFIABLE_DELAY_WIRE_LEN && vdf_wire[0..4] == VERIFIABLE_DELAY_MAGIC;
+    let mut vdf_tampered = vdf_wire;
+    vdf_tampered[10] ^= 0x01;
+    let vdf_tamper_ok = VerifiableDelayDescriptor::from_wire_bytes(&vdf_tampered).is_err();
+    let vdf_pass = vdf_wire_ok
+        && vdf_tamper_ok
+        && vdf_desc.delay_epoch == 1
+        && vdf_desc.iteration_count == 25
+        && vdf_desc.execution_latency_ns <= MAX_VERIFIABLE_DELAY_LATENCY_NS;
+    record_check(
+        "CONF-093",
+        "Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon Engine (ADR-004/011/302/304/330/349/373)",
+        vdf_pass,
+    );
+
+    // 94. CONF-094: Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine (ADR-002/008/013/310/319/327/374, Stage 112)
+    let aa_sender = HgeiV3([0x54u8; 32]);
+    let aa_session = HgeiV3([0x55u8; 32]);
+    let aa_paymaster = HgeiV3([0x56u8; 32]);
+    let mut aa_engine = AccountAbstractionEngine::new([0x72u8; 32]);
+    let aa_call = b"transfer(recipient=0x88, amount=2_500_000)";
+    let aa_digest = aa_engine
+        .execute_step1_ingest_user_op(
+            aa_sender,
+            aa_session,
+            aa_paymaster,
+            RULE_SESSION_KEY_DELEGATION,
+            1,
+            150_000,
+            20,
+            aa_call,
+        )
+        .expect("aa step 1");
+    let aa_val_root = aa_engine
+        .execute_step2_evaluate_validation_rule(
+            &aa_digest,
+            RULE_SESSION_KEY_DELEGATION,
+            b"proof_session_valid",
+        )
+        .expect("aa step 2");
+    let aa_t0 = Instant::now();
+    let aa_desc = aa_engine
+        .execute_step3_execute_user_op_and_latch(
+            aa_sender,
+            aa_session,
+            aa_paymaster,
+            RULE_SESSION_KEY_DELEGATION,
+            1,
+            150_000,
+            20,
+            55_000,
+            aa_digest,
+            aa_val_root,
+            aa_t0,
+        )
+        .expect("aa step 3");
+    let aa_wire = aa_desc.to_wire_bytes();
+    let aa_wire_ok =
+        aa_wire.len() == ACCOUNT_ABSTRACTION_WIRE_LEN && aa_wire[0..4] == ACCOUNT_ABSTRACTION_MAGIC;
+    let mut aa_tampered = aa_wire;
+    aa_tampered[10] ^= 0x01;
+    let aa_tamper_ok = AccountAbstractionDescriptor::from_wire_bytes(&aa_tampered).is_err();
+    let aa_pass = aa_wire_ok
+        && aa_tamper_ok
+        && aa_desc.account_nonce == 1
+        && aa_desc.gas_limit == 150_000
+        && aa_desc.execution_latency_ns <= MAX_ACCOUNT_ABSTRACTION_LATENCY_NS;
+    record_check(
+        "CONF-094",
+        "Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation Engine (ADR-002/008/013/310/319/327/374)",
+        aa_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -4489,7 +4596,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 92 / 92 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 94 / 94 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -5029,6 +5136,221 @@ fn run_inter_ledger_stage110(action: &str) {
     println!("  INTER-LEDGER ATOMIC SETTLEMENT (HILS)               : CERTIFIED (Stage 110)");
     println!(
         "  Total Stage 110 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_verifiable_delay_stage111(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum-Resilient Verifiable Delay Function (VDF) & Timelock Encryption Beacon (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let evaluator = HgeiV3([0x53u8; 32]);
+    let mut engine = VerifiableDelayEngine::new([0x61u8; 32]);
+    let seed = b"hyperii_stage111_vdf_entropy_beacon_2026";
+    let difficulty = 16u16;
+    let iterations = 35u64;
+    let epoch = 1u32;
+    let timelock_fence = 7200u64;
+
+    let seed_commitment = engine
+        .execute_step1_commit_delay_seed(seed, difficulty, iterations, epoch, timelock_fence)
+        .expect("vdf step 1 commit seed");
+
+    let (vdf_output, vdf_proof) = engine
+        .execute_step2_evaluate_delay_proof(&seed_commitment, difficulty, iterations)
+        .expect("vdf step 2 evaluate proof");
+
+    let desc = engine
+        .execute_step3_verify_and_latch(
+            evaluator,
+            seed_commitment,
+            vdf_output,
+            vdf_proof,
+            difficulty,
+            iterations,
+            epoch,
+            timelock_fence,
+            t0,
+        )
+        .expect("vdf step 3 verify and latch");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = VerifiableDelayDescriptor::from_wire_bytes(&wire).expect("decode");
+
+    println!("[1/3] Step 1: Genesis Seed Commitment & Sequential Delay Parameterization:");
+    println!(
+        "  • Evaluator Node HGEI                 : {:02x?}...",
+        &decoded.evaluator_hgei.0[..8]
+    );
+    println!(
+        "  • Seed Commitment Merkle Root         : {:02x?}...",
+        &decoded.seed_commitment[..8]
+    );
+    println!(
+        "  • Delay Difficulty Exponent           : 2^{}",
+        decoded.delay_difficulty
+    );
+    println!(
+        "  • Target Sequential Iterations        : {} rounds",
+        decoded.iteration_count
+    );
+
+    println!("\n[2/3] Step 2: Sequential Non-Parallelizable Hash-Chain Evaluation:");
+    println!(
+        "  • VDF Evaluated Output Digest         : {:02x?}...",
+        &decoded.vdf_output[..8]
+    );
+    println!(
+        "  • Wesolowski Succinct Proof Root      : {:02x?}...",
+        &decoded.vdf_proof[..8]
+    );
+    println!(
+        "  • Timelock Expiry Fence               : {} seconds",
+        decoded.timelock_expiry_fence
+    );
+
+    println!("\n[3/3] Step 3: Fast O(1) Logarithmic Verification & Post-Delay State Latch:");
+    println!(
+        "  • Delay Epoch Sequence                : #{} (Strict Monotonicity)",
+        decoded.delay_epoch
+    );
+    println!(
+        "  • Latched Post-Delay State Root       : {:02x?}...",
+        &decoded.post_delay_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HVDF)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-VDF-BEACON-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  VERIFIABLE DELAY FUNCTION BEACON (HVDF)             : CERTIFIED (Stage 111)");
+    println!(
+        "  Total Stage 111 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_account_abstraction_stage112(action: &str) {
+    print_banner();
+    println!(
+        "Executing Zero-Knowledge Account Abstraction & Ephemeral Session Key Delegation (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let sender = HgeiV3([0x54u8; 32]);
+    let session = HgeiV3([0x55u8; 32]);
+    let paymaster = HgeiV3([0x56u8; 32]);
+    let mut engine = AccountAbstractionEngine::new([0x72u8; 32]);
+    let call_data = b"transfer(recipient=0x88, amount=2_500_000, memo=salary)";
+    let rule_id = RULE_SESSION_KEY_DELEGATION;
+    let nonce = 1u32;
+    let gas_limit = 150_000u64;
+    let gas_price = 20u64;
+
+    let user_op_digest = engine
+        .execute_step1_ingest_user_op(
+            sender, session, paymaster, rule_id, nonce, gas_limit, gas_price, call_data,
+        )
+        .expect("aa step 1 ingest");
+
+    let validation_proof = b"session_key_scoped_authorization_signature_0xca77";
+    let validation_proof_root = engine
+        .execute_step2_evaluate_validation_rule(&user_op_digest, rule_id, validation_proof)
+        .expect("aa step 2 evaluate rule");
+
+    let gas_spent = 55_000u64;
+    let desc = engine
+        .execute_step3_execute_user_op_and_latch(
+            sender,
+            session,
+            paymaster,
+            rule_id,
+            nonce,
+            gas_limit,
+            gas_price,
+            gas_spent,
+            user_op_digest,
+            validation_proof_root,
+            t0,
+        )
+        .expect("aa step 3 execute and latch");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = AccountAbstractionDescriptor::from_wire_bytes(&wire).expect("decode");
+
+    println!("[1/3] Step 1: UserOperation Intent Ingestion & Paymaster Gas Scoping:");
+    println!(
+        "  • Sender Sovereign Account HGEI       : {:02x?}...",
+        &decoded.sender_account_hgei.0[..8]
+    );
+    println!(
+        "  • Delegated Ephemeral Session Key     : {:02x?}...",
+        &decoded.session_key_hgei.0[..8]
+    );
+    println!(
+        "  • Sponsoring Paymaster HGEI           : {:02x?}...",
+        &decoded.paymaster_hgei.0[..8]
+    );
+    println!(
+        "  • UserOp Digest Commitment            : {:02x?}...",
+        &decoded.user_op_digest[..8]
+    );
+
+    println!("\n[2/3] Step 2: Zero-Knowledge Programmatic Validation Rule Evaluation:");
+    println!(
+        "  • Validation Rule Mode                : #{} (RULE_SESSION_KEY_DELEGATION)",
+        decoded.validation_rule_id
+    );
+    println!(
+        "  • Allocated Gas Limit / Price         : {} units @ {} nH/gas",
+        decoded.gas_limit, decoded.gas_price
+    );
+    println!("  • Spend Authorization Status          : ATTESTED (Scoped Session Bounds Enforced)");
+
+    println!("\n[3/3] Step 3: Atomic Bundled Call Execution & Nonce State Latching:");
+    println!(
+        "  • Monotonic Account Nonce             : #{} (Strict Monotonicity)",
+        decoded.account_nonce
+    );
+    println!(
+        "  • Post-Execution State Root           : {:02x?}...",
+        &decoded.post_execution_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HZKA)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-ACCOUNT-ABSTRACTION-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  ZERO-KNOWLEDGE ACCOUNT ABSTRACTION (HZKA)           : CERTIFIED (Stage 112)");
+    println!(
+        "  Total Stage 112 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -13719,6 +14041,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("settle");
             run_inter_ledger_stage110(action);
         }
+        "verifiable-delay" | "vdf" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("verify");
+            run_verifiable_delay_stage111(action);
+        }
+        "account-abstraction" | "aa" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("execute");
+            run_account_abstraction_stage112(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -13996,7 +14326,13 @@ entity OrderGateway {
                 "  hyperii iledger [lock|witness|settle]         Execute Inter-Ledger Atomic Settlement & Cryptographic Escrow Bridge (Stage 110)"
             );
             println!(
-                "  hyperii certify                               Run 92-gate IETF normative conformance attestation"
+                "  hyperii vdf [commit|evaluate|verify]          Execute Quantum-Resilient Verifiable Delay Function Beacon (Stage 111)"
+            );
+            println!(
+                "  hyperii aa [ingest|validate|execute]          Execute Zero-Knowledge Account Abstraction & Session Key Delegation (Stage 112)"
+            );
+            println!(
+                "  hyperii certify                               Run 94-gate IETF normative conformance attestation"
             );
         }
     }

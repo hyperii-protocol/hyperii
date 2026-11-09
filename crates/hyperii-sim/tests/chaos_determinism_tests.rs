@@ -7258,3 +7258,257 @@ fn integration_stage110_inter_ledger_chaos_invariants() {
         Err(InterLedgerError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage111_verifiable_delay_chaos_invariants() {
+    use hyperii_crypto::{
+        HgeiV3, VerifiableDelayDescriptor, VerifiableDelayEngine, VerifiableDelayError,
+        FLAG_DELAY_EVALUATED, FLAG_PROOF_GENERATED, FLAG_SEED_COMMITTED,
+        FLAG_VDF_SETTLEMENT_LATCHED, VERIFIABLE_DELAY_MAGIC, VERIFIABLE_DELAY_WIRE_LEN,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x61u8; 32];
+    let mut engine1 = VerifiableDelayEngine::new(base_root);
+    let mut engine2 = VerifiableDelayEngine::new(base_root);
+
+    let evaluator = HgeiV3([0x99u8; 32]);
+    let genesis_seed = b"hyperii_stage111_chaos_entropy_seed_2026";
+    let difficulty = 16u16;
+    let iterations = 30u64;
+    let epoch = 1u32;
+    let timelock_fence = 14_400u64;
+
+    let commit1 = engine1
+        .execute_step1_commit_delay_seed(
+            genesis_seed,
+            difficulty,
+            iterations,
+            epoch,
+            timelock_fence,
+        )
+        .unwrap();
+    let commit2 = engine2
+        .execute_step1_commit_delay_seed(
+            genesis_seed,
+            difficulty,
+            iterations,
+            epoch,
+            timelock_fence,
+        )
+        .unwrap();
+    assert_eq!(commit1, commit2);
+
+    let (out1, proof1) = engine1
+        .execute_step2_evaluate_delay_proof(&commit1, difficulty, iterations)
+        .unwrap();
+    let (out2, proof2) = engine2
+        .execute_step2_evaluate_delay_proof(&commit2, difficulty, iterations)
+        .unwrap();
+    assert_eq!(out1, out2);
+    assert_eq!(proof1, proof2);
+
+    let start = Instant::now();
+    let desc1 = engine1
+        .execute_step3_verify_and_latch(
+            evaluator,
+            commit1,
+            out1,
+            proof1,
+            difficulty,
+            iterations,
+            epoch,
+            timelock_fence,
+            start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_verify_and_latch(
+            evaluator,
+            commit2,
+            out2,
+            proof2,
+            difficulty,
+            iterations,
+            epoch,
+            timelock_fence,
+            start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, VERIFIABLE_DELAY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_SEED_COMMITTED
+        | FLAG_DELAY_EVALUATED
+        | FLAG_PROOF_GENERATED
+        | FLAG_VDF_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.delay_difficulty, desc2.delay_difficulty);
+    assert_eq!(desc1.delay_epoch, desc2.delay_epoch);
+    assert_eq!(desc1.iteration_count, desc2.iteration_count);
+    assert_eq!(desc1.timelock_expiry_fence, desc2.timelock_expiry_fence);
+    assert_eq!(desc1.evaluator_hgei, desc2.evaluator_hgei);
+    assert_eq!(desc1.seed_commitment, desc2.seed_commitment);
+    assert_eq!(desc1.vdf_output, desc2.vdf_output);
+    assert_eq!(desc1.vdf_proof, desc2.vdf_proof);
+    assert_eq!(desc1.post_delay_state_root, desc2.post_delay_state_root);
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), VERIFIABLE_DELAY_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 19, 27, 35, 50, 80, 115, 145, 180, 205, 235,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x7A;
+        let res = VerifiableDelayDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_verify_and_latch(
+        evaluator,
+        commit1,
+        out1,
+        proof1,
+        difficulty,
+        iterations,
+        1, // Same epoch (not monotonic)
+        timelock_fence,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(VerifiableDelayError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage112_account_abstraction_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::{
+        AccountAbstractionDescriptor, AccountAbstractionEngine, AccountAbstractionError,
+        ACCOUNT_ABSTRACTION_MAGIC, ACCOUNT_ABSTRACTION_WIRE_LEN, FLAG_AA_SETTLEMENT_LATCHED,
+        FLAG_EXECUTION_BUNDLED, FLAG_USER_OP_INGESTED, FLAG_VALIDATION_RULE_EVALUATED,
+        RULE_SESSION_KEY_DELEGATION,
+    };
+    use std::time::Instant;
+
+    let base_root = [0x72u8; 32];
+    let mut engine1 = AccountAbstractionEngine::new(base_root);
+    let mut engine2 = AccountAbstractionEngine::new(base_root);
+
+    let sender = HgeiV3([0x21u8; 32]);
+    let session = HgeiV3([0x22u8; 32]);
+    let paymaster = HgeiV3([0x23u8; 32]);
+    let call_data = b"execute_arbitrage_trade(pool_a, pool_b, amount=100000)";
+    let rule_id = RULE_SESSION_KEY_DELEGATION;
+    let nonce = 1u32;
+    let gas_limit = 250_000u64;
+    let gas_price = 35u64;
+
+    let digest1 = engine1
+        .execute_step1_ingest_user_op(
+            sender, session, paymaster, rule_id, nonce, gas_limit, gas_price, call_data,
+        )
+        .unwrap();
+    let digest2 = engine2
+        .execute_step1_ingest_user_op(
+            sender, session, paymaster, rule_id, nonce, gas_limit, gas_price, call_data,
+        )
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let proof = b"session_key_delegation_authorization_proof_0xbeefcafe";
+    let val_root1 = engine1
+        .execute_step2_evaluate_validation_rule(&digest1, rule_id, proof)
+        .unwrap();
+    let val_root2 = engine2
+        .execute_step2_evaluate_validation_rule(&digest2, rule_id, proof)
+        .unwrap();
+    assert_eq!(val_root1, val_root2);
+
+    let start = Instant::now();
+    let gas_spent = 95_000u64;
+    let desc1 = engine1
+        .execute_step3_execute_user_op_and_latch(
+            sender, session, paymaster, rule_id, nonce, gas_limit, gas_price, gas_spent, digest1,
+            val_root1, start,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_execute_user_op_and_latch(
+            sender, session, paymaster, rule_id, nonce, gas_limit, gas_price, gas_spent, digest2,
+            val_root2, start,
+        )
+        .unwrap();
+
+    // Invariant 1: Multi-engine bit-exact determinism
+    assert_eq!(desc1.magic, ACCOUNT_ABSTRACTION_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    let expected_flags = FLAG_USER_OP_INGESTED
+        | FLAG_VALIDATION_RULE_EVALUATED
+        | FLAG_EXECUTION_BUNDLED
+        | FLAG_AA_SETTLEMENT_LATCHED;
+    assert_eq!(desc1.stage_flags, expected_flags);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.validation_rule_id, desc2.validation_rule_id);
+    assert_eq!(desc1.account_nonce, desc2.account_nonce);
+    assert_eq!(desc1.gas_limit, desc2.gas_limit);
+    assert_eq!(desc1.gas_price, desc2.gas_price);
+    assert_eq!(desc1.sender_account_hgei, desc2.sender_account_hgei);
+    assert_eq!(desc1.session_key_hgei, desc2.session_key_hgei);
+    assert_eq!(desc1.paymaster_hgei, desc2.paymaster_hgei);
+    assert_eq!(desc1.user_op_digest, desc2.user_op_digest);
+    assert_eq!(
+        desc1.post_execution_state_root,
+        desc2.post_execution_state_root
+    );
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), ACCOUNT_ABSTRACTION_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 11, 19, 27, 35, 45, 75, 105, 135, 165, 200, 225,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x63;
+        let res = AccountAbstractionDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic nonce progression enforcement
+    let reg_res = engine1.execute_step3_execute_user_op_and_latch(
+        sender,
+        session,
+        paymaster,
+        rule_id,
+        1, // Same nonce (not monotonic)
+        gas_limit,
+        gas_price,
+        gas_spent,
+        digest1,
+        val_root1,
+        Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(AccountAbstractionError::InvalidNonceProgression { .. })
+    ));
+}

@@ -179,6 +179,16 @@ pub use inter_ledger::{
     INTER_LEDGER_WIRE_LEN, MAX_INTER_LEDGER_LATENCY_NS,
 };
 
+pub mod account_abstraction;
+pub use account_abstraction::{
+    AccountAbstractionDescriptor, AccountAbstractionEngine, AccountAbstractionError,
+    ACCOUNT_ABSTRACTION_MAGIC, ACCOUNT_ABSTRACTION_WIRE_LEN, DOMAIN_ACCOUNT_ABSTRACTION,
+    FLAG_EXECUTION_BUNDLED, FLAG_SETTLEMENT_LATCHED as FLAG_AA_SETTLEMENT_LATCHED,
+    FLAG_USER_OP_INGESTED, FLAG_VALIDATION_RULE_EVALUATED, MAX_ACCOUNT_ABSTRACTION_LATENCY_NS,
+    RULE_ENCLAVE_BIOMETRIC, RULE_SESSION_KEY_DELEGATION, RULE_THRESHOLD_MULTISIG,
+    RULE_WEBAUTHN_PASSKEY,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================
