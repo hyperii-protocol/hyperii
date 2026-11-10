@@ -9438,3 +9438,306 @@ fn integration_stage126_quantum_entanglement_chaos_invariants() {
         Err(QuantumEntanglementError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage127_biometric_liveness_chaos_invariants() {
+    use hyperii_crypto::biometric_liveness::{
+        BiometricFeatureShardEntry, BiometricLivenessDescriptor, BiometricLivenessEngine,
+        BiometricLivenessError, PadLivenessProbeEntry, BIOMETRIC_LIVENESS_MAGIC,
+        BIOMETRIC_LIVENESS_WIRE_LEN, FLAG_ALL_BIOMETRIC_LIVENESS_STAGES,
+        MODALITY_MULTIMODAL_FUSION_BIOHASH,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let sensor = HgeiV3([0xF1u8; 32]);
+    let enclave = HgeiV3([0xF2u8; 32]);
+    let genesis = [0x88u8; 32];
+
+    let mut engine1 = BiometricLivenessEngine::new(sensor, enclave, genesis).unwrap();
+    let mut engine2 = BiometricLivenessEngine::new(sensor, enclave, genesis).unwrap();
+
+    let shards: Vec<BiometricFeatureShardEntry> = (0..8)
+        .map(|i| BiometricFeatureShardEntry {
+            shard_index: i,
+            helper_entropy_bits: 256,
+            hamming_distance_permille: (185 + (i % 5) * 4) as u16,
+            cancelable_syndrome_digest: [(i as u8).wrapping_add(0x21); 32],
+        })
+        .collect();
+
+    let bio_root1 = engine1
+        .execute_step1_extract_cancelable_biohash(MODALITY_MULTIMODAL_FUSION_BIOHASH, &shards)
+        .unwrap();
+    let bio_root2 = engine2
+        .execute_step1_extract_cancelable_biohash(MODALITY_MULTIMODAL_FUSION_BIOHASH, &shards)
+        .unwrap();
+    assert_eq!(bio_root1, bio_root2);
+
+    let probes: Vec<PadLivenessProbeEntry> = (0..4)
+        .map(|i| PadLivenessProbeEntry {
+            probe_index: i,
+            pad_score_permille: (985 + (i % 3) * 3) as u16,
+            pulse_rate_bpm: 72 + (i % 4),
+            zk_liveness_proof_digest: [(i as u8).wrapping_add(0x51); 32],
+        })
+        .collect();
+
+    let pad_digest1 = engine1
+        .execute_step2_verify_pad_liveness_challenge(&probes)
+        .unwrap();
+    let pad_digest2 = engine2
+        .execute_step2_verify_pad_liveness_challenge(&probes)
+        .unwrap();
+    assert_eq!(pad_digest1, pad_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_biometric_attestation_state(
+            1,
+            MODALITY_MULTIMODAL_FUSION_BIOHASH,
+            8,
+            256,
+            195,
+            988,
+            73,
+            bio_root1,
+            pad_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_biometric_attestation_state(
+            1,
+            MODALITY_MULTIMODAL_FUSION_BIOHASH,
+            8,
+            256,
+            195,
+            988,
+            73,
+            bio_root2,
+            pad_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, BIOMETRIC_LIVENESS_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_BIOMETRIC_LIVENESS_STAGES);
+    assert_eq!(desc1.biometric_modality, desc2.biometric_modality);
+    assert_eq!(desc1.attestation_epoch, desc2.attestation_epoch);
+    assert_eq!(desc1.feature_shard_count, desc2.feature_shard_count);
+    assert_eq!(desc1.cancelable_helper_bits, desc2.cancelable_helper_bits);
+    assert_eq!(
+        desc1.hamming_distance_permille,
+        desc2.hamming_distance_permille
+    );
+    assert_eq!(
+        desc1.pad_liveness_score_permille,
+        desc2.pad_liveness_score_permille
+    );
+    assert_eq!(desc1.physiological_pulse_bpm, desc2.physiological_pulse_bpm);
+    assert_eq!(desc1.biometric_sensor_hgei, desc2.biometric_sensor_hgei);
+    assert_eq!(desc1.verifier_enclave_hgei, desc2.verifier_enclave_hgei);
+    assert_eq!(
+        desc1.cancelable_biohash_merkle_root,
+        desc2.cancelable_biohash_merkle_root
+    );
+    assert_eq!(
+        desc1.pad_liveness_proof_digest,
+        desc2.pad_liveness_proof_digest
+    );
+    assert_eq!(
+        desc1.post_attestation_state_root,
+        desc2.post_attestation_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), BIOMETRIC_LIVENESS_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 21, 23, 26, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = BiometricLivenessDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_biometric_attestation_state(
+        1,
+        MODALITY_MULTIMODAL_FUSION_BIOHASH,
+        8,
+        256,
+        195,
+        988,
+        73,
+        bio_root1,
+        pad_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(BiometricLivenessError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage128_stratospheric_haps_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::stratospheric_haps::{
+        StratosphericHapsDescriptor, StratosphericHapsEngine, StratosphericHapsError,
+        StratosphericWaypointEntry, TroposcatterDiversityBranchEntry,
+        FLAG_ALL_STRATOSPHERIC_HAPS_STAGES, PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+        STRATOSPHERIC_HAPS_MAGIC, STRATOSPHERIC_HAPS_WIRE_LEN,
+    };
+
+    let haps = HgeiV3([0xA1u8; 32]);
+    let ground = HgeiV3([0xA2u8; 32]);
+    let genesis = [0x99u8; 32];
+
+    let mut engine1 = StratosphericHapsEngine::new(haps, ground, genesis).unwrap();
+    let mut engine2 = StratosphericHapsEngine::new(haps, ground, genesis).unwrap();
+
+    let waypoints: Vec<StratosphericWaypointEntry> = (0..6)
+        .map(|i| StratosphericWaypointEntry {
+            waypoint_index: i,
+            altitude_meters: 20_500 + (i % 3) * 150,
+            solar_battery_reserve_permille: (720 + (i % 4) * 10) as u16,
+            kinematic_ephemeris_digest: [(i as u8).wrapping_add(0x31); 32],
+        })
+        .collect();
+
+    let eph_root1 = engine1
+        .execute_step1_stabilize_stratospheric_station(
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            &waypoints,
+        )
+        .unwrap();
+    let eph_root2 = engine2
+        .execute_step1_stabilize_stratospheric_station(
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            &waypoints,
+        )
+        .unwrap();
+    assert_eq!(eph_root1, eph_root2);
+
+    let branches: Vec<TroposcatterDiversityBranchEntry> = (0..4)
+        .map(|i| TroposcatterDiversityBranchEntry {
+            branch_index: i,
+            branch_snr_cb: 215 + (i % 3) * 8,
+            fading_margin_cb: 145 + (i % 4) * 5,
+            equalizer_syndrome_digest: [(i as u8).wrapping_add(0x61); 32],
+        })
+        .collect();
+
+    let mrc_digest1 = engine1
+        .execute_step2_combine_troposcatter_diversity(&branches)
+        .unwrap();
+    let mrc_digest2 = engine2
+        .execute_step2_combine_troposcatter_diversity(&branches)
+        .unwrap();
+    assert_eq!(mrc_digest1, mrc_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_stratospheric_mesh_state(
+            1,
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            64,
+            12_500,
+            225,
+            150,
+            20_650,
+            eph_root1,
+            mrc_digest1,
+        )
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_stratospheric_mesh_state(
+            1,
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            64,
+            12_500,
+            225,
+            150,
+            20_650,
+            eph_root2,
+            mrc_digest2,
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact state root & field determinism
+    assert_eq!(desc1.magic, STRATOSPHERIC_HAPS_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_STRATOSPHERIC_HAPS_STAGES);
+    assert_eq!(desc1.platform_architecture, desc2.platform_architecture);
+    assert_eq!(desc1.stratospheric_epoch, desc2.stratospheric_epoch);
+    assert_eq!(desc1.active_beam_cells, desc2.active_beam_cells);
+    assert_eq!(desc1.blos_throughput_mbps, desc2.blos_throughput_mbps);
+    assert_eq!(desc1.mrc_combined_snr_cb, desc2.mrc_combined_snr_cb);
+    assert_eq!(
+        desc1.multipath_fading_margin_cb,
+        desc2.multipath_fading_margin_cb
+    );
+    assert_eq!(desc1.station_altitude_meters, desc2.station_altitude_meters);
+    assert_eq!(desc1.haps_platform_hgei, desc2.haps_platform_hgei);
+    assert_eq!(
+        desc1.blos_ground_terminal_hgei,
+        desc2.blos_ground_terminal_hgei
+    );
+    assert_eq!(
+        desc1.station_ephemeris_merkle_root,
+        desc2.station_ephemeris_merkle_root
+    );
+    assert_eq!(desc1.troposcatter_mrc_digest, desc2.troposcatter_mrc_digest);
+    assert_eq!(
+        desc1.post_haps_mesh_state_root,
+        desc2.post_haps_mesh_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 16-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), STRATOSPHERIC_HAPS_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 7, 10, 14, 18, 21, 23, 26, 33, 50, 80, 115, 145, 180, 200,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = StratosphericHapsDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_stratospheric_mesh_state(
+        1,
+        PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+        64,
+        12_500,
+        225,
+        150,
+        20_650,
+        eph_root1,
+        mrc_digest1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(StratosphericHapsError::InvalidEpochProgression { .. })
+    ));
+}

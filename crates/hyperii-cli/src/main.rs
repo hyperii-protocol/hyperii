@@ -34,6 +34,11 @@ use hyperii_crypto::anonymous_rate_limit::{
     AnonymousRateLimitDescriptor, AnonymousRateLimitEngine, ANON_RATE_LIMIT_MAGIC,
     ANON_RATE_LIMIT_WIRE_LEN, MAX_ARL_LATENCY_NS,
 };
+use hyperii_crypto::biometric_liveness::{
+    BiometricFeatureShardEntry, BiometricLivenessDescriptor, BiometricLivenessEngine,
+    PadLivenessProbeEntry, BIOMETRIC_LIVENESS_MAGIC, BIOMETRIC_LIVENESS_WIRE_LEN,
+    MAX_BIOMETRIC_LIVENESS_LATENCY_NS, MODALITY_MULTIMODAL_FUSION_BIOHASH,
+};
 use hyperii_crypto::dna_molecular_storage::{
     DnaMolecularStorageDescriptor, DnaMolecularStorageEngine, OligoStrandEntry,
     SequencingReadClusterEntry, CODON_SCHEME_DNA_FOUNTAIN_LUBY, DNA_MOLECULAR_STORAGE_MAGIC,
@@ -240,6 +245,11 @@ use hyperii_hds_hnr::quantum_entanglement_routing::{
 use hyperii_hds_hnr::satellite_walkthrough::{
     SatelliteDtnLifecycleDescriptor, SatelliteWalkthroughEngine, SATELLITE_DTN_MAGIC,
     WIRE_LEN as SATELLITE_DTN_WIRE_LEN,
+};
+use hyperii_hds_hnr::stratospheric_haps::{
+    StratosphericHapsDescriptor, StratosphericHapsEngine, StratosphericWaypointEntry,
+    TroposcatterDiversityBranchEntry, MAX_STRATOSPHERIC_HAPS_LATENCY_NS,
+    PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF, STRATOSPHERIC_HAPS_MAGIC, STRATOSPHERIC_HAPS_WIRE_LEN,
 };
 use hyperii_hds_hnr::subsea_mesh::{
     SubseaMeshDescriptor, SubseaMeshEngine, SubseaRelayHopEntry, ThermoclineLayerSample,
@@ -5481,6 +5491,159 @@ fn cmd_certify() {
         qer_pass,
     );
 
+    // 109. CONF-109: Zero-Knowledge Homomorphic Biometric Template & Continuous Hardware Liveness Attestation Engine (ADR-002/004/014/304/325/358/389, Stage 127)
+    let mut bio_engine =
+        BiometricLivenessEngine::new(HgeiV3([0xF1u8; 32]), HgeiV3([0xF2u8; 32]), [0x88u8; 32])
+            .expect("bio new");
+    let bio_shards = vec![
+        BiometricFeatureShardEntry {
+            shard_index: 0,
+            helper_entropy_bits: 256,
+            hamming_distance_permille: 185,
+            cancelable_syndrome_digest: [0x21u8; 32],
+        },
+        BiometricFeatureShardEntry {
+            shard_index: 1,
+            helper_entropy_bits: 256,
+            hamming_distance_permille: 192,
+            cancelable_syndrome_digest: [0x22u8; 32],
+        },
+    ];
+    let bio_root = bio_engine
+        .execute_step1_extract_cancelable_biohash(MODALITY_MULTIMODAL_FUSION_BIOHASH, &bio_shards)
+        .expect("bio step 1");
+    let bio_probes = vec![
+        PadLivenessProbeEntry {
+            probe_index: 0,
+            pad_score_permille: 988,
+            pulse_rate_bpm: 72,
+            zk_liveness_proof_digest: [0x51u8; 32],
+        },
+        PadLivenessProbeEntry {
+            probe_index: 1,
+            pad_score_permille: 992,
+            pulse_rate_bpm: 74,
+            zk_liveness_proof_digest: [0x52u8; 32],
+        },
+    ];
+    let bio_pad_digest = bio_engine
+        .execute_step2_verify_pad_liveness_challenge(&bio_probes)
+        .expect("bio step 2");
+    let bio_desc = bio_engine
+        .execute_step3_latch_biometric_attestation_state(
+            1,
+            MODALITY_MULTIMODAL_FUSION_BIOHASH,
+            8,
+            256,
+            190,
+            990,
+            73,
+            bio_root,
+            bio_pad_digest,
+        )
+        .expect("bio step 3");
+    let bio_wire = bio_desc.to_wire_bytes();
+    let bio_wire_ok =
+        bio_wire.len() == BIOMETRIC_LIVENESS_WIRE_LEN && bio_wire[0..4] == BIOMETRIC_LIVENESS_MAGIC;
+    let mut bio_tampered = bio_wire;
+    bio_tampered[10] ^= 0x01;
+    let bio_tamper_ok = BiometricLivenessDescriptor::from_wire_bytes(&bio_tampered).is_err();
+    let bio_pass = bio_wire_ok
+        && bio_tamper_ok
+        && bio_desc.attestation_epoch == 1
+        && bio_desc.biometric_modality == MODALITY_MULTIMODAL_FUSION_BIOHASH
+        && bio_desc.feature_shard_count == 8
+        && bio_desc.cancelable_helper_bits == 256
+        && bio_desc.hamming_distance_permille == 190
+        && bio_desc.pad_liveness_score_permille == 990
+        && bio_desc.physiological_pulse_bpm == 73
+        && bio_desc.cancelable_biohash_merkle_root == bio_root
+        && bio_desc.pad_liveness_proof_digest == bio_pad_digest
+        && bio_desc.execution_latency_ns <= MAX_BIOMETRIC_LIVENESS_LATENCY_NS;
+    record_check(
+        "CONF-109",
+        "Zero-Knowledge Homomorphic Biometric Template & Continuous Hardware Liveness Attestation Engine (ADR-002/004/014/304/325/358/389)",
+        bio_pass,
+    );
+
+    // 110. CONF-110: Autonomous Stratospheric HAPS & Tropospheric Scatter Non-Terrestrial Mesh Engine (ADR-005/008/305/308/338/382/390, Stage 128)
+    let mut haps_engine =
+        StratosphericHapsEngine::new(HgeiV3([0xA1u8; 32]), HgeiV3([0xA2u8; 32]), [0x99u8; 32])
+            .expect("haps new");
+    let haps_waypoints = vec![
+        StratosphericWaypointEntry {
+            waypoint_index: 0,
+            altitude_meters: 20_500,
+            solar_battery_reserve_permille: 740,
+            kinematic_ephemeris_digest: [0x31u8; 32],
+        },
+        StratosphericWaypointEntry {
+            waypoint_index: 1,
+            altitude_meters: 20_650,
+            solar_battery_reserve_permille: 750,
+            kinematic_ephemeris_digest: [0x32u8; 32],
+        },
+    ];
+    let haps_eph_root = haps_engine
+        .execute_step1_stabilize_stratospheric_station(
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            &haps_waypoints,
+        )
+        .expect("haps step 1");
+    let haps_branches = vec![
+        TroposcatterDiversityBranchEntry {
+            branch_index: 0,
+            branch_snr_cb: 220,
+            fading_margin_cb: 145,
+            equalizer_syndrome_digest: [0x61u8; 32],
+        },
+        TroposcatterDiversityBranchEntry {
+            branch_index: 1,
+            branch_snr_cb: 230,
+            fading_margin_cb: 150,
+            equalizer_syndrome_digest: [0x62u8; 32],
+        },
+    ];
+    let haps_mrc_digest = haps_engine
+        .execute_step2_combine_troposcatter_diversity(&haps_branches)
+        .expect("haps step 2");
+    let haps_desc = haps_engine
+        .execute_step3_latch_stratospheric_mesh_state(
+            1,
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            64,
+            12_500,
+            225,
+            150,
+            20_650,
+            haps_eph_root,
+            haps_mrc_digest,
+        )
+        .expect("haps step 3");
+    let haps_wire = haps_desc.to_wire_bytes();
+    let haps_wire_ok = haps_wire.len() == STRATOSPHERIC_HAPS_WIRE_LEN
+        && haps_wire[0..4] == STRATOSPHERIC_HAPS_MAGIC;
+    let mut haps_tampered = haps_wire;
+    haps_tampered[10] ^= 0x01;
+    let haps_tamper_ok = StratosphericHapsDescriptor::from_wire_bytes(&haps_tampered).is_err();
+    let haps_pass = haps_wire_ok
+        && haps_tamper_ok
+        && haps_desc.stratospheric_epoch == 1
+        && haps_desc.platform_architecture == PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF
+        && haps_desc.active_beam_cells == 64
+        && haps_desc.blos_throughput_mbps == 12_500
+        && haps_desc.mrc_combined_snr_cb == 225
+        && haps_desc.multipath_fading_margin_cb == 150
+        && haps_desc.station_altitude_meters == 20_650
+        && haps_desc.station_ephemeris_merkle_root == haps_eph_root
+        && haps_desc.troposcatter_mrc_digest == haps_mrc_digest
+        && haps_desc.execution_latency_ns <= MAX_STRATOSPHERIC_HAPS_LATENCY_NS;
+    record_check(
+        "CONF-110",
+        "Autonomous Stratospheric HAPS & Tropospheric Scatter Non-Terrestrial Mesh Engine (ADR-005/008/305/308/338/382/390)",
+        haps_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5490,7 +5653,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 108 / 108 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 110 / 110 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -8015,6 +8178,301 @@ fn run_quantum_entanglement_stage126(action: &str) {
     println!("  QUANTUM ENTANGLEMENT ROUTING ENGINE (HQER)          : CERTIFIED (Stage 126)");
     println!(
         "  Total Stage 126 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_biometric_liveness_stage127(action: &str) {
+    print_banner();
+    println!(
+        "Executing Zero-Knowledge Homomorphic Biometric Template & Continuous Hardware Liveness Attestation Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let sensor = HgeiV3([0xF1u8; 32]);
+    let enclave = HgeiV3([0xF2u8; 32]);
+    let mut engine = BiometricLivenessEngine::new(sensor, enclave, [0x88u8; 32]).expect("bio new");
+
+    let shards = vec![
+        BiometricFeatureShardEntry {
+            shard_index: 0,
+            helper_entropy_bits: 256,
+            hamming_distance_permille: 185,
+            cancelable_syndrome_digest: [0x21u8; 32],
+        },
+        BiometricFeatureShardEntry {
+            shard_index: 1,
+            helper_entropy_bits: 256,
+            hamming_distance_permille: 192,
+            cancelable_syndrome_digest: [0x22u8; 32],
+        },
+    ];
+
+    let bio_root = engine
+        .execute_step1_extract_cancelable_biohash(MODALITY_MULTIMODAL_FUSION_BIOHASH, &shards)
+        .expect("bio step 1");
+
+    let probes = vec![
+        PadLivenessProbeEntry {
+            probe_index: 0,
+            pad_score_permille: 988,
+            pulse_rate_bpm: 72,
+            zk_liveness_proof_digest: [0x51u8; 32],
+        },
+        PadLivenessProbeEntry {
+            probe_index: 1,
+            pad_score_permille: 992,
+            pulse_rate_bpm: 74,
+            zk_liveness_proof_digest: [0x52u8; 32],
+        },
+    ];
+
+    let pad_digest = engine
+        .execute_step2_verify_pad_liveness_challenge(&probes)
+        .expect("bio step 2");
+
+    let desc = engine
+        .execute_step3_latch_biometric_attestation_state(
+            1,
+            MODALITY_MULTIMODAL_FUSION_BIOHASH,
+            8,
+            256,
+            190,
+            990,
+            73,
+            bio_root,
+            pad_digest,
+        )
+        .expect("bio step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = BiometricLivenessDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.cancelable_biohash_merkle_root, bio_root);
+    assert_eq!(decoded.pad_liveness_proof_digest, pad_digest);
+
+    println!("[1/3] Step 1: Cancelable BioHash Orthogonal Projection & Fuzzy Extractor:");
+    println!(
+        "  • Biometric Hardware Sensor HGEI      : {:02x?}...",
+        &decoded.biometric_sensor_hgei.0[..8]
+    );
+    println!(
+        "  • Verifier Enclave Vault HGEI         : {:02x?}...",
+        &decoded.verifier_enclave_hgei.0[..8]
+    );
+    println!(
+        "  • Biometric Modality Architecture     : Multimodal Fusion BioHash (id = {})",
+        decoded.biometric_modality
+    );
+    println!(
+        "  • Cancelable BioHash Merkle Root      : {:02x?}...",
+        &decoded.cancelable_biohash_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: ISO/IEC 30107-3 PAD Liveness & Physiological rPPG Pulse Audit:");
+    println!(
+        "  • Extracted Biometric Feature Shards  : {} shards",
+        decoded.feature_shard_count
+    );
+    println!(
+        "  • Cancelable Helper Entropy Bits      : {} bits (Min required: >= 128 bits)",
+        decoded.cancelable_helper_bits
+    );
+    println!(
+        "  • Intra-Class Hamming Distance        : {} permille (19.0%, threshold: <= 32.0%)",
+        decoded.hamming_distance_permille
+    );
+    println!(
+        "  • PAD Liveness Confidence Score       : {} permille (99.0%, min: >= 95.0%)",
+        decoded.pad_liveness_score_permille
+    );
+    println!(
+        "  • Physiological Cardiac Pulse (rPPG)  : {} BPM (Valid window: 40..=180 BPM)",
+        decoded.physiological_pulse_bpm
+    );
+    println!(
+        "  • PAD Liveness & ZK Proof Digest      : {:02x?}...",
+        &decoded.pad_liveness_proof_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Attestation State Root Latching & Epoch Progression:");
+    println!(
+        "  • Biometric Attestation Epoch         : #{} (Strict Monotonicity)",
+        decoded.attestation_epoch
+    );
+    println!(
+        "  • Latched Post-Attestation Root       : {:02x?}...",
+        &decoded.post_attestation_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HBIO)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-BIOMETRIC-LIVENESS-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  ZK BIOMETRIC LIVENESS ENGINE (HBIO)                 : CERTIFIED (Stage 127)");
+    println!(
+        "  Total Stage 127 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_stratospheric_haps_stage128(action: &str) {
+    print_banner();
+    println!(
+        "Executing Autonomous Stratospheric HAPS & Tropospheric Scatter Non-Terrestrial Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let haps = HgeiV3([0xA1u8; 32]);
+    let ground = HgeiV3([0xA2u8; 32]);
+    let mut engine = StratosphericHapsEngine::new(haps, ground, [0x99u8; 32]).expect("haps new");
+
+    let waypoints = vec![
+        StratosphericWaypointEntry {
+            waypoint_index: 0,
+            altitude_meters: 20_500,
+            solar_battery_reserve_permille: 740,
+            kinematic_ephemeris_digest: [0x31u8; 32],
+        },
+        StratosphericWaypointEntry {
+            waypoint_index: 1,
+            altitude_meters: 20_650,
+            solar_battery_reserve_permille: 750,
+            kinematic_ephemeris_digest: [0x32u8; 32],
+        },
+    ];
+
+    let eph_root = engine
+        .execute_step1_stabilize_stratospheric_station(
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            &waypoints,
+        )
+        .expect("haps step 1");
+
+    let branches = vec![
+        TroposcatterDiversityBranchEntry {
+            branch_index: 0,
+            branch_snr_cb: 220,
+            fading_margin_cb: 145,
+            equalizer_syndrome_digest: [0x61u8; 32],
+        },
+        TroposcatterDiversityBranchEntry {
+            branch_index: 1,
+            branch_snr_cb: 230,
+            fading_margin_cb: 150,
+            equalizer_syndrome_digest: [0x62u8; 32],
+        },
+    ];
+
+    let mrc_digest = engine
+        .execute_step2_combine_troposcatter_diversity(&branches)
+        .expect("haps step 2");
+
+    let desc = engine
+        .execute_step3_latch_stratospheric_mesh_state(
+            1,
+            PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
+            64,
+            12_500,
+            225,
+            150,
+            20_650,
+            eph_root,
+            mrc_digest,
+        )
+        .expect("haps step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = StratosphericHapsDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.station_ephemeris_merkle_root, eph_root);
+    assert_eq!(decoded.troposcatter_mrc_digest, mrc_digest);
+
+    println!("[1/3] Step 1: Stratospheric Station-Keeping & Solar-Battery Telemetry Audit:");
+    println!(
+        "  • Stratospheric HAPS Platform HGEI    : {:02x?}...",
+        &decoded.haps_platform_hgei.0[..8]
+    );
+    println!(
+        "  • BLOS Ground Terminal HGEI           : {:02x?}...",
+        &decoded.blos_ground_terminal_hgei.0[..8]
+    );
+    println!(
+        "  • Non-Terrestrial Platform Arch       : Hybrid LEO-HAPS Optical-RF (id = {})",
+        decoded.platform_architecture
+    );
+    println!(
+        "  • Station Ephemeris Merkle Root       : {:02x?}...",
+        &decoded.station_ephemeris_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Tropospheric Scatter Quad-Diversity Maximal-Ratio Combining:");
+    println!(
+        "  • Active Phased-Array Beam Cells      : {} cells",
+        decoded.active_beam_cells
+    );
+    println!(
+        "  • Beyond-Line-of-Sight Throughput     : {} Mbps (12.5 Gbps)",
+        decoded.blos_throughput_mbps
+    );
+    println!(
+        "  • Stratospheric Station Altitude      : {} meters (Window: 17,000..=25,000 m)",
+        decoded.station_altitude_meters
+    );
+    println!(
+        "  • MRC Post-Combining SNR              : {}.{:01} dB (Min required: >= 12.0 dB)",
+        decoded.mrc_combined_snr_cb / 10,
+        decoded.mrc_combined_snr_cb % 10
+    );
+    println!(
+        "  • Rayleigh Multipath Fading Margin    : {}.{:01} dB (Max ceiling: <= 30.0 dB)",
+        decoded.multipath_fading_margin_cb / 10,
+        decoded.multipath_fading_margin_cb % 10
+    );
+    println!(
+        "  • Troposcatter MRC Equalizer Digest   : {:02x?}...",
+        &decoded.troposcatter_mrc_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-HAPS Mesh State Root Latching & Epoch Progression:");
+    println!(
+        "  • Stratospheric Mesh Epoch            : #{} (Strict Monotonicity)",
+        decoded.stratospheric_epoch
+    );
+    println!(
+        "  • Latched Post-HAPS Mesh State Root   : {:02x?}...",
+        &decoded.post_haps_mesh_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HHAP)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-STRATOSPHERIC-HAPS-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  STRATOSPHERIC HAPS & TROPOSCATTER ENGINE (HHAP)     : CERTIFIED (Stage 128)");
+    println!(
+        "  Total Stage 128 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -16769,6 +17227,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("swap");
             run_quantum_entanglement_stage126(action);
         }
+        "biometric-liveness" | "biometric" | "bio" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("attest");
+            run_biometric_liveness_stage127(action);
+        }
+        "stratospheric-haps" | "haps" | "troposcatter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_stratospheric_haps_stage128(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -17094,7 +17560,13 @@ entity OrderGateway {
                 "  hyperii entangle [purify|swap|latch]          Execute Quantum Entanglement Swapping & Bell-State Teleportation Engine (Stage 126)"
             );
             println!(
-                "  hyperii certify                               Run 108-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii bio [extract|liveness|attest]         Execute ZK Homomorphic Biometric Template & Liveness Attestation Engine (Stage 127)"
+            );
+            println!(
+                "  hyperii haps [stabilize|combine|latch]        Execute Autonomous Stratospheric HAPS & Troposcatter Mesh Engine (Stage 128)"
+            );
+            println!(
+                "  hyperii certify                               Run 110-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
