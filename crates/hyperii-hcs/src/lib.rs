@@ -220,6 +220,18 @@ pub use neuromorphic_spike::{
     NEURON_MODEL_STDP_PLASTIC_SYNAPSE,
 };
 
+pub mod differential_privacy;
+pub use differential_privacy::{
+    ClientGradientEntry, DifferentialPrivacyDescriptor, DifferentialPrivacyEngine,
+    DifferentialPrivacyError, DpNoiseInjectionEntry, DIFFERENTIAL_PRIVACY_MAGIC,
+    DIFFERENTIAL_PRIVACY_VERSION, DIFFERENTIAL_PRIVACY_WIRE_LEN, DOMAIN_DIFFERENTIAL_PRIVACY,
+    FLAG_ALL_DIFFERENTIAL_PRIVACY_STAGES, FLAG_BUDGET_VERIFIED, FLAG_DP_AGGREGATION_LATCHED,
+    FLAG_DP_NOISE_INJECTED, FLAG_GRADIENT_CLIPPED, MAX_DIFFERENTIAL_PRIVACY_LATENCY_NS,
+    MAX_EPSILON_PERMILLE, MAX_L2_CLIP_NORM_MILLICENTS, MECHANISM_DISCRETE_GEOMETRIC,
+    MECHANISM_RENYI_GAUSSIAN, MECHANISM_TRUNCATED_LAPLACE, MECHANISM_ZK_SHUFFLE_LOCAL_DP,
+    MIN_DELTA_LOG10_NEG, MIN_PARTICIPATING_CLIENTS,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

@@ -9741,3 +9741,334 @@ fn integration_stage128_stratospheric_haps_chaos_invariants() {
         Err(StratosphericHapsError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage129_differential_privacy_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::differential_privacy::{
+        ClientGradientEntry, DifferentialPrivacyDescriptor, DifferentialPrivacyEngine,
+        DifferentialPrivacyError, DpNoiseInjectionEntry, DIFFERENTIAL_PRIVACY_MAGIC,
+        DIFFERENTIAL_PRIVACY_WIRE_LEN, FLAG_ALL_DIFFERENTIAL_PRIVACY_STAGES,
+        MECHANISM_RENYI_GAUSSIAN,
+    };
+
+    let aggregator = HgeiV3([0xD1u8; 32]);
+    let coordinator = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = DifferentialPrivacyEngine::new(0);
+    let mut engine2 = DifferentialPrivacyEngine::new(0);
+
+    let client_gradients: Vec<ClientGradientEntry> = (0..4)
+        .map(|i| ClientGradientEntry {
+            client_index: 200 + i,
+            raw_l2_norm_millicents: 800 + i * 150,
+            clipped_l2_norm_millicents: 800 + (i.min(1)) * 150,
+            gradient_shard_digest: [(i as u8).wrapping_add(0x10); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_clip_client_gradients(&client_gradients, 1000)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_clip_client_gradients(&client_gradients, 1000)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let noise_entries: Vec<DpNoiseInjectionEntry> = (0..2)
+        .map(|i| DpNoiseInjectionEntry {
+            tensor_layer_index: i as u16,
+            noise_variance_millibps: 1200 + (i as u32) * 300,
+            zk_noise_proof_digest: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+
+    let noise_digest1 = engine1
+        .execute_step2_inject_calibrated_noise(
+            &noise_entries,
+            MECHANISM_RENYI_GAUSSIAN,
+            1000,
+            6,
+            12500,
+        )
+        .unwrap();
+    let noise_digest2 = engine2
+        .execute_step2_inject_calibrated_noise(
+            &noise_entries,
+            MECHANISM_RENYI_GAUSSIAN,
+            1000,
+            6,
+            12500,
+        )
+        .unwrap();
+    assert_eq!(noise_digest1, noise_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_dp_aggregation_state(
+            MECHANISM_RENYI_GAUSSIAN,
+            1,
+            4,
+            1000,
+            1000,
+            6,
+            12500,
+            aggregator,
+            coordinator,
+            root1,
+            noise_digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_dp_aggregation_state(
+            MECHANISM_RENYI_GAUSSIAN,
+            1,
+            4,
+            1000,
+            1000,
+            6,
+            12500,
+            aggregator,
+            coordinator,
+            root2,
+            noise_digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact determinism across independent runs
+    assert_eq!(desc1.magic, DIFFERENTIAL_PRIVACY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_DIFFERENTIAL_PRIVACY_STAGES);
+    assert_eq!(desc1.privacy_mechanism, desc2.privacy_mechanism);
+    assert_eq!(desc1.aggregation_epoch, desc2.aggregation_epoch);
+    assert_eq!(desc1.participating_clients, desc2.participating_clients);
+    assert_eq!(desc1.l2_clip_norm_millicents, desc2.l2_clip_norm_millicents);
+    assert_eq!(desc1.epsilon_permille, desc2.epsilon_permille);
+    assert_eq!(desc1.delta_log10_neg, desc2.delta_log10_neg);
+    assert_eq!(desc1.noise_scale_sigma_bps, desc2.noise_scale_sigma_bps);
+    assert_eq!(desc1.aggregator_node_hgei, desc2.aggregator_node_hgei);
+    assert_eq!(desc1.model_coordinator_hgei, desc2.model_coordinator_hgei);
+    assert_eq!(
+        desc1.clipped_gradients_merkle_root,
+        desc2.clipped_gradients_merkle_root
+    );
+    assert_eq!(desc1.dp_noise_proof_digest, desc2.dp_noise_proof_digest);
+    assert_eq!(
+        desc1.post_aggregation_state_root,
+        desc2.post_aggregation_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), DIFFERENTIAL_PRIVACY_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 20, 22, 24, 37, 70, 105, 135, 170, 200, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = DifferentialPrivacyDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_dp_aggregation_state(
+        MECHANISM_RENYI_GAUSSIAN,
+        1,
+        4,
+        1000,
+        1000,
+        6,
+        12500,
+        aggregator,
+        coordinator,
+        root1,
+        noise_digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DifferentialPrivacyError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage130_fso_adaptive_optics_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::fso_adaptive_optics::{
+        DmActuatorCommandEntry, FsoAdaptiveOpticsDescriptor, FsoAdaptiveOpticsEngine,
+        FsoAdaptiveOpticsError, WavefrontSubapertureEntry, FLAG_ALL_FSO_STAGES,
+        FSO_ADAPTIVE_OPTICS_MAGIC, FSO_ADAPTIVE_OPTICS_WIRE_LEN, PROFILE_WEAK_RYTOV_KOLMOGOROV,
+    };
+
+    let tx = HgeiV3([0xF1u8; 32]);
+    let rx = HgeiV3([0xF2u8; 32]);
+
+    let mut engine1 = FsoAdaptiveOpticsEngine::new(0);
+    let mut engine2 = FsoAdaptiveOpticsEngine::new(0);
+
+    let subapertures: Vec<WavefrontSubapertureEntry> = (0..4)
+        .map(|i| WavefrontSubapertureEntry {
+            subaperture_id: 10 + i,
+            x_slope_millirad: 8 + (i as i32) * 2,
+            y_slope_millirad: -6 - (i as i32) * 2,
+            spot_intensity_permille: 940 - (i as u16) * 10,
+            phase_variance_digest: [(i as u8).wrapping_add(0x20); 32],
+        })
+        .collect();
+
+    let wf_root1 = engine1
+        .execute_step1_sense_wavefront_distortion(&subapertures)
+        .unwrap();
+    let wf_root2 = engine2
+        .execute_step1_sense_wavefront_distortion(&subapertures)
+        .unwrap();
+    assert_eq!(wf_root1, wf_root2);
+
+    let actuators: Vec<DmActuatorCommandEntry> = (0..4)
+        .map(|i| DmActuatorCommandEntry {
+            actuator_index: i as u16,
+            displacement_nm: 200 + i * 50,
+            voltage_command_millivolts: 45_000 + (i as u32) * 5_000,
+            feedback_syndrome_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let dm_digest1 = engine1
+        .execute_step2_compensate_turbulence_modes(
+            &actuators,
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            32,
+            910,
+            75,
+            45,
+        )
+        .unwrap();
+    let dm_digest2 = engine2
+        .execute_step2_compensate_turbulence_modes(
+            &actuators,
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            32,
+            910,
+            75,
+            45,
+        )
+        .unwrap();
+    assert_eq!(dm_digest1, dm_digest2);
+
+    let desc1 = engine1
+        .execute_step3_latch_fso_link_state(
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            1,
+            32,
+            910,
+            75,
+            45,
+            55,
+            tx,
+            rx,
+            wf_root1,
+            dm_digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_step3_latch_fso_link_state(
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            1,
+            32,
+            910,
+            75,
+            45,
+            55,
+            tx,
+            rx,
+            wf_root2,
+            dm_digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact determinism across independent runs
+    assert_eq!(desc1.magic, FSO_ADAPTIVE_OPTICS_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_FSO_STAGES);
+    assert_eq!(desc1.turbulence_profile, desc2.turbulence_profile);
+    assert_eq!(desc1.fso_epoch, desc2.fso_epoch);
+    assert_eq!(desc1.zernike_modes_corrected, desc2.zernike_modes_corrected);
+    assert_eq!(desc1.strehl_ratio_permille, desc2.strehl_ratio_permille);
+    assert_eq!(desc1.rytov_scintillation_cb, desc2.rytov_scintillation_cb);
+    assert_eq!(desc1.beam_divergence_urad, desc2.beam_divergence_urad);
+    assert_eq!(desc1.link_margin_cb, desc2.link_margin_cb);
+    assert_eq!(
+        desc1.optical_transmitter_hgei,
+        desc2.optical_transmitter_hgei
+    );
+    assert_eq!(desc1.optical_receiver_hgei, desc2.optical_receiver_hgei);
+    assert_eq!(
+        desc1.wavefront_sensor_merkle_root,
+        desc2.wavefront_sensor_merkle_root
+    );
+    assert_eq!(
+        desc1.dm_actuator_correction_digest,
+        desc2.dm_actuator_correction_digest
+    );
+    assert_eq!(
+        desc1.post_fso_link_state_root,
+        desc2.post_fso_link_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    let wire = desc1.to_wire_bytes();
+    assert_eq!(wire.len(), FSO_ADAPTIVE_OPTICS_WIRE_LEN);
+
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 20, 22, 24, 37, 70, 105, 135, 170, 200, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire;
+        tampered[offset] ^= 0x5A;
+        let res = FsoAdaptiveOpticsDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_fso_link_state(
+        PROFILE_WEAK_RYTOV_KOLMOGOROV,
+        1,
+        32,
+        910,
+        75,
+        45,
+        55,
+        tx,
+        rx,
+        wf_root1,
+        dm_digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(FsoAdaptiveOpticsError::InvalidEpochProgression { .. })
+    ));
+}

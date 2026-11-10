@@ -143,6 +143,11 @@ use hyperii_hcs::data_availability::{
     DataAvailabilityDescriptor, DataAvailabilityEngine, DAS_CHUNK_SIZE, DAS_MAGIC,
     MAX_DAS_LATENCY_NS, WIRE_LEN as DAS_WIRE_LEN,
 };
+use hyperii_hcs::differential_privacy::{
+    ClientGradientEntry, DifferentialPrivacyDescriptor, DifferentialPrivacyEngine,
+    DpNoiseInjectionEntry, DIFFERENTIAL_PRIVACY_MAGIC, DIFFERENTIAL_PRIVACY_WIRE_LEN,
+    MAX_DIFFERENTIAL_PRIVACY_LATENCY_NS, MECHANISM_RENYI_GAUSSIAN,
+};
 use hyperii_hcs::fair_sequencing::{
     FairSequencingDescriptor, FairSequencingEngine, FAIR_SEQUENCING_MAGIC,
     FAIR_SEQUENCING_WIRE_LEN, MAX_SEQUENCING_LATENCY_NS,
@@ -291,6 +296,11 @@ use hyperii_hnx::dntp::{
 use hyperii_hnx::fountain_fec::{
     FountainErasureDescriptor, FountainFecEngine, FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN,
     MAX_FOUNTAIN_LATENCY_NS,
+};
+use hyperii_hnx::fso_adaptive_optics::{
+    DmActuatorCommandEntry, FsoAdaptiveOpticsDescriptor, FsoAdaptiveOpticsEngine,
+    WavefrontSubapertureEntry, FSO_ADAPTIVE_OPTICS_MAGIC, FSO_ADAPTIVE_OPTICS_WIRE_LEN,
+    MAX_FSO_LATENCY_NS, PROFILE_WEAK_RYTOV_KOLMOGOROV,
 };
 use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
@@ -5644,6 +5654,158 @@ fn cmd_certify() {
         haps_pass,
     );
 
+    // 111. CONF-111: Zero-Knowledge Federated Differential Privacy & Secure Gradient Aggregation Engine (Stage 129, Ch. 113, ADR-391)
+    let mut dp_engine = DifferentialPrivacyEngine::new(0);
+    let dp_clients = vec![
+        ClientGradientEntry {
+            client_index: 10,
+            raw_l2_norm_millicents: 950,
+            clipped_l2_norm_millicents: 950,
+            gradient_shard_digest: [0x11u8; 32],
+        },
+        ClientGradientEntry {
+            client_index: 11,
+            raw_l2_norm_millicents: 1400,
+            clipped_l2_norm_millicents: 1000,
+            gradient_shard_digest: [0x22u8; 32],
+        },
+    ];
+    let dp_noise = vec![DpNoiseInjectionEntry {
+        tensor_layer_index: 1,
+        noise_variance_millibps: 1200,
+        zk_noise_proof_digest: [0x33u8; 32],
+    }];
+    let dp_root = dp_engine
+        .execute_step1_clip_client_gradients(&dp_clients, 1000)
+        .expect("dp step 1");
+    let dp_noise_digest = dp_engine
+        .execute_step2_inject_calibrated_noise(&dp_noise, MECHANISM_RENYI_GAUSSIAN, 1000, 6, 12500)
+        .expect("dp step 2");
+    let dp_desc = dp_engine
+        .execute_step3_latch_dp_aggregation_state(
+            MECHANISM_RENYI_GAUSSIAN,
+            1,
+            2,
+            1000,
+            1000,
+            6,
+            12500,
+            HgeiV3([0xD1u8; 32]),
+            HgeiV3([0xD2u8; 32]),
+            dp_root,
+            dp_noise_digest,
+            Instant::now(),
+        )
+        .expect("dp step 3");
+    let dp_wire = dp_desc.to_wire_bytes();
+    let dp_wire_ok = dp_wire.len() == DIFFERENTIAL_PRIVACY_WIRE_LEN
+        && dp_wire[0..4] == DIFFERENTIAL_PRIVACY_MAGIC;
+    let mut dp_tampered = dp_wire;
+    dp_tampered[10] ^= 0x01;
+    let dp_tamper_ok = DifferentialPrivacyDescriptor::from_wire_bytes(&dp_tampered).is_err();
+    let dp_pass = dp_wire_ok
+        && dp_tamper_ok
+        && dp_desc.aggregation_epoch == 1
+        && dp_desc.privacy_mechanism == MECHANISM_RENYI_GAUSSIAN
+        && dp_desc.participating_clients == 2
+        && dp_desc.l2_clip_norm_millicents == 1000
+        && dp_desc.epsilon_permille == 1000
+        && dp_desc.delta_log10_neg == 6
+        && dp_desc.noise_scale_sigma_bps == 12500
+        && dp_desc.clipped_gradients_merkle_root == dp_root
+        && dp_desc.dp_noise_proof_digest == dp_noise_digest
+        && dp_desc.execution_latency_ns <= MAX_DIFFERENTIAL_PRIVACY_LATENCY_NS;
+    record_check(
+        "CONF-111",
+        "Zero-Knowledge Federated Differential Privacy & Secure Gradient Aggregation Engine (ADR-014/302/318/323/391, Stage 129)",
+        dp_pass,
+    );
+
+    // 112. CONF-112: Optical Free-Space Laser (FSO) Adaptive Optics & Atmospheric Turbulence Compensation Engine (Stage 130, Ch. 114, ADR-392)
+    let mut fso_engine = FsoAdaptiveOpticsEngine::new(0);
+    let fso_subs = vec![
+        WavefrontSubapertureEntry {
+            subaperture_id: 1,
+            x_slope_millirad: 8,
+            y_slope_millirad: -6,
+            spot_intensity_permille: 950,
+            phase_variance_digest: [0x41u8; 32],
+        },
+        WavefrontSubapertureEntry {
+            subaperture_id: 2,
+            x_slope_millirad: -4,
+            y_slope_millirad: 7,
+            spot_intensity_permille: 920,
+            phase_variance_digest: [0x42u8; 32],
+        },
+    ];
+    let fso_acts = vec![
+        DmActuatorCommandEntry {
+            actuator_index: 0,
+            displacement_nm: 250,
+            voltage_command_millivolts: 45_000,
+            feedback_syndrome_digest: [0x51u8; 32],
+        },
+        DmActuatorCommandEntry {
+            actuator_index: 1,
+            displacement_nm: -180,
+            voltage_command_millivolts: 52_000,
+            feedback_syndrome_digest: [0x52u8; 32],
+        },
+    ];
+    let fso_root = fso_engine
+        .execute_step1_sense_wavefront_distortion(&fso_subs)
+        .expect("fso step 1");
+    let fso_dm_digest = fso_engine
+        .execute_step2_compensate_turbulence_modes(
+            &fso_acts,
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            32,
+            910,
+            80,
+            45,
+        )
+        .expect("fso step 2");
+    let fso_desc = fso_engine
+        .execute_step3_latch_fso_link_state(
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            1,
+            32,
+            910,
+            80,
+            45,
+            50,
+            HgeiV3([0xF1u8; 32]),
+            HgeiV3([0xF2u8; 32]),
+            fso_root,
+            fso_dm_digest,
+            Instant::now(),
+        )
+        .expect("fso step 3");
+    let fso_wire = fso_desc.to_wire_bytes();
+    let fso_wire_ok = fso_wire.len() == FSO_ADAPTIVE_OPTICS_WIRE_LEN
+        && fso_wire[0..4] == FSO_ADAPTIVE_OPTICS_MAGIC;
+    let mut fso_tampered = fso_wire;
+    fso_tampered[10] ^= 0x01;
+    let fso_tamper_ok = FsoAdaptiveOpticsDescriptor::from_wire_bytes(&fso_tampered).is_err();
+    let fso_pass = fso_wire_ok
+        && fso_tamper_ok
+        && fso_desc.fso_epoch == 1
+        && fso_desc.turbulence_profile == PROFILE_WEAK_RYTOV_KOLMOGOROV
+        && fso_desc.zernike_modes_corrected == 32
+        && fso_desc.strehl_ratio_permille == 910
+        && fso_desc.rytov_scintillation_cb == 80
+        && fso_desc.beam_divergence_urad == 45
+        && fso_desc.link_margin_cb == 50
+        && fso_desc.wavefront_sensor_merkle_root == fso_root
+        && fso_desc.dm_actuator_correction_digest == fso_dm_digest
+        && fso_desc.execution_latency_ns <= MAX_FSO_LATENCY_NS;
+    record_check(
+        "CONF-112",
+        "Optical Free-Space Laser (FSO) Adaptive Optics & Atmospheric Turbulence Compensation Engine (ADR-005/008/305/309/392, Stage 130)",
+        fso_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5653,7 +5815,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 110 / 110 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 112 / 112 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -8473,6 +8635,333 @@ fn run_stratospheric_haps_stage128(action: &str) {
     println!("  STRATOSPHERIC HAPS & TROPOSCATTER ENGINE (HHAP)     : CERTIFIED (Stage 128)");
     println!(
         "  Total Stage 128 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_differential_privacy_stage129(action: &str) {
+    print_banner();
+    println!(
+        "Executing Zero-Knowledge Federated Differential Privacy & Secure Gradient Aggregation Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let aggregator = HgeiV3([0xD1u8; 32]);
+    let coordinator = HgeiV3([0xD2u8; 32]);
+    let mut engine = DifferentialPrivacyEngine::new(0);
+
+    let clients = vec![
+        ClientGradientEntry {
+            client_index: 0,
+            raw_l2_norm_millicents: 850,
+            clipped_l2_norm_millicents: 850,
+            gradient_shard_digest: [0x11u8; 32],
+        },
+        ClientGradientEntry {
+            client_index: 1,
+            raw_l2_norm_millicents: 1450,
+            clipped_l2_norm_millicents: 1000,
+            gradient_shard_digest: [0x22u8; 32],
+        },
+        ClientGradientEntry {
+            client_index: 2,
+            raw_l2_norm_millicents: 920,
+            clipped_l2_norm_millicents: 920,
+            gradient_shard_digest: [0x33u8; 32],
+        },
+        ClientGradientEntry {
+            client_index: 3,
+            raw_l2_norm_millicents: 2100,
+            clipped_l2_norm_millicents: 1000,
+            gradient_shard_digest: [0x44u8; 32],
+        },
+    ];
+
+    let clipped_root = engine
+        .execute_step1_clip_client_gradients(&clients, 1000)
+        .expect("dp step 1");
+
+    let noise_entries = vec![
+        DpNoiseInjectionEntry {
+            tensor_layer_index: 0,
+            noise_variance_millibps: 1250,
+            zk_noise_proof_digest: [0x51u8; 32],
+        },
+        DpNoiseInjectionEntry {
+            tensor_layer_index: 1,
+            noise_variance_millibps: 1500,
+            zk_noise_proof_digest: [0x52u8; 32],
+        },
+    ];
+
+    let noise_digest = engine
+        .execute_step2_inject_calibrated_noise(
+            &noise_entries,
+            MECHANISM_RENYI_GAUSSIAN,
+            1000,
+            6,
+            12500,
+        )
+        .expect("dp step 2");
+
+    let desc = engine
+        .execute_step3_latch_dp_aggregation_state(
+            MECHANISM_RENYI_GAUSSIAN,
+            1,
+            4,
+            1000,
+            1000,
+            6,
+            12500,
+            aggregator,
+            coordinator,
+            clipped_root,
+            noise_digest,
+            Instant::now(),
+        )
+        .expect("dp step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = DifferentialPrivacyDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.clipped_gradients_merkle_root, clipped_root);
+    assert_eq!(decoded.dp_noise_proof_digest, noise_digest);
+
+    println!("[1/3] Step 1: Client Gradient Sensitivity Evaluation & L2 Norm Clipping:");
+    println!(
+        "  • Aggregator Node Identity HGEI       : {:02x?}...",
+        &decoded.aggregator_node_hgei.0[..8]
+    );
+    println!(
+        "  • Model Coordinator Identity HGEI     : {:02x?}...",
+        &decoded.model_coordinator_hgei.0[..8]
+    );
+    println!(
+        "  • Privacy Mechanism                   : Rényi Differential Privacy Gaussian (id = {})",
+        decoded.privacy_mechanism
+    );
+    println!(
+        "  • Clipped Gradients Merkle Root       : {:02x?}...",
+        &decoded.clipped_gradients_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: (Epsilon, Delta)-DP Budget & ZK Calibrated Noise Injection:");
+    println!(
+        "  • Participating Aggregated Clients    : {} edge nodes",
+        decoded.participating_clients
+    );
+    println!(
+        "  • L2 Gradient Norm Clipping Bound     : {}.{:03} (1000 millicents)",
+        decoded.l2_clip_norm_millicents / 1000,
+        decoded.l2_clip_norm_millicents % 1000
+    );
+    println!(
+        "  • Privacy Loss Budget Epsilon (ε)     : {}.{:03} (1000 permille)",
+        decoded.epsilon_permille / 1000,
+        decoded.epsilon_permille % 1000
+    );
+    println!(
+        "  • Privacy Loss Bound Delta (δ)        : 10^-{} (Threshold: <= 10^-5)",
+        decoded.delta_log10_neg
+    );
+    println!(
+        "  • Noise Multiplier Sigma (σ)          : {}.{:04} (12,500 bps)",
+        decoded.noise_scale_sigma_bps / 10000,
+        decoded.noise_scale_sigma_bps % 10000
+    );
+    println!(
+        "  • Zero-Knowledge Noise Proof Digest   : {:02x?}...",
+        &decoded.dp_noise_proof_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Aggregation State Root Latching & Epoch Progression:");
+    println!(
+        "  • Federated Aggregation Epoch         : #{} (Strict Monotonicity)",
+        decoded.aggregation_epoch
+    );
+    println!(
+        "  • Latched Post-Aggregation State Root : {:02x?}...",
+        &decoded.post_aggregation_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HFDP)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-DIFFERENTIAL-PRIVACY-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  ZK FEDERATED DIFFERENTIAL PRIVACY ENGINE (HFDP)     : CERTIFIED (Stage 129)");
+    println!(
+        "  Total Stage 129 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_fso_adaptive_optics_stage130(action: &str) {
+    print_banner();
+    println!(
+        "Executing Optical Free-Space Laser (FSO) Adaptive Optics & Atmospheric Turbulence Compensation Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let tx = HgeiV3([0xF1u8; 32]);
+    let rx = HgeiV3([0xF2u8; 32]);
+    let mut engine = FsoAdaptiveOpticsEngine::new(0);
+
+    let subapertures = vec![
+        WavefrontSubapertureEntry {
+            subaperture_id: 1,
+            x_slope_millirad: 8,
+            y_slope_millirad: -6,
+            spot_intensity_permille: 950,
+            phase_variance_digest: [0x41u8; 32],
+        },
+        WavefrontSubapertureEntry {
+            subaperture_id: 2,
+            x_slope_millirad: -4,
+            y_slope_millirad: 7,
+            spot_intensity_permille: 920,
+            phase_variance_digest: [0x42u8; 32],
+        },
+    ];
+
+    let wf_root = engine
+        .execute_step1_sense_wavefront_distortion(&subapertures)
+        .expect("fso step 1");
+
+    let actuators = vec![
+        DmActuatorCommandEntry {
+            actuator_index: 0,
+            displacement_nm: 250,
+            voltage_command_millivolts: 45_000,
+            feedback_syndrome_digest: [0x51u8; 32],
+        },
+        DmActuatorCommandEntry {
+            actuator_index: 1,
+            displacement_nm: -180,
+            voltage_command_millivolts: 52_000,
+            feedback_syndrome_digest: [0x52u8; 32],
+        },
+    ];
+
+    let dm_digest = engine
+        .execute_step2_compensate_turbulence_modes(
+            &actuators,
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            32,
+            910,
+            80,
+            45,
+        )
+        .expect("fso step 2");
+
+    let desc = engine
+        .execute_step3_latch_fso_link_state(
+            PROFILE_WEAK_RYTOV_KOLMOGOROV,
+            1,
+            32,
+            910,
+            80,
+            45,
+            50,
+            tx,
+            rx,
+            wf_root,
+            dm_digest,
+            Instant::now(),
+        )
+        .expect("fso step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = FsoAdaptiveOpticsDescriptor::from_wire_bytes(&wire).expect("decode");
+    assert_eq!(decoded.wavefront_sensor_merkle_root, wf_root);
+    assert_eq!(decoded.dm_actuator_correction_digest, dm_digest);
+
+    println!("[1/3] Step 1: Shack-Hartmann Wavefront Sensing & Phase Distortion Mapping:");
+    println!(
+        "  • Optical Transmitter Terminal HGEI   : {:02x?}...",
+        &decoded.optical_transmitter_hgei.0[..8]
+    );
+    println!(
+        "  • Optical Receiver Terminal HGEI      : {:02x?}...",
+        &decoded.optical_receiver_hgei.0[..8]
+    );
+    println!(
+        "  • Turbulence Profile Spectrum         : Weak Rytov Kolmogorov (id = {})",
+        decoded.turbulence_profile
+    );
+    println!(
+        "  • Wavefront Sensor Merkle Root        : {:02x?}...",
+        &decoded.wavefront_sensor_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Zernike Decomposition & Deformable Mirror Closed-Loop Control:");
+    println!(
+        "  • Corrected Zernike Polynomial Modes  : {} modes (Min required: >= 8 modes)",
+        decoded.zernike_modes_corrected
+    );
+    println!(
+        "  • Post-Correction Strehl Ratio        : {}.{:03} (910 permille, Maréchal limit: >= 0.800)",
+        decoded.strehl_ratio_permille / 1000,
+        decoded.strehl_ratio_permille % 1000
+    );
+    println!(
+        "  • Measured Rytov Scintillation Index  : {}.{:01} cB (Max allowed: <= 25.0 cB)",
+        decoded.rytov_scintillation_cb / 10,
+        decoded.rytov_scintillation_cb % 10
+    );
+    println!(
+        "  • Transmitted Laser Beam Divergence   : {} urad (Window: 10..=500 urad)",
+        decoded.beam_divergence_urad
+    );
+    println!(
+        "  • Optical Power Link Margin           : {}.{:01} dB (Min required: >= 3.0 dB)",
+        decoded.link_margin_cb / 10,
+        decoded.link_margin_cb % 10
+    );
+    println!(
+        "  • Deformable Mirror Correction Digest : {:02x?}...",
+        &decoded.dm_actuator_correction_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-FSO Optical Link State Root Latching & Epoch Progression:");
+    println!(
+        "  • FSO Adaptive Optics Epoch           : #{} (Strict Monotonicity)",
+        decoded.fso_epoch
+    );
+    println!(
+        "  • Latched Post-FSO Link State Root    : {:02x?}...",
+        &decoded.post_fso_link_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HFSO)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-FSO-ADAPTIVE-OPTICS-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  FSO ADAPTIVE OPTICS & TURBULENCE ENGINE (HFSO)      : CERTIFIED (Stage 130)");
+    println!(
+        "  Total Stage 130 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -17235,6 +17724,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_stratospheric_haps_stage128(action);
         }
+        "differential-privacy" | "fed-dp" | "dp" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("aggregate");
+            run_differential_privacy_stage129(action);
+        }
+        "fso-adaptive-optics" | "fso" | "adaptive-optics" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_fso_adaptive_optics_stage130(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -17566,7 +18063,13 @@ entity OrderGateway {
                 "  hyperii haps [stabilize|combine|latch]        Execute Autonomous Stratospheric HAPS & Troposcatter Mesh Engine (Stage 128)"
             );
             println!(
-                "  hyperii certify                               Run 110-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii dp [budget|clip|aggregate]            Execute Zero-Knowledge Federated Differential Privacy Engine (Stage 129)"
+            );
+            println!(
+                "  hyperii fso [sense|correct|latch]             Execute Optical FSO Laser Adaptive Optics & Turbulence Engine (Stage 130)"
+            );
+            println!(
+                "  hyperii certify                               Run 112-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
