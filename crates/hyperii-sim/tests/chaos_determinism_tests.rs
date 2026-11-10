@@ -10937,3 +10937,243 @@ fn integration_stage136_magneto_inductive_mesh_chaos_invariants() {
         Err(MagnetoInductiveMeshError::NonMonotonicMeshEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage137_josephson_quantum_beacon_chaos_invariants() {
+    use hyperii_crypto::josephson_quantum_beacon::{
+        EntanglementBeaconWitnessEntry, JosephsonQuantumBeaconDescriptor,
+        JosephsonQuantumBeaconEngine, JosephsonQuantumBeaconError, JosephsonTunnelingSampleRecord,
+        FLAG_ALL_JOSEPHSON_BEACON_STAGES, JOSEPHSON_QUANTUM_BEACON_MAGIC,
+        JOSEPHSON_QUANTUM_BEACON_WIRE_LEN, PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let master = HgeiV3([0xE1u8; 32]);
+    let consumer = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = JosephsonQuantumBeaconEngine::new(0);
+    let mut engine2 = JosephsonQuantumBeaconEngine::new(0);
+
+    let samples: Vec<JosephsonTunnelingSampleRecord> = (0..64)
+        .map(|i| JosephsonTunnelingSampleRecord {
+            sample_index: i as u32,
+            tunneling_voltage_nv: 12_000 + (i % 50),
+            junction_phase_cdeg: ((i as i16) * 30) % 18_000,
+            microwave_power_dbm: -45,
+            junction_temp_mk: 25,
+            sample_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_sample_tunneling(PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION, &samples)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_sample_tunneling(PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION, &samples)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let witnesses: Vec<EntanglementBeaconWitnessEntry> = (0..4)
+        .map(|i| EntanglementBeaconWitnessEntry {
+            witness_index: i as u32,
+            flux_bias_flux_quantum_permille: 500,
+            shapiro_step_order: 1,
+            phase_locking_jitter_fs: 30_000,
+            witness_digest: [(i as u8).wrapping_add(0x65); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_microwave_beacon(&witnesses, 25, 2_000, 980)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_microwave_beacon(&witnesses, 25, 2_000, 980)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_beacon_state(1, &master.0, &consumer.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_beacon_state(1, &master.0, &consumer.0)
+        .unwrap();
+    assert_eq!(desc1.magic, JOSEPHSON_QUANTUM_BEACON_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_JOSEPHSON_BEACON_STAGES);
+    assert_eq!(desc1.beacon_profile, desc2.beacon_profile);
+    assert_eq!(desc1.beacon_epoch, desc2.beacon_epoch);
+    assert_eq!(desc1.entropy_samples, desc2.entropy_samples);
+    assert_eq!(desc1.josephson_freq_ghz, desc2.josephson_freq_ghz);
+    assert_eq!(desc1.critical_current_na, desc2.critical_current_na);
+    assert_eq!(desc1.min_entropy_permille, desc2.min_entropy_permille);
+    assert_eq!(
+        desc1.master_cryogenic_beacon_node_hgei,
+        desc2.master_cryogenic_beacon_node_hgei
+    );
+    assert_eq!(
+        desc1.target_entropy_consumer_node_hgei,
+        desc2.target_entropy_consumer_node_hgei
+    );
+    assert_eq!(
+        desc1.tunneling_entropy_merkle_root,
+        desc2.tunneling_entropy_merkle_root
+    );
+    assert_eq!(
+        desc1.microwave_synthesis_digest,
+        desc2.microwave_synthesis_digest
+    );
+    assert_eq!(
+        desc1.latched_post_beacon_state_root,
+        desc2.latched_post_beacon_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), JOSEPHSON_QUANTUM_BEACON_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 36, 68, 100, 132, 164, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = JosephsonQuantumBeaconDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_beacon_state(1, &master.0, &consumer.0);
+    assert!(matches!(
+        reg_res,
+        Err(JosephsonQuantumBeaconError::NonMonotonicBeaconEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage138_muon_tomography_mesh_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::muon_tomography_mesh::{
+        DensityTomographyVoxelEntry, MuonTomographyMeshDescriptor, MuonTomographyMeshEngine,
+        MuonTomographyMeshError, MuonTrackTrajectoryEntry, FLAG_ALL_MUON_MESH_STAGES,
+        MUON_TOMOGRAPHY_MESH_MAGIC, MUON_TOMOGRAPHY_MESH_WIRE_LEN,
+        PROFILE_COULOMB_SCATTERING_DENSITY,
+    };
+
+    let surface = HgeiV3([0xF1u8; 32]);
+    let subterranean = HgeiV3([0xF2u8; 32]);
+
+    let mut engine1 = MuonTomographyMeshEngine::new(0);
+    let mut engine2 = MuonTomographyMeshEngine::new(0);
+
+    let tracks: Vec<MuonTrackTrajectoryEntry> = (0..64)
+        .map(|i| MuonTrackTrajectoryEntry {
+            track_index: i as u32,
+            zenith_angle_cdeg: ((i as u16) * 30) % 9000,
+            azimuth_angle_cdeg: ((i as u16) * 60) % 36000,
+            estimated_energy_gev: 100,
+            time_of_flight_ps: 20_000,
+            track_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_record_muon_tracks(PROFILE_COULOMB_SCATTERING_DENSITY, &tracks, 800)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_record_muon_tracks(PROFILE_COULOMB_SCATTERING_DENSITY, &tracks, 800)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let voxels: Vec<DensityTomographyVoxelEntry> = (0..4)
+        .map(|i| DensityTomographyVoxelEntry {
+            voxel_id: i as u32,
+            coordinate_x_m: i * 10,
+            coordinate_y_m: i * 10,
+            coordinate_z_m: -300 - (i * 20),
+            density_g_per_cm3_permille: 2_650,
+            voxel_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_coulomb_tomogram(&voxels, 250, 30, 1_500, 750)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_coulomb_tomogram(&voxels, 250, 30, 1_500, 750)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_tomography_state(1, &surface.0, &subterranean.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_tomography_state(1, &surface.0, &subterranean.0)
+        .unwrap();
+    assert_eq!(desc1.magic, MUON_TOMOGRAPHY_MESH_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_MUON_MESH_STAGES);
+    assert_eq!(desc1.tomography_profile, desc2.tomography_profile);
+    assert_eq!(desc1.tomography_epoch, desc2.tomography_epoch);
+    assert_eq!(desc1.muon_tracks, desc2.muon_tracks);
+    assert_eq!(desc1.overburden_mwe, desc2.overburden_mwe);
+    assert_eq!(
+        desc1.mean_scattering_angle_cdeg,
+        desc2.mean_scattering_angle_cdeg
+    );
+    assert_eq!(
+        desc1.density_resolution_permille,
+        desc2.density_resolution_permille
+    );
+    assert_eq!(
+        desc1.position_fix_precision_mm,
+        desc2.position_fix_precision_mm
+    );
+    assert_eq!(
+        desc1.cosmic_ray_flux_permille,
+        desc2.cosmic_ray_flux_permille
+    );
+    assert_eq!(
+        desc1.surface_tracker_detector_hgei,
+        desc2.surface_tracker_detector_hgei
+    );
+    assert_eq!(
+        desc1.subterranean_receiver_node_hgei,
+        desc2.subterranean_receiver_node_hgei
+    );
+    assert_eq!(desc1.muon_track_merkle_root, desc2.muon_track_merkle_root);
+    assert_eq!(
+        desc1.scattering_tomogram_digest,
+        desc2.scattering_tomogram_digest
+    );
+    assert_eq!(
+        desc1.latched_post_tomography_state_root,
+        desc2.latched_post_tomography_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), MUON_TOMOGRAPHY_MESH_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 22, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MuonTomographyMeshDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_tomography_state(1, &surface.0, &subterranean.0);
+    assert!(matches!(
+        reg_res,
+        Err(MuonTomographyMeshError::NonMonotonicTomographyEpoch { .. })
+    ));
+}

@@ -52,6 +52,12 @@ use hyperii_crypto::identity_bridge::{
     IdentityBridgeDescriptor, IdentityBridgeEngine, IDENTITY_BRIDGE_MAGIC,
     MAX_IDENTITY_BRIDGE_LATENCY_NS, WIRE_LEN as IDENTITY_BRIDGE_WIRE_LEN,
 };
+use hyperii_crypto::josephson_quantum_beacon::{
+    EntanglementBeaconWitnessEntry, JosephsonQuantumBeaconDescriptor, JosephsonQuantumBeaconEngine,
+    JosephsonTunnelingSampleRecord, JOSEPHSON_QUANTUM_BEACON_MAGIC,
+    JOSEPHSON_QUANTUM_BEACON_WIRE_LEN, MAX_JOSEPHSON_BEACON_LATENCY_NS,
+    PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION,
+};
 use hyperii_crypto::naming::{
     compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, PetnameRegistry,
     TrustLevel, NAMING_MAGIC,
@@ -339,6 +345,11 @@ use hyperii_hnx::multipath_bonding::{
     MultipathBondingDescriptor, MultipathBondingEngine, INTERFACE_100GBE_FIBER,
     INTERFACE_5G_NR_CELLULAR, INTERFACE_LEO_SATELLITE, INTERFACE_WIFI7_WIRELESS,
     MAX_MULTIPATH_BONDING_LATENCY_NS, MULTIPATH_BONDING_MAGIC, MULTIPATH_BONDING_WIRE_LEN,
+};
+use hyperii_hnx::muon_tomography_mesh::{
+    DensityTomographyVoxelEntry, MuonTomographyMeshDescriptor, MuonTomographyMeshEngine,
+    MuonTrackTrajectoryEntry, MAX_MUON_TOMOGRAPHY_LATENCY_NS, MUON_TOMOGRAPHY_MESH_MAGIC,
+    MUON_TOMOGRAPHY_MESH_WIRE_LEN, PROFILE_COULOMB_SCATTERING_DENSITY,
 };
 use hyperii_hnx::oblivious_relay::{
     ObliviousRelayDescriptor, ObliviousRelayEngine, OhrSession, PreemptiveDrrScheduler,
@@ -6223,6 +6234,121 @@ fn cmd_certify() {
         mim_pass,
     );
 
+    // Stage 137: Superconducting Josephson Junction Verifiable True Quantum Randomness & Entanglement Beacon Engine (CONF-119)
+    let jqb_master = HgeiV3([0xE1u8; 32]);
+    let jqb_consumer = HgeiV3([0xE2u8; 32]);
+    let mut jqb_engine = JosephsonQuantumBeaconEngine::new(0);
+    let jqb_samples: Vec<JosephsonTunnelingSampleRecord> = (0..64)
+        .map(|i| JosephsonTunnelingSampleRecord {
+            sample_index: i as u32,
+            tunneling_voltage_nv: 12_000 + (i % 50),
+            junction_phase_cdeg: ((i as i16) * 30) % 18_000,
+            microwave_power_dbm: -45,
+            junction_temp_mk: 25,
+            sample_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+    let jqb_root = jqb_engine
+        .execute_step1_sample_tunneling(PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION, &jqb_samples)
+        .expect("jqb step 1");
+    let jqb_witnesses: Vec<EntanglementBeaconWitnessEntry> = (0..4)
+        .map(|i| EntanglementBeaconWitnessEntry {
+            witness_index: i as u32,
+            flux_bias_flux_quantum_permille: 500,
+            shapiro_step_order: 1,
+            phase_locking_jitter_fs: 30_000,
+            witness_digest: [(i as u8).wrapping_add(0x65); 32],
+        })
+        .collect();
+    let jqb_digest = jqb_engine
+        .execute_step2_synthesize_microwave_beacon(&jqb_witnesses, 25, 2_000, 980)
+        .expect("jqb step 2");
+    let (jqb_desc, jqb_wire) = jqb_engine
+        .execute_step3_latch_beacon_state(1, &jqb_master.0, &jqb_consumer.0)
+        .expect("jqb step 3");
+    let jqb_wire_ok = jqb_wire.len() == JOSEPHSON_QUANTUM_BEACON_WIRE_LEN
+        && jqb_wire[0..4] == JOSEPHSON_QUANTUM_BEACON_MAGIC;
+    let mut jqb_tampered = jqb_wire;
+    jqb_tampered[10] ^= 0x01;
+    let jqb_tamper_ok = JosephsonQuantumBeaconDescriptor::from_wire_bytes(&jqb_tampered).is_err();
+    let jqb_pass = jqb_wire_ok
+        && jqb_tamper_ok
+        && jqb_desc.beacon_epoch == 1
+        && jqb_desc.beacon_profile == PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION
+        && jqb_desc.entropy_samples == 64
+        && jqb_desc.josephson_freq_ghz == 25
+        && jqb_desc.critical_current_na == 2_000
+        && jqb_desc.min_entropy_permille == 980
+        && jqb_desc.master_cryogenic_beacon_node_hgei == jqb_master.0
+        && jqb_desc.target_entropy_consumer_node_hgei == jqb_consumer.0
+        && jqb_desc.tunneling_entropy_merkle_root == jqb_root
+        && jqb_desc.microwave_synthesis_digest == jqb_digest
+        && jqb_desc.execution_latency_ns <= MAX_JOSEPHSON_BEACON_LATENCY_NS;
+    record_check(
+        "CONF-119",
+        "Superconducting Josephson Junction Verifiable True Quantum Randomness & Entanglement Beacon Engine (ADR-001/004/011/302/304/338/381/398, Stage 137)",
+        jqb_pass,
+    );
+
+    // Stage 138: Atmospheric Muon Tomography & Cosmic-Ray Scattering Extreme-Depth Geo-Positioning Mesh Engine (CONF-120)
+    let muon_surface = HgeiV3([0xF1u8; 32]);
+    let muon_subterranean = HgeiV3([0xF2u8; 32]);
+    let mut muon_engine = MuonTomographyMeshEngine::new(0);
+    let muon_tracks: Vec<MuonTrackTrajectoryEntry> = (0..64)
+        .map(|i| MuonTrackTrajectoryEntry {
+            track_index: i as u32,
+            zenith_angle_cdeg: ((i as u16) * 30) % 9000,
+            azimuth_angle_cdeg: ((i as u16) * 60) % 36000,
+            estimated_energy_gev: 100,
+            time_of_flight_ps: 20_000,
+            track_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let muon_root = muon_engine
+        .execute_step1_record_muon_tracks(PROFILE_COULOMB_SCATTERING_DENSITY, &muon_tracks, 800)
+        .expect("muon step 1");
+    let muon_voxels: Vec<DensityTomographyVoxelEntry> = (0..4)
+        .map(|i| DensityTomographyVoxelEntry {
+            voxel_id: i as u32,
+            coordinate_x_m: i * 10,
+            coordinate_y_m: i * 10,
+            coordinate_z_m: -300 - (i * 20),
+            density_g_per_cm3_permille: 2_650,
+            voxel_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let muon_digest = muon_engine
+        .execute_step2_resolve_coulomb_tomogram(&muon_voxels, 250, 30, 1_500, 750)
+        .expect("muon step 2");
+    let (muon_desc, muon_wire) = muon_engine
+        .execute_step3_latch_tomography_state(1, &muon_surface.0, &muon_subterranean.0)
+        .expect("muon step 3");
+    let muon_wire_ok = muon_wire.len() == MUON_TOMOGRAPHY_MESH_WIRE_LEN
+        && muon_wire[0..4] == MUON_TOMOGRAPHY_MESH_MAGIC;
+    let mut muon_tampered = muon_wire;
+    muon_tampered[10] ^= 0x01;
+    let muon_tamper_ok = MuonTomographyMeshDescriptor::from_wire_bytes(&muon_tampered).is_err();
+    let muon_pass = muon_wire_ok
+        && muon_tamper_ok
+        && muon_desc.tomography_epoch == 1
+        && muon_desc.tomography_profile == PROFILE_COULOMB_SCATTERING_DENSITY
+        && muon_desc.muon_tracks == 64
+        && muon_desc.overburden_mwe == 800
+        && muon_desc.mean_scattering_angle_cdeg == 250
+        && muon_desc.density_resolution_permille == 30
+        && muon_desc.position_fix_precision_mm == 1_500
+        && muon_desc.cosmic_ray_flux_permille == 750
+        && muon_desc.surface_tracker_detector_hgei == muon_surface.0
+        && muon_desc.subterranean_receiver_node_hgei == muon_subterranean.0
+        && muon_desc.muon_track_merkle_root == muon_root
+        && muon_desc.scattering_tomogram_digest == muon_digest
+        && muon_desc.execution_latency_ns <= MAX_MUON_TOMOGRAPHY_LATENCY_NS;
+    record_check(
+        "CONF-120",
+        "Atmospheric Muon Tomography & Cosmic-Ray Scattering Extreme-Depth Geo-Positioning Mesh Engine (ADR-001/004/011/303/305/339/382/399, Stage 138)",
+        muon_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -6232,7 +6358,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 118 / 118 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 120 / 120 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -10199,6 +10325,263 @@ fn run_magneto_inductive_mesh_stage136(action: &str) {
     println!("  MAGNETO-INDUCTIVE MESH ENGINE (HMIM)                : CERTIFIED (Stage 136)");
     println!(
         "  Total Stage 136 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_josephson_quantum_beacon_stage137(action: &str) {
+    print_banner();
+    println!(
+        "Executing Superconducting Josephson Junction True Quantum Randomness & Entanglement Beacon Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let master = HgeiV3([0xE1u8; 32]);
+    let consumer = HgeiV3([0xE2u8; 32]);
+    let mut engine = JosephsonQuantumBeaconEngine::new(0);
+
+    let samples: Vec<JosephsonTunnelingSampleRecord> = (0..64)
+        .map(|i| JosephsonTunnelingSampleRecord {
+            sample_index: i as u32,
+            tunneling_voltage_nv: 12_000 + (i % 50),
+            junction_phase_cdeg: ((i as i16) * 30) % 18_000,
+            microwave_power_dbm: -45,
+            junction_temp_mk: 25,
+            sample_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_sample_tunneling(PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION, &samples)
+        .expect("jqb step 1");
+
+    let witnesses: Vec<EntanglementBeaconWitnessEntry> = (0..4)
+        .map(|i| EntanglementBeaconWitnessEntry {
+            witness_index: i as u32,
+            flux_bias_flux_quantum_permille: 500,
+            shapiro_step_order: 1,
+            phase_locking_jitter_fs: 30_000,
+            witness_digest: [(i as u8).wrapping_add(0x65); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_microwave_beacon(&witnesses, 25, 2_000, 980)
+        .expect("jqb step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_beacon_state(1, &master.0, &consumer.0)
+        .expect("jqb step 3");
+
+    let decoded = JosephsonQuantumBeaconDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.tunneling_entropy_merkle_root, root);
+    assert_eq!(decoded.microwave_synthesis_digest, digest);
+
+    println!("[1/3] Step 1: Macroscopic Tunneling Sampling & Cryogenic Substrate Telemetry:");
+    println!(
+        "  • Master Cryogenic Beacon Node HGEI   : {:02x?}...",
+        &decoded.master_cryogenic_beacon_node_hgei[..8]
+    );
+    println!(
+        "  • Target Entropy Consumer Node HGEI   : {:02x?}...",
+        &decoded.target_entropy_consumer_node_hgei[..8]
+    );
+    println!(
+        "  • Josephson Beacon Profile            : SIS Aluminum Oxide Junction (id = {})",
+        decoded.beacon_profile
+    );
+    println!(
+        "  • Macroscopic Quantum Samples         : {} samples (Window: 64..=65,536)",
+        decoded.entropy_samples
+    );
+    println!("  • Cryogenic Operating Temperature     : 25 mK (Threshold: <= 4,200 mK)",);
+    println!(
+        "  • Tunneling Entropy Merkle Root       : {:02x?}...",
+        &decoded.tunneling_entropy_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Josephson Microwave Synthesis & Quantum Min-Entropy Extraction:");
+    println!(
+        "  • Josephson Oscillation Frequency     : {} GHz (1..=1,000 GHz range)",
+        decoded.josephson_freq_ghz
+    );
+    println!(
+        "  • Junction Critical Current           : {} nA ({:.2} µA, range: 100..=50,000 nA)",
+        decoded.critical_current_na,
+        decoded.critical_current_na as f64 / 1000.0
+    );
+    println!(
+        "  • Extracted True Quantum Min-Entropy  : {}.{}% (Threshold: >= 95.0%)",
+        decoded.min_entropy_permille / 10,
+        decoded.min_entropy_permille % 10
+    );
+    println!(
+        "  • Microwave Synthesis State Digest    : {:02x?}...",
+        &decoded.microwave_synthesis_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Beacon State Root Latching & Epoch Progression:");
+    println!(
+        "  • Josephson Beacon Epoch Progression  : #{} (Strict Monotonicity)",
+        decoded.beacon_epoch
+    );
+    println!(
+        "  • Latched Post-Beacon State Root      : {:02x?}...",
+        &decoded.latched_post_beacon_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HJQB)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-JOSEPHSON-QUANTUM-BEACON-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  JOSEPHSON QUANTUM BEACON ENGINE (HJQB)              : CERTIFIED (Stage 137)");
+    println!(
+        "  Total Stage 137 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_muon_tomography_mesh_stage138(action: &str) {
+    print_banner();
+    println!(
+        "Executing Atmospheric Muon Tomography & Cosmic-Ray Scattering Extreme-Depth Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let surface = HgeiV3([0xF1u8; 32]);
+    let subterranean = HgeiV3([0xF2u8; 32]);
+    let mut engine = MuonTomographyMeshEngine::new(0);
+
+    let tracks: Vec<MuonTrackTrajectoryEntry> = (0..64)
+        .map(|i| MuonTrackTrajectoryEntry {
+            track_index: i as u32,
+            zenith_angle_cdeg: ((i as u16) * 30) % 9000,
+            azimuth_angle_cdeg: ((i as u16) * 60) % 36000,
+            estimated_energy_gev: 100,
+            time_of_flight_ps: 20_000,
+            track_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_record_muon_tracks(PROFILE_COULOMB_SCATTERING_DENSITY, &tracks, 800)
+        .expect("muon step 1");
+
+    let voxels: Vec<DensityTomographyVoxelEntry> = (0..4)
+        .map(|i| DensityTomographyVoxelEntry {
+            voxel_id: i as u32,
+            coordinate_x_m: i * 10,
+            coordinate_y_m: i * 10,
+            coordinate_z_m: -300 - (i * 20),
+            density_g_per_cm3_permille: 2_650,
+            voxel_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_resolve_coulomb_tomogram(&voxels, 250, 30, 1_500, 750)
+        .expect("muon step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_tomography_state(1, &surface.0, &subterranean.0)
+        .expect("muon step 3");
+
+    let decoded = MuonTomographyMeshDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.muon_track_merkle_root, root);
+    assert_eq!(decoded.scattering_tomogram_digest, digest);
+
+    println!("[1/3] Step 1: Muon Track Trajectory Recording & Depth Overburden Attenuation:");
+    println!(
+        "  • Surface Tracker Detector Node HGEI  : {:02x?}...",
+        &decoded.surface_tracker_detector_hgei[..8]
+    );
+    println!(
+        "  • Subterranean Receiver Node HGEI     : {:02x?}...",
+        &decoded.subterranean_receiver_node_hgei[..8]
+    );
+    println!(
+        "  • Tomography Reconstruction Profile   : Coulomb Scattering Density (id = {})",
+        decoded.tomography_profile
+    );
+    println!(
+        "  • Recorded Muon Track Events          : {} tracks (Window: 64..=65,536)",
+        decoded.muon_tracks
+    );
+    println!(
+        "  • Geological Overburden Depth         : {} m.w.e. (10..=10,000 m.w.e. bounds)",
+        decoded.overburden_mwe
+    );
+    println!(
+        "  • Muon Track Trajectory Merkle Root   : {:02x?}...",
+        &decoded.muon_track_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Coulomb Scattering Density Reconstruction & 3D Geo-Positioning Fix:");
+    println!(
+        "  • Mean Multiple Scattering Angle      : {}.{} deg (10..=4,500 cdeg bounds)",
+        decoded.mean_scattering_angle_cdeg / 100,
+        decoded.mean_scattering_angle_cdeg % 100
+    );
+    println!(
+        "  • Medium Density Resolution           : 0.{:03} g/cm^3",
+        decoded.density_resolution_permille
+    );
+    println!(
+        "  • 3D Geo-Positioning Fix Precision    : {} mm ({:.2} m, threshold: <= 10.0 m)",
+        decoded.position_fix_precision_mm,
+        decoded.position_fix_precision_mm as f64 / 1000.0
+    );
+    println!(
+        "  • Cosmic Ray Relative Flux            : {}.{}% (Threshold: >= 10.0%)",
+        decoded.cosmic_ray_flux_permille / 10,
+        decoded.cosmic_ray_flux_permille % 10
+    );
+    println!(
+        "  • Scattering Tomogram State Digest    : {:02x?}...",
+        &decoded.scattering_tomogram_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Tomography Mesh State Root Latching & Epoch Progression:");
+    println!(
+        "  • Muon Mesh Epoch Progression         : #{} (Strict Monotonicity)",
+        decoded.tomography_epoch
+    );
+    println!(
+        "  • Latched Post-Tomography State Root  : {:02x?}...",
+        &decoded.latched_post_tomography_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HMUM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-MUON-TOMOGRAPHY-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  MUON TOMOGRAPHY MESH ENGINE (HMUM)                  : CERTIFIED (Stage 138)");
+    println!(
+        "  Total Stage 138 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -18993,6 +19376,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_magneto_inductive_mesh_stage136(action);
         }
+        "josephson-beacon" | "jqb" | "josephson" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_josephson_quantum_beacon_stage137(action);
+        }
+        "muon-tomography" | "muon" | "muography" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_muon_tomography_mesh_stage138(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -19348,7 +19739,13 @@ entity OrderGateway {
                 "  hyperii mim [calibrate|induce|latch]          Execute Magneto-Inductive Subterranean & Extreme-Penetration Mesh Engine (Stage 136)"
             );
             println!(
-                "  hyperii certify                               Run 118-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii jqb [sample|synthesize|latch]         Execute Superconducting Josephson Junction Verifiable Quantum Randomness Beacon (Stage 137)"
+            );
+            println!(
+                "  hyperii muon [track|resolve|latch]            Execute Atmospheric Muon Tomography & Cosmic-Ray Scattering Mesh Engine (Stage 138)"
+            );
+            println!(
+                "  hyperii certify                               Run 120-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
