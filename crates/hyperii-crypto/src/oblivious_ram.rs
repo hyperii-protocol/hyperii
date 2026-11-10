@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! # Post-Quantum Oblivious RAM (ORAM) & Access-Pattern-Free Encrypted Memory Controller (Stage 121)
 //!
 //! Master Specification Chapters 3, 41 & Table 11.5 (`CONF-103`, `ADR-004`, `ADR-014`,
