@@ -34,7 +34,7 @@ try {
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 765 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 779 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow
@@ -169,12 +169,13 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" fso latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" bsmr latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" uwb latch }
-    $clientJob = Start-Job -ScriptBlock { param($root) Set-Location $root; & "$root\target\release\hyperii.exe" studio 127.0.0.1:8080 13 } -ArgumentList $RepoRoot
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" qmr latch }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" ris latch }
+    $proc = Start-Process "$RepoRoot\target\release\hyperii.exe" -ArgumentList "studio 127.0.0.1:8080 13" -PassThru -NoNewWindow
     Start-Sleep -Milliseconds 600
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" client 127.0.0.1:8080 }
-    Wait-Job $clientJob -Timeout 3 | Out-Null
-    Stop-Job $clientJob -ErrorAction SilentlyContinue | Out-Null
-    Remove-Job $clientJob -Force -ErrorAction SilentlyContinue | Out-Null
+    Wait-Process -Id $proc.Id -Timeout 5 -ErrorAction SilentlyContinue
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     Invoke-Step { & "$RepoRoot\scripts\build-container.ps1" }
 
     Write-Host "`n[8/9] Verifying C99 Native ABI, TypeScript/Node.js SDK and Python 3 SDK..." -ForegroundColor Yellow

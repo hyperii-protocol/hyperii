@@ -74,6 +74,11 @@ use hyperii_crypto::qkd_entropy::{
     QkdEntropyDescriptor, QkdEntropyEngine, MAX_QKD_ENTROPY_LATENCY_NS, PROTOCOL_BB84,
     QKD_ENTROPY_MAGIC, QKD_ENTROPY_WIRE_LEN,
 };
+use hyperii_crypto::quantum_memory_ratchet::{
+    DecouplingPulseTimingEntry, QuantumMemoryRatchetDescriptor, QuantumMemoryRatchetEngine,
+    QubitMemoryRegisterEntry, MAX_QUANTUM_MEMORY_LATENCY_NS, PROFILE_CPMG_SPIN_ECHO,
+    QUANTUM_MEMORY_RATCHET_MAGIC, QUANTUM_MEMORY_RATCHET_WIRE_LEN,
+};
 use hyperii_crypto::quantum_migration::{
     QuantumMigrationDescriptor, QuantumMigrationEngine, PQC_LEVEL_ML_DSA_65,
     QUANTUM_MIGRATION_MAGIC, WIRE_LEN as QUANTUM_MIGRATION_WIRE_LEN,
@@ -345,6 +350,11 @@ use hyperii_hnx::substrate::{
     ThunderingHerdSuppressionManager, FLAG_HERD_SUPPRESSION_ACTIVE, FLAG_RING_DRAIN_COMPLETE,
     FLAG_SHM_ZERO_COPY, FLAG_WFQ_PRIORITY_BOOST, SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM,
     WIRE_LEN as SUBSTRATE_WIRE_LEN,
+};
+use hyperii_hnx::terahertz_ris::{
+    HolographicFocalSpotEntry, RisElementPhaseEntry, TerahertzRisDescriptor, TerahertzRisEngine,
+    MAX_TERAHERTZ_RIS_LATENCY_NS, PROFILE_CONTINUOUS_VARACTOR_PIN, TERAHERTZ_RIS_MAGIC,
+    TERAHERTZ_RIS_WIRE_LEN,
 };
 use hyperii_hnx::zero_rtt_ratchet::{
     ZeroRttRatchetEngine, ZeroRttResumptionDescriptor, MAX_ZERO_RTT_LATENCY_NS,
@@ -5953,6 +5963,142 @@ fn cmd_certify() {
         uwb_pass,
     );
 
+    // Stage 133: Quantum Memory Coherence Ratchet Engine (CONF-115)
+    let qmr_src = HgeiV3([0xE1u8; 32]);
+    let qmr_tgt = HgeiV3([0xE2u8; 32]);
+    let mut qmr_engine = QuantumMemoryRatchetEngine::new(0);
+    let qmr_pulses: Vec<DecouplingPulseTimingEntry> = (0..8)
+        .map(|i| DecouplingPulseTimingEntry {
+            pulse_sequence_index: i as u32,
+            pulse_phase_cdeg: ((i % 4) as u16) * 9000,
+            inter_pulse_delay_ns: 2500,
+            pulse_envelope_digest: [(i as u8).wrapping_add(0x30); 32],
+        })
+        .collect();
+    let qmr_pulse_digest = qmr_engine
+        .execute_step1_schedule_dynamical_decoupling(PROFILE_CPMG_SPIN_ECHO, &qmr_pulses)
+        .expect("qmr step 1");
+    let qmr_qubits: Vec<QubitMemoryRegisterEntry> = (0..4)
+        .map(|i| QubitMemoryRegisterEntry {
+            qubit_index: i as u32,
+            spin_orientation_cdeg: 3500,
+            measured_t2_us: 1500,
+            fidelity_permille: 960,
+            quantum_state_hash: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+    let (qmr_qubit_root, qmr_mean_fidelity) = qmr_engine
+        .execute_step2_commit_qubit_memory_registers(&qmr_qubits, 30_000)
+        .expect("qmr step 2");
+    let (qmr_desc, qmr_wire) = qmr_engine
+        .execute_step3_latch_quantum_memory_state(
+            1,
+            PROFILE_CPMG_SPIN_ECHO,
+            4,
+            qmr_mean_fidelity,
+            30_000,
+            8,
+            &qmr_src,
+            &qmr_tgt,
+            &qmr_qubit_root,
+            &qmr_pulse_digest,
+            Instant::now(),
+        )
+        .expect("qmr step 3");
+    let qmr_wire_ok = qmr_wire.len() == QUANTUM_MEMORY_RATCHET_WIRE_LEN
+        && qmr_wire[0..4] == QUANTUM_MEMORY_RATCHET_MAGIC;
+    let mut qmr_tampered = qmr_wire;
+    qmr_tampered[10] ^= 0x01;
+    let qmr_tamper_ok = QuantumMemoryRatchetDescriptor::from_wire_bytes(&qmr_tampered).is_err();
+    let qmr_pass = qmr_wire_ok
+        && qmr_tamper_ok
+        && qmr_desc.quantum_epoch == 1
+        && qmr_desc.coherence_profile == PROFILE_CPMG_SPIN_ECHO
+        && qmr_desc.active_qubits == 4
+        && qmr_desc.fidelity_permille == 960
+        && qmr_desc.storage_dwell_us == 30_000
+        && qmr_desc.decoupling_pulses == 8
+        && qmr_desc.qubit_register_merkle_root == qmr_qubit_root
+        && qmr_desc.decoupling_pulse_digest == qmr_pulse_digest
+        && qmr_desc.execution_latency_ns <= MAX_QUANTUM_MEMORY_LATENCY_NS;
+    record_check(
+        "CONF-115",
+        "Quantum Memory Coherence Ratchet & Verifiable Teleportation Buffer Engine (ADR-001/004/011/302/304/338/379/395, Stage 133)",
+        qmr_pass,
+    );
+
+    // Stage 134: Terahertz RIS Metasurface & Holographic Beamforming Engine (CONF-116)
+    let ris_tx = HgeiV3([0xF1u8; 32]);
+    let ris_rx = HgeiV3([0xF2u8; 32]);
+    let mut ris_engine = TerahertzRisEngine::new(0);
+    let ris_elements: Vec<RisElementPhaseEntry> = (0..64)
+        .map(|i| RisElementPhaseEntry {
+            element_index: i as u32,
+            phase_shift_cdeg: ((i as u16 * 500) % 36000),
+            reflection_amplitude_permille: 920,
+            element_impedance_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+    let (ris_elem_root, ris_mean_refl) = ris_engine
+        .execute_step1_calibrate_metasurface_elements(
+            PROFILE_CONTINUOUS_VARACTOR_PIN,
+            &ris_elements,
+        )
+        .expect("ris step 1");
+    let ris_spots: Vec<HolographicFocalSpotEntry> = (0..4)
+        .map(|i| HolographicFocalSpotEntry {
+            spot_index: i as u32,
+            focus_x_mm: 100 * i,
+            focus_y_mm: -50 * i,
+            focus_z_mm: 1500,
+            spot_intensity_cb: 280,
+            spherical_wave_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+    let ris_beam_digest = ris_engine
+        .execute_step2_synthesize_holographic_beam(&ris_spots, 300, 250, 4500, 1500)
+        .expect("ris step 2");
+    let (ris_desc, ris_wire) = ris_engine
+        .execute_step3_latch_ris_beam_state(
+            1,
+            PROFILE_CONTINUOUS_VARACTOR_PIN,
+            64,
+            300,
+            250,
+            ris_mean_refl,
+            4500,
+            1500,
+            &ris_tx,
+            &ris_rx,
+            &ris_elem_root,
+            &ris_beam_digest,
+            Instant::now(),
+        )
+        .expect("ris step 3");
+    let ris_wire_ok =
+        ris_wire.len() == TERAHERTZ_RIS_WIRE_LEN && ris_wire[0..4] == TERAHERTZ_RIS_MAGIC;
+    let mut ris_tampered = ris_wire;
+    ris_tampered[10] ^= 0x01;
+    let ris_tamper_ok = TerahertzRisDescriptor::from_wire_bytes(&ris_tampered).is_err();
+    let ris_pass = ris_wire_ok
+        && ris_tamper_ok
+        && ris_desc.beam_epoch == 1
+        && ris_desc.ris_profile == PROFILE_CONTINUOUS_VARACTOR_PIN
+        && ris_desc.active_elements == 64
+        && ris_desc.carrier_frequency_ghz == 300
+        && ris_desc.array_gain_cb == 250
+        && ris_desc.reflectivity_permille == ris_mean_refl
+        && ris_desc.steering_azimuth_cdeg == 4500
+        && ris_desc.steering_elevation_cdeg == 1500
+        && ris_desc.element_phase_merkle_root == ris_elem_root
+        && ris_desc.holographic_beam_digest == ris_beam_digest
+        && ris_desc.execution_latency_ns <= MAX_TERAHERTZ_RIS_LATENCY_NS;
+    record_check(
+        "CONF-116",
+        "Terahertz Reconfigurable Intelligent Surface (RIS) & Holographic Beamforming Engine (ADR-001/005/309/311/360/376/396, Stage 134)",
+        ris_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5962,7 +6108,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 114 / 114 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 116 / 116 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -9394,6 +9540,286 @@ fn run_uwb_nanoranging_stage132(action: &str) {
     println!("  UWB SPATIAL AOA & NANORANGING ENGINE (HUWB)         : CERTIFIED (Stage 132)");
     println!(
         "  Total Stage 132 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_quantum_memory_ratchet_stage133(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Memory Coherence Ratchet & Verifiable Teleportation Buffer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let src_vault = HgeiV3([0xE1u8; 32]);
+    let tgt_buffer = HgeiV3([0xE2u8; 32]);
+    let mut engine = QuantumMemoryRatchetEngine::new(0);
+
+    let pulses: Vec<DecouplingPulseTimingEntry> = (0..8)
+        .map(|i| DecouplingPulseTimingEntry {
+            pulse_sequence_index: i as u32,
+            pulse_phase_cdeg: ((i % 4) as u16) * 9000,
+            inter_pulse_delay_ns: 2500,
+            pulse_envelope_digest: [(i as u8).wrapping_add(0x30); 32],
+        })
+        .collect();
+
+    let pulse_digest = engine
+        .execute_step1_schedule_dynamical_decoupling(PROFILE_CPMG_SPIN_ECHO, &pulses)
+        .expect("qmr step 1");
+
+    let qubits: Vec<QubitMemoryRegisterEntry> = (0..4)
+        .map(|i| QubitMemoryRegisterEntry {
+            qubit_index: i as u32,
+            spin_orientation_cdeg: 3500,
+            measured_t2_us: 1500,
+            fidelity_permille: 960,
+            quantum_state_hash: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+
+    let (qubit_root, mean_fidelity) = engine
+        .execute_step2_commit_qubit_memory_registers(&qubits, 30_000)
+        .expect("qmr step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_quantum_memory_state(
+            1,
+            PROFILE_CPMG_SPIN_ECHO,
+            4,
+            mean_fidelity,
+            30_000,
+            8,
+            &src_vault,
+            &tgt_buffer,
+            &qubit_root,
+            &pulse_digest,
+            Instant::now(),
+        )
+        .expect("qmr step 3");
+
+    let decoded = QuantumMemoryRatchetDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.qubit_register_merkle_root, qubit_root);
+    assert_eq!(decoded.decoupling_pulse_digest, pulse_digest);
+
+    println!("[1/3] Step 1: Dynamical Decoupling (DD) Pulse Schedule & Envelope Audit:");
+    println!(
+        "  • Source Quantum Memory Vault HGEI    : {:02x?}...",
+        &decoded.source_memory_vault_hgei[..8]
+    );
+    println!(
+        "  • Target Teleportation Buffer HGEI    : {:02x?}...",
+        &decoded.target_buffer_node_hgei[..8]
+    );
+    println!(
+        "  • Coherence Protection Profile        : CPMG Multi-Pulse Spin Echo (id = {})",
+        decoded.coherence_profile
+    );
+    println!(
+        "  • Applied Decoupling Inversion Pulses : {} pulses (Window: 4..=1024)",
+        decoded.decoupling_pulses
+    );
+    println!(
+        "  • Decoupling Pulse Sequence Digest    : {:02x?}...",
+        &decoded.decoupling_pulse_digest[..8]
+    );
+
+    println!("\n[2/3] Step 2: Multi-Qubit Storage Telemetry & Coherence Retention Audit:");
+    println!(
+        "  • Active Memory Qubit Registers       : {} qubits",
+        decoded.active_qubits
+    );
+    println!(
+        "  • Buffer Storage Dwell Time           : {} us ({:.2} ms, limit: <= 500 ms)",
+        decoded.storage_dwell_us,
+        decoded.storage_dwell_us as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Quantum State Retention        : {}.{}% (Fidelity threshold: >= 90.0%)",
+        decoded.fidelity_permille / 10,
+        decoded.fidelity_permille % 10
+    );
+    println!(
+        "  • Qubit Register Merkle Root          : {:02x?}...",
+        &decoded.qubit_register_merkle_root[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Coherence State Root Latching & Epoch Progression:");
+    println!(
+        "  • Quantum Memory Epoch Progression    : #{} (Strict Monotonicity)",
+        decoded.quantum_epoch
+    );
+    println!(
+        "  • Latched Post-Coherence State Root   : {:02x?}...",
+        &decoded.post_coherence_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HQMR)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-QUANTUM-MEMORY-RATCHET-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM MEMORY RATCHET ENGINE (HQMR)                : CERTIFIED (Stage 133)");
+    println!(
+        "  Total Stage 133 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_terahertz_ris_stage134(action: &str) {
+    print_banner();
+    println!(
+        "Executing Terahertz Reconfigurable Intelligent Surface (RIS) & Holographic Beamforming Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let tx = HgeiV3([0xF1u8; 32]);
+    let rx = HgeiV3([0xF2u8; 32]);
+    let mut engine = TerahertzRisEngine::new(0);
+
+    let elements: Vec<RisElementPhaseEntry> = (0..64)
+        .map(|i| RisElementPhaseEntry {
+            element_index: i as u32,
+            phase_shift_cdeg: ((i as u16 * 500) % 36000),
+            reflection_amplitude_permille: 920,
+            element_impedance_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+
+    let (root, mean_refl) = engine
+        .execute_step1_calibrate_metasurface_elements(PROFILE_CONTINUOUS_VARACTOR_PIN, &elements)
+        .expect("ris step 1");
+
+    let focal_spots: Vec<HolographicFocalSpotEntry> = (0..4)
+        .map(|i| HolographicFocalSpotEntry {
+            spot_index: i as u32,
+            focus_x_mm: 100 * i,
+            focus_y_mm: -50 * i,
+            focus_z_mm: 1500,
+            spot_intensity_cb: 280,
+            spherical_wave_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_holographic_beam(&focal_spots, 300, 250, 4500, 1500)
+        .expect("ris step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_ris_beam_state(
+            1,
+            PROFILE_CONTINUOUS_VARACTOR_PIN,
+            64,
+            300,
+            250,
+            mean_refl,
+            4500,
+            1500,
+            &tx,
+            &rx,
+            &root,
+            &digest,
+            Instant::now(),
+        )
+        .expect("ris step 3");
+
+    let decoded = TerahertzRisDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.element_phase_merkle_root, root);
+    assert_eq!(decoded.holographic_beam_digest, digest);
+
+    println!("[1/3] Step 1: Metasurface Calibration & Phase-Shift Gradient Synthesis:");
+    println!(
+        "  • Transmitter Feeding Node HGEI       : {:02x?}...",
+        &decoded.transmitter_node_hgei[..8]
+    );
+    println!(
+        "  • Target Receiver Focal Node HGEI     : {:02x?}...",
+        &decoded.receiver_target_hgei[..8]
+    );
+    println!(
+        "  • Metasurface Architectural Profile   : Continuous Varactor PIN (id = {})",
+        decoded.ris_profile
+    );
+    println!(
+        "  • Configured Metasurface Elements     : {} elements (Window: 64..=65,536)",
+        decoded.active_elements
+    );
+    println!(
+        "  • Mean Reflection Power Efficiency    : {}.{}% (Threshold: >= 70.0%)",
+        decoded.reflectivity_permille / 10,
+        decoded.reflectivity_permille % 10
+    );
+    println!(
+        "  • Element Phase-Shift Merkle Root     : {:02x?}...",
+        &decoded.element_phase_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Near-Field Holographic Focal Spot Synthesis & Path Loss Gating:");
+    println!(
+        "  • Sub-Terahertz Carrier Frequency     : {} GHz ({:.3} THz)",
+        decoded.carrier_frequency_ghz,
+        decoded.carrier_frequency_ghz as f64 / 1000.0
+    );
+    println!(
+        "  • Holographic Array Factor Gain       : {}.{} dB (Threshold: >= 15.0 dB)",
+        decoded.array_gain_cb / 10,
+        decoded.array_gain_cb % 10
+    );
+    println!(
+        "  • Primary Steering Azimuth Angle      : {:+.2}° ({} cdeg)",
+        decoded.steering_azimuth_cdeg as f64 / 100.0,
+        decoded.steering_azimuth_cdeg
+    );
+    println!(
+        "  • Primary Steering Elevation Angle    : {:+.2}° ({} cdeg)",
+        decoded.steering_elevation_cdeg as f64 / 100.0,
+        decoded.steering_elevation_cdeg
+    );
+    println!(
+        "  • Holographic Near-Field Beam Digest  : {:02x?}...",
+        &decoded.holographic_beam_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-RIS Beam State Root Latching & Epoch Progression:");
+    println!(
+        "  • Holographic Beam Epoch Progression  : #{} (Strict Monotonicity)",
+        decoded.beam_epoch
+    );
+    println!(
+        "  • Latched Post-RIS Beam State Root    : {:02x?}...",
+        &decoded.post_ris_beam_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HRIS)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-TERAHERTZ-RIS-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  TERAHERTZ RIS METASURFACE ENGINE (HRIS)             : CERTIFIED (Stage 134)");
+    println!(
+        "  Total Stage 134 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -18172,6 +18598,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_uwb_nanoranging_stage132(action);
         }
+        "quantum-memory" | "qmr" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_quantum_memory_ratchet_stage133(action);
+        }
+        "terahertz-ris" | "ris" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_terahertz_ris_stage134(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -18515,7 +18949,13 @@ entity OrderGateway {
                 "  hyperii uwb [range|aoa|latch]                 Execute Ultra-Wideband (UWB) Spatial AoA & Nano-Ranging Engine (Stage 132)"
             );
             println!(
-                "  hyperii certify                               Run 114-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii qmr [decouple|commit|latch]           Execute Quantum Memory Coherence Ratchet & Buffer Engine (Stage 133)"
+            );
+            println!(
+                "  hyperii ris [tune|focus|latch]                Execute Terahertz Reconfigurable Intelligent Surface Engine (Stage 134)"
+            );
+            println!(
+                "  hyperii certify                               Run 116-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

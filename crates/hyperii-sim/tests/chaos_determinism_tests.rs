@@ -10402,3 +10402,301 @@ fn integration_stage132_uwb_nanoranging_chaos_invariants() {
         Err(UwbNanorangingError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage133_quantum_memory_ratchet_chaos_invariants() {
+    use hyperii_crypto::quantum_memory_ratchet::{
+        DecouplingPulseTimingEntry, QuantumMemoryRatchetDescriptor, QuantumMemoryRatchetEngine,
+        QuantumMemoryRatchetError, QubitMemoryRegisterEntry, FLAG_ALL_QUANTUM_MEMORY_STAGES,
+        PROFILE_CPMG_SPIN_ECHO, QUANTUM_MEMORY_RATCHET_MAGIC, QUANTUM_MEMORY_RATCHET_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let src_vault = HgeiV3([0xE1u8; 32]);
+    let tgt_buffer = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = QuantumMemoryRatchetEngine::new(0);
+    let mut engine2 = QuantumMemoryRatchetEngine::new(0);
+
+    let pulses: Vec<DecouplingPulseTimingEntry> = (0..8)
+        .map(|i| DecouplingPulseTimingEntry {
+            pulse_sequence_index: i as u32,
+            pulse_phase_cdeg: ((i % 4) as u16) * 9000,
+            inter_pulse_delay_ns: 2000 + (i as u32 * 50),
+            pulse_envelope_digest: [(i as u8).wrapping_add(0x30); 32],
+        })
+        .collect();
+
+    let pulse_digest1 = engine1
+        .execute_step1_schedule_dynamical_decoupling(PROFILE_CPMG_SPIN_ECHO, &pulses)
+        .unwrap();
+    let pulse_digest2 = engine2
+        .execute_step1_schedule_dynamical_decoupling(PROFILE_CPMG_SPIN_ECHO, &pulses)
+        .unwrap();
+    assert_eq!(pulse_digest1, pulse_digest2);
+
+    let qubits: Vec<QubitMemoryRegisterEntry> = (0..4)
+        .map(|i| QubitMemoryRegisterEntry {
+            qubit_index: i as u32,
+            spin_orientation_cdeg: 3500,
+            measured_t2_us: 1500,
+            fidelity_permille: 960,
+            quantum_state_hash: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+
+    let (qubit_root1, mean_fidelity1) = engine1
+        .execute_step2_commit_qubit_memory_registers(&qubits, 30_000)
+        .unwrap();
+    let (qubit_root2, mean_fidelity2) = engine2
+        .execute_step2_commit_qubit_memory_registers(&qubits, 30_000)
+        .unwrap();
+    assert_eq!(qubit_root1, qubit_root2);
+    assert_eq!(mean_fidelity1, mean_fidelity2);
+
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_quantum_memory_state(
+            1,
+            PROFILE_CPMG_SPIN_ECHO,
+            4,
+            mean_fidelity1,
+            30_000,
+            8,
+            &src_vault,
+            &tgt_buffer,
+            &qubit_root1,
+            &pulse_digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_quantum_memory_state(
+            1,
+            PROFILE_CPMG_SPIN_ECHO,
+            4,
+            mean_fidelity2,
+            30_000,
+            8,
+            &src_vault,
+            &tgt_buffer,
+            &qubit_root2,
+            &pulse_digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Deterministic state fields
+    assert_eq!(desc1.magic, QUANTUM_MEMORY_RATCHET_MAGIC);
+    assert_eq!(desc1.version, 1);
+    assert_eq!(desc1.flags, FLAG_ALL_QUANTUM_MEMORY_STAGES);
+    assert_eq!(desc1.coherence_profile, desc2.coherence_profile);
+    assert_eq!(desc1.quantum_epoch, desc2.quantum_epoch);
+    assert_eq!(desc1.active_qubits, desc2.active_qubits);
+    assert_eq!(desc1.fidelity_permille, desc2.fidelity_permille);
+    assert_eq!(desc1.storage_dwell_us, desc2.storage_dwell_us);
+    assert_eq!(desc1.decoupling_pulses, desc2.decoupling_pulses);
+    assert_eq!(
+        desc1.source_memory_vault_hgei,
+        desc2.source_memory_vault_hgei
+    );
+    assert_eq!(desc1.target_buffer_node_hgei, desc2.target_buffer_node_hgei);
+    assert_eq!(
+        desc1.qubit_register_merkle_root,
+        desc2.qubit_register_merkle_root
+    );
+    assert_eq!(desc1.decoupling_pulse_digest, desc2.decoupling_pulse_digest);
+    assert_eq!(
+        desc1.post_coherence_state_root,
+        desc2.post_coherence_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    assert_eq!(wire1.len(), QUANTUM_MEMORY_RATCHET_WIRE_LEN);
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 40, 72, 105, 135, 170, 200, 220,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumMemoryRatchetDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_quantum_memory_state(
+        1,
+        PROFILE_CPMG_SPIN_ECHO,
+        4,
+        mean_fidelity1,
+        30_000,
+        8,
+        &src_vault,
+        &tgt_buffer,
+        &qubit_root1,
+        &pulse_digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumMemoryRatchetError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage134_terahertz_ris_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::terahertz_ris::{
+        HolographicFocalSpotEntry, RisElementPhaseEntry, TerahertzRisDescriptor,
+        TerahertzRisEngine, TerahertzRisError, FLAG_ALL_TERAHERTZ_RIS_STAGES,
+        PROFILE_CONTINUOUS_VARACTOR_PIN, TERAHERTZ_RIS_MAGIC, TERAHERTZ_RIS_WIRE_LEN,
+    };
+
+    let tx = HgeiV3([0xF1u8; 32]);
+    let rx = HgeiV3([0xF2u8; 32]);
+
+    let mut engine1 = TerahertzRisEngine::new(0);
+    let mut engine2 = TerahertzRisEngine::new(0);
+
+    let elements: Vec<RisElementPhaseEntry> = (0..64)
+        .map(|i| RisElementPhaseEntry {
+            element_index: i as u32,
+            phase_shift_cdeg: ((i as u16 * 500) % 36000),
+            reflection_amplitude_permille: 920,
+            element_impedance_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+
+    let (root1, mean_refl1) = engine1
+        .execute_step1_calibrate_metasurface_elements(PROFILE_CONTINUOUS_VARACTOR_PIN, &elements)
+        .unwrap();
+    let (root2, mean_refl2) = engine2
+        .execute_step1_calibrate_metasurface_elements(PROFILE_CONTINUOUS_VARACTOR_PIN, &elements)
+        .unwrap();
+    assert_eq!(root1, root2);
+    assert_eq!(mean_refl1, mean_refl2);
+
+    let focal_spots: Vec<HolographicFocalSpotEntry> = (0..4)
+        .map(|i| HolographicFocalSpotEntry {
+            spot_index: i as u32,
+            focus_x_mm: 100 * i,
+            focus_y_mm: -50 * i,
+            focus_z_mm: 1500,
+            spot_intensity_cb: 280,
+            spherical_wave_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_holographic_beam(&focal_spots, 300, 250, 4500, 1500)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_holographic_beam(&focal_spots, 300, 250, 4500, 1500)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_ris_beam_state(
+            1,
+            PROFILE_CONTINUOUS_VARACTOR_PIN,
+            64,
+            300,
+            250,
+            mean_refl1,
+            4500,
+            1500,
+            &tx,
+            &rx,
+            &root1,
+            &digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_ris_beam_state(
+            1,
+            PROFILE_CONTINUOUS_VARACTOR_PIN,
+            64,
+            300,
+            250,
+            mean_refl2,
+            4500,
+            1500,
+            &tx,
+            &rx,
+            &root2,
+            &digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Deterministic state fields
+    assert_eq!(desc1.magic, TERAHERTZ_RIS_MAGIC);
+    assert_eq!(desc1.version, 1);
+    assert_eq!(desc1.flags, FLAG_ALL_TERAHERTZ_RIS_STAGES);
+    assert_eq!(desc1.ris_profile, desc2.ris_profile);
+    assert_eq!(desc1.beam_epoch, desc2.beam_epoch);
+    assert_eq!(desc1.active_elements, desc2.active_elements);
+    assert_eq!(desc1.carrier_frequency_ghz, desc2.carrier_frequency_ghz);
+    assert_eq!(desc1.array_gain_cb, desc2.array_gain_cb);
+    assert_eq!(desc1.reflectivity_permille, desc2.reflectivity_permille);
+    assert_eq!(desc1.steering_azimuth_cdeg, desc2.steering_azimuth_cdeg);
+    assert_eq!(desc1.steering_elevation_cdeg, desc2.steering_elevation_cdeg);
+    assert_eq!(desc1.transmitter_node_hgei, desc2.transmitter_node_hgei);
+    assert_eq!(desc1.receiver_target_hgei, desc2.receiver_target_hgei);
+    assert_eq!(
+        desc1.element_phase_merkle_root,
+        desc2.element_phase_merkle_root
+    );
+    assert_eq!(desc1.holographic_beam_digest, desc2.holographic_beam_digest);
+    assert_eq!(
+        desc1.post_ris_beam_state_root,
+        desc2.post_ris_beam_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    assert_eq!(wire1.len(), TERAHERTZ_RIS_WIRE_LEN);
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 20, 22, 24, 26, 28, 40, 72, 105, 135, 170,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = TerahertzRisDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_ris_beam_state(
+        1,
+        PROFILE_CONTINUOUS_VARACTOR_PIN,
+        64,
+        300,
+        250,
+        mean_refl1,
+        4500,
+        1500,
+        &tx,
+        &rx,
+        &root1,
+        &digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(TerahertzRisError::InvalidEpochProgression { .. })
+    ));
+}
