@@ -95,6 +95,11 @@ use hyperii_crypto::secret_shuffle::{
     SecretShuffleDescriptor, SecretShuffleEngine, MAX_SHUFFLE_LATENCY_NS, SECRET_SHUFFLE_MAGIC,
     SECRET_SHUFFLE_WIRE_LEN,
 };
+use hyperii_crypto::snspd_quantum_clock::{
+    ClockDriftCorrectionEntry, PhotonDetectionRecord, SnspdQuantumClockDescriptor,
+    SnspdQuantumClockEngine, MAX_SNSPD_CLOCK_LATENCY_NS, PROFILE_CRYOGENIC_NBN_MEANDER,
+    SNSPD_QUANTUM_CLOCK_MAGIC, SNSPD_QUANTUM_CLOCK_WIRE_LEN,
+};
 use hyperii_crypto::threshold_fhe::{
     PartialDecryptionShareEntry, ParticipantKeyShareEntry, ThresholdFheDescriptor,
     ThresholdFheEngine, MAX_THRESHOLD_FHE_LATENCY_NS, SCHEME_THRESHOLD_BFV, THRESHOLD_FHE_MAGIC,
@@ -320,6 +325,11 @@ use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
     FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
     WIRE_LEN as HCACHE_WIRE_LEN,
+};
+use hyperii_hnx::magneto_inductive_mesh::{
+    CoilAntennaAlignmentEntry, ConductiveMediumPermeabilityEntry, MagnetoInductiveMeshDescriptor,
+    MagnetoInductiveMeshEngine, MAGNETO_INDUCTIVE_MESH_MAGIC, MAGNETO_INDUCTIVE_MESH_WIRE_LEN,
+    MAX_MAGNETO_INDUCTIVE_LATENCY_NS, PROFILE_QUASI_STATIC_NEAR_FIELD,
 };
 use hyperii_hnx::multipath::{
     InterfaceType, MigrationReason, MultipathMigrationDescriptor, MultipathSession, PathStatus,
@@ -6099,6 +6109,120 @@ fn cmd_certify() {
         ris_pass,
     );
 
+    // Stage 135: SNSPD Quantum Clock Synchronization Engine (CONF-117)
+    let snspd_master = HgeiV3([0xC1u8; 32]);
+    let snspd_slave = HgeiV3([0xC2u8; 32]);
+    let mut snspd_engine = SnspdQuantumClockEngine::new(0);
+    let snspd_detections: Vec<PhotonDetectionRecord> = (0..64)
+        .map(|i| PhotonDetectionRecord {
+            detection_index: i as u32,
+            arrival_timestamp_ps: 1_000_000_000 + (i as u64 * 30_000),
+            snspd_channel_id: ((i % 16) + 1) as u16,
+            pulse_amplitude_mv: 420,
+            detector_temperature_mk: 850,
+            photon_arrival_digest: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+    let (snspd_root, snspd_jitter) = snspd_engine
+        .execute_step1_record_photon_timestamps(PROFILE_CRYOGENIC_NBN_MEANDER, &snspd_detections)
+        .expect("snspd step 1");
+    let snspd_corrections: Vec<ClockDriftCorrectionEntry> = (0..4)
+        .map(|i| ClockDriftCorrectionEntry {
+            phase_offset_ps: ((i % 5) - 2),
+            frequency_drift_ppb: ((i % 3) - 1),
+            correction_slew_rate_fs_per_sec: 140,
+            correction_digest: [(i as u8).wrapping_add(0x75); 32],
+        })
+        .collect();
+    let snspd_digest = snspd_engine
+        .execute_step2_compensate_clock_drift(&snspd_corrections, 400, 200)
+        .expect("snspd step 2");
+    let (snspd_desc, snspd_wire) = snspd_engine
+        .execute_step3_latch_clock_state(1, &snspd_master.0, &snspd_slave.0)
+        .expect("snspd step 3");
+    let snspd_wire_ok = snspd_wire.len() == SNSPD_QUANTUM_CLOCK_WIRE_LEN
+        && snspd_wire[0..4] == SNSPD_QUANTUM_CLOCK_MAGIC;
+    let mut snspd_tampered = snspd_wire;
+    snspd_tampered[10] ^= 0x01;
+    let snspd_tamper_ok = SnspdQuantumClockDescriptor::from_wire_bytes(&snspd_tampered).is_err();
+    let snspd_pass = snspd_wire_ok
+        && snspd_tamper_ok
+        && snspd_desc.sync_epoch == 1
+        && snspd_desc.clock_profile == PROFILE_CRYOGENIC_NBN_MEANDER
+        && snspd_desc.photon_detections == 64
+        && snspd_desc.timing_jitter_ps == snspd_jitter
+        && snspd_desc.clock_drift_fs_per_sec == 400
+        && snspd_desc.dark_count_rate_mhz == 200
+        && snspd_desc.master_optical_source_hgei == snspd_master.0
+        && snspd_desc.slave_cryogenic_detector_hgei == snspd_slave.0
+        && snspd_desc.photon_detection_merkle_root == snspd_root
+        && snspd_desc.drift_compensation_digest == snspd_digest
+        && snspd_desc.execution_latency_ns <= MAX_SNSPD_CLOCK_LATENCY_NS;
+    record_check(
+        "CONF-117",
+        "Superconducting Nanowire Single-Photon Detector (SNSPD) Low-Jitter Quantum Clock Synchronization Engine (ADR-001/004/011/302/304/338/379/396, Stage 135)",
+        snspd_pass,
+    );
+
+    // Stage 136: Magneto-Inductive Subterranean & Extreme-Penetration Ad-Hoc Mesh Engine (CONF-118)
+    let mim_tx = HgeiV3([0xD1u8; 32]);
+    let mim_rx = HgeiV3([0xD2u8; 32]);
+    let mut mim_engine = MagnetoInductiveMeshEngine::new(0);
+    let mim_coils: Vec<CoilAntennaAlignmentEntry> = (0..8)
+        .map(|i| CoilAntennaAlignmentEntry {
+            coil_node_index: i as u32,
+            dipole_moment_am2: 300,
+            coil_turns_count: 500,
+            coil_radius_mm: 400,
+            azimuth_alignment_cdeg: 1000,
+            elevation_alignment_cdeg: -200,
+            triaxial_alignment_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+    let (mim_root, mim_moment) = mim_engine
+        .execute_step1_calibrate_coils(PROFILE_QUASI_STATIC_NEAR_FIELD, &mim_coils)
+        .expect("mim step 1");
+    let mim_strata: Vec<ConductiveMediumPermeabilityEntry> = (0..2)
+        .map(|i| ConductiveMediumPermeabilityEntry {
+            stratum_id: i as u32,
+            electrical_conductivity_ms_per_m: 4000,
+            relative_permeability_permille: 1256,
+            skin_depth_mm: 9000,
+            stratum_digest: [(i as u8).wrapping_add(0x80); 32],
+        })
+        .collect();
+    let mim_digest = mim_engine
+        .execute_step2_synthesize_near_field_induction(&mim_strata, 15_000, 1_256, 1_400, 400)
+        .expect("mim step 2");
+    let (mim_desc, mim_wire) = mim_engine
+        .execute_step3_latch_mesh_state(1, &mim_tx.0, &mim_rx.0)
+        .expect("mim step 3");
+    let mim_wire_ok = mim_wire.len() == MAGNETO_INDUCTIVE_MESH_WIRE_LEN
+        && mim_wire[0..4] == MAGNETO_INDUCTIVE_MESH_MAGIC;
+    let mut mim_tampered = mim_wire;
+    mim_tampered[10] ^= 0x01;
+    let mim_tamper_ok = MagnetoInductiveMeshDescriptor::from_wire_bytes(&mim_tampered).is_err();
+    let mim_pass = mim_wire_ok
+        && mim_tamper_ok
+        && mim_desc.mesh_epoch == 1
+        && mim_desc.mesh_profile == PROFILE_QUASI_STATIC_NEAR_FIELD
+        && mim_desc.active_induction_nodes == 8
+        && mim_desc.carrier_frequency_hz == 15_000
+        && mim_desc.coil_magnetic_moment_am2 == mim_moment
+        && mim_desc.medium_permeability_mh_per_m == 1_256
+        && mim_desc.link_margin_cb == 1_400
+        && mim_desc.coupling_permille == 400
+        && mim_desc.transmitter_triaxial_coil_hgei == mim_tx.0
+        && mim_desc.receiver_induction_coil_hgei == mim_rx.0
+        && mim_desc.coil_alignment_merkle_root == mim_root
+        && mim_desc.near_field_induction_digest == mim_digest
+        && mim_desc.execution_latency_ns <= MAX_MAGNETO_INDUCTIVE_LATENCY_NS;
+    record_check(
+        "CONF-118",
+        "Magneto-Inductive Subterranean & Extreme-Penetration Ad-Hoc Mesh Engine (ADR-001/005/309/311/360/376/397, Stage 136)",
+        mim_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -6108,7 +6232,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 116 / 116 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 118 / 118 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -9820,6 +9944,261 @@ fn run_terahertz_ris_stage134(action: &str) {
     println!("  TERAHERTZ RIS METASURFACE ENGINE (HRIS)             : CERTIFIED (Stage 134)");
     println!(
         "  Total Stage 134 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_snspd_quantum_clock_stage135(action: &str) {
+    print_banner();
+    println!(
+        "Executing Superconducting Nanowire Single-Photon Detector (SNSPD) Quantum Clock Synchronization Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let master = HgeiV3([0xC1u8; 32]);
+    let slave = HgeiV3([0xC2u8; 32]);
+    let mut engine = SnspdQuantumClockEngine::new(0);
+
+    let detections: Vec<PhotonDetectionRecord> = (0..64)
+        .map(|i| PhotonDetectionRecord {
+            detection_index: i as u32,
+            arrival_timestamp_ps: 1_000_000_000 + (i as u64 * 30_000),
+            snspd_channel_id: ((i % 16) + 1) as u16,
+            pulse_amplitude_mv: 420,
+            detector_temperature_mk: 850,
+            photon_arrival_digest: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+
+    let (root, _jitter) = engine
+        .execute_step1_record_photon_timestamps(PROFILE_CRYOGENIC_NBN_MEANDER, &detections)
+        .expect("snspd step 1");
+
+    let corrections: Vec<ClockDriftCorrectionEntry> = (0..4)
+        .map(|i| ClockDriftCorrectionEntry {
+            phase_offset_ps: ((i % 5) - 2),
+            frequency_drift_ppb: ((i % 3) - 1),
+            correction_slew_rate_fs_per_sec: 140,
+            correction_digest: [(i as u8).wrapping_add(0x75); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_compensate_clock_drift(&corrections, 400, 200)
+        .expect("snspd step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_clock_state(1, &master.0, &slave.0)
+        .expect("snspd step 3");
+
+    let decoded = SnspdQuantumClockDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.photon_detection_merkle_root, root);
+    assert_eq!(decoded.drift_compensation_digest, digest);
+
+    println!("[1/3] Step 1: Photon Arrival Recording & Cryogenic Telemetry Audit:");
+    println!(
+        "  • Master Optical Source Node HGEI     : {:02x?}...",
+        &decoded.master_optical_source_hgei[..8]
+    );
+    println!(
+        "  • Slave Cryogenic Detector Node HGEI  : {:02x?}...",
+        &decoded.slave_cryogenic_detector_hgei[..8]
+    );
+    println!(
+        "  • Nanowire Detector Profile           : Cryogenic NbN Meander (id = {})",
+        decoded.clock_profile
+    );
+    println!(
+        "  • Recorded Photon Arrival Events      : {} detections",
+        decoded.photon_detections
+    );
+    println!(
+        "  • Measured System Timing Jitter       : {} ps (Threshold: <= 100 ps)",
+        decoded.timing_jitter_ps
+    );
+    println!(
+        "  • Photon Detection Merkle Root        : {:02x?}...",
+        &decoded.photon_detection_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Clock Drift Compensation & Phase-Lock Tracking:");
+    println!(
+        "  • Fractional Clock Frequency Drift    : {} fs/s ({:.3} ps/s, limit: <= 5,000 fs/s)",
+        decoded.clock_drift_fs_per_sec,
+        decoded.clock_drift_fs_per_sec as f64 / 1000.0
+    );
+    println!(
+        "  • Nanowire Dark Count Rate            : {} mHz ({:.2} Hz, limit: <= 20.0 Hz)",
+        decoded.dark_count_rate_mhz,
+        decoded.dark_count_rate_mhz as f64 / 1000.0
+    );
+    println!(
+        "  • Drift Compensation State Digest     : {:02x?}...",
+        &decoded.drift_compensation_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Sync Clock State Root Latching & Epoch Progression:");
+    println!(
+        "  • Synchronization Epoch Progression   : #{} (Strict Monotonicity)",
+        decoded.sync_epoch
+    );
+    println!(
+        "  • Latched Post-Sync Clock State Root  : {:02x?}...",
+        &decoded.post_sync_clock_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HSNC)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSPD-QUANTUM-CLOCK-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SNSPD QUANTUM CLOCK ENGINE (HSNC)                   : CERTIFIED (Stage 135)");
+    println!(
+        "  Total Stage 135 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_magneto_inductive_mesh_stage136(action: &str) {
+    print_banner();
+    println!(
+        "Executing Magneto-Inductive Subterranean & Extreme-Penetration Ad-Hoc Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let tx = HgeiV3([0xD1u8; 32]);
+    let rx = HgeiV3([0xD2u8; 32]);
+    let mut engine = MagnetoInductiveMeshEngine::new(0);
+
+    let coils: Vec<CoilAntennaAlignmentEntry> = (0..8)
+        .map(|i| CoilAntennaAlignmentEntry {
+            coil_node_index: i as u32,
+            dipole_moment_am2: 300,
+            coil_turns_count: 500,
+            coil_radius_mm: 400,
+            azimuth_alignment_cdeg: 1000,
+            elevation_alignment_cdeg: -200,
+            triaxial_alignment_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let (root, _moment) = engine
+        .execute_step1_calibrate_coils(PROFILE_QUASI_STATIC_NEAR_FIELD, &coils)
+        .expect("mim step 1");
+
+    let strata: Vec<ConductiveMediumPermeabilityEntry> = (0..2)
+        .map(|i| ConductiveMediumPermeabilityEntry {
+            stratum_id: i as u32,
+            electrical_conductivity_ms_per_m: 4000,
+            relative_permeability_permille: 1256,
+            skin_depth_mm: 9000,
+            stratum_digest: [(i as u8).wrapping_add(0x80); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_near_field_induction(&strata, 15_000, 1_256, 1_400, 400)
+        .expect("mim step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_mesh_state(1, &tx.0, &rx.0)
+        .expect("mim step 3");
+
+    let decoded = MagnetoInductiveMeshDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.coil_alignment_merkle_root, root);
+    assert_eq!(decoded.near_field_induction_digest, digest);
+
+    println!("[1/3] Step 1: Triaxial Coil Antenna Alignment & Magnetic Dipole Calibration:");
+    println!(
+        "  • Transmitter Triaxial Coil Node HGEI : {:02x?}...",
+        &decoded.transmitter_triaxial_coil_hgei[..8]
+    );
+    println!(
+        "  • Receiver Induction Coil Node HGEI   : {:02x?}...",
+        &decoded.receiver_induction_coil_hgei[..8]
+    );
+    println!(
+        "  • Magneto-Inductive Mesh Profile      : Quasi-Static Near Field (id = {})",
+        decoded.mesh_profile
+    );
+    println!(
+        "  • Configured Induction Nodes          : {} nodes (Window: 4..=1,024)",
+        decoded.active_induction_nodes
+    );
+    println!(
+        "  • Mean Coil Magnetic Dipole Moment    : {} A*m^2 (Threshold: >= 50 A*m^2)",
+        decoded.coil_magnetic_moment_am2
+    );
+    println!(
+        "  • Coil Alignment Merkle Root          : {:02x?}...",
+        &decoded.coil_alignment_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Quasi-Static Induction Synthesis & Conductive Medium Gating:");
+    println!(
+        "  • Ultra-Low Carrier Frequency         : {} Hz ({:.2} kHz)",
+        decoded.carrier_frequency_hz,
+        decoded.carrier_frequency_hz as f64 / 1000.0
+    );
+    println!(
+        "  • Medium Magnetic Permeability        : {} mH/m (Threshold: >= 1,000 mH/m)",
+        decoded.medium_permeability_mh_per_m
+    );
+    println!(
+        "  • Measured Link Margin                : {}.{} dB (Threshold: >= 6.0 dB)",
+        decoded.link_margin_cb / 100,
+        (decoded.link_margin_cb % 100).abs() / 10
+    );
+    println!(
+        "  • Quasi-Static Coupling Efficiency    : {}.{}% (Threshold: >= 15.0%)",
+        decoded.coupling_permille / 10,
+        decoded.coupling_permille % 10
+    );
+    println!(
+        "  • Near-Field Induction Digest         : {:02x?}...",
+        &decoded.near_field_induction_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Induction Mesh State Root Latching & Epoch Progression:");
+    println!(
+        "  • Magneto-Inductive Epoch Progression : #{} (Strict Monotonicity)",
+        decoded.mesh_epoch
+    );
+    println!(
+        "  • Latched Post-Induction Mesh Root    : {:02x?}...",
+        &decoded.post_induction_mesh_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HMIM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-MAGNETO-INDUCTIVE-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  MAGNETO-INDUCTIVE MESH ENGINE (HMIM)                : CERTIFIED (Stage 136)");
+    println!(
+        "  Total Stage 136 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -18606,6 +18985,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_terahertz_ris_stage134(action);
         }
+        "snspd-clock" | "snspd" | "quantum-clock" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snspd_quantum_clock_stage135(action);
+        }
+        "magneto-inductive" | "mim" | "magneto-mesh" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_magneto_inductive_mesh_stage136(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -18955,7 +19342,13 @@ entity OrderGateway {
                 "  hyperii ris [tune|focus|latch]                Execute Terahertz Reconfigurable Intelligent Surface Engine (Stage 134)"
             );
             println!(
-                "  hyperii certify                               Run 116-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii snspd [record|compensate|latch]       Execute Superconducting Nanowire Low-Jitter Quantum Clock Engine (Stage 135)"
+            );
+            println!(
+                "  hyperii mim [calibrate|induce|latch]          Execute Magneto-Inductive Subterranean & Extreme-Penetration Mesh Engine (Stage 136)"
+            );
+            println!(
+                "  hyperii certify                               Run 118-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

@@ -10700,3 +10700,240 @@ fn integration_stage134_terahertz_ris_chaos_invariants() {
         Err(TerahertzRisError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage135_snspd_quantum_clock_chaos_invariants() {
+    use hyperii_crypto::snspd_quantum_clock::{
+        ClockDriftCorrectionEntry, PhotonDetectionRecord, SnspdQuantumClockDescriptor,
+        SnspdQuantumClockEngine, SnspdQuantumClockError, FLAG_ALL_SNSPD_CLOCK_STAGES,
+        PROFILE_CRYOGENIC_NBN_MEANDER, SNSPD_QUANTUM_CLOCK_MAGIC, SNSPD_QUANTUM_CLOCK_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let master = HgeiV3([0xC1u8; 32]);
+    let slave = HgeiV3([0xC2u8; 32]);
+
+    let mut engine1 = SnspdQuantumClockEngine::new(0);
+    let mut engine2 = SnspdQuantumClockEngine::new(0);
+
+    let detections: Vec<PhotonDetectionRecord> = (0..64)
+        .map(|i| PhotonDetectionRecord {
+            detection_index: i as u32,
+            arrival_timestamp_ps: 1_000_000_000 + (i as u64 * 30_000),
+            snspd_channel_id: ((i % 16) + 1) as u16,
+            pulse_amplitude_mv: 420,
+            detector_temperature_mk: 850,
+            photon_arrival_digest: [(i as u8).wrapping_add(0x50); 32],
+        })
+        .collect();
+
+    let (root1, jitter1) = engine1
+        .execute_step1_record_photon_timestamps(PROFILE_CRYOGENIC_NBN_MEANDER, &detections)
+        .unwrap();
+    let (root2, jitter2) = engine2
+        .execute_step1_record_photon_timestamps(PROFILE_CRYOGENIC_NBN_MEANDER, &detections)
+        .unwrap();
+    assert_eq!(root1, root2);
+    assert_eq!(jitter1, jitter2);
+
+    let corrections: Vec<ClockDriftCorrectionEntry> = (0..4)
+        .map(|i| ClockDriftCorrectionEntry {
+            phase_offset_ps: ((i % 5) - 2),
+            frequency_drift_ppb: ((i % 3) - 1),
+            correction_slew_rate_fs_per_sec: 140,
+            correction_digest: [(i as u8).wrapping_add(0x75); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_compensate_clock_drift(&corrections, 400, 200)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_compensate_clock_drift(&corrections, 400, 200)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_clock_state(1, &master.0, &slave.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_clock_state(1, &master.0, &slave.0)
+        .unwrap();
+    assert_eq!(desc1.magic, SNSPD_QUANTUM_CLOCK_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_SNSPD_CLOCK_STAGES);
+    assert_eq!(desc1.clock_profile, desc2.clock_profile);
+    assert_eq!(desc1.sync_epoch, desc2.sync_epoch);
+    assert_eq!(desc1.photon_detections, desc2.photon_detections);
+    assert_eq!(desc1.timing_jitter_ps, desc2.timing_jitter_ps);
+    assert_eq!(desc1.clock_drift_fs_per_sec, desc2.clock_drift_fs_per_sec);
+    assert_eq!(desc1.dark_count_rate_mhz, desc2.dark_count_rate_mhz);
+    assert_eq!(
+        desc1.master_optical_source_hgei,
+        desc2.master_optical_source_hgei
+    );
+    assert_eq!(
+        desc1.slave_cryogenic_detector_hgei,
+        desc2.slave_cryogenic_detector_hgei
+    );
+    assert_eq!(
+        desc1.photon_detection_merkle_root,
+        desc2.photon_detection_merkle_root
+    );
+    assert_eq!(
+        desc1.drift_compensation_digest,
+        desc2.drift_compensation_digest
+    );
+    assert_eq!(
+        desc1.post_sync_clock_state_root,
+        desc2.post_sync_clock_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), SNSPD_QUANTUM_CLOCK_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 36, 68, 100, 132, 164, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnspdQuantumClockDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_clock_state(1, &master.0, &slave.0);
+    assert!(matches!(
+        reg_res,
+        Err(SnspdQuantumClockError::NonMonotonicSyncEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage136_magneto_inductive_mesh_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::magneto_inductive_mesh::{
+        CoilAntennaAlignmentEntry, ConductiveMediumPermeabilityEntry,
+        MagnetoInductiveMeshDescriptor, MagnetoInductiveMeshEngine, MagnetoInductiveMeshError,
+        FLAG_ALL_MAGNETO_INDUCTIVE_STAGES, MAGNETO_INDUCTIVE_MESH_MAGIC,
+        MAGNETO_INDUCTIVE_MESH_WIRE_LEN, PROFILE_QUASI_STATIC_NEAR_FIELD,
+    };
+
+    let tx = HgeiV3([0xD1u8; 32]);
+    let rx = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = MagnetoInductiveMeshEngine::new(0);
+    let mut engine2 = MagnetoInductiveMeshEngine::new(0);
+
+    let coils: Vec<CoilAntennaAlignmentEntry> = (0..8)
+        .map(|i| CoilAntennaAlignmentEntry {
+            coil_node_index: i as u32,
+            dipole_moment_am2: 300,
+            coil_turns_count: 500,
+            coil_radius_mm: 400,
+            azimuth_alignment_cdeg: 1000,
+            elevation_alignment_cdeg: -200,
+            triaxial_alignment_digest: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let (root1, moment1) = engine1
+        .execute_step1_calibrate_coils(PROFILE_QUASI_STATIC_NEAR_FIELD, &coils)
+        .unwrap();
+    let (root2, moment2) = engine2
+        .execute_step1_calibrate_coils(PROFILE_QUASI_STATIC_NEAR_FIELD, &coils)
+        .unwrap();
+    assert_eq!(root1, root2);
+    assert_eq!(moment1, moment2);
+
+    let strata: Vec<ConductiveMediumPermeabilityEntry> = (0..2)
+        .map(|i| ConductiveMediumPermeabilityEntry {
+            stratum_id: i as u32,
+            electrical_conductivity_ms_per_m: 4000,
+            relative_permeability_permille: 1256,
+            skin_depth_mm: 9000,
+            stratum_digest: [(i as u8).wrapping_add(0x80); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_near_field_induction(&strata, 15_000, 1_256, 1_400, 400)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_near_field_induction(&strata, 15_000, 1_256, 1_400, 400)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_mesh_state(1, &tx.0, &rx.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_mesh_state(1, &tx.0, &rx.0)
+        .unwrap();
+    assert_eq!(desc1.magic, MAGNETO_INDUCTIVE_MESH_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_MAGNETO_INDUCTIVE_STAGES);
+    assert_eq!(desc1.mesh_profile, desc2.mesh_profile);
+    assert_eq!(desc1.mesh_epoch, desc2.mesh_epoch);
+    assert_eq!(desc1.active_induction_nodes, desc2.active_induction_nodes);
+    assert_eq!(desc1.carrier_frequency_hz, desc2.carrier_frequency_hz);
+    assert_eq!(
+        desc1.coil_magnetic_moment_am2,
+        desc2.coil_magnetic_moment_am2
+    );
+    assert_eq!(
+        desc1.medium_permeability_mh_per_m,
+        desc2.medium_permeability_mh_per_m
+    );
+    assert_eq!(desc1.link_margin_cb, desc2.link_margin_cb);
+    assert_eq!(desc1.coupling_permille, desc2.coupling_permille);
+    assert_eq!(
+        desc1.transmitter_triaxial_coil_hgei,
+        desc2.transmitter_triaxial_coil_hgei
+    );
+    assert_eq!(
+        desc1.receiver_induction_coil_hgei,
+        desc2.receiver_induction_coil_hgei
+    );
+    assert_eq!(
+        desc1.coil_alignment_merkle_root,
+        desc2.coil_alignment_merkle_root
+    );
+    assert_eq!(
+        desc1.near_field_induction_digest,
+        desc2.near_field_induction_digest
+    );
+    assert_eq!(
+        desc1.post_induction_mesh_state_root,
+        desc2.post_induction_mesh_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), MAGNETO_INDUCTIVE_MESH_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 22, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MagnetoInductiveMeshDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_mesh_state(1, &tx.0, &rx.0);
+    assert!(matches!(
+        reg_res,
+        Err(MagnetoInductiveMeshError::NonMonotonicMeshEpoch { .. })
+    ));
+}
