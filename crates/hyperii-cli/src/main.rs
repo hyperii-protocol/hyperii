@@ -117,6 +117,10 @@ use hyperii_hcs::ai_weight_attestation::{
     AiWeightAttestationDescriptor, AiWeightAttestationEngine, AI_WEIGHT_ATTESTATION_MAGIC,
     AI_WEIGHT_ATTESTATION_WIRE_LEN, MAX_AI_WEIGHT_ATTESTATION_LATENCY_NS, QUANT_INT8_SYMMETRIC,
 };
+use hyperii_hcs::blind_smr::{
+    BlindSmrDescriptor, BlindSmrEngine, BlindedCommandProposalEntry, ThresholdValidatorShareEntry,
+    BLIND_SMR_MAGIC, BLIND_SMR_WIRE_LEN, MAX_BLIND_SMR_LATENCY_NS, PROFILE_FROST_BLIND_PBFT,
+};
 use hyperii_hcs::centennial_finality::{
     CentennialFinalityDescriptor, CentennialFinalityEngine, CentennialPhaseRootEntry,
     ValidatorWitnessShare, CENTENNIAL_FINALITY_MAGIC, CENTENNIAL_FINALITY_WIRE_LEN,
@@ -264,6 +268,11 @@ use hyperii_hds_hnr::subsea_mesh::{
 use hyperii_hds_hnr::traffic_chaff::{
     TrafficChaffDescriptor, TrafficChaffEngine, MAX_TRAFFIC_CHAFF_LATENCY_NS,
     STRATEGY_DECORRELATED_SPLIT, TRAFFIC_CHAFF_MAGIC, TRAFFIC_CHAFF_WIRE_LEN,
+};
+use hyperii_hds_hnr::uwb_nanoranging::{
+    CirLeadingEdgeTapEntry, DsTwrTimestampEntry, UwbNanorangingDescriptor, UwbNanorangingEngine,
+    MAX_UWB_LATENCY_NS, PROFILE_IEEE_802_15_4Z_BPRF, UWB_NANORANGING_MAGIC,
+    UWB_NANORANGING_WIRE_LEN,
 };
 use hyperii_hds_hnr::{
     compute_path_merkle_root, select_nat_traversal_strategy, wrap_onion_packet, AnycastPoP,
@@ -5806,6 +5815,144 @@ fn cmd_certify() {
         fso_pass,
     );
 
+    // CONF-113: Quantum-Resilient Blind State Machine Replication & Threshold Byzantine Epoch Finality Engine (Stage 131)
+    let bsmr_coord = HgeiV3([0xD1u8; 32]);
+    let bsmr_seq = HgeiV3([0xD2u8; 32]);
+    let mut bsmr_engine = BlindSmrEngine::new(0);
+    let bsmr_proposals: Vec<BlindedCommandProposalEntry> = (0..4)
+        .map(|i| BlindedCommandProposalEntry {
+            proposal_index: i as u32,
+            client_nonce: 5000 + (i as u64),
+            blinded_ciphertext_commitment: [(i as u8).wrapping_add(0x15); 32],
+            zk_blinding_proof_digest: [(i as u8).wrapping_add(0x25); 32],
+        })
+        .collect();
+    let bsmr_root = bsmr_engine
+        .execute_step1_ingest_blinded_batch(PROFILE_FROST_BLIND_PBFT, &bsmr_proposals)
+        .expect("bsmr step 1");
+    let bsmr_shares: Vec<ThresholdValidatorShareEntry> = (0..3)
+        .map(|i| ThresholdValidatorShareEntry {
+            validator_index: i as u32,
+            validator_hgei: [(i as u8).wrapping_add(0x35); 32],
+            partial_signature_digest: [(i as u8).wrapping_add(0x45); 32],
+            lagrange_share_commitment: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let bsmr_digest = bsmr_engine
+        .execute_step2_aggregate_threshold_votes(
+            &bsmr_root,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            &bsmr_shares,
+            2048,
+        )
+        .expect("bsmr step 2");
+    let (bsmr_desc, bsmr_wire) = bsmr_engine
+        .execute_step3_latch_blind_smr_state(
+            1,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            3,
+            4,
+            2048,
+            &bsmr_coord,
+            &bsmr_seq,
+            &[0xEE; 32],
+            &bsmr_root,
+            &bsmr_digest,
+            Instant::now(),
+        )
+        .expect("bsmr step 3");
+    let bsmr_wire_ok = bsmr_wire.len() == BLIND_SMR_WIRE_LEN && bsmr_wire[0..4] == BLIND_SMR_MAGIC;
+    let mut bsmr_tampered = bsmr_wire;
+    bsmr_tampered[10] ^= 0x01;
+    let bsmr_tamper_ok = BlindSmrDescriptor::from_wire_bytes(&bsmr_tampered).is_err();
+    let bsmr_pass = bsmr_wire_ok
+        && bsmr_tamper_ok
+        && bsmr_desc.smr_epoch == 1
+        && bsmr_desc.consensus_profile == PROFILE_FROST_BLIND_PBFT
+        && bsmr_desc.total_validators == 4
+        && bsmr_desc.threshold_shares == 3
+        && bsmr_desc.batch_proposal_count == 4
+        && bsmr_desc.zk_circuit_constraint_count == 2048
+        && bsmr_desc.blinded_batch_merkle_root == bsmr_root
+        && bsmr_desc.threshold_quorum_proof_digest == bsmr_digest
+        && bsmr_desc.execution_latency_ns <= MAX_BLIND_SMR_LATENCY_NS;
+    record_check(
+        "CONF-113",
+        "Quantum-Resilient Blind State Machine Replication & Threshold Byzantine Epoch Finality Engine (ADR-002/014/302/310/323/393, Stage 131)",
+        bsmr_pass,
+    );
+
+    // CONF-114: Ultra-Wideband (UWB) Spatial Angle-of-Arrival (AoA) & Nano-Ranging Hardware Mesh Engine (Stage 132)
+    let uwb_init = HgeiV3([0xE1u8; 32]);
+    let uwb_resp = HgeiV3([0xE2u8; 32]);
+    let mut uwb_engine = UwbNanorangingEngine::new(0);
+    let uwb_ts: Vec<DsTwrTimestampEntry> = (0..4)
+        .map(|i| DsTwrTimestampEntry {
+            round_index: i as u16,
+            t_round1_picoseconds: 28_000 + (i as u64 * 50),
+            t_reply1_picoseconds: 14_000 + (i as u64 * 50),
+            t_round2_picoseconds: 28_000 + (i as u64 * 50),
+            t_reply2_picoseconds: 14_000 + (i as u64 * 50),
+            sts_telemetry_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+    let (uwb_root, _tof, uwb_dist) = uwb_engine
+        .execute_step1_process_ds_twr_timestamps(PROFILE_IEEE_802_15_4Z_BPRF, &uwb_ts)
+        .expect("uwb step 1");
+    let uwb_cir: Vec<CirLeadingEdgeTapEntry> = (0..3)
+        .map(|i| CirLeadingEdgeTapEntry {
+            antenna_channel_index: i as u16,
+            leading_edge_amplitude: 820,
+            peak_amplitude: 1000,
+            phase_difference_cdeg: ((i as i16) * 1000) - 1000,
+            cir_preamble_digest: [(i as u8).wrapping_add(0x88); 32],
+        })
+        .collect();
+    let (uwb_digest, uwb_cir_ratio) = uwb_engine
+        .execute_step2_resolve_spatial_pdoa_aoa(&uwb_cir, 3500, 1200, 450)
+        .expect("uwb step 2");
+    let (uwb_desc, uwb_wire) = uwb_engine
+        .execute_step3_latch_uwb_mesh_state(
+            1,
+            PROFILE_IEEE_802_15_4Z_BPRF,
+            uwb_dist,
+            3500,
+            1200,
+            uwb_cir_ratio,
+            4,
+            450,
+            &uwb_init,
+            &uwb_resp,
+            &[0xFF; 32],
+            &uwb_root,
+            &uwb_digest,
+            Instant::now(),
+        )
+        .expect("uwb step 3");
+    let uwb_wire_ok =
+        uwb_wire.len() == UWB_NANORANGING_WIRE_LEN && uwb_wire[0..4] == UWB_NANORANGING_MAGIC;
+    let mut uwb_tampered = uwb_wire;
+    uwb_tampered[10] ^= 0x01;
+    let uwb_tamper_ok = UwbNanorangingDescriptor::from_wire_bytes(&uwb_tampered).is_err();
+    let uwb_pass = uwb_wire_ok
+        && uwb_tamper_ok
+        && uwb_desc.uwb_epoch == 1
+        && uwb_desc.radio_profile == PROFILE_IEEE_802_15_4Z_BPRF
+        && uwb_desc.azimuth_cdeg == 3500
+        && uwb_desc.elevation_cdeg == 1200
+        && uwb_desc.active_anchor_count == 4
+        && uwb_desc.clock_drift_ppb == 450
+        && uwb_desc.ranging_timestamp_merkle_root == uwb_root
+        && uwb_desc.spatial_aoa_resolution_digest == uwb_digest
+        && uwb_desc.execution_latency_ns <= MAX_UWB_LATENCY_NS;
+    record_check(
+        "CONF-114",
+        "Ultra-Wideband (UWB) Spatial Angle-of-Arrival (AoA) & Nano-Ranging Hardware Mesh Engine (ADR-005/008/305/308/338/394, Stage 132)",
+        uwb_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -5815,7 +5962,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 112 / 112 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 114 / 114 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -8962,6 +9109,291 @@ fn run_fso_adaptive_optics_stage130(action: &str) {
     println!("  FSO ADAPTIVE OPTICS & TURBULENCE ENGINE (HFSO)      : CERTIFIED (Stage 130)");
     println!(
         "  Total Stage 130 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_blind_smr_stage131(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum-Resilient Blind State Machine Replication & Threshold Byzantine Epoch Finality Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let coordinator = HgeiV3([0xD1u8; 32]);
+    let sequencer = HgeiV3([0xD2u8; 32]);
+    let mut engine = BlindSmrEngine::new(0);
+
+    let proposals: Vec<BlindedCommandProposalEntry> = (0..4)
+        .map(|i| BlindedCommandProposalEntry {
+            proposal_index: i as u32,
+            client_nonce: 7000 + (i as u64),
+            blinded_ciphertext_commitment: [(i as u8).wrapping_add(0x18); 32],
+            zk_blinding_proof_digest: [(i as u8).wrapping_add(0x28); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_ingest_blinded_batch(PROFILE_FROST_BLIND_PBFT, &proposals)
+        .expect("bsmr step 1");
+
+    let validator_shares: Vec<ThresholdValidatorShareEntry> = (0..3)
+        .map(|i| ThresholdValidatorShareEntry {
+            validator_index: i as u32,
+            validator_hgei: [(i as u8).wrapping_add(0x38); 32],
+            partial_signature_digest: [(i as u8).wrapping_add(0x48); 32],
+            lagrange_share_commitment: [(i as u8).wrapping_add(0x58); 32],
+        })
+        .collect();
+
+    let quorum_digest = engine
+        .execute_step2_aggregate_threshold_votes(
+            &root,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            &validator_shares,
+            2048,
+        )
+        .expect("bsmr step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_blind_smr_state(
+            1,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            3,
+            4,
+            2048,
+            &coordinator,
+            &sequencer,
+            &[0x77; 32],
+            &root,
+            &quorum_digest,
+            Instant::now(),
+        )
+        .expect("bsmr step 3");
+
+    let decoded = BlindSmrDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.blinded_batch_merkle_root, root);
+    assert_eq!(decoded.threshold_quorum_proof_digest, quorum_digest);
+
+    println!("[1/3] Step 1: Blinded Proposal Ingestion & Zero-Knowledge Merkle Commitments:");
+    println!(
+        "  • Coordinator Node HGEI               : {:02x?}...",
+        &decoded.coordinator_node_hgei.0[..8]
+    );
+    println!(
+        "  • State Sequencer Node HGEI           : {:02x?}...",
+        &decoded.state_sequencer_node_hgei.0[..8]
+    );
+    println!(
+        "  • Consensus Profile                   : FROST Blind PBFT (id = {})",
+        decoded.consensus_profile
+    );
+    println!(
+        "  • Ingested Blinded Proposals          : {} transactions",
+        decoded.batch_proposal_count
+    );
+    println!(
+        "  • Blinded Batch Merkle Root           : {:02x?}...",
+        &decoded.blinded_batch_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: (3f+1) Byzantine Fault-Tolerant Quorum & Threshold Signing:");
+    println!(
+        "  • SMR Committee Validators            : {} nodes (3f+1, f=1)",
+        decoded.total_validators
+    );
+    println!(
+        "  • Validated Threshold Shares          : {} signatures (2f+1 quorum)",
+        decoded.threshold_shares
+    );
+    println!(
+        "  • ZK Circuit Constraints Verified     : {} gates",
+        decoded.zk_circuit_constraint_count
+    );
+    println!(
+        "  • Threshold Quorum Proof Digest       : {:02x?}...",
+        &decoded.threshold_quorum_proof_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-SMR Replicated State Root Latching & Epoch Progression:");
+    println!(
+        "  • SMR Epoch Progression               : #{} (Strict Monotonicity)",
+        decoded.smr_epoch
+    );
+    println!(
+        "  • Latched Post-SMR State Root         : {:02x?}...",
+        &decoded.post_smr_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = BSMR)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-BLIND-SMR-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM BLIND SMR CONSENSUS ENGINE (BSMR)           : CERTIFIED (Stage 131)");
+    println!(
+        "  Total Stage 131 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_uwb_nanoranging_stage132(action: &str) {
+    print_banner();
+    println!(
+        "Executing Ultra-Wideband (UWB) Spatial Angle-of-Arrival (AoA) & Nano-Ranging Hardware Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let initiator = HgeiV3([0xE1u8; 32]);
+    let responder = HgeiV3([0xE2u8; 32]);
+    let mut engine = UwbNanorangingEngine::new(0);
+
+    let timestamps: Vec<DsTwrTimestampEntry> = (0..4)
+        .map(|i| DsTwrTimestampEntry {
+            round_index: i as u16,
+            t_round1_picoseconds: 24_000 + (i as u64 * 80),
+            t_reply1_picoseconds: 12_000 + (i as u64 * 80),
+            t_round2_picoseconds: 24_000 + (i as u64 * 80),
+            t_reply2_picoseconds: 12_000 + (i as u64 * 80),
+            sts_telemetry_digest: [(i as u8).wrapping_add(0x40); 32],
+        })
+        .collect();
+
+    let (root, _tof, dist) = engine
+        .execute_step1_process_ds_twr_timestamps(PROFILE_IEEE_802_15_4Z_BPRF, &timestamps)
+        .expect("uwb step 1");
+
+    let cir_taps: Vec<CirLeadingEdgeTapEntry> = (0..3)
+        .map(|i| CirLeadingEdgeTapEntry {
+            antenna_channel_index: i as u16,
+            leading_edge_amplitude: 840,
+            peak_amplitude: 1000,
+            phase_difference_cdeg: ((i as i16) * 1100) - 1100,
+            cir_preamble_digest: [(i as u8).wrapping_add(0x80); 32],
+        })
+        .collect();
+
+    let (digest, cir_ratio) = engine
+        .execute_step2_resolve_spatial_pdoa_aoa(&cir_taps, 4200, 1600, 320)
+        .expect("uwb step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_uwb_mesh_state(
+            1,
+            PROFILE_IEEE_802_15_4Z_BPRF,
+            dist,
+            4200,
+            1600,
+            cir_ratio,
+            4,
+            320,
+            &initiator,
+            &responder,
+            &[0x88; 32],
+            &root,
+            &digest,
+            Instant::now(),
+        )
+        .expect("uwb step 3");
+
+    let decoded = UwbNanorangingDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.ranging_timestamp_merkle_root, root);
+    assert_eq!(decoded.spatial_aoa_resolution_digest, digest);
+
+    println!("[1/3] Step 1: IEEE 802.15.4z Double-Sided Two-Way Ranging (DS-TWR) Picosecond ToF:");
+    println!(
+        "  • Initiator Mobile Node HGEI          : {:02x?}...",
+        &decoded.initiator_node_hgei.0[..8]
+    );
+    println!(
+        "  • Responder Fixed Anchor HGEI         : {:02x?}...",
+        &decoded.responder_anchor_hgei.0[..8]
+    );
+    println!(
+        "  • Radio Physical Profile              : IEEE 802.15.4z BPRF STS (id = {})",
+        decoded.radio_profile
+    );
+    println!(
+        "  • Resolved 3D Mesh Distance           : {} mm ({:.2} m)",
+        decoded.distance_mm,
+        decoded.distance_mm as f64 / 1000.0
+    );
+    println!(
+        "  • Ranging Timestamp Merkle Root       : {:02x?}...",
+        &decoded.ranging_timestamp_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Multi-Antenna PDoA AoA Resolution & CIR Anti-Spoofing Tap:");
+    println!(
+        "  • Resolved Spatial AoA Azimuth        : {:+.2}° ({} cdeg)",
+        decoded.azimuth_cdeg as f64 / 100.0,
+        decoded.azimuth_cdeg
+    );
+    println!(
+        "  • Resolved Spatial AoA Elevation      : {:+.2}° ({} cdeg)",
+        decoded.elevation_cdeg as f64 / 100.0,
+        decoded.elevation_cdeg
+    );
+    println!(
+        "  • Channel Impulse Response (CIR) Ratio: {}.{}% (Threshold: >= 40.0%)",
+        decoded.cir_leading_edge_permille / 10,
+        decoded.cir_leading_edge_permille % 10
+    );
+    println!(
+        "  • Crystal Clock Drift Telemetry       : {:+} ppb (|drift| <= 50 ppm)",
+        decoded.clock_drift_ppb
+    );
+    println!(
+        "  • Spatial AoA Resolution Digest       : {:02x?}...",
+        &decoded.spatial_aoa_resolution_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: 3D Spatial Vector Latching & UWB Mesh Epoch Progression:");
+    println!(
+        "  • Active Trilateration Anchors        : {} nodes",
+        decoded.active_anchor_count
+    );
+    println!(
+        "  • UWB Mesh Epoch Progression          : #{} (Strict Monotonicity)",
+        decoded.uwb_epoch
+    );
+    println!(
+        "  • Latched Post-UWB Mesh State Root    : {:02x?}...",
+        &decoded.post_uwb_mesh_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HUWB)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-UWB-NANORANGING-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  UWB SPATIAL AOA & NANORANGING ENGINE (HUWB)         : CERTIFIED (Stage 132)");
+    println!(
+        "  Total Stage 132 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -17732,6 +18164,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_fso_adaptive_optics_stage130(action);
         }
+        "blind-smr" | "bsmr" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_blind_smr_stage131(action);
+        }
+        "uwb-nanoranging" | "uwb" | "nanoranging" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_uwb_nanoranging_stage132(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -18069,7 +18509,13 @@ entity OrderGateway {
                 "  hyperii fso [sense|correct|latch]             Execute Optical FSO Laser Adaptive Optics & Turbulence Engine (Stage 130)"
             );
             println!(
-                "  hyperii certify                               Run 112-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii bsmr [blind|order|latch]              Execute Quantum Blind State Machine Replication Engine (Stage 131)"
+            );
+            println!(
+                "  hyperii uwb [range|aoa|latch]                 Execute Ultra-Wideband (UWB) Spatial AoA & Nano-Ranging Engine (Stage 132)"
+            );
+            println!(
+                "  hyperii certify                               Run 114-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

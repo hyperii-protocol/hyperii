@@ -10072,3 +10072,333 @@ fn integration_stage130_fso_adaptive_optics_chaos_invariants() {
         Err(FsoAdaptiveOpticsError::InvalidEpochProgression { .. })
     ));
 }
+
+#[test]
+fn integration_stage131_blind_smr_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hcs::blind_smr::{
+        BlindSmrDescriptor, BlindSmrEngine, BlindSmrError, BlindedCommandProposalEntry,
+        ThresholdValidatorShareEntry, BLIND_SMR_MAGIC, BLIND_SMR_WIRE_LEN,
+        FLAG_ALL_BLIND_SMR_STAGES, PROFILE_FROST_BLIND_PBFT,
+    };
+
+    let coordinator = HgeiV3([0xD1u8; 32]);
+    let sequencer = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = BlindSmrEngine::new(0);
+    let mut engine2 = BlindSmrEngine::new(0);
+
+    let proposals: Vec<BlindedCommandProposalEntry> = (0..4)
+        .map(|i| BlindedCommandProposalEntry {
+            proposal_index: i as u32,
+            client_nonce: 2000 + (i as u64),
+            blinded_ciphertext_commitment: [(i as u8).wrapping_add(0x10); 32],
+            zk_blinding_proof_digest: [(i as u8).wrapping_add(0x20); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_ingest_blinded_batch(PROFILE_FROST_BLIND_PBFT, &proposals)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_ingest_blinded_batch(PROFILE_FROST_BLIND_PBFT, &proposals)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let validator_shares: Vec<ThresholdValidatorShareEntry> = (0..3)
+        .map(|i| ThresholdValidatorShareEntry {
+            validator_index: i as u32,
+            validator_hgei: [(i as u8).wrapping_add(0x40); 32],
+            partial_signature_digest: [(i as u8).wrapping_add(0x50); 32],
+            lagrange_share_commitment: [(i as u8).wrapping_add(0x60); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_aggregate_threshold_votes(
+            &root1,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            &validator_shares,
+            2048,
+        )
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_aggregate_threshold_votes(
+            &root2,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            &validator_shares,
+            2048,
+        )
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_blind_smr_state(
+            1,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            3,
+            4,
+            2048,
+            &coordinator,
+            &sequencer,
+            &[0xAA; 32],
+            &root1,
+            &digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_blind_smr_state(
+            1,
+            PROFILE_FROST_BLIND_PBFT,
+            4,
+            3,
+            4,
+            2048,
+            &coordinator,
+            &sequencer,
+            &[0xAA; 32],
+            &root2,
+            &digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact determinism across independent runs
+    assert_eq!(desc1.magic, BLIND_SMR_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_BLIND_SMR_STAGES);
+    assert_eq!(desc1.consensus_profile, desc2.consensus_profile);
+    assert_eq!(desc1.smr_epoch, desc2.smr_epoch);
+    assert_eq!(desc1.total_validators, desc2.total_validators);
+    assert_eq!(desc1.threshold_shares, desc2.threshold_shares);
+    assert_eq!(desc1.batch_proposal_count, desc2.batch_proposal_count);
+    assert_eq!(
+        desc1.zk_circuit_constraint_count,
+        desc2.zk_circuit_constraint_count
+    );
+    assert_eq!(desc1.coordinator_node_hgei, desc2.coordinator_node_hgei);
+    assert_eq!(
+        desc1.state_sequencer_node_hgei,
+        desc2.state_sequencer_node_hgei
+    );
+    assert_eq!(
+        desc1.blinded_batch_merkle_root,
+        desc2.blinded_batch_merkle_root
+    );
+    assert_eq!(
+        desc1.threshold_quorum_proof_digest,
+        desc2.threshold_quorum_proof_digest
+    );
+    assert_eq!(desc1.post_smr_state_root, desc2.post_smr_state_root);
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    assert_eq!(wire1.len(), BLIND_SMR_WIRE_LEN);
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 20, 24, 28, 40, 72, 105, 135, 170, 200, 239,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = BlindSmrDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_blind_smr_state(
+        1,
+        PROFILE_FROST_BLIND_PBFT,
+        4,
+        3,
+        4,
+        2048,
+        &coordinator,
+        &sequencer,
+        &[0xAA; 32],
+        &root1,
+        &digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(BlindSmrError::InvalidEpochProgression { .. })
+    ));
+}
+
+#[test]
+fn integration_stage132_uwb_nanoranging_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hds_hnr::uwb_nanoranging::{
+        CirLeadingEdgeTapEntry, DsTwrTimestampEntry, UwbNanorangingDescriptor,
+        UwbNanorangingEngine, UwbNanorangingError, FLAG_ALL_UWB_NANORANGING_STAGES,
+        PROFILE_IEEE_802_15_4Z_BPRF, UWB_NANORANGING_MAGIC, UWB_NANORANGING_WIRE_LEN,
+    };
+
+    let initiator = HgeiV3([0xE1u8; 32]);
+    let responder = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = UwbNanorangingEngine::new(0);
+    let mut engine2 = UwbNanorangingEngine::new(0);
+
+    let timestamps: Vec<DsTwrTimestampEntry> = (0..4)
+        .map(|i| DsTwrTimestampEntry {
+            round_index: i as u16,
+            t_round1_picoseconds: 30_000 + (i as u64 * 100),
+            t_reply1_picoseconds: 15_000 + (i as u64 * 100),
+            t_round2_picoseconds: 30_000 + (i as u64 * 100),
+            t_reply2_picoseconds: 15_000 + (i as u64 * 100),
+            sts_telemetry_digest: [(i as u8).wrapping_add(0x30); 32],
+        })
+        .collect();
+
+    let (root1, tof1, dist1) = engine1
+        .execute_step1_process_ds_twr_timestamps(PROFILE_IEEE_802_15_4Z_BPRF, &timestamps)
+        .unwrap();
+    let (root2, tof2, dist2) = engine2
+        .execute_step1_process_ds_twr_timestamps(PROFILE_IEEE_802_15_4Z_BPRF, &timestamps)
+        .unwrap();
+    assert_eq!(root1, root2);
+    assert_eq!(tof1, tof2);
+    assert_eq!(dist1, dist2);
+
+    let cir_taps: Vec<CirLeadingEdgeTapEntry> = (0..3)
+        .map(|i| CirLeadingEdgeTapEntry {
+            antenna_channel_index: i as u16,
+            leading_edge_amplitude: 850,
+            peak_amplitude: 1000,
+            phase_difference_cdeg: ((i as i16) * 1000) - 1000,
+            cir_preamble_digest: [(i as u8).wrapping_add(0x70); 32],
+        })
+        .collect();
+
+    let (digest1, cir_ratio1) = engine1
+        .execute_step2_resolve_spatial_pdoa_aoa(&cir_taps, 2500, 800, 250)
+        .unwrap();
+    let (digest2, cir_ratio2) = engine2
+        .execute_step2_resolve_spatial_pdoa_aoa(&cir_taps, 2500, 800, 250)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+    assert_eq!(cir_ratio1, cir_ratio2);
+
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_uwb_mesh_state(
+            1,
+            PROFILE_IEEE_802_15_4Z_BPRF,
+            dist1,
+            2500,
+            800,
+            cir_ratio1,
+            4,
+            250,
+            &initiator,
+            &responder,
+            &[0xBB; 32],
+            &root1,
+            &digest1,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_uwb_mesh_state(
+            1,
+            PROFILE_IEEE_802_15_4Z_BPRF,
+            dist2,
+            2500,
+            800,
+            cir_ratio2,
+            4,
+            250,
+            &initiator,
+            &responder,
+            &[0xBB; 32],
+            &root2,
+            &digest2,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+
+    // Invariant 1: Bit-exact determinism across independent runs
+    assert_eq!(desc1.magic, UWB_NANORANGING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.stage_flags, desc2.stage_flags);
+    assert_eq!(desc1.stage_flags, FLAG_ALL_UWB_NANORANGING_STAGES);
+    assert_eq!(desc1.radio_profile, desc2.radio_profile);
+    assert_eq!(desc1.uwb_epoch, desc2.uwb_epoch);
+    assert_eq!(desc1.distance_mm, desc2.distance_mm);
+    assert_eq!(desc1.azimuth_cdeg, desc2.azimuth_cdeg);
+    assert_eq!(desc1.elevation_cdeg, desc2.elevation_cdeg);
+    assert_eq!(
+        desc1.cir_leading_edge_permille,
+        desc2.cir_leading_edge_permille
+    );
+    assert_eq!(desc1.active_anchor_count, desc2.active_anchor_count);
+    assert_eq!(desc1.clock_drift_ppb, desc2.clock_drift_ppb);
+    assert_eq!(desc1.initiator_node_hgei, desc2.initiator_node_hgei);
+    assert_eq!(desc1.responder_anchor_hgei, desc2.responder_anchor_hgei);
+    assert_eq!(
+        desc1.ranging_timestamp_merkle_root,
+        desc2.ranging_timestamp_merkle_root
+    );
+    assert_eq!(
+        desc1.spatial_aoa_resolution_digest,
+        desc2.spatial_aoa_resolution_digest
+    );
+    assert_eq!(
+        desc1.post_uwb_mesh_state_root,
+        desc2.post_uwb_mesh_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+
+    // Invariant 2: 18-point single bit-flip tamper rejection matrix
+    assert_eq!(wire1.len(), UWB_NANORANGING_WIRE_LEN);
+    let tamper_offsets = [
+        0, 3, 4, 5, 6, 8, 12, 16, 18, 20, 22, 24, 28, 40, 72, 105, 135, 170,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = UwbNanorangingDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_uwb_mesh_state(
+        1,
+        PROFILE_IEEE_802_15_4Z_BPRF,
+        dist1,
+        2500,
+        800,
+        cir_ratio1,
+        4,
+        250,
+        &initiator,
+        &responder,
+        &[0xBB; 32],
+        &root1,
+        &digest1,
+        std::time::Instant::now(),
+    );
+    assert!(matches!(
+        reg_res,
+        Err(UwbNanorangingError::InvalidEpochProgression { .. })
+    ));
+}

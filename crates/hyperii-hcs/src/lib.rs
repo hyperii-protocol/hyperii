@@ -232,6 +232,17 @@ pub use differential_privacy::{
     MIN_DELTA_LOG10_NEG, MIN_PARTICIPATING_CLIENTS,
 };
 
+pub mod blind_smr;
+pub use blind_smr::{
+    BlindSmrDescriptor, BlindSmrEngine, BlindSmrError, BlindedCommandProposalEntry,
+    ThresholdValidatorShareEntry, BLIND_SMR_MAGIC, BLIND_SMR_VERSION, BLIND_SMR_WIRE_LEN,
+    DOMAIN_BLIND_SMR, FLAG_ALL_BLIND_SMR_STAGES, FLAG_COMMANDS_BLINDED, FLAG_EXECUTION_ATTESTED,
+    FLAG_SMR_EPOCH_LATCHED, FLAG_THRESHOLD_ORDERED, MAX_BLIND_BATCH_SIZE, MAX_BLIND_SMR_LATENCY_NS,
+    MIN_SMR_VALIDATORS, MIN_THRESHOLD_SHARES, MIN_ZK_CIRCUIT_CONSTRAINTS,
+    PROFILE_ASYNCHRONOUS_DAG_RIDER, PROFILE_CENTENNIAL_FINALITY_SMR, PROFILE_FROST_BLIND_PBFT,
+    PROFILE_POST_QUANTUM_HOTSTUFF,
+};
+
 // ============================================================================
 // 1. 16 CANONICAL ERROR CATEGORIES (Section 9.6)
 // ============================================================================

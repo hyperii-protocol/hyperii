@@ -204,6 +204,19 @@ pub use stratospheric_haps::{
     STRATOSPHERIC_HAPS_WIRE_LEN,
 };
 
+pub mod uwb_nanoranging;
+pub use uwb_nanoranging::{
+    CirLeadingEdgeTapEntry, DsTwrTimestampEntry, UwbNanorangingDescriptor, UwbNanorangingEngine,
+    UwbNanorangingError, DOMAIN_UWB_NANORANGING, DOMAIN_UWB_NANORANGING_STR,
+    FLAG_ALL_UWB_NANORANGING_STAGES, FLAG_MULTIPATH_CIR_VERIFIED, FLAG_PHASE_AOA_RESOLVED,
+    FLAG_TWO_WAY_RANGED, FLAG_UWB_MESH_LATCHED, MAX_AZIMUTH_CDEG, MAX_CLOCK_DRIFT_PPB,
+    MAX_DISTANCE_MM, MAX_ELEVATION_CDEG, MAX_TOF_PICOSECONDS, MAX_UWB_LATENCY_NS, MIN_AZIMUTH_CDEG,
+    MIN_CIR_LEADING_EDGE_PERMILLE, MIN_DISTANCE_MM, MIN_ELEVATION_CDEG, MIN_TOF_PICOSECONDS,
+    PROFILE_CHIRP_SPREAD_SPECTRUM, PROFILE_IEEE_802_15_4Z_BPRF, PROFILE_IEEE_802_15_4Z_HPRF,
+    PROFILE_SUB_TERAHERTZ_PULSED, UWB_NANORANGING_MAGIC, UWB_NANORANGING_VERSION,
+    UWB_NANORANGING_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. ROTATING PRIVACY TOKENS (mDNS & BLE 5.4 PAwR — Section 7.2 & ADR-306)
 // ============================================================================
