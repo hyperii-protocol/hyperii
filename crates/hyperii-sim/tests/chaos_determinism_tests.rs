@@ -11946,3 +11946,274 @@ fn integration_stage144_superconducting_gravimeter_chaos_invariants() {
         Err(SuperconductingGravimeterError::NonMonotonicGravimeterEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage145_phononic_topological_waveguide_chaos_invariants() {
+    use hyperii_crypto::phononic_topological_waveguide::{
+        AcousticBeamSplitterTelemetryEntry, PhononicDispersionCalibrationEntry,
+        PhononicTopologicalWaveguideDescriptor, PhononicTopologicalWaveguideEngine,
+        PhononicTopologicalWaveguideError, FLAG_ALL_PHONONIC_STAGES,
+        PHONONIC_TOPOLOGICAL_WAVEGUIDE_MAGIC, PHONONIC_TOPOLOGICAL_WAVEGUIDE_WIRE_LEN,
+        PROFILE_LITHIUM_NIOBATE_PIEZO_SAW,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let source = HgeiV3([0xE1u8; 32]);
+    let dest = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = PhononicTopologicalWaveguideEngine::new(0);
+    let mut engine2 = PhononicTopologicalWaveguideEngine::new(0);
+
+    let cal_entries: Vec<PhononicDispersionCalibrationEntry> = (0u32..64)
+        .map(|i| PhononicDispersionCalibrationEntry {
+            site_index: i,
+            acoustic_frequency_mhz: 3_800 + ((i % 30) * 40),
+            group_velocity_m_per_s: 3_400 + ((i % 15) * 30),
+            topological_bandgap_khz: 500_000 + ((i % 20) * 10_000),
+            valley_chern_index_permille: 1_000,
+            site_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_topological_dispersion(
+            PROFILE_LITHIUM_NIOBATE_PIEZO_SAW,
+            &cal_entries,
+            3_800,
+            500_000,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_topological_dispersion(
+            PROFILE_LITHIUM_NIOBATE_PIEZO_SAW,
+            &cal_entries,
+            3_800,
+            500_000,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let splitter_entries: Vec<AcousticBeamSplitterTelemetryEntry> = (0u16..8)
+        .map(|i| AcousticBeamSplitterTelemetryEntry {
+            junction_id: i,
+            splitting_ratio_permille: 500,
+            insertion_loss_mdb: 90 + (i % 15),
+            backscatter_suppression_db: 70 + (i % 8),
+            phonon_coherence_us: 2_000 + ((i as u32 % 15) * 80),
+            junction_digest: [(i as u8).wrapping_add(0x88); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_valley_chern_routing(&splitter_entries, 90, 70)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_valley_chern_routing(&splitter_entries, 90, 70)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_acoustic_bus_state(1, source, dest, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_acoustic_bus_state(1, source, dest, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), PHONONIC_TOPOLOGICAL_WAVEGUIDE_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, PHONONIC_TOPOLOGICAL_WAVEGUIDE_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_PHONONIC_STAGES);
+    assert_eq!(desc1.waveguide_profile, desc2.waveguide_profile);
+    assert_eq!(desc1.waveguide_epoch, desc2.waveguide_epoch);
+    assert_eq!(desc1.site_count, desc2.site_count);
+    assert_eq!(desc1.acoustic_frequency_mhz, desc2.acoustic_frequency_mhz);
+    assert_eq!(desc1.topological_bandgap_khz, desc2.topological_bandgap_khz);
+    assert_eq!(desc1.insertion_loss_mdb, desc2.insertion_loss_mdb);
+    assert_eq!(
+        desc1.backscatter_suppression_db,
+        desc2.backscatter_suppression_db
+    );
+    assert_eq!(
+        desc1.source_transducer_node_hgei,
+        desc2.source_transducer_node_hgei
+    );
+    assert_eq!(
+        desc1.destination_collector_node_hgei,
+        desc2.destination_collector_node_hgei
+    );
+    assert_eq!(
+        desc1.phononic_dispersion_merkle_root,
+        desc2.phononic_dispersion_merkle_root
+    );
+    assert_eq!(
+        desc1.acoustic_beam_splitter_digest,
+        desc2.acoustic_beam_splitter_digest
+    );
+    assert_eq!(
+        desc1.latched_post_phononic_state_root,
+        desc2.latched_post_phononic_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), PHONONIC_TOPOLOGICAL_WAVEGUIDE_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = PhononicTopologicalWaveguideDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_acoustic_bus_state(1, source, dest, start);
+    assert!(matches!(
+        reg_res,
+        Err(PhononicTopologicalWaveguideError::NonMonotonicPhononicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage146_molecular_ion_clock_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::molecular_ion_clock::{
+        IonTrapPotentialCalibrationEntry, MolecularIonClockDescriptor, MolecularIonClockEngine,
+        MolecularIonClockError, RelativisticRedshiftTelemetryEntry, FLAG_ALL_CLOCK_STAGES,
+        MOLECULAR_ION_CLOCK_MAGIC, MOLECULAR_ION_CLOCK_WIRE_LEN,
+        PROFILE_NITROGEN_ION_N2_PLUS_RAMAN,
+    };
+
+    let master = HgeiV3([0xF1u8; 32]);
+    let reference = HgeiV3([0xF2u8; 32]);
+
+    let mut engine1 = MolecularIonClockEngine::new(0);
+    let mut engine2 = MolecularIonClockEngine::new(0);
+
+    let trap_entries: Vec<IonTrapPotentialCalibrationEntry> = (0u32..64)
+        .map(|i| IonTrapPotentialCalibrationEntry {
+            ion_index: i,
+            secular_frequency_khz: 2_000 + ((i % 40) * 20),
+            trap_rf_amplitude_volts: 400 + ((i as u16 % 30) * 10),
+            micromotion_amplitude_nm: 15 + (i as u16 % 10),
+            cryogenic_temperature_mk: 300 + (i as u16 % 50),
+            entry_digest: [(i as u8).wrapping_add(0x99); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_ion_trap_potential(
+            PROFILE_NITROGEN_ION_N2_PLUS_RAMAN,
+            &trap_entries,
+            429,
+            50,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_ion_trap_potential(
+            PROFILE_NITROGEN_ION_N2_PLUS_RAMAN,
+            &trap_entries,
+            429,
+            50,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let redshift_entries: Vec<RelativisticRedshiftTelemetryEntry> = (0u16..8)
+        .map(|i| RelativisticRedshiftTelemetryEntry {
+            interrogation_epoch_bin: i,
+            fractional_shift_1e19: 12 + (i as i32 * 2),
+            geodetic_height_delta_cm: 11 + (i as i32 * 2),
+            allan_deviation_1e19: 5 + (i as u32),
+            laser_coherence_ms: 1_000 + (i as u32 * 100),
+            observation_digest: [(i as u8).wrapping_add(0xAA); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_vibrational_clock_transition(&redshift_entries, 5, 1)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_vibrational_clock_transition(&redshift_entries, 5, 1)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_relativistic_geodesy_state(1, master, reference, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_relativistic_geodesy_state(1, master, reference, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), MOLECULAR_ION_CLOCK_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, MOLECULAR_ION_CLOCK_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_CLOCK_STAGES);
+    assert_eq!(desc1.clock_profile, desc2.clock_profile);
+    assert_eq!(desc1.clock_epoch, desc2.clock_epoch);
+    assert_eq!(desc1.sample_count, desc2.sample_count);
+    assert_eq!(desc1.clock_carrier_thz, desc2.clock_carrier_thz);
+    assert_eq!(
+        desc1.fractional_instability_1e19,
+        desc2.fractional_instability_1e19
+    );
+    assert_eq!(desc1.redshift_sensitivity_cm, desc2.redshift_sensitivity_cm);
+    assert_eq!(desc1.uhv_pressure_pico_torr, desc2.uhv_pressure_pico_torr);
+    assert_eq!(desc1.clock_master_node_hgei, desc2.clock_master_node_hgei);
+    assert_eq!(
+        desc1.geodetic_reference_node_hgei,
+        desc2.geodetic_reference_node_hgei
+    );
+    assert_eq!(
+        desc1.ion_trap_calibration_merkle_root,
+        desc2.ion_trap_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.relativistic_redshift_digest,
+        desc2.relativistic_redshift_digest
+    );
+    assert_eq!(
+        desc1.latched_post_clock_state_root,
+        desc2.latched_post_clock_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), MOLECULAR_ION_CLOCK_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MolecularIonClockDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res =
+        engine1.execute_step3_latch_relativistic_geodesy_state(1, master, reference, start);
+    assert!(matches!(
+        reg_res,
+        Err(MolecularIonClockError::NonMonotonicClockEpoch { .. })
+    ));
+}
