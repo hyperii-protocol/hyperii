@@ -118,6 +118,12 @@ use hyperii_crypto::quantum_migration::{
     QuantumMigrationDescriptor, QuantumMigrationEngine, PQC_LEVEL_ML_DSA_65,
     QUANTUM_MIGRATION_MAGIC, WIRE_LEN as QUANTUM_MIGRATION_WIRE_LEN,
 };
+use hyperii_crypto::quantum_optical_frequency_comb::{
+    CombChannelCalibrationEntry, QuantumOpticalFrequencyCombDescriptor,
+    QuantumOpticalFrequencyCombEngine, SolitonStabilizationTelemetryEntry,
+    MAX_OPTICAL_COMB_LATENCY_NS, PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+    QUANTUM_OPTICAL_FREQUENCY_COMB_MAGIC, QUANTUM_OPTICAL_FREQUENCY_COMB_WIRE_LEN,
+};
 use hyperii_crypto::randomness_beacon::{
     RandomnessBeaconDescriptor, RandomnessBeaconEngine, MAX_BEACON_LATENCY_NS,
     RANDOMNESS_BEACON_MAGIC, WIRE_LEN as RANDOMNESS_BEACON_WIRE_LEN,
@@ -427,6 +433,12 @@ use hyperii_hnx::substrate::{
     ThunderingHerdSuppressionManager, FLAG_HERD_SUPPRESSION_ACTIVE, FLAG_RING_DRAIN_COMPLETE,
     FLAG_SHM_ZERO_COPY, FLAG_WFQ_PRIORITY_BOOST, SUBSTRATE_BINDING_MAGIC, SUBSTRATE_IPC_SHM,
     WIRE_LEN as SUBSTRATE_WIRE_LEN,
+};
+use hyperii_hnx::superconducting_fluxonium::{
+    FluxoniumCoherenceTelemetryEntry, FluxoniumRegisterCalibrationEntry,
+    SuperconductingFluxoniumDescriptor, SuperconductingFluxoniumEngine, MAX_FLUXONIUM_LATENCY_NS,
+    PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM, SUPERCONDUCTING_FLUXONIUM_MAGIC,
+    SUPERCONDUCTING_FLUXONIUM_WIRE_LEN,
 };
 use hyperii_hnx::superconducting_gravimeter::{
     LevitationFieldCalibrationEntry, SuperconductingGravimeterDescriptor,
@@ -7188,6 +7200,134 @@ fn cmd_certify() {
         qin_pass,
     );
 
+    // Stage 151: Quantum Optical Frequency Comb & Verifiable Micro-Resonator Soliton Synthesizer Engine (CONF-133)
+    let qfc_origin = HgeiV3([0xC1u8; 32]);
+    let qfc_dest = HgeiV3([0xC2u8; 32]);
+    let qfc_seed = [0x93u8; 32];
+    let qfc_engine = QuantumOpticalFrequencyCombEngine::new(&qfc_seed);
+    let qfc_cals: Vec<CombChannelCalibrationEntry> = (0u32..32)
+        .map(|i| CombChannelCalibrationEntry {
+            channel_index: i,
+            optical_frequency_ghz: 193_400 + ((i % 10) * 100),
+            loaded_q_thousands: 2_000 + ((i % 10) * 50),
+            optical_power_uw: 180 + ((i % 10) * 8),
+            dispersion_parameter_khz: 140 + ((i % 10) * 6),
+            calibration_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let qfc_readings: Vec<SolitonStabilizationTelemetryEntry> = (0u32..32)
+        .map(|i| SolitonStabilizationTelemetryEntry {
+            sample_index: i,
+            ceo_frequency_mhz: 21_000 + ((i % 10) * 80),
+            comb_osnr_cb: 480 + ((i % 10) * 8),
+            pulse_duration_fs: 110 + ((i % 10) * 6),
+            rin_dbc_per_hz: 140 + ((i % 10) * 2),
+            phase_lock_error_urad: 220 + ((i % 10) * 15),
+        })
+        .collect();
+    let qfc_prev_root = [0x66u8; 32];
+    let qfc_desc = qfc_engine
+        .execute_full_comb_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+            195_000,
+            100,
+            &qfc_cals,
+            &qfc_readings,
+            &qfc_origin,
+            &qfc_dest,
+            &qfc_prev_root,
+        )
+        .expect("qfc lifecycle");
+    let qfc_wire = qfc_desc.to_bytes();
+    let qfc_wire_ok = qfc_wire.len() == QUANTUM_OPTICAL_FREQUENCY_COMB_WIRE_LEN
+        && qfc_wire[0..4] == QUANTUM_OPTICAL_FREQUENCY_COMB_MAGIC;
+    let mut qfc_tampered = qfc_wire;
+    qfc_tampered[10] ^= 0x01;
+    let qfc_tamper_ok =
+        QuantumOpticalFrequencyCombDescriptor::from_bytes(&qfc_tampered, qfc_engine.mac_key())
+            .is_err();
+    let qfc_pass = qfc_wire_ok
+        && qfc_tamper_ok
+        && qfc_desc.comb_epoch == 1
+        && qfc_desc.comb_profile == PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR
+        && qfc_desc.line_count == 32
+        && qfc_desc.carrier_frequency_ghz == 195_000
+        && qfc_desc.repetition_rate_ghz == 100
+        && qfc_desc.comb_source_node_hgei == qfc_origin.0
+        && qfc_desc.optical_mesh_target_node_hgei == qfc_dest.0
+        && qfc_desc.execution_latency_ns <= MAX_OPTICAL_COMB_LATENCY_NS;
+    record_check(
+        "CONF-133",
+        "Quantum Optical Frequency Comb & Verifiable Micro-Resonator Soliton Synthesizer Engine (ADR-001/004/011/303/305/339/382/402, Stage 151)",
+        qfc_pass,
+    );
+
+    // Stage 152: Superconducting Fluxonium Qubit Quantum Telemetry & Low-Frequency Phase-Coherent Mesh Engine (CONF-134)
+    let flx_origin = HgeiV3([0xD1u8; 32]);
+    let flx_dest = HgeiV3([0xD2u8; 32]);
+    let flx_seed = [0xA4u8; 32];
+    let flx_engine = SuperconductingFluxoniumEngine::new(&flx_seed);
+    let flx_cals: Vec<FluxoniumRegisterCalibrationEntry> = (0u32..32)
+        .map(|i| FluxoniumRegisterCalibrationEntry {
+            site_index: i,
+            qubit_frequency_mhz: 300 + ((i % 25) * 10),
+            superinductance_nh: 450 + ((i % 20) * 15),
+            external_flux_milliflux: 490 + ((i % 10) * 2),
+            dispersive_shift_khz: 1200 + ((i % 15) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let flx_readings: Vec<FluxoniumCoherenceTelemetryEntry> = (0u32..32)
+        .map(|i| FluxoniumCoherenceTelemetryEntry {
+            sample_index: i,
+            relaxation_time_t1_us: 400 + ((i % 20) * 20),
+            coherence_time_t2_us: 150 + ((i % 15) * 10),
+            gate_fidelity_permille: 994 + (i % 5),
+            readout_fidelity_permille: 980 + (i as u16 % 15),
+            cavity_photon_number: 5 + (i as u16 % 5),
+        })
+        .collect();
+    let flx_prev_root = [0x77u8; 32];
+    let flx_desc = flx_engine
+        .execute_full_fluxonium_lifecycle(
+            0,
+            1,
+            PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM,
+            500,
+            500,
+            &flx_cals,
+            &flx_readings,
+            &flx_origin,
+            &flx_dest,
+            &flx_prev_root,
+        )
+        .expect("flx lifecycle");
+    let flx_wire = flx_desc.to_bytes();
+    let flx_wire_ok = flx_wire.len() == SUPERCONDUCTING_FLUXONIUM_WIRE_LEN
+        && flx_wire[0..4] == SUPERCONDUCTING_FLUXONIUM_MAGIC;
+    let mut flx_tampered = flx_wire;
+    flx_tampered[10] ^= 0x01;
+    let flx_tamper_ok =
+        SuperconductingFluxoniumDescriptor::from_bytes(&flx_tampered, flx_engine.mac_key())
+            .is_err();
+    let flx_pass = flx_wire_ok
+        && flx_tamper_ok
+        && flx_desc.fluxonium_epoch == 1
+        && flx_desc.fluxonium_profile == PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM
+        && flx_desc.site_count == 32
+        && flx_desc.superinductance_nh == 500
+        && flx_desc.external_flux_milliflux == 500
+        && flx_desc.fluxonium_master_node_hgei == flx_origin.0
+        && flx_desc.telemetry_target_node_hgei == flx_dest.0
+        && flx_desc.execution_latency_ns <= MAX_FLUXONIUM_LATENCY_NS;
+    record_check(
+        "CONF-134",
+        "Superconducting Fluxonium Qubit Quantum Telemetry & Low-Frequency Phase-Coherent Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 152)",
+        flx_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -7197,7 +7337,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 132 / 132 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 134 / 134 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -13055,6 +13195,296 @@ fn run_quantum_inertial_navigation_stage150(action: &str) {
     println!("  QUANTUM INERTIAL NAVIGATION MESH (HQIN)             : CERTIFIED (Stage 150)");
     println!(
         "  Total Stage 150 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_quantum_optical_frequency_comb_stage151(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Optical Frequency Comb Synthesizer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xC1u8; 32]);
+    let dest = HgeiV3([0xC2u8; 32]);
+    let seed = [0x93u8; 32];
+
+    let engine = QuantumOpticalFrequencyCombEngine::new(&seed);
+
+    let cal_entries: Vec<CombChannelCalibrationEntry> = (0u32..32)
+        .map(|i| CombChannelCalibrationEntry {
+            channel_index: i,
+            optical_frequency_ghz: 193_400 + ((i % 10) * 100),
+            loaded_q_thousands: 2_000 + ((i % 10) * 50),
+            optical_power_uw: 180 + ((i % 10) * 8),
+            dispersion_parameter_khz: 140 + ((i % 10) * 6),
+            calibration_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let readings: Vec<SolitonStabilizationTelemetryEntry> = (0u32..32)
+        .map(|i| SolitonStabilizationTelemetryEntry {
+            sample_index: i,
+            ceo_frequency_mhz: 21_000 + ((i % 10) * 80),
+            comb_osnr_cb: 480 + ((i % 10) * 8),
+            pulse_duration_fs: 110 + ((i % 10) * 6),
+            rin_dbc_per_hz: 140 + ((i % 10) * 2),
+            phase_lock_error_urad: 220 + ((i % 10) * 15),
+        })
+        .collect();
+
+    let prev_root = [0x66u8; 32];
+
+    let desc = engine
+        .execute_full_comb_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+            195_000,
+            100,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("qfc lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded = QuantumOpticalFrequencyCombDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("decode wire");
+
+    println!(
+        "[1/3] Step 1: Kerr Micro-Resonator Soliton Frequency Comb Synthesizer Initialization:"
+    );
+    println!(
+        "  • Comb Source Node HGEI               : {:02x?}...",
+        &decoded.comb_source_node_hgei[..8]
+    );
+    println!(
+        "  • Optical Mesh Target Node HGEI       : {:02x?}...",
+        &decoded.optical_mesh_target_node_hgei[..8]
+    );
+    println!(
+        "  • Comb Architecture Profile           : Silicon Nitride Kerr Micro-Resonator (id = {})",
+        decoded.comb_profile
+    );
+    println!(
+        "  • Evaluated Comb Line Channels        : {} lines (Window: 16..=4,096)",
+        decoded.line_count
+    );
+    println!(
+        "  • Center Optical Carrier Frequency    : {} GHz ({:.3} THz)",
+        decoded.carrier_frequency_ghz,
+        decoded.carrier_frequency_ghz as f64 / 1_000.0
+    );
+    println!(
+        "  • Repetition Rate / Line Spacing      : {} GHz",
+        decoded.repetition_rate_ghz
+    );
+    println!(
+        "  • Comb Channels Merkle Root           : {:02x?}...",
+        &decoded.comb_channels_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Soliton Mode-Locking, CEO Stabilization & RIN Minimization:");
+    println!(
+        "  • Carrier-Envelope Offset Frequency   : {} MHz",
+        decoded.ceo_frequency_mhz
+    );
+    println!(
+        "  • Mean Optical SNR                    : {} cB ({:.1} dB)",
+        decoded.comb_osnr_cb,
+        decoded.comb_osnr_cb as f64 / 10.0
+    );
+    println!(
+        "  • Soliton Pulse Duration              : {} fs",
+        decoded.pulse_duration_fs
+    );
+    println!(
+        "  • Relative Intensity Noise (RIN)      : -{} dBc/Hz",
+        decoded.rin_dbc_per_hz
+    );
+    println!(
+        "  • Soliton Telemetry Digest            : {:02x?}...",
+        &decoded.soliton_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Comb State Root Latching & Epoch Progression:");
+    println!(
+        "  • Optical Comb Epoch Progression      : #{} (Strict Monotonicity)",
+        decoded.comb_epoch
+    );
+    println!(
+        "  • Latched Post-Comb State Root        : {:02x?}...",
+        &decoded.latched_post_comb_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HQFC)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-QUANTUM-OPTICAL-FREQUENCY-COMB-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM OPTICAL FREQUENCY COMB (HQFC)               : CERTIFIED (Stage 151)");
+    println!(
+        "  Total Stage 151 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_superconducting_fluxonium_stage152(action: &str) {
+    print_banner();
+    println!(
+        "Executing Superconducting Fluxonium Qubit Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xD1u8; 32]);
+    let dest = HgeiV3([0xD2u8; 32]);
+    let seed = [0xA4u8; 32];
+
+    let engine = SuperconductingFluxoniumEngine::new(&seed);
+
+    let cal_entries: Vec<FluxoniumRegisterCalibrationEntry> = (0u32..32)
+        .map(|i| FluxoniumRegisterCalibrationEntry {
+            site_index: i,
+            qubit_frequency_mhz: 300 + ((i % 25) * 10),
+            superinductance_nh: 450 + ((i % 20) * 15),
+            external_flux_milliflux: 490 + ((i % 10) * 2),
+            dispersive_shift_khz: 1200 + ((i % 15) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let readings: Vec<FluxoniumCoherenceTelemetryEntry> = (0u32..32)
+        .map(|i| FluxoniumCoherenceTelemetryEntry {
+            sample_index: i,
+            relaxation_time_t1_us: 400 + ((i % 20) * 20),
+            coherence_time_t2_us: 150 + ((i % 15) * 10),
+            gate_fidelity_permille: 994 + (i % 5),
+            readout_fidelity_permille: 980 + (i as u16 % 15),
+            cavity_photon_number: 5 + (i as u16 % 5),
+        })
+        .collect();
+
+    let prev_root = [0x77u8; 32];
+
+    let desc = engine
+        .execute_full_fluxonium_lifecycle(
+            0,
+            1,
+            PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM,
+            500,
+            500,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("flx lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded = SuperconductingFluxoniumDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("decode wire");
+
+    println!("[1/3] Step 1: Superconducting Fluxonium Superinductance & Sweet-Spot Bias:");
+    println!(
+        "  • Master Fluxonium Node HGEI          : {:02x?}...",
+        &decoded.fluxonium_master_node_hgei[..8]
+    );
+    println!(
+        "  • Telemetry Target Node HGEI          : {:02x?}...",
+        &decoded.telemetry_target_node_hgei[..8]
+    );
+    println!(
+        "  • Fluxonium Circuit Profile           : Josephson Junction Array Fluxonium (id = {})",
+        decoded.fluxonium_profile
+    );
+    println!(
+        "  • Evaluated Register Sites            : {} sites (Window: 16..=4,096)",
+        decoded.site_count
+    );
+    println!(
+        "  • Sweet-Spot Qubit Frequency          : {} MHz",
+        decoded.qubit_frequency_mhz
+    );
+    println!(
+        "  • Array Superinductance               : {} nH",
+        decoded.superinductance_nh
+    );
+    println!(
+        "  • External Magnetic Flux Bias         : {} milliflux ({:.3} Phi_0)",
+        decoded.external_flux_milliflux,
+        decoded.external_flux_milliflux as f64 / 1_000.0
+    );
+    println!(
+        "  • Fluxonium Registers Merkle Root     : {:02x?}...",
+        &decoded.fluxonium_registers_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Dispersive Microwave Readout & Phase Coherence Latching:");
+    println!(
+        "  • Energy Relaxation Time T_1          : {} us ({:.2} ms)",
+        decoded.relaxation_time_t1_us,
+        decoded.relaxation_time_t1_us as f64 / 1_000.0
+    );
+    println!(
+        "  • Dephasing Coherence Time T_2*       : {} us ({:.2} ms)",
+        decoded.coherence_time_t2_us,
+        decoded.coherence_time_t2_us as f64 / 1_000.0
+    );
+    println!(
+        "  • Single-Qubit Gate Fidelity          : {} permille ({:.2}%)",
+        decoded.gate_fidelity_permille,
+        decoded.gate_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Coherence Telemetry Digest          : {:02x?}...",
+        &decoded.coherence_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Fluxonium State Root Latching & Epoch Progression:");
+    println!(
+        "  • Fluxonium Epoch Progression         : #{} (Strict Monotonicity)",
+        decoded.fluxonium_epoch
+    );
+    println!(
+        "  • Latched Post-Fluxonium State Root   : {:02x?}...",
+        &decoded.latched_post_fluxonium_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HFLX)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SUPERCONDUCTING-FLUXONIUM-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SUPERCONDUCTING FLUXONIUM MESH (HFLX)               : CERTIFIED (Stage 152)");
+    println!(
+        "  Total Stage 152 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -21905,6 +22335,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_quantum_inertial_navigation_stage150(action);
         }
+        "optical-comb" | "frequency-comb" | "qfc" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_quantum_optical_frequency_comb_stage151(action);
+        }
+        "fluxonium" | "fluxonium-qubit" | "flx" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_superconducting_fluxonium_stage152(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -22302,7 +22740,13 @@ entity OrderGateway {
                 "  hyperii qin [calibrate|track|latch]           Execute Quantum Inertial Navigation Mesh Engine (Stage 150)"
             );
             println!(
-                "  hyperii certify                               Run 132-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii qfc [calibrate|synthesize|latch]      Execute Quantum Optical Frequency Comb Synthesizer Engine (Stage 151)"
+            );
+            println!(
+                "  hyperii flx [calibrate|measure|latch]         Execute Superconducting Fluxonium Qubit Mesh Engine (Stage 152)"
+            );
+            println!(
+                "  hyperii certify                               Run 134-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

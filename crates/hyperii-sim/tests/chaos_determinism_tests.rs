@@ -12772,3 +12772,271 @@ fn integration_stage150_quantum_inertial_navigation_chaos_invariants() {
         Err(QuantumInertialNavigationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage151_quantum_optical_frequency_comb_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_comb_node, CombChannelCalibrationEntry, QuantumOpticalFrequencyCombDescriptor,
+        QuantumOpticalFrequencyCombEngine, QuantumOpticalFrequencyCombError,
+        SolitonStabilizationTelemetryEntry, FLAG_ALL_OPTICAL_COMB_STAGES,
+        PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR, QUANTUM_OPTICAL_FREQUENCY_COMB_MAGIC,
+        QUANTUM_OPTICAL_FREQUENCY_COMB_WIRE_LEN,
+    };
+
+    let origin = make_test_comb_node(0xC1);
+    let dest = make_test_comb_node(0xC2);
+
+    let seed = [0x93u8; 32];
+    let engine1 = QuantumOpticalFrequencyCombEngine::new(&seed);
+    let engine2 = QuantumOpticalFrequencyCombEngine::new(&seed);
+
+    let cal_entries: Vec<CombChannelCalibrationEntry> = (0u32..32)
+        .map(|i| CombChannelCalibrationEntry {
+            channel_index: i,
+            optical_frequency_ghz: 193_400 + ((i % 10) * 100),
+            loaded_q_thousands: 2_000 + ((i % 10) * 50),
+            optical_power_uw: 180 + ((i % 10) * 8),
+            dispersion_parameter_khz: 140 + ((i % 10) * 6),
+            calibration_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let readings: Vec<SolitonStabilizationTelemetryEntry> = (0u32..32)
+        .map(|i| SolitonStabilizationTelemetryEntry {
+            sample_index: i,
+            ceo_frequency_mhz: 21_000 + ((i % 10) * 80),
+            comb_osnr_cb: 480 + ((i % 10) * 8),
+            pulse_duration_fs: 110 + ((i % 10) * 6),
+            rin_dbc_per_hz: 140 + ((i % 10) * 2),
+            phase_lock_error_urad: 220 + ((i % 10) * 15),
+        })
+        .collect();
+
+    let prev_root = [0x66u8; 32];
+
+    let desc1 = engine1
+        .execute_full_comb_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+            195_000,
+            100,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_comb_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+            195_000,
+            100,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, QUANTUM_OPTICAL_FREQUENCY_COMB_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_OPTICAL_COMB_STAGES);
+    assert_eq!(desc1.comb_profile, desc2.comb_profile);
+    assert_eq!(desc1.comb_epoch, desc2.comb_epoch);
+    assert_eq!(desc1.line_count, desc2.line_count);
+    assert_eq!(desc1.carrier_frequency_ghz, desc2.carrier_frequency_ghz);
+    assert_eq!(desc1.repetition_rate_ghz, desc2.repetition_rate_ghz);
+    assert_eq!(desc1.ceo_frequency_mhz, desc2.ceo_frequency_mhz);
+    assert_eq!(desc1.comb_osnr_cb, desc2.comb_osnr_cb);
+    assert_eq!(desc1.pulse_duration_fs, desc2.pulse_duration_fs);
+    assert_eq!(desc1.rin_dbc_per_hz, desc2.rin_dbc_per_hz);
+    assert_eq!(
+        desc1.comb_channels_merkle_root,
+        desc2.comb_channels_merkle_root
+    );
+    assert_eq!(
+        desc1.soliton_telemetry_digest,
+        desc2.soliton_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_comb_state_root,
+        desc2.latched_post_comb_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), QUANTUM_OPTICAL_FREQUENCY_COMB_WIRE_LEN);
+    assert_eq!(wire2.len(), QUANTUM_OPTICAL_FREQUENCY_COMB_WIRE_LEN);
+    assert!(QuantumOpticalFrequencyCombDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(QuantumOpticalFrequencyCombDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumOpticalFrequencyCombDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_comb_lifecycle(
+        1,
+        1,
+        PROFILE_SILICON_NITRIDE_KERR_MICRO_RESONATOR,
+        195_000,
+        100,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumOpticalFrequencyCombError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage152_superconducting_fluxonium_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_fluxonium_node, FluxoniumCoherenceTelemetryEntry,
+        FluxoniumRegisterCalibrationEntry, SuperconductingFluxoniumDescriptor,
+        SuperconductingFluxoniumEngine, SuperconductingFluxoniumError, FLAG_ALL_FLUXONIUM_STAGES,
+        PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM, SUPERCONDUCTING_FLUXONIUM_MAGIC,
+        SUPERCONDUCTING_FLUXONIUM_WIRE_LEN,
+    };
+
+    let origin = make_test_fluxonium_node(0xD1);
+    let dest = make_test_fluxonium_node(0xD2);
+
+    let seed = [0xA4u8; 32];
+    let engine1 = SuperconductingFluxoniumEngine::new(&seed);
+    let engine2 = SuperconductingFluxoniumEngine::new(&seed);
+
+    let cal_entries: Vec<FluxoniumRegisterCalibrationEntry> = (0u32..32)
+        .map(|i| FluxoniumRegisterCalibrationEntry {
+            site_index: i,
+            qubit_frequency_mhz: 300 + ((i % 25) * 10),
+            superinductance_nh: 450 + ((i % 20) * 15),
+            external_flux_milliflux: 490 + ((i % 10) * 2),
+            dispersive_shift_khz: 1200 + ((i % 15) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let readings: Vec<FluxoniumCoherenceTelemetryEntry> = (0u32..32)
+        .map(|i| FluxoniumCoherenceTelemetryEntry {
+            sample_index: i,
+            relaxation_time_t1_us: 400 + ((i % 20) * 20),
+            coherence_time_t2_us: 150 + ((i % 15) * 10),
+            gate_fidelity_permille: 994 + (i % 5),
+            readout_fidelity_permille: 980 + (i as u16 % 15),
+            cavity_photon_number: 5 + (i as u16 % 5),
+        })
+        .collect();
+
+    let prev_root = [0x77u8; 32];
+
+    let desc1 = engine1
+        .execute_full_fluxonium_lifecycle(
+            0,
+            1,
+            PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM,
+            500,
+            500,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_fluxonium_lifecycle(
+            0,
+            1,
+            PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM,
+            500,
+            500,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, SUPERCONDUCTING_FLUXONIUM_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_FLUXONIUM_STAGES);
+    assert_eq!(desc1.fluxonium_profile, desc2.fluxonium_profile);
+    assert_eq!(desc1.fluxonium_epoch, desc2.fluxonium_epoch);
+    assert_eq!(desc1.site_count, desc2.site_count);
+    assert_eq!(desc1.qubit_frequency_mhz, desc2.qubit_frequency_mhz);
+    assert_eq!(desc1.superinductance_nh, desc2.superinductance_nh);
+    assert_eq!(desc1.external_flux_milliflux, desc2.external_flux_milliflux);
+    assert_eq!(desc1.relaxation_time_t1_us, desc2.relaxation_time_t1_us);
+    assert_eq!(desc1.coherence_time_t2_us, desc2.coherence_time_t2_us);
+    assert_eq!(desc1.gate_fidelity_permille, desc2.gate_fidelity_permille);
+    assert_eq!(
+        desc1.fluxonium_registers_merkle_root,
+        desc2.fluxonium_registers_merkle_root
+    );
+    assert_eq!(
+        desc1.coherence_telemetry_digest,
+        desc2.coherence_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_fluxonium_state_root,
+        desc2.latched_post_fluxonium_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), SUPERCONDUCTING_FLUXONIUM_WIRE_LEN);
+    assert_eq!(wire2.len(), SUPERCONDUCTING_FLUXONIUM_WIRE_LEN);
+    assert!(SuperconductingFluxoniumDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(SuperconductingFluxoniumDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SuperconductingFluxoniumDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_fluxonium_lifecycle(
+        1,
+        1,
+        PROFILE_JOSEPHSON_JUNCTION_ARRAY_FLUXONIUM,
+        500,
+        500,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SuperconductingFluxoniumError::NonMonotonicEpoch { .. })
+    ));
+}
