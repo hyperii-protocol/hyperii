@@ -11666,3 +11666,283 @@ fn integration_stage142_kitwpa_parametric_amplifier_chaos_invariants() {
         Err(KitwpaParametricAmplifierError::NonMonotonicAmplifierEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage143_rydberg_array_lattice_chaos_invariants() {
+    use hyperii_crypto::rydberg_array_lattice::{
+        OpticalTrapCalibrationEntry, RydbergArrayLatticeDescriptor, RydbergArrayLatticeEngine,
+        RydbergArrayLatticeError, RydbergExcitationTelemetryEntry, FLAG_ALL_RYDBERG_STAGES,
+        PROFILE_RUBIDIUM_87_OPTICAL_TWEEZER, RYDBERG_ARRAY_LATTICE_MAGIC,
+        RYDBERG_ARRAY_LATTICE_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let controller = HgeiV3([0xC1u8; 32]);
+    let observer = HgeiV3([0xC2u8; 32]);
+
+    let mut engine1 = RydbergArrayLatticeEngine::new(0);
+    let mut engine2 = RydbergArrayLatticeEngine::new(0);
+
+    let trap_entries: Vec<OpticalTrapCalibrationEntry> = (0u32..64)
+        .map(|i| OpticalTrapCalibrationEntry {
+            site_index: i,
+            trap_depth_microkelvin: 1_500 + ((i % 40) * 10),
+            trap_waist_nanometers: 900 + (i as u16 % 15),
+            atom_occupancy_permille: 960 + (i as u16 % 30),
+            atom_loss_rate_ppm: 80 + ((i % 15) * 5),
+            site_digest: [(i as u8).wrapping_add(0x33); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_optical_traps(
+            PROFILE_RUBIDIUM_87_OPTICAL_TWEEZER,
+            &trap_entries,
+            2_500,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_optical_traps(
+            PROFILE_RUBIDIUM_87_OPTICAL_TWEEZER,
+            &trap_entries,
+            2_500,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let excitation_entries: Vec<RydbergExcitationTelemetryEntry> = (0u16..8)
+        .map(|i| RydbergExcitationTelemetryEntry {
+            pulse_index: i,
+            rabi_frequency_khz: 6_500 + ((i as u32 % 10) * 150),
+            laser_detuning_khz: -400 + ((i as i32 % 25) * 40),
+            blockade_radius_tenth_microns: 55 + (i % 8),
+            spam_fidelity_bps: 9_940 + (i % 40),
+            pulse_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_measure_rydberg_excitation(&excitation_entries, 75, 6_500, 55)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_measure_rydberg_excitation(&excitation_entries, 75, 6_500, 55)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_coherent_state(1, controller, observer, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_coherent_state(1, controller, observer, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), RYDBERG_ARRAY_LATTICE_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, RYDBERG_ARRAY_LATTICE_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_RYDBERG_STAGES);
+    assert_eq!(desc1.array_profile, desc2.array_profile);
+    assert_eq!(desc1.array_epoch, desc2.array_epoch);
+    assert_eq!(desc1.trap_site_count, desc2.trap_site_count);
+    assert_eq!(desc1.rabi_frequency_khz, desc2.rabi_frequency_khz);
+    assert_eq!(
+        desc1.optical_trap_lifetime_ms,
+        desc2.optical_trap_lifetime_ms
+    );
+    assert_eq!(desc1.principal_quantum_n, desc2.principal_quantum_n);
+    assert_eq!(
+        desc1.blockade_radius_tenth_microns,
+        desc2.blockade_radius_tenth_microns
+    );
+    assert_eq!(
+        desc1.atom_controller_node_hgei,
+        desc2.atom_controller_node_hgei
+    );
+    assert_eq!(
+        desc1.quantum_observer_node_hgei,
+        desc2.quantum_observer_node_hgei
+    );
+    assert_eq!(
+        desc1.optical_trap_merkle_root,
+        desc2.optical_trap_merkle_root
+    );
+    assert_eq!(
+        desc1.rydberg_excitation_digest,
+        desc2.rydberg_excitation_digest
+    );
+    assert_eq!(
+        desc1.latched_post_rydberg_state_root,
+        desc2.latched_post_rydberg_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), RYDBERG_ARRAY_LATTICE_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = RydbergArrayLatticeDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_coherent_state(1, controller, observer, start);
+    assert!(matches!(
+        reg_res,
+        Err(RydbergArrayLatticeError::NonMonotonicRydbergEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage144_superconducting_gravimeter_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::superconducting_gravimeter::{
+        LevitationFieldCalibrationEntry, SuperconductingGravimeterDescriptor,
+        SuperconductingGravimeterEngine, SuperconductingGravimeterError,
+        TidalGravimetricTelemetryEntry, FLAG_ALL_GRAVIMETER_STAGES,
+        PROFILE_NIOBIUM_MEISSNER_SPHERE, SUPERCONDUCTING_GRAVIMETER_MAGIC,
+        SUPERCONDUCTING_GRAVIMETER_WIRE_LEN,
+    };
+
+    let station = HgeiV3([0xD1u8; 32]);
+    let aggregator = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = SuperconductingGravimeterEngine::new(0);
+    let mut engine2 = SuperconductingGravimeterEngine::new(0);
+
+    let cal_entries: Vec<LevitationFieldCalibrationEntry> = (0u32..64)
+        .map(|i| LevitationFieldCalibrationEntry {
+            sample_index: i,
+            levitation_current_milliamp: 3_000 + ((i % 40) * 15),
+            magnetic_gradient_millitesla_per_m: 900 + ((i % 30) * 10),
+            operating_temperature_millikelvin: 15 + (i as u16 % 10),
+            coil_persistence_ratio_permille: 999,
+            sample_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_levitation_field(
+            PROFILE_NIOBIUM_MEISSNER_SPHERE,
+            &cal_entries,
+            3_000,
+            15,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_levitation_field(
+            PROFILE_NIOBIUM_MEISSNER_SPHERE,
+            &cal_entries,
+            3_000,
+            15,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let tidal_entries: Vec<TidalGravimetricTelemetryEntry> = (0u16..8)
+        .map(|i| TidalGravimetricTelemetryEntry {
+            epoch_bin: i,
+            apparent_acceleration_nano_g: 180 + ((i as u32 % 25) * 4),
+            seismic_rejection_db: 100 + (i % 15),
+            squid_flux_noise_micro_phi0: 4 + (i as u32 % 2),
+            drift_rate_nano_g_per_day: 10 + (i % 3),
+            entry_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_measure_tidal_gravimetric_profile(&tidal_entries, 180, 100)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_measure_tidal_gravimetric_profile(&tidal_entries, 180, 100)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_gravimeter_state(1, station, aggregator, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_gravimeter_state(1, station, aggregator, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), SUPERCONDUCTING_GRAVIMETER_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, SUPERCONDUCTING_GRAVIMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_GRAVIMETER_STAGES);
+    assert_eq!(desc1.gravimeter_profile, desc2.gravimeter_profile);
+    assert_eq!(desc1.gravimeter_epoch, desc2.gravimeter_epoch);
+    assert_eq!(desc1.sample_count, desc2.sample_count);
+    assert_eq!(
+        desc1.gravitational_sensitivity_nano_g,
+        desc2.gravitational_sensitivity_nano_g
+    );
+    assert_eq!(
+        desc1.levitation_current_milliamp,
+        desc2.levitation_current_milliamp
+    );
+    assert_eq!(
+        desc1.operating_temperature_millikelvin,
+        desc2.operating_temperature_millikelvin
+    );
+    assert_eq!(desc1.seismic_isolation_db, desc2.seismic_isolation_db);
+    assert_eq!(
+        desc1.sensor_station_node_hgei,
+        desc2.sensor_station_node_hgei
+    );
+    assert_eq!(
+        desc1.network_aggregator_node_hgei,
+        desc2.network_aggregator_node_hgei
+    );
+    assert_eq!(
+        desc1.levitation_field_merkle_root,
+        desc2.levitation_field_merkle_root
+    );
+    assert_eq!(
+        desc1.tidal_gravimetric_digest,
+        desc2.tidal_gravimetric_digest
+    );
+    assert_eq!(
+        desc1.latched_post_gravimeter_state_root,
+        desc2.latched_post_gravimeter_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), SUPERCONDUCTING_GRAVIMETER_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SuperconductingGravimeterDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_gravimeter_state(1, station, aggregator, start);
+    assert!(matches!(
+        reg_res,
+        Err(SuperconductingGravimeterError::NonMonotonicGravimeterEpoch { .. })
+    ));
+}
