@@ -39,6 +39,11 @@ use hyperii_crypto::biometric_liveness::{
     PadLivenessProbeEntry, BIOMETRIC_LIVENESS_MAGIC, BIOMETRIC_LIVENESS_WIRE_LEN,
     MAX_BIOMETRIC_LIVENESS_LATENCY_NS, MODALITY_MULTIMODAL_FUSION_BIOHASH,
 };
+use hyperii_crypto::cavity_optomechanics::{
+    CavityOptomechanicsDescriptor, CavityOptomechanicsEngine, PhononTransductionTelemetryEntry,
+    SidebandCoolingSampleEntry, CAVITY_OPTOMECHANICS_MAGIC, CAVITY_OPTOMECHANICS_WIRE_LEN,
+    MAX_OPTOMECHANICS_LATENCY_NS, PROFILE_SILICON_PHONONIC_CRYSTAL,
+};
 use hyperii_crypto::diamond_nv_magnetometer::{
     DiamondNvMagnetometerDescriptor, DiamondNvMagnetometerEngine, MagneticVectorResolutionEntry,
     OdmrResonanceSampleRecord, DIAMOND_NV_MAGNETOMETER_MAGIC, DIAMOND_NV_MAGNETOMETER_WIRE_LEN,
@@ -336,6 +341,12 @@ use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
     FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
     WIRE_LEN as HCACHE_WIRE_LEN,
+};
+use hyperii_hnx::kitwpa_parametric_amplifier::{
+    FwmPumpCalibrationEntry, GainCompressionTelemetryEntry, KitwpaParametricAmplifierDescriptor,
+    KitwpaParametricAmplifierEngine, KITWPA_PARAMETRIC_AMPLIFIER_MAGIC,
+    KITWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN, MAX_KITWPA_LATENCY_NS,
+    PROFILE_NBTIN_DISPERSION_ENGINEERED,
 };
 use hyperii_hnx::magneto_inductive_mesh::{
     CoilAntennaAlignmentEntry, ConductiveMediumPermeabilityEntry, MagnetoInductiveMeshDescriptor,
@@ -6479,6 +6490,132 @@ fn cmd_certify() {
         top_pass,
     );
 
+    // Stage 141: Cavity Optomechanical Phonon-Photon Transduction & Quantum Transceiver Engine (CONF-123)
+    let cop_transceiver = HgeiV3([0xC1u8; 32]);
+    let cop_collector = HgeiV3([0xC2u8; 32]);
+    let mut cop_engine = CavityOptomechanicsEngine::new(0);
+    let cop_samples: Vec<SidebandCoolingSampleEntry> = (0u32..64)
+        .map(|i| SidebandCoolingSampleEntry {
+            sample_index: i,
+            laser_detuning_mhz: -5_000 + ((i as i32 % 30) * 10),
+            anti_stokes_cps: 500_000 + ((i % 20) * 1_000),
+            intracavity_photons_k: 100,
+            instantaneous_phonon_milli: 90,
+            sample_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+    let cop_root = cop_engine
+        .execute_step1_sample_sideband_cooling(
+            PROFILE_SILICON_PHONONIC_CRYSTAL,
+            &cop_samples,
+            5_000,
+            1_550,
+        )
+        .expect("cop step 1");
+    let cop_entries: Vec<PhononTransductionTelemetryEntry> = (0..4)
+        .map(|i| PhononTransductionTelemetryEntry {
+            channel_id: i as u16,
+            cooperativity_factor_c2: 1_600,
+            channel_efficiency_permille: 600,
+            added_noise_quanta_milli: 100,
+            mechanical_q_k: 1_500,
+            entry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let cop_digest = cop_engine
+        .execute_step2_synthesize_transduction(&cop_entries, 90, 600)
+        .expect("cop step 2");
+    let (cop_desc, cop_wire) = cop_engine
+        .execute_step3_latch_optomechanical_state(1, &cop_transceiver.0, &cop_collector.0)
+        .expect("cop step 3");
+    let cop_wire_ok = cop_wire.len() == CAVITY_OPTOMECHANICS_WIRE_LEN
+        && cop_wire[0..4] == CAVITY_OPTOMECHANICS_MAGIC;
+    let mut cop_tampered = cop_wire;
+    cop_tampered[10] ^= 0x01;
+    let cop_tamper_ok = CavityOptomechanicsDescriptor::from_wire_bytes(&cop_tampered).is_err();
+    let cop_pass = cop_wire_ok
+        && cop_tamper_ok
+        && cop_desc.optomechanical_epoch == 1
+        && cop_desc.optomechanical_profile == PROFILE_SILICON_PHONONIC_CRYSTAL
+        && cop_desc.sample_count == 64
+        && cop_desc.mechanical_freq_mhz == 5_000
+        && cop_desc.optical_wavelength_nm == 1_550
+        && cop_desc.thermal_phonon_occupancy_milli == 90
+        && cop_desc.transduction_efficiency_permille == 600
+        && cop_desc.quantum_transceiver_node_hgei == cop_transceiver.0
+        && cop_desc.optical_network_collector_node_hgei == cop_collector.0
+        && cop_desc.sideband_cooling_merkle_root == cop_root
+        && cop_desc.phonon_transduction_digest == cop_digest
+        && cop_desc.execution_latency_ns <= MAX_OPTOMECHANICS_LATENCY_NS;
+    record_check(
+        "CONF-123",
+        "Cavity Optomechanical Phonon-Photon Transduction & Quantum Transceiver Engine (ADR-001/004/011/303/305/339/382/402, Stage 141)",
+        cop_pass,
+    );
+
+    // Stage 142: Sub-Kelvin Superconducting Kinetic Inductance Traveling-Wave Parametric Amplifier (KITWPA) Mesh Engine (CONF-124)
+    let kit_readout = HgeiV3([0xB1u8; 32]);
+    let kit_receiver = HgeiV3([0xB2u8; 32]);
+    let mut kit_engine = KitwpaParametricAmplifierEngine::new(0);
+    let kit_samples: Vec<FwmPumpCalibrationEntry> = (0..64)
+        .map(|i| FwmPumpCalibrationEntry {
+            sample_index: i as u32,
+            pump_frequency_mhz: 12_000 + ((i as u32 % 10) * 10),
+            pump_power_tenth_dbm: -350,
+            phase_mismatch_rad_milli: -10,
+            sample_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let kit_root = kit_engine
+        .execute_step1_calibrate_pump_phase_matching(
+            PROFILE_NBTIN_DISPERSION_ENGINEERED,
+            &kit_samples,
+            4_000,
+            6_000,
+        )
+        .expect("kit step 1");
+    let kit_entries: Vec<GainCompressionTelemetryEntry> = (0..4)
+        .map(|i| GainCompressionTelemetryEntry {
+            channel_id: i as u16,
+            signal_frequency_mhz: 5_500 + ((i as u32 % 4) * 200),
+            gain_cb: 2_100,
+            p1db_tenth_dbm: -620,
+            noise_temp_mk: 140,
+            entry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let kit_digest = kit_engine
+        .execute_step2_synthesize_parametric_gain(&kit_entries, 2_100, 140)
+        .expect("kit step 2");
+    let (kit_desc, kit_wire) = kit_engine
+        .execute_step3_latch_kitwpa_state(1, &kit_readout.0, &kit_receiver.0)
+        .expect("kit step 3");
+    let kit_wire_ok = kit_wire.len() == KITWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN
+        && kit_wire[0..4] == KITWPA_PARAMETRIC_AMPLIFIER_MAGIC;
+    let mut kit_tampered = kit_wire;
+    kit_tampered[10] ^= 0x01;
+    let kit_tamper_ok =
+        KitwpaParametricAmplifierDescriptor::from_wire_bytes(&kit_tampered).is_err();
+    let kit_pass = kit_wire_ok
+        && kit_tamper_ok
+        && kit_desc.amplifier_epoch == 1
+        && kit_desc.amplifier_profile == PROFILE_NBTIN_DISPERSION_ENGINEERED
+        && kit_desc.spectral_points == 64
+        && kit_desc.gain_bandwidth_mhz == 4_000
+        && kit_desc.center_frequency_mhz == 6_000
+        && kit_desc.amplifier_gain_cb == 2_100
+        && kit_desc.noise_temperature_mk == 140
+        && kit_desc.quantum_readout_source_node_hgei == kit_readout.0
+        && kit_desc.cryogenic_receiver_node_hgei == kit_receiver.0
+        && kit_desc.pump_phase_matching_merkle_root == kit_root
+        && kit_desc.gain_compression_digest == kit_digest
+        && kit_desc.execution_latency_ns <= MAX_KITWPA_LATENCY_NS;
+    record_check(
+        "CONF-124",
+        "Sub-Kelvin Superconducting Kinetic Inductance Traveling-Wave Parametric Amplifier (KITWPA) Mesh Engine (ADR-001/005/309/311/360/376/403, Stage 142)",
+        kit_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -6488,7 +6625,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 122 / 122 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 124 / 124 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -10971,6 +11108,274 @@ fn run_topological_insulator_transport_stage140(action: &str) {
     println!("  TOPOLOGICAL TRANSPORT ENGINE (HTOP)                 : CERTIFIED (Stage 140)");
     println!(
         "  Total Stage 140 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_cavity_optomechanics_stage141(action: &str) {
+    print_banner();
+    println!(
+        "Executing Cavity Optomechanical Phonon-Photon Transceiver Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let transceiver = HgeiV3([0xC1u8; 32]);
+    let collector = HgeiV3([0xC2u8; 32]);
+
+    let mut engine = CavityOptomechanicsEngine::new(0);
+
+    let samples: Vec<SidebandCoolingSampleEntry> = (0u32..64)
+        .map(|i| SidebandCoolingSampleEntry {
+            sample_index: i,
+            laser_detuning_mhz: -5_000 + ((i as i32 % 30) * 10),
+            anti_stokes_cps: 500_000 + ((i % 20) * 1_000),
+            intracavity_photons_k: 100,
+            instantaneous_phonon_milli: 90,
+            sample_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_sample_sideband_cooling(
+            PROFILE_SILICON_PHONONIC_CRYSTAL,
+            &samples,
+            5_000,
+            1_550,
+        )
+        .expect("cop step 1");
+
+    let entries: Vec<PhononTransductionTelemetryEntry> = (0..4)
+        .map(|i| PhononTransductionTelemetryEntry {
+            channel_id: i as u16,
+            cooperativity_factor_c2: 1_600,
+            channel_efficiency_permille: 600,
+            added_noise_quanta_milli: 100,
+            mechanical_q_k: 1_500,
+            entry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_transduction(&entries, 90, 600)
+        .expect("cop step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_optomechanical_state(1, &transceiver.0, &collector.0)
+        .expect("cop step 3");
+
+    let decoded = CavityOptomechanicsDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.sideband_cooling_merkle_root, root);
+    assert_eq!(decoded.phonon_transduction_digest, digest);
+
+    println!("[1/3] Step 1: Laser Sideband Cooling & Ground-State Phonon Calibration:");
+    println!(
+        "  • Quantum Transceiver Node HGEI       : {:02x?}...",
+        &decoded.quantum_transceiver_node_hgei[..8]
+    );
+    println!(
+        "  • Optical Network Collector Node HGEI : {:02x?}...",
+        &decoded.optical_network_collector_node_hgei[..8]
+    );
+    println!(
+        "  • Optomechanical Cavity Profile      : Silicon Phononic Crystal (id = {})",
+        decoded.optomechanical_profile
+    );
+    println!(
+        "  • Evaluated Cooling Spectral Points   : {} samples (Window: 64..=65,536)",
+        decoded.sample_count
+    );
+    println!(
+        "  • Mechanical Phonon Resonance Freq    : {} MHz ({:.2} GHz)",
+        decoded.mechanical_freq_mhz,
+        decoded.mechanical_freq_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Optical Pump Laser Wavelength       : {} nm (Telecom C-band)",
+        decoded.optical_wavelength_nm
+    );
+    println!(
+        "  • Sideband Cooling Merkle Root        : {:02x?}...",
+        &decoded.sideband_cooling_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Coherent Phonon Transduction & Thermal Occupancy Gating:");
+    println!(
+        "  • Mean Thermal Phonon Occupancy       : {:.3} quanta ({} milli-phonons, ground-state)",
+        decoded.thermal_phonon_occupancy_milli as f64 / 1_000.0,
+        decoded.thermal_phonon_occupancy_milli
+    );
+    println!(
+        "  • State Transduction Quantum Effic.   : {:.1}% (Threshold: >= 10.0%)",
+        decoded.transduction_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Phonon Transduction State Digest    : {:02x?}...",
+        &decoded.phonon_transduction_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Transduction State Root Latching & Epoch Progression:");
+    println!(
+        "  • Optomechanical Epoch Progression   : #{} (Strict Monotonicity)",
+        decoded.optomechanical_epoch
+    );
+    println!(
+        "  • Latched Post-Transduction State Root: {:02x?}...",
+        &decoded.latched_post_optomechanical_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HCOP)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-CAVITY-OPTOMECHANICS-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CAVITY OPTOMECHANICS ENGINE (HCOP)                  : CERTIFIED (Stage 141)");
+    println!(
+        "  Total Stage 141 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_kitwpa_parametric_amplifier_stage142(action: &str) {
+    print_banner();
+    println!(
+        "Executing Sub-Kelvin KITWPA Parametric Amplifier Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let readout = HgeiV3([0xB1u8; 32]);
+    let receiver = HgeiV3([0xB2u8; 32]);
+
+    let mut engine = KitwpaParametricAmplifierEngine::new(0);
+
+    let samples: Vec<FwmPumpCalibrationEntry> = (0..64)
+        .map(|i| FwmPumpCalibrationEntry {
+            sample_index: i as u32,
+            pump_frequency_mhz: 12_000 + ((i as u32 % 10) * 10),
+            pump_power_tenth_dbm: -350,
+            phase_mismatch_rad_milli: -10,
+            sample_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_calibrate_pump_phase_matching(
+            PROFILE_NBTIN_DISPERSION_ENGINEERED,
+            &samples,
+            4_000,
+            6_000,
+        )
+        .expect("kit step 1");
+
+    let entries: Vec<GainCompressionTelemetryEntry> = (0..4)
+        .map(|i| GainCompressionTelemetryEntry {
+            channel_id: i as u16,
+            signal_frequency_mhz: 5_500 + ((i as u32 % 4) * 200),
+            gain_cb: 2_100,
+            p1db_tenth_dbm: -620,
+            noise_temp_mk: 140,
+            entry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_parametric_gain(&entries, 2_100, 140)
+        .expect("kit step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_kitwpa_state(1, &readout.0, &receiver.0)
+        .expect("kit step 3");
+
+    let decoded = KitwpaParametricAmplifierDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.pump_phase_matching_merkle_root, root);
+    assert_eq!(decoded.gain_compression_digest, digest);
+
+    println!("[1/3] Step 1: Four-Wave Mixing Pump Phase-Matching & Dispersion Calibration:");
+    println!(
+        "  • Quantum Readout Source Node HGEI    : {:02x?}...",
+        &decoded.quantum_readout_source_node_hgei[..8]
+    );
+    println!(
+        "  • Cryogenic Receiver Node HGEI        : {:02x?}...",
+        &decoded.cryogenic_receiver_node_hgei[..8]
+    );
+    println!(
+        "  • Amplifier Architecture Profile      : NbTiN Dispersion-Engineered (id = {})",
+        decoded.amplifier_profile
+    );
+    println!(
+        "  • Evaluated Calibration Points        : {} samples (Window: 64..=65,536)",
+        decoded.spectral_points
+    );
+    println!(
+        "  • Instantaneous 3-dB Bandwidth        : {} MHz ({:.2} GHz broadband)",
+        decoded.gain_bandwidth_mhz,
+        decoded.gain_bandwidth_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Center Operating Carrier Frequency  : {} MHz ({:.2} GHz)",
+        decoded.center_frequency_mhz,
+        decoded.center_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Pump Phase-Matching Merkle Root     : {:02x?}...",
+        &decoded.pump_phase_matching_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Parametric Power Gain & Quantum Noise Temperature Synthesis:");
+    println!(
+        "  • Parametric Microwave Power Gain     : {:.1} dB ({} cB, threshold: >= 10.0 dB)",
+        decoded.amplifier_gain_cb as f64 / 100.0,
+        decoded.amplifier_gain_cb
+    );
+    println!(
+        "  • Input-Referred Noise Temperature    : {} mK (Near-Quantum-Limited limit: <= 600 mK)",
+        decoded.noise_temperature_mk
+    );
+    println!(
+        "  • Gain & Compression State Digest     : {:02x?}...",
+        &decoded.gain_compression_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Amplifier State Root Latching & Epoch Progression:");
+    println!(
+        "  • Amplifier Epoch Progression         : #{} (Strict Monotonicity)",
+        decoded.amplifier_epoch
+    );
+    println!(
+        "  • Latched Post-Amplifier State Root   : {:02x?}...",
+        &decoded.latched_post_amplifier_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HKIT)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-KITWPA-PARAMETRIC-AMPLIFIER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  KITWPA PARAMETRIC AMPLIFIER ENGINE (HKIT)           : CERTIFIED (Stage 142)");
+    println!(
+        "  Total Stage 142 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -19781,6 +20186,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_topological_insulator_transport_stage140(action);
         }
+        "cavity-optomechanics" | "optomechanics" | "cop" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cavity_optomechanics_stage141(action);
+        }
+        "kitwpa" | "parametric-amp" | "kit" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_kitwpa_parametric_amplifier_stage142(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -20148,7 +20561,13 @@ entity OrderGateway {
                 "  hyperii top [calibrate|synthesize|latch]      Execute Topological Insulator Surface-State Transport Engine (Stage 140)"
             );
             println!(
-                "  hyperii certify                               Run 122-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii cop [sample|synthesize|latch]         Execute Cavity Optomechanical Transceiver Engine (Stage 141)"
+            );
+            println!(
+                "  hyperii kit [calibrate|amplify|latch]         Execute KITWPA Parametric Amplifier Engine (Stage 142)"
+            );
+            println!(
+                "  hyperii certify                               Run 124-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

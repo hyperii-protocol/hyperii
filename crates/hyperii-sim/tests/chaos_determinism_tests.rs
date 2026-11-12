@@ -11410,3 +11410,259 @@ fn integration_stage140_topological_insulator_transport_chaos_invariants() {
         Err(TopologicalInsulatorTransportError::NonMonotonicTopologicalEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage141_cavity_optomechanics_chaos_invariants() {
+    use hyperii_crypto::cavity_optomechanics::{
+        CavityOptomechanicsDescriptor, CavityOptomechanicsEngine, CavityOptomechanicsError,
+        PhononTransductionTelemetryEntry, SidebandCoolingSampleEntry, CAVITY_OPTOMECHANICS_MAGIC,
+        CAVITY_OPTOMECHANICS_WIRE_LEN, FLAG_ALL_OPTOMECHANICAL_STAGES,
+        PROFILE_SILICON_PHONONIC_CRYSTAL,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let transceiver = HgeiV3([0xC1u8; 32]);
+    let collector = HgeiV3([0xC2u8; 32]);
+
+    let mut engine1 = CavityOptomechanicsEngine::new(0);
+    let mut engine2 = CavityOptomechanicsEngine::new(0);
+
+    let samples: Vec<SidebandCoolingSampleEntry> = (0u32..64)
+        .map(|i| SidebandCoolingSampleEntry {
+            sample_index: i,
+            laser_detuning_mhz: -5_000 + ((i as i32 % 30) * 10),
+            anti_stokes_cps: 500_000 + ((i % 20) * 1_000),
+            intracavity_photons_k: 100,
+            instantaneous_phonon_milli: 90,
+            sample_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_sample_sideband_cooling(
+            PROFILE_SILICON_PHONONIC_CRYSTAL,
+            &samples,
+            5_000,
+            1_550,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_sample_sideband_cooling(
+            PROFILE_SILICON_PHONONIC_CRYSTAL,
+            &samples,
+            5_000,
+            1_550,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let entries: Vec<PhononTransductionTelemetryEntry> = (0..4)
+        .map(|i| PhononTransductionTelemetryEntry {
+            channel_id: i as u16,
+            cooperativity_factor_c2: 1_600,
+            channel_efficiency_permille: 600,
+            added_noise_quanta_milli: 100,
+            mechanical_q_k: 1_500,
+            entry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_transduction(&entries, 90, 600)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_transduction(&entries, 90, 600)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_optomechanical_state(1, &transceiver.0, &collector.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_optomechanical_state(1, &transceiver.0, &collector.0)
+        .unwrap();
+    assert_eq!(desc1.magic, CAVITY_OPTOMECHANICS_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_OPTOMECHANICAL_STAGES);
+    assert_eq!(desc1.optomechanical_profile, desc2.optomechanical_profile);
+    assert_eq!(desc1.optomechanical_epoch, desc2.optomechanical_epoch);
+    assert_eq!(desc1.sample_count, desc2.sample_count);
+    assert_eq!(desc1.mechanical_freq_mhz, desc2.mechanical_freq_mhz);
+    assert_eq!(desc1.optical_wavelength_nm, desc2.optical_wavelength_nm);
+    assert_eq!(
+        desc1.thermal_phonon_occupancy_milli,
+        desc2.thermal_phonon_occupancy_milli
+    );
+    assert_eq!(
+        desc1.transduction_efficiency_permille,
+        desc2.transduction_efficiency_permille
+    );
+    assert_eq!(
+        desc1.quantum_transceiver_node_hgei,
+        desc2.quantum_transceiver_node_hgei
+    );
+    assert_eq!(
+        desc1.optical_network_collector_node_hgei,
+        desc2.optical_network_collector_node_hgei
+    );
+    assert_eq!(
+        desc1.sideband_cooling_merkle_root,
+        desc2.sideband_cooling_merkle_root
+    );
+    assert_eq!(
+        desc1.phonon_transduction_digest,
+        desc2.phonon_transduction_digest
+    );
+    assert_eq!(
+        desc1.latched_post_optomechanical_state_root,
+        desc2.latched_post_optomechanical_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), CAVITY_OPTOMECHANICS_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = CavityOptomechanicsDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_optomechanical_state(1, &transceiver.0, &collector.0);
+    assert!(matches!(
+        reg_res,
+        Err(CavityOptomechanicsError::NonMonotonicOptomechanicalEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage142_kitwpa_parametric_amplifier_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::kitwpa_parametric_amplifier::{
+        FwmPumpCalibrationEntry, GainCompressionTelemetryEntry,
+        KitwpaParametricAmplifierDescriptor, KitwpaParametricAmplifierEngine,
+        KitwpaParametricAmplifierError, FLAG_ALL_KITWPA_STAGES, KITWPA_PARAMETRIC_AMPLIFIER_MAGIC,
+        KITWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN, PROFILE_NBTIN_DISPERSION_ENGINEERED,
+    };
+
+    let readout = HgeiV3([0xB1u8; 32]);
+    let receiver = HgeiV3([0xB2u8; 32]);
+
+    let mut engine1 = KitwpaParametricAmplifierEngine::new(0);
+    let mut engine2 = KitwpaParametricAmplifierEngine::new(0);
+
+    let samples: Vec<FwmPumpCalibrationEntry> = (0..64)
+        .map(|i| FwmPumpCalibrationEntry {
+            sample_index: i as u32,
+            pump_frequency_mhz: 12_000 + ((i as u32 % 10) * 10),
+            pump_power_tenth_dbm: -350,
+            phase_mismatch_rad_milli: -10,
+            sample_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_pump_phase_matching(
+            PROFILE_NBTIN_DISPERSION_ENGINEERED,
+            &samples,
+            4_000,
+            6_000,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_pump_phase_matching(
+            PROFILE_NBTIN_DISPERSION_ENGINEERED,
+            &samples,
+            4_000,
+            6_000,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let entries: Vec<GainCompressionTelemetryEntry> = (0..4)
+        .map(|i| GainCompressionTelemetryEntry {
+            channel_id: i as u16,
+            signal_frequency_mhz: 5_500 + ((i as u32 % 4) * 200),
+            gain_cb: 2_100,
+            p1db_tenth_dbm: -620,
+            noise_temp_mk: 140,
+            entry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_parametric_gain(&entries, 2_100, 140)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_parametric_gain(&entries, 2_100, 140)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_kitwpa_state(1, &readout.0, &receiver.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_kitwpa_state(1, &readout.0, &receiver.0)
+        .unwrap();
+    assert_eq!(desc1.magic, KITWPA_PARAMETRIC_AMPLIFIER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_KITWPA_STAGES);
+    assert_eq!(desc1.amplifier_profile, desc2.amplifier_profile);
+    assert_eq!(desc1.amplifier_epoch, desc2.amplifier_epoch);
+    assert_eq!(desc1.spectral_points, desc2.spectral_points);
+    assert_eq!(desc1.gain_bandwidth_mhz, desc2.gain_bandwidth_mhz);
+    assert_eq!(desc1.center_frequency_mhz, desc2.center_frequency_mhz);
+    assert_eq!(desc1.amplifier_gain_cb, desc2.amplifier_gain_cb);
+    assert_eq!(desc1.noise_temperature_mk, desc2.noise_temperature_mk);
+    assert_eq!(
+        desc1.quantum_readout_source_node_hgei,
+        desc2.quantum_readout_source_node_hgei
+    );
+    assert_eq!(
+        desc1.cryogenic_receiver_node_hgei,
+        desc2.cryogenic_receiver_node_hgei
+    );
+    assert_eq!(
+        desc1.pump_phase_matching_merkle_root,
+        desc2.pump_phase_matching_merkle_root
+    );
+    assert_eq!(desc1.gain_compression_digest, desc2.gain_compression_digest);
+    assert_eq!(
+        desc1.latched_post_amplifier_state_root,
+        desc2.latched_post_amplifier_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), KITWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = KitwpaParametricAmplifierDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_kitwpa_state(1, &readout.0, &receiver.0);
+    assert!(matches!(
+        reg_res,
+        Err(KitwpaParametricAmplifierError::NonMonotonicAmplifierEpoch { .. })
+    ));
+}
