@@ -13305,3 +13305,273 @@ fn integration_stage154_nanosquid_magnetometer_chaos_invariants() {
         Err(NanosquidMagnetometerError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage155_rare_earth_ion_converter_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_rei_node, IonSpectroscopyTelemetryEntry, RareEarthIonCalibrationEntry,
+        RareEarthIonConverterDescriptor, RareEarthIonConverterEngine, RareEarthIonConverterError,
+        FLAG_ALL_ION_CONVERTER_STAGES, PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+        RARE_EARTH_ION_CONVERTER_MAGIC, RARE_EARTH_ION_CONVERTER_WIRE_LEN,
+    };
+
+    let origin = make_test_rei_node(0xE1);
+    let dest = make_test_rei_node(0xE2);
+
+    let seed = [0xD7u8; 32];
+    let engine1 = RareEarthIonConverterEngine::new(&seed);
+    let engine2 = RareEarthIonConverterEngine::new(&seed);
+
+    let cal_entries: Vec<RareEarthIonCalibrationEntry> = (0u32..32)
+        .map(|i| RareEarthIonCalibrationEntry {
+            channel_index: i,
+            optical_wavelength_pm: 1_536_000 + ((i % 25) * 100),
+            homogeneous_linewidth_khz: 10 + ((i % 15) * 2),
+            magnetic_bias_mt: 300 + ((i % 20) * 15),
+            absorption_depth_cod: 150 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let readings: Vec<IonSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| IonSpectroscopyTelemetryEntry {
+            sample_index: i,
+            nuclear_spin_t2_ms: 10_000 + ((i % 30) * 500),
+            conversion_efficiency_permille: 850 + (i % 10),
+            storage_fidelity_permille: 980 + (i % 5),
+            readout_snr_cb: 400 + (i as u16 % 40),
+            hole_burning_contrast_permille: 900 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x88u8; 32];
+
+    let desc1 = engine1
+        .execute_full_ion_converter_lifecycle(
+            0,
+            1,
+            PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_ion_converter_lifecycle(
+            0,
+            1,
+            PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, RARE_EARTH_ION_CONVERTER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_ION_CONVERTER_STAGES);
+    assert_eq!(desc1.ion_profile, desc2.ion_profile);
+    assert_eq!(desc1.ion_epoch, desc2.ion_epoch);
+    assert_eq!(desc1.site_count, desc2.site_count);
+    assert_eq!(desc1.optical_wavelength_pm, desc2.optical_wavelength_pm);
+    assert_eq!(
+        desc1.homogeneous_linewidth_khz,
+        desc2.homogeneous_linewidth_khz
+    );
+    assert_eq!(desc1.nuclear_spin_t2_ms, desc2.nuclear_spin_t2_ms);
+    assert_eq!(
+        desc1.conversion_efficiency_permille,
+        desc2.conversion_efficiency_permille
+    );
+    assert_eq!(
+        desc1.storage_fidelity_permille,
+        desc2.storage_fidelity_permille
+    );
+    assert_eq!(desc1.magnetic_bias_mt, desc2.magnetic_bias_mt);
+    assert_eq!(
+        desc1.crystal_channels_merkle_root,
+        desc2.crystal_channels_merkle_root
+    );
+    assert_eq!(
+        desc1.spectroscopy_telemetry_digest,
+        desc2.spectroscopy_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_converter_state_root,
+        desc2.latched_post_converter_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), RARE_EARTH_ION_CONVERTER_WIRE_LEN);
+    assert_eq!(wire2.len(), RARE_EARTH_ION_CONVERTER_WIRE_LEN);
+    assert!(RareEarthIonConverterDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(RareEarthIonConverterDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = RareEarthIonConverterDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_ion_converter_lifecycle(
+        1,
+        1,
+        PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(RareEarthIonConverterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage156_cpw_tls_spectroscopy_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_cpw_node, CpwSegmentCalibrationEntry, CpwTlsSpectroscopyDescriptor,
+        CpwTlsSpectroscopyEngine, CpwTlsSpectroscopyError, TlsSpectroscopyTelemetryEntry,
+        FLAG_ALL_CPW_STAGES, PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q, SUPERCONDUCTING_CPW_TLS_MAGIC,
+        SUPERCONDUCTING_CPW_TLS_WIRE_LEN,
+    };
+
+    let origin = make_test_cpw_node(0xE3);
+    let dest = make_test_cpw_node(0xE4);
+
+    let seed = [0xE8u8; 32];
+    let engine1 = CpwTlsSpectroscopyEngine::new(&seed);
+    let engine2 = CpwTlsSpectroscopyEngine::new(&seed);
+
+    let cal_entries: Vec<CpwSegmentCalibrationEntry> = (0u32..32)
+        .map(|i| CpwSegmentCalibrationEntry {
+            segment_index: i,
+            characteristic_impedance_ohms: 50,
+            center_trace_width_um: 10 + ((i as u16 % 8) * 2),
+            gap_width_um: 6 + (i as u16 % 4),
+            kinetic_inductance_fraction_permille: 30 + ((i as u16 % 10) * 10),
+            resonance_freq_mhz: 5_500 + ((i % 20) * 50),
+            internal_q_thousands: 2_000 + ((i % 15) * 100),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let readings: Vec<TlsSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| TlsSpectroscopyTelemetryEntry {
+            sample_index: i,
+            circulating_centi_photons: 120 + ((i % 20) * 50),
+            loss_tangent_scaled: 40 + ((i % 10) * 5),
+            mixing_chamber_temp_mk: 10 + (i % 8),
+            saturation_field_v_per_m: 20 + (i % 12),
+            frequency_shift_khz: -10 + (i as i32 % 20),
+            phase_noise_dbc_per_hz: -110 + (i as i16 % 15),
+            readout_snr_cb: 360 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x77u8; 32];
+
+    let desc1 = engine1
+        .execute_full_cpw_spectroscopy_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_cpw_spectroscopy_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, SUPERCONDUCTING_CPW_TLS_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_CPW_STAGES);
+    assert_eq!(desc1.cpw_profile, desc2.cpw_profile);
+    assert_eq!(desc1.cpw_epoch, desc2.cpw_epoch);
+    assert_eq!(desc1.segment_count, desc2.segment_count);
+    assert_eq!(desc1.resonance_freq_mhz, desc2.resonance_freq_mhz);
+    assert_eq!(desc1.internal_q_thousands, desc2.internal_q_thousands);
+    assert_eq!(desc1.loss_tangent_scaled, desc2.loss_tangent_scaled);
+    assert_eq!(
+        desc1.circulating_centi_photons,
+        desc2.circulating_centi_photons
+    );
+    assert_eq!(desc1.mixing_chamber_temp_mk, desc2.mixing_chamber_temp_mk);
+    assert_eq!(
+        desc1.saturation_field_v_per_m,
+        desc2.saturation_field_v_per_m
+    );
+    assert_eq!(
+        desc1.cpw_segments_merkle_root,
+        desc2.cpw_segments_merkle_root
+    );
+    assert_eq!(desc1.tls_spectroscopy_digest, desc2.tls_spectroscopy_digest);
+    assert_eq!(
+        desc1.latched_post_spectroscopy_state_root,
+        desc2.latched_post_spectroscopy_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), SUPERCONDUCTING_CPW_TLS_WIRE_LEN);
+    assert_eq!(wire2.len(), SUPERCONDUCTING_CPW_TLS_WIRE_LEN);
+    assert!(CpwTlsSpectroscopyDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(CpwTlsSpectroscopyDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = CpwTlsSpectroscopyDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_cpw_spectroscopy_lifecycle(
+        1,
+        1,
+        PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CpwTlsSpectroscopyError::NonMonotonicEpoch { .. })
+    ));
+}

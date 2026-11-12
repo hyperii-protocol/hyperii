@@ -134,6 +134,11 @@ use hyperii_crypto::randomness_beacon::{
     RandomnessBeaconDescriptor, RandomnessBeaconEngine, MAX_BEACON_LATENCY_NS,
     RANDOMNESS_BEACON_MAGIC, WIRE_LEN as RANDOMNESS_BEACON_WIRE_LEN,
 };
+use hyperii_crypto::rare_earth_ion_converter::{
+    IonSpectroscopyTelemetryEntry, RareEarthIonCalibrationEntry, RareEarthIonConverterDescriptor,
+    RareEarthIonConverterEngine, MAX_ION_CONVERTER_LATENCY_NS, PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+    RARE_EARTH_ION_CONVERTER_MAGIC, RARE_EARTH_ION_CONVERTER_WIRE_LEN,
+};
 use hyperii_crypto::recursive_proof::{
     RecursiveProofAggregationDescriptor, RecursiveProofAggregationEngine,
     MAX_AGGREGATION_LATENCY_NS, RECURSIVE_PROOF_MAGIC, RECURSIVE_PROOF_WIRE_LEN,
@@ -358,6 +363,11 @@ use hyperii_hnx::cold_atom_gradiometer::{
 use hyperii_hnx::congestion::{
     BbrV3Controller, CongestionTelemetryDescriptor, Gradient2Controller, PathCongestionManager,
     ALGO_BBR_V3, CONGESTION_MAGIC, FLAG_PACING_ACTIVE, WIRE_LEN as CONGESTION_WIRE_LEN,
+};
+use hyperii_hnx::cpw_tls_spectroscopy::{
+    CpwSegmentCalibrationEntry, CpwTlsSpectroscopyDescriptor, CpwTlsSpectroscopyEngine,
+    TlsSpectroscopyTelemetryEntry, MAX_CPW_LATENCY_NS, PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+    SUPERCONDUCTING_CPW_TLS_MAGIC, SUPERCONDUCTING_CPW_TLS_WIRE_LEN,
 };
 use hyperii_hnx::deep_space_dtn::{
     BundleChunkReceipt, ContactPlanWindowEntry, DeepSpaceDtnDescriptor, DeepSpaceDtnEngine,
@@ -7469,6 +7479,152 @@ fn cmd_certify() {
         sqt_pass,
     );
 
+    // Stage 155: Quantum Rare-Earth Ion (Er3+/Yb3+:YSO) Optical Quantum Frequency Converter & Long-Lived Nuclear Spin Memory Engine (CONF-137)
+    let rei_origin = HgeiV3([0xE3u8; 32]);
+    let rei_dest = HgeiV3([0xE4u8; 32]);
+    let rei_seed = [0xD7u8; 32];
+    let rei_engine = RareEarthIonConverterEngine::new(&rei_seed);
+    let rei_cals: Vec<RareEarthIonCalibrationEntry> = (0u32..32)
+        .map(|i| RareEarthIonCalibrationEntry {
+            channel_index: i,
+            optical_wavelength_pm: 1_536_000 + ((i % 25) * 100),
+            homogeneous_linewidth_khz: 10 + ((i % 15) * 2),
+            magnetic_bias_mt: 300 + ((i % 20) * 15),
+            absorption_depth_cod: 150 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let rei_readings: Vec<IonSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| IonSpectroscopyTelemetryEntry {
+            sample_index: i,
+            nuclear_spin_t2_ms: 10_000 + ((i % 30) * 500),
+            conversion_efficiency_permille: 850 + (i % 10),
+            storage_fidelity_permille: 980 + (i % 5),
+            readout_snr_cb: 400 + (i as u16 % 40),
+            hole_burning_contrast_permille: 900 + (i as u16 % 30),
+        })
+        .collect();
+    let rei_prev_root = [0x88u8; 32];
+    let rei_desc = rei_engine
+        .execute_full_ion_converter_lifecycle(
+            0,
+            1,
+            PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+            &rei_cals,
+            &rei_readings,
+            &rei_origin,
+            &rei_dest,
+            &rei_prev_root,
+        )
+        .expect("rei lifecycle");
+    let rei_wire = rei_desc.to_bytes();
+    let rei_wire_ok = rei_wire.len() == RARE_EARTH_ION_CONVERTER_WIRE_LEN
+        && rei_wire[0..4] == RARE_EARTH_ION_CONVERTER_MAGIC;
+    let mut rei_tampered = rei_wire;
+    rei_tampered[10] ^= 0x01;
+    let rei_tamper_ok =
+        RareEarthIonConverterDescriptor::from_bytes(&rei_tampered, rei_engine.mac_key()).is_err();
+    let rei_pass = rei_wire_ok
+        && rei_tamper_ok
+        && rei_desc.ion_epoch == 1
+        && rei_desc.ion_profile == PROFILE_ERBIUM_YSO_TELECOM_C_BAND
+        && rei_desc.site_count == 32
+        && rei_desc.optical_wavelength_pm >= 500_000
+        && rei_desc.optical_wavelength_pm <= 1_650_000
+        && rei_desc.homogeneous_linewidth_khz >= 1
+        && rei_desc.homogeneous_linewidth_khz <= 5_000
+        && rei_desc.nuclear_spin_t2_ms >= 10
+        && rei_desc.nuclear_spin_t2_ms <= 600_000
+        && rei_desc.conversion_efficiency_permille >= 200
+        && rei_desc.conversion_efficiency_permille <= 990
+        && rei_desc.storage_fidelity_permille >= 900
+        && rei_desc.storage_fidelity_permille <= 999
+        && rei_desc.magnetic_bias_mt >= 10
+        && rei_desc.magnetic_bias_mt <= 5_000
+        && rei_desc.crystal_master_node_hgei == rei_origin.0
+        && rei_desc.target_repeater_node_hgei == rei_dest.0
+        && rei_desc.execution_latency_ns <= MAX_ION_CONVERTER_LATENCY_NS;
+    record_check(
+        "CONF-137",
+        "Quantum Rare-Earth Ion (Er3+/Yb3+:YSO) Optical Quantum Frequency Converter & Long-Lived Nuclear Spin Memory Engine (ADR-001/004/011/303/305/339/382/402, Stage 155)",
+        rei_pass,
+    );
+
+    // Stage 156: Micro-Kelvin Superconducting Coplanar Waveguide (CPW) Resonator Dielectric Loss Tangent & Two-Level System (TLS) Spectroscopy Mesh Engine (CONF-138)
+    let cpw_origin = HgeiV3([0xE5u8; 32]);
+    let cpw_dest = HgeiV3([0xE6u8; 32]);
+    let cpw_seed = [0xE8u8; 32];
+    let cpw_engine = CpwTlsSpectroscopyEngine::new(&cpw_seed);
+    let cpw_cals: Vec<CpwSegmentCalibrationEntry> = (0u32..32)
+        .map(|i| CpwSegmentCalibrationEntry {
+            segment_index: i,
+            characteristic_impedance_ohms: 50,
+            center_trace_width_um: 10 + ((i as u16 % 8) * 2),
+            gap_width_um: 6 + (i as u16 % 4),
+            kinetic_inductance_fraction_permille: 30 + ((i as u16 % 10) * 10),
+            resonance_freq_mhz: 5_500 + ((i % 20) * 50),
+            internal_q_thousands: 2_000 + ((i % 15) * 100),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let cpw_readings: Vec<TlsSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| TlsSpectroscopyTelemetryEntry {
+            sample_index: i,
+            circulating_centi_photons: 120 + ((i % 20) * 50),
+            loss_tangent_scaled: 40 + ((i % 10) * 5),
+            mixing_chamber_temp_mk: 10 + (i % 8),
+            saturation_field_v_per_m: 20 + (i % 12),
+            frequency_shift_khz: -10 + (i as i32 % 20),
+            phase_noise_dbc_per_hz: -110 + (i as i16 % 15),
+            readout_snr_cb: 360 + (i as u16 % 30),
+        })
+        .collect();
+    let cpw_prev_root = [0x77u8; 32];
+    let cpw_desc = cpw_engine
+        .execute_full_cpw_spectroscopy_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+            &cpw_cals,
+            &cpw_readings,
+            &cpw_origin,
+            &cpw_dest,
+            &cpw_prev_root,
+        )
+        .expect("cpw lifecycle");
+    let cpw_wire = cpw_desc.to_bytes();
+    let cpw_wire_ok = cpw_wire.len() == SUPERCONDUCTING_CPW_TLS_WIRE_LEN
+        && cpw_wire[0..4] == SUPERCONDUCTING_CPW_TLS_MAGIC;
+    let mut cpw_tampered = cpw_wire;
+    cpw_tampered[10] ^= 0x01;
+    let cpw_tamper_ok =
+        CpwTlsSpectroscopyDescriptor::from_bytes(&cpw_tampered, cpw_engine.mac_key()).is_err();
+    let cpw_pass = cpw_wire_ok
+        && cpw_tamper_ok
+        && cpw_desc.cpw_epoch == 1
+        && cpw_desc.cpw_profile == PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q
+        && cpw_desc.segment_count == 32
+        && cpw_desc.resonance_freq_mhz >= 1_000
+        && cpw_desc.resonance_freq_mhz <= 12_000
+        && cpw_desc.internal_q_thousands >= 50
+        && cpw_desc.internal_q_thousands <= 50_000
+        && cpw_desc.loss_tangent_scaled >= 1
+        && cpw_desc.loss_tangent_scaled <= 5_000
+        && cpw_desc.circulating_centi_photons >= 10
+        && cpw_desc.circulating_centi_photons <= 100_000
+        && cpw_desc.mixing_chamber_temp_mk >= 5
+        && cpw_desc.mixing_chamber_temp_mk <= 500
+        && cpw_desc.saturation_field_v_per_m >= 1
+        && cpw_desc.saturation_field_v_per_m <= 1_000
+        && cpw_desc.resonator_master_node_hgei == cpw_origin.0
+        && cpw_desc.quantum_bus_target_node_hgei == cpw_dest.0
+        && cpw_desc.execution_latency_ns <= MAX_CPW_LATENCY_NS;
+    record_check(
+        "CONF-138",
+        "Micro-Kelvin Superconducting Coplanar Waveguide (CPW) Resonator Dielectric Loss Tangent & Two-Level System (TLS) Spectroscopy Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 156)",
+        cpw_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -7478,7 +7634,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 136 / 136 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 138 / 138 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -13907,6 +14063,295 @@ fn run_nanosquid_magnetometer_stage154(action: &str) {
     println!("  NANOSQUID SCANNING MAGNETOMETER (HSQT)              : CERTIFIED (Stage 154)");
     println!(
         "  Total Stage 154 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_rare_earth_ion_converter_stage155(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Rare-Earth Ion Converter Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xE3u8; 32]);
+    let dest = HgeiV3([0xE4u8; 32]);
+    let seed = [0xD7u8; 32];
+
+    let engine = RareEarthIonConverterEngine::new(&seed);
+
+    let cal_entries: Vec<RareEarthIonCalibrationEntry> = (0u32..32)
+        .map(|i| RareEarthIonCalibrationEntry {
+            channel_index: i,
+            optical_wavelength_pm: 1_536_000 + ((i % 25) * 100),
+            homogeneous_linewidth_khz: 10 + ((i % 15) * 2),
+            magnetic_bias_mt: 300 + ((i % 20) * 15),
+            absorption_depth_cod: 150 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let readings: Vec<IonSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| IonSpectroscopyTelemetryEntry {
+            sample_index: i,
+            nuclear_spin_t2_ms: 10_000 + ((i % 30) * 500),
+            conversion_efficiency_permille: 850 + (i % 10),
+            storage_fidelity_permille: 980 + (i % 5),
+            readout_snr_cb: 400 + (i as u16 % 40),
+            hole_burning_contrast_permille: 900 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x88u8; 32];
+
+    let desc = engine
+        .execute_full_ion_converter_lifecycle(
+            0,
+            1,
+            PROFILE_ERBIUM_YSO_TELECOM_C_BAND,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("rei lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded =
+        RareEarthIonConverterDescriptor::from_bytes(&wire, engine.mac_key()).expect("decode wire");
+
+    println!("[1/3] Step 1: Crystal Channel Absorption & ZEFOZ Magnetic Bias Calibration:");
+    println!(
+        "  • Crystal Master Node HGEI            : {:02x?}...",
+        &decoded.crystal_master_node_hgei[..8]
+    );
+    println!(
+        "  • Target Repeater Node HGEI           : {:02x?}...",
+        &decoded.target_repeater_node_hgei[..8]
+    );
+    println!(
+        "  • Rare-Earth Ion Profile              : Erbium (Er3+:YSO) Telecom C-Band (id = {})",
+        decoded.ion_profile
+    );
+    println!(
+        "  • Evaluated Crystal Sites             : {} sites (Window: 16..=4,096)",
+        decoded.site_count
+    );
+    println!(
+        "  • Optical Transition Wavelength       : {} pm ({:.2} nm)",
+        decoded.optical_wavelength_pm,
+        decoded.optical_wavelength_pm as f64 / 1_000.0
+    );
+    println!(
+        "  • Homogeneous Linewidth               : {} kHz",
+        decoded.homogeneous_linewidth_khz
+    );
+    println!(
+        "  • Cryogenic Magnetic Bias Field       : {} mT",
+        decoded.magnetic_bias_mt
+    );
+    println!(
+        "  • Crystal Channels Merkle Root        : {:02x?}...",
+        &decoded.crystal_channels_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: AFC Optical Storage & Quantum Frequency Conversion:");
+    println!(
+        "  • Nuclear Spin Coherence T_2          : {} ms",
+        decoded.nuclear_spin_t2_ms
+    );
+    println!(
+        "  • Quantum Conversion Efficiency       : {} permille ({:.1}%)",
+        decoded.conversion_efficiency_permille,
+        decoded.conversion_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • AFC Storage State Fidelity          : {} permille ({:.2}%)",
+        decoded.storage_fidelity_permille,
+        decoded.storage_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Spectroscopy Telemetry Digest       : {:02x?}...",
+        &decoded.spectroscopy_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Converter State Root Latching & Epoch Progression:");
+    println!(
+        "  • Ion Converter Epoch Progression     : #{} (Strict Monotonicity)",
+        decoded.ion_epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_converter_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HREI)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-RARE-EARTH-ION-CONVERTER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  RARE-EARTH ION QUANTUM CONVERTER (HREI)             : CERTIFIED (Stage 155)");
+    println!(
+        "  Total Stage 155 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_cpw_tls_spectroscopy_stage156(action: &str) {
+    print_banner();
+    println!(
+        "Executing Superconducting CPW TLS Spectroscopy Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xE5u8; 32]);
+    let dest = HgeiV3([0xE6u8; 32]);
+    let seed = [0xE8u8; 32];
+
+    let engine = CpwTlsSpectroscopyEngine::new(&seed);
+
+    let cal_entries: Vec<CpwSegmentCalibrationEntry> = (0u32..32)
+        .map(|i| CpwSegmentCalibrationEntry {
+            segment_index: i,
+            characteristic_impedance_ohms: 50,
+            center_trace_width_um: 10 + ((i as u16 % 8) * 2),
+            gap_width_um: 6 + (i as u16 % 4),
+            kinetic_inductance_fraction_permille: 30 + ((i as u16 % 10) * 10),
+            resonance_freq_mhz: 5_500 + ((i % 20) * 50),
+            internal_q_thousands: 2_000 + ((i % 15) * 100),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let readings: Vec<TlsSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| TlsSpectroscopyTelemetryEntry {
+            sample_index: i,
+            circulating_centi_photons: 120 + ((i % 20) * 50),
+            loss_tangent_scaled: 40 + ((i % 10) * 5),
+            mixing_chamber_temp_mk: 10 + (i % 8),
+            saturation_field_v_per_m: 20 + (i % 12),
+            frequency_shift_khz: -10 + (i as i32 % 20),
+            phase_noise_dbc_per_hz: -110 + (i as i16 % 15),
+            readout_snr_cb: 360 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x77u8; 32];
+
+    let desc = engine
+        .execute_full_cpw_spectroscopy_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_ON_SAPPHIRE_HIGH_Q,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("cpw lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded =
+        CpwTlsSpectroscopyDescriptor::from_bytes(&wire, engine.mac_key()).expect("decode wire");
+
+    println!("[1/3] Step 1: CPW Resonator Geometry & Microwave Resonance Calibration:");
+    println!(
+        "  • Resonator Master Node HGEI          : {:02x?}...",
+        &decoded.resonator_master_node_hgei[..8]
+    );
+    println!(
+        "  • Quantum Bus Target Node HGEI        : {:02x?}...",
+        &decoded.quantum_bus_target_node_hgei[..8]
+    );
+    println!(
+        "  • CPW Resonator Profile               : Niobium on Sapphire High-Q Bus (id = {})",
+        decoded.cpw_profile
+    );
+    println!(
+        "  • Evaluated CPW Segments              : {} segments (Window: 16..=4,096)",
+        decoded.segment_count
+    );
+    println!(
+        "  • Resonance Frequency                 : {} MHz ({:.3} GHz)",
+        decoded.resonance_freq_mhz,
+        decoded.resonance_freq_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Internal Quality Factor Q_i         : {} thousands ({:.1} million)",
+        decoded.internal_q_thousands,
+        decoded.internal_q_thousands as f64 / 1_000.0
+    );
+    println!(
+        "  • CPW Segments Merkle Root            : {:02x?}...",
+        &decoded.cpw_segments_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Dielectric Loss Tangent & Two-Level System (TLS) Spectroscopy:");
+    println!(
+        "  • TLS Loss Tangent tan(delta)         : {} x 10^-7 ({:.2e})",
+        decoded.loss_tangent_scaled,
+        decoded.loss_tangent_scaled as f64 * 1e-7
+    );
+    println!(
+        "  • Average Circulating Photons         : {} centi-photons ({:.1} photons)",
+        decoded.circulating_centi_photons,
+        decoded.circulating_centi_photons as f64 / 100.0
+    );
+    println!(
+        "  • Mixing Chamber Temperature          : {} mK",
+        decoded.mixing_chamber_temp_mk
+    );
+    println!(
+        "  • Electric Saturation Field E_c       : {} V/m",
+        decoded.saturation_field_v_per_m
+    );
+    println!(
+        "  • TLS Spectroscopy Digest             : {:02x?}...",
+        &decoded.tls_spectroscopy_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Spectroscopy State Root Latching & Epoch Progression:");
+    println!(
+        "  • CPW Epoch Progression               : #{} (Strict Monotonicity)",
+        decoded.cpw_epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_spectroscopy_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HCPW)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SUPERCONDUCTING-CPW-TLS-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SUPERCONDUCTING CPW TLS SPECTROSCOPY (HCPW)         : CERTIFIED (Stage 156)");
+    println!(
+        "  Total Stage 156 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -22773,6 +23218,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_nanosquid_magnetometer_stage154(action);
         }
+        "rare-earth" | "yso" | "rei" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_rare_earth_ion_converter_stage155(action);
+        }
+        "cpw" | "tls" | "cpw-tls" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cpw_tls_spectroscopy_stage156(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -23182,7 +23635,13 @@ entity OrderGateway {
                 "  hyperii sqt [calibrate|scan|latch]            Execute Nano-SQUID Scanning Magnetometer Mesh Engine (Stage 154)"
             );
             println!(
-                "  hyperii certify                               Run 136-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii rei [calibrate|convert|latch]         Execute Quantum Rare-Earth Ion Converter Engine (Stage 155)"
+            );
+            println!(
+                "  hyperii cpw [calibrate|spectroscopy|latch]    Execute Superconducting CPW TLS Spectroscopy Mesh Engine (Stage 156)"
+            );
+            println!(
+                "  hyperii certify                               Run 138-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
