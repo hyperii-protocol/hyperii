@@ -12493,3 +12493,282 @@ fn integration_stage148_cold_atom_gradiometer_chaos_invariants() {
         Err(ColdAtomGradiometerError::NonMonotonicGradiometerEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage149_cavity_opto_electro_mechanical_transducer_chaos_invariants() {
+    use hyperii_crypto::cavity_opto_electro_mechanical_transducer::{
+        make_test_transducer_node, CavityOptoElectroMechanicalDescriptor,
+        CavityOptoElectroMechanicalEngine, CavityOptoElectroMechanicalError,
+        OpticalConversionTelemetryEntry, TransducerNodeCalibrationEntry,
+        CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_MAGIC,
+        CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_WIRE_LEN, FLAG_ALL_TRANSDUCER_STAGES,
+        PROFILE_ALN_MEMBRANE_SILICON_NITRIDE,
+    };
+
+    let source = make_test_transducer_node(0x91);
+    let target = make_test_transducer_node(0x92);
+
+    let seed = [0x71u8; 32];
+    let engine1 = CavityOptoElectroMechanicalEngine::new(&seed);
+    let engine2 = CavityOptoElectroMechanicalEngine::new(&seed);
+
+    let cal_entries: Vec<TransducerNodeCalibrationEntry> = (0u32..32)
+        .map(|i| TransducerNodeCalibrationEntry {
+            node_index: i,
+            microwave_frequency_mhz: 5_200 + ((i % 20) * 50),
+            mechanical_resonance_khz: 15_000 + ((i % 10) * 100),
+            electromechanical_coupling_khz: 300 + ((i % 15) * 10),
+            electromechanical_cooperativity: 140 + ((i % 25) * 5),
+            calibration_digest: [(i as u8).wrapping_add(0x33); 32],
+        })
+        .collect();
+
+    let readings: Vec<OpticalConversionTelemetryEntry> = (0u32..32)
+        .map(|i| OpticalConversionTelemetryEntry {
+            sample_index: i,
+            optical_detuning_khz: -15_000,
+            optomechanical_coupling_khz: 400 + ((i % 10) * 15),
+            optomechanical_cooperativity: 180 + ((i % 20) * 8),
+            conversion_efficiency_permille: 880 + (i as u16 % 15),
+            added_noise_centiquanta: 20 + (i as u16 % 8),
+        })
+        .collect();
+
+    let prev_root = [0x44u8; 32];
+
+    let desc1 = engine1
+        .execute_full_transducer_lifecycle(
+            0,
+            1,
+            PROFILE_ALN_MEMBRANE_SILICON_NITRIDE,
+            5_500,
+            1_550,
+            &cal_entries,
+            &readings,
+            &source,
+            &target,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_transducer_lifecycle(
+            0,
+            1,
+            PROFILE_ALN_MEMBRANE_SILICON_NITRIDE,
+            5_500,
+            1_550,
+            &cal_entries,
+            &readings,
+            &source,
+            &target,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_TRANSDUCER_STAGES);
+    assert_eq!(desc1.transducer_profile, desc2.transducer_profile);
+    assert_eq!(desc1.transducer_epoch, desc2.transducer_epoch);
+    assert_eq!(desc1.node_count, desc2.node_count);
+    assert_eq!(desc1.microwave_frequency_mhz, desc2.microwave_frequency_mhz);
+    assert_eq!(desc1.optical_wavelength_nm, desc2.optical_wavelength_nm);
+    assert_eq!(
+        desc1.electromechanical_cooperativity,
+        desc2.electromechanical_cooperativity
+    );
+    assert_eq!(
+        desc1.optomechanical_cooperativity,
+        desc2.optomechanical_cooperativity
+    );
+    assert_eq!(
+        desc1.conversion_efficiency_permille,
+        desc2.conversion_efficiency_permille
+    );
+    assert_eq!(desc1.added_noise_centiquanta, desc2.added_noise_centiquanta);
+    assert_eq!(
+        desc1.transducer_nodes_merkle_root,
+        desc2.transducer_nodes_merkle_root
+    );
+    assert_eq!(
+        desc1.optical_conversion_digest,
+        desc2.optical_conversion_digest
+    );
+    assert_eq!(
+        desc1.latched_post_transduction_state_root,
+        desc2.latched_post_transduction_state_root
+    );
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(
+        wire1.len(),
+        CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_WIRE_LEN
+    );
+    assert_eq!(
+        wire2.len(),
+        CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_WIRE_LEN
+    );
+    assert!(CavityOptoElectroMechanicalDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(CavityOptoElectroMechanicalDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 34, 44, 76, 108, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = CavityOptoElectroMechanicalDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_transducer_lifecycle(
+        1,
+        1,
+        PROFILE_ALN_MEMBRANE_SILICON_NITRIDE,
+        5_500,
+        1_550,
+        &cal_entries,
+        &readings,
+        &source,
+        &target,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CavityOptoElectroMechanicalError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage150_quantum_inertial_navigation_chaos_invariants() {
+    use hyperii_hnx::quantum_inertial_navigation::{
+        make_test_inertial_node, InertialTrajectoryTrackingEntry,
+        QuantumInertialNavigationDescriptor, QuantumInertialNavigationEngine,
+        QuantumInertialNavigationError, SuperconductingTestMassCalibrationEntry,
+        FLAG_ALL_INERTIAL_STAGES, PROFILE_NIOBIUM_SUPERCONDUCTING_CAVITY,
+        QUANTUM_INERTIAL_NAVIGATION_MAGIC, QUANTUM_INERTIAL_NAVIGATION_WIRE_LEN,
+    };
+
+    let origin = make_test_inertial_node(0xA1);
+    let dest = make_test_inertial_node(0xA2);
+
+    let seed = [0x82u8; 32];
+    let engine1 = QuantumInertialNavigationEngine::new(&seed);
+    let engine2 = QuantumInertialNavigationEngine::new(&seed);
+
+    let cal_entries: Vec<SuperconductingTestMassCalibrationEntry> = (0u32..32)
+        .map(|i| SuperconductingTestMassCalibrationEntry {
+            node_index: i,
+            ambient_temperature_mk: 25 + ((i % 10) * 2),
+            mechanical_frequency_hz: 150 + ((i % 20) * 10),
+            mechanical_q_factor: 2_000_000 + ((i % 15) * 50_000),
+            optical_finesse: 80_000 + ((i % 25) * 1_000),
+            calibration_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let readings: Vec<InertialTrajectoryTrackingEntry> = (0u32..32)
+        .map(|i| InertialTrajectoryTrackingEntry {
+            sample_index: i,
+            accel_sensitivity_nano_g: 20 + ((i % 15) * 2),
+            position_drift_nm_per_s: 60 + ((i % 20) * 3),
+            triaxial_norm_micro_g: 980_665,
+            fringe_contrast_permille: 960 + (i as u16 % 15),
+            velocity_random_walk_ug_rth: 15 + (i as u16 % 5),
+        })
+        .collect();
+
+    let prev_root = [0x55u8; 32];
+
+    let desc1 = engine1
+        .execute_full_navigation_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_SUPERCONDUCTING_CAVITY,
+            30,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_navigation_lifecycle(
+            0,
+            1,
+            PROFILE_NIOBIUM_SUPERCONDUCTING_CAVITY,
+            30,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, QUANTUM_INERTIAL_NAVIGATION_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_INERTIAL_STAGES);
+    assert_eq!(desc1.sensor_profile, desc2.sensor_profile);
+    assert_eq!(desc1.sensor_epoch, desc2.sensor_epoch);
+    assert_eq!(desc1.node_count, desc2.node_count);
+    assert_eq!(desc1.ambient_temperature_mk, desc2.ambient_temperature_mk);
+    assert_eq!(desc1.mechanical_frequency_hz, desc2.mechanical_frequency_hz);
+    assert_eq!(desc1.mechanical_q_factor, desc2.mechanical_q_factor);
+    assert_eq!(desc1.optical_finesse, desc2.optical_finesse);
+    assert_eq!(
+        desc1.accel_sensitivity_nano_g,
+        desc2.accel_sensitivity_nano_g
+    );
+    assert_eq!(desc1.position_drift_nm_per_s, desc2.position_drift_nm_per_s);
+    assert_eq!(desc1.sensor_mesh_merkle_root, desc2.sensor_mesh_merkle_root);
+    assert_eq!(
+        desc1.trajectory_tracking_digest,
+        desc2.trajectory_tracking_digest
+    );
+    assert_eq!(
+        desc1.latched_post_navigation_state_root,
+        desc2.latched_post_navigation_state_root
+    );
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), QUANTUM_INERTIAL_NAVIGATION_WIRE_LEN);
+    assert_eq!(wire2.len(), QUANTUM_INERTIAL_NAVIGATION_WIRE_LEN);
+    assert!(QuantumInertialNavigationDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(QuantumInertialNavigationDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumInertialNavigationDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_navigation_lifecycle(
+        1,
+        1,
+        PROFILE_NIOBIUM_SUPERCONDUCTING_CAVITY,
+        30,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumInertialNavigationError::NonMonotonicEpoch { .. })
+    ));
+}
