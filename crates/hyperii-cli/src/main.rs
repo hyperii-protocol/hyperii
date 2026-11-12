@@ -96,6 +96,12 @@ use hyperii_crypto::qkd_entropy::{
     QkdEntropyDescriptor, QkdEntropyEngine, MAX_QKD_ENTROPY_LATENCY_NS, PROTOCOL_BB84,
     QKD_ENTROPY_MAGIC, QKD_ENTROPY_WIRE_LEN,
 };
+use hyperii_crypto::quantum_acoustoelectric_transducer::{
+    AcoustoelectricTransducerCalibrationEntry, QuantumAcoustoelectricDescriptor,
+    QuantumAcoustoelectricEngine, SpinQubitResonanceTelemetryEntry, MAX_ACOUSTOELECTRIC_LATENCY_NS,
+    PROFILE_GAAS_ALGAAS_QUANTUM_DOT, QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_MAGIC,
+    QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN,
+};
 use hyperii_crypto::quantum_memory_ratchet::{
     DecouplingPulseTimingEntry, QuantumMemoryRatchetDescriptor, QuantumMemoryRatchetEngine,
     QubitMemoryRegisterEntry, MAX_QUANTUM_MEMORY_LATENCY_NS, PROFILE_CPMG_SPIN_ECHO,
@@ -324,6 +330,11 @@ use hyperii_hes::{
 use hyperii_hnx::blind_sync_walkthrough::{
     BlindSyncLifecycleDescriptor, BlindSyncWalkthroughEngine, BLIND_SYNC_MAGIC,
     WIRE_LEN as BLIND_SYNC_WIRE_LEN,
+};
+use hyperii_hnx::cold_atom_gradiometer::{
+    ColdAtomGradiometerDescriptor, ColdAtomGradiometerEngine, ColdAtomTrapCalibrationEntry,
+    GravityGradiometerTelemetryEntry, COLD_ATOM_GRADIOMETER_MAGIC, COLD_ATOM_GRADIOMETER_WIRE_LEN,
+    MAX_COLD_ATOM_LATENCY_NS, PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
 };
 use hyperii_hnx::congestion::{
     BbrV3Controller, CongestionTelemetryDescriptor, Gradient2Controller, PathCongestionManager,
@@ -6900,6 +6911,135 @@ fn cmd_certify() {
         mic_pass,
     );
 
+    // Stage 147: Quantum Acoustoelectric Transducer & Surface Acoustic Wave (SAW) Spin-Qubit Resonance Engine (CONF-129)
+    let qat_master = HgeiV3([0x71u8; 32]);
+    let qat_target = HgeiV3([0x72u8; 32]);
+    let mut qat_engine = QuantumAcoustoelectricEngine::new(0);
+    let qat_cal_entries: Vec<AcoustoelectricTransducerCalibrationEntry> = (0u32..64)
+        .map(|i| AcoustoelectricTransducerCalibrationEntry {
+            site_index: i,
+            rf_resonance_mhz: 2_500 + ((i % 30) * 40),
+            coupling_coefficient_permille: 120 + ((i as u16 % 20) * 10),
+            insertion_loss_mdb: 85 + (i as u16 % 15),
+            propagation_velocity_m_per_s: 3_400 + (i as u16 % 25),
+            calibration_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+    let qat_root = qat_engine
+        .execute_step1_calibrate_piezo_idt_transduction(
+            PROFILE_GAAS_ALGAAS_QUANTUM_DOT,
+            &qat_cal_entries,
+            2_500,
+            120,
+        )
+        .expect("qat step 1");
+    let qat_res_entries: Vec<SpinQubitResonanceTelemetryEntry> = (0u16..8)
+        .map(|i| SpinQubitResonanceTelemetryEntry {
+            channel_index: i,
+            rabi_frequency_khz: 10_000 + ((i as u32 % 25) * 250),
+            spin_coherence_us: 1_500 + ((i as u32 % 20) * 60),
+            transduction_fidelity_permille: 960 + (i % 30),
+            state_tomography_purity_permille: 985 + (i % 10),
+            telemetry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let qat_digest = qat_engine
+        .execute_step2_resolve_spin_rabi_resonance(&qat_res_entries, 10_000, 1_500, 960)
+        .expect("qat step 2");
+    let qat_desc = qat_engine
+        .execute_step3_latch_acoustoelectric_state(1, qat_master, qat_target, Instant::now())
+        .expect("qat step 3");
+    let qat_wire = qat_desc.to_wire_bytes();
+    let qat_wire_ok = qat_wire.len() == QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN
+        && qat_wire[0..4] == QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_MAGIC;
+    let mut qat_tampered = qat_wire;
+    qat_tampered[10] ^= 0x01;
+    let qat_tamper_ok = QuantumAcoustoelectricDescriptor::from_wire_bytes(&qat_tampered).is_err();
+    let qat_pass = qat_wire_ok
+        && qat_tamper_ok
+        && qat_desc.transducer_epoch == 1
+        && qat_desc.transducer_profile == PROFILE_GAAS_ALGAAS_QUANTUM_DOT
+        && qat_desc.site_count == 64
+        && qat_desc.rf_center_frequency_mhz == 2_500
+        && qat_desc.coupling_coefficient_permille == 120
+        && qat_desc.spin_rabi_frequency_khz == 10_000
+        && qat_desc.spin_coherence_us == 1_500
+        && qat_desc.transduction_fidelity_permille == 960
+        && qat_desc.transducer_master_node_hgei == qat_master.0
+        && qat_desc.spin_qubit_target_node_hgei == qat_target.0
+        && qat_desc.transducer_calibration_merkle_root == qat_root
+        && qat_desc.spin_resonance_digest == qat_digest
+        && qat_desc.execution_latency_ns <= MAX_ACOUSTOELECTRIC_LATENCY_NS;
+    record_check(
+        "CONF-129",
+        "Quantum Acoustoelectric Transducer & Surface Acoustic Wave (SAW) Spin-Qubit Resonance Engine (ADR-001/004/011/303/305/339/382/402, Stage 147)",
+        qat_pass,
+    );
+
+    // Stage 148: Cold-Atom Optical Dipole Trap Micro-Gravity Interferometer & Gradiometer Mesh Engine (CONF-130)
+    let agi_sensor = HgeiV3([0x81u8; 32]);
+    let agi_baseline = HgeiV3([0x82u8; 32]);
+    let mut agi_engine = ColdAtomGradiometerEngine::new(0);
+    let agi_cal_entries: Vec<ColdAtomTrapCalibrationEntry> = (0u32..64)
+        .map(|i| ColdAtomTrapCalibrationEntry {
+            shot_index: i,
+            ensemble_temperature_nk: 180 + ((i % 30) * 12),
+            atom_number_thousands: 600 + ((i % 25) * 20),
+            trap_depth_microkelvin: 30 + (i as u16 % 15),
+            evaporation_efficiency_permille: 940 + (i as u16 % 30),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let agi_root = agi_engine
+        .execute_step1_calibrate_cold_atom_trap(
+            PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
+            &agi_cal_entries,
+            180,
+        )
+        .expect("agi step 1");
+    let agi_grad_entries: Vec<GravityGradiometerTelemetryEntry> = (0u16..8)
+        .map(|i| GravityGradiometerTelemetryEntry {
+            interrogation_bin: i,
+            interrogation_time_ms: 100 + ((i % 10) * 15),
+            gravity_gradient_milli_eotvos: 2_800 + ((i as i32 % 20) * 40),
+            interferometer_phase_micro_rad: 1_200 + ((i as i32 % 30) * 70),
+            contrast_permille: 800 + (i % 40),
+            telemetry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let agi_digest = agi_engine
+        .execute_step2_resolve_gravity_gradient(&agi_grad_entries, 100, 2_800, 150, 800)
+        .expect("agi step 2");
+    let agi_desc = agi_engine
+        .execute_step3_latch_gradiometer_state(1, agi_sensor, agi_baseline, Instant::now())
+        .expect("agi step 3");
+    let agi_wire = agi_desc.to_wire_bytes();
+    let agi_wire_ok = agi_wire.len() == COLD_ATOM_GRADIOMETER_WIRE_LEN
+        && agi_wire[0..4] == COLD_ATOM_GRADIOMETER_MAGIC;
+    let mut agi_tampered = agi_wire;
+    agi_tampered[10] ^= 0x01;
+    let agi_tamper_ok = ColdAtomGradiometerDescriptor::from_wire_bytes(&agi_tampered).is_err();
+    let agi_pass = agi_wire_ok
+        && agi_tamper_ok
+        && agi_desc.gradiometer_epoch == 1
+        && agi_desc.gradiometer_profile == PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER
+        && agi_desc.sample_count == 64
+        && agi_desc.ensemble_temperature_nk == 180
+        && agi_desc.interrogation_time_ms == 100
+        && agi_desc.gravity_gradient_milli_eotvos == 2_800
+        && agi_desc.baseline_separation_cm == 150
+        && agi_desc.interferometer_contrast_permille == 800
+        && agi_desc.primary_sensor_node_hgei == agi_sensor.0
+        && agi_desc.reference_baseline_node_hgei == agi_baseline.0
+        && agi_desc.atom_trap_calibration_merkle_root == agi_root
+        && agi_desc.gravity_gradiometer_digest == agi_digest
+        && agi_desc.execution_latency_ns <= MAX_COLD_ATOM_LATENCY_NS;
+    record_check(
+        "CONF-130",
+        "Cold-Atom Optical Dipole Trap Micro-Gravity Interferometer & Gradiometer Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 148)",
+        agi_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -6909,7 +7049,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 128 / 128 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 130 / 130 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -12200,6 +12340,288 @@ fn run_molecular_ion_clock_stage146(action: &str) {
     println!("  MOLECULAR ION CLOCK ENGINE (HMIC)                   : CERTIFIED (Stage 146)");
     println!(
         "  Total Stage 146 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_quantum_acoustoelectric_transducer_stage147(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Acoustoelectric Transducer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let master = HgeiV3([0x71u8; 32]);
+    let target = HgeiV3([0x72u8; 32]);
+
+    let mut engine = QuantumAcoustoelectricEngine::new(0);
+
+    let cal_entries: Vec<AcoustoelectricTransducerCalibrationEntry> = (0u32..64)
+        .map(|i| AcoustoelectricTransducerCalibrationEntry {
+            site_index: i,
+            rf_resonance_mhz: 2_500 + ((i % 30) * 40),
+            coupling_coefficient_permille: 120 + ((i as u16 % 20) * 10),
+            insertion_loss_mdb: 85 + (i as u16 % 15),
+            propagation_velocity_m_per_s: 3_400 + (i as u16 % 25),
+            calibration_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_calibrate_piezo_idt_transduction(
+            PROFILE_GAAS_ALGAAS_QUANTUM_DOT,
+            &cal_entries,
+            2_500,
+            120,
+        )
+        .expect("qat step 1");
+
+    let res_entries: Vec<SpinQubitResonanceTelemetryEntry> = (0u16..8)
+        .map(|i| SpinQubitResonanceTelemetryEntry {
+            channel_index: i,
+            rabi_frequency_khz: 10_000 + ((i as u32 % 25) * 250),
+            spin_coherence_us: 1_500 + ((i as u32 % 20) * 60),
+            transduction_fidelity_permille: 960 + (i % 30),
+            state_tomography_purity_permille: 985 + (i % 10),
+            telemetry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_resolve_spin_rabi_resonance(&res_entries, 10_000, 1_500, 960)
+        .expect("qat step 2");
+
+    let desc = engine
+        .execute_step3_latch_acoustoelectric_state(1, master, target, Instant::now())
+        .expect("qat step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = QuantumAcoustoelectricDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.transducer_calibration_merkle_root, root);
+    assert_eq!(decoded.spin_resonance_digest, digest);
+
+    println!("[1/3] Step 1: Piezoelectric IDT Transduction & Electromechanical Coupling:");
+    println!(
+        "  • Transducer Master Node HGEI         : {:02x?}...",
+        &decoded.transducer_master_node_hgei[..8]
+    );
+    println!(
+        "  • Spin-Qubit Target Node HGEI         : {:02x?}...",
+        &decoded.spin_qubit_target_node_hgei[..8]
+    );
+    println!(
+        "  • Transducer Architecture Profile     : GaAs/AlGaAs Lateral Quantum Dot (id = {})",
+        decoded.transducer_profile
+    );
+    println!(
+        "  • Evaluated Transducer Lattice Sites  : {} sites (Window: 16..=4,096)",
+        decoded.site_count
+    );
+    println!(
+        "  • Acoustic RF Center Carrier Freq.    : {} MHz ({:.3} GHz)",
+        decoded.rf_center_frequency_mhz,
+        decoded.rf_center_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Electromechanical Coupling Coeff K2 : {} permille ({:.1}%)",
+        decoded.coupling_coefficient_permille,
+        decoded.coupling_coefficient_permille as f64 / 10.0
+    );
+    println!(
+        "  • Transducer Calibration Merkle Root  : {:02x?}...",
+        &decoded.transducer_calibration_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Acoustoelectric Spin Rabi Driving & Quantum Transduction:");
+    println!(
+        "  • Spin Rabi Oscillation Frequency     : {} kHz ({:.3} MHz)",
+        decoded.spin_rabi_frequency_khz,
+        decoded.spin_rabi_frequency_khz as f64 / 1_000.0
+    );
+    println!(
+        "  • Transverse Spin Coherence T2*       : {} us ({:.3} ms)",
+        decoded.spin_coherence_us,
+        decoded.spin_coherence_us as f64 / 1_000.0
+    );
+    println!(
+        "  • Microwave-to-Acoustic Fidelity      : {} permille ({:.1}%)",
+        decoded.transduction_fidelity_permille,
+        decoded.transduction_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Spin Resonance Telemetry Digest     : {:02x?}...",
+        &decoded.spin_resonance_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Transducer State Root Latching & Epoch Progression:");
+    println!(
+        "  • Transducer Epoch Progression        : #{} (Strict Monotonicity)",
+        decoded.transducer_epoch
+    );
+    println!(
+        "  • Latched Post-Transducer State Root  : {:02x?}...",
+        &decoded.latched_post_transducer_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HQAT)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-QUANTUM-ACOUSTOELECTRIC-TRANSDUCER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM ACOUSTOELECTRIC TRANSDUCER (HQAT)           : CERTIFIED (Stage 147)");
+    println!(
+        "  Total Stage 147 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_cold_atom_gradiometer_stage148(action: &str) {
+    print_banner();
+    println!(
+        "Executing Cold-Atom Micro-Gravity Interferometer & Gradiometer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let sensor = HgeiV3([0x81u8; 32]);
+    let baseline = HgeiV3([0x82u8; 32]);
+
+    let mut engine = ColdAtomGradiometerEngine::new(0);
+
+    let cal_entries: Vec<ColdAtomTrapCalibrationEntry> = (0u32..64)
+        .map(|i| ColdAtomTrapCalibrationEntry {
+            shot_index: i,
+            ensemble_temperature_nk: 180 + ((i % 30) * 12),
+            atom_number_thousands: 600 + ((i % 25) * 20),
+            trap_depth_microkelvin: 30 + (i as u16 % 15),
+            evaporation_efficiency_permille: 940 + (i as u16 % 30),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_calibrate_cold_atom_trap(
+            PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
+            &cal_entries,
+            180,
+        )
+        .expect("agi step 1");
+
+    let grad_entries: Vec<GravityGradiometerTelemetryEntry> = (0u16..8)
+        .map(|i| GravityGradiometerTelemetryEntry {
+            interrogation_bin: i,
+            interrogation_time_ms: 100 + ((i % 10) * 15),
+            gravity_gradient_milli_eotvos: 2_800 + ((i as i32 % 20) * 40),
+            interferometer_phase_micro_rad: 1_200 + ((i as i32 % 30) * 70),
+            contrast_permille: 800 + (i % 40),
+            telemetry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_resolve_gravity_gradient(&grad_entries, 100, 2_800, 150, 800)
+        .expect("agi step 2");
+
+    let desc = engine
+        .execute_step3_latch_gradiometer_state(1, sensor, baseline, Instant::now())
+        .expect("agi step 3");
+
+    let wire = desc.to_wire_bytes();
+    let decoded = ColdAtomGradiometerDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.atom_trap_calibration_merkle_root, root);
+    assert_eq!(decoded.gravity_gradiometer_digest, digest);
+
+    println!("[1/3] Step 1: Cold-Atom Optical Dipole Trap Evaporative Cooling Calibration:");
+    println!(
+        "  • Primary Sensor Node HGEI            : {:02x?}...",
+        &decoded.primary_sensor_node_hgei[..8]
+    );
+    println!(
+        "  • Reference Baseline Node HGEI        : {:02x?}...",
+        &decoded.reference_baseline_node_hgei[..8]
+    );
+    println!(
+        "  • Gradiometer Architecture Profile    : Dual-Cloud Rb-87 Raman Gradiometer (id = {})",
+        decoded.gradiometer_profile
+    );
+    println!(
+        "  • Evaluated Interrogation Shots       : {} shots (Window: 16..=4,096)",
+        decoded.sample_count
+    );
+    println!(
+        "  • Ensemble Kinetic Temperature        : {} nK ({:.3} uK)",
+        decoded.ensemble_temperature_nk,
+        decoded.ensemble_temperature_nk as f64 / 1_000.0
+    );
+    println!(
+        "  • Atom Trap Calibration Merkle Root   : {:02x?}...",
+        &decoded.atom_trap_calibration_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Optical Raman Pulse Atom Interferometry & Gradient Gating:");
+    println!(
+        "  • Raman Pulse Interrogation Duration  : {} ms",
+        decoded.interrogation_time_ms
+    );
+    println!(
+        "  • Differential Gravitational Gradient : {} mE ({:.3} Eötvös, limit: +/-50,000 mE)",
+        decoded.gravity_gradient_milli_eotvos,
+        decoded.gravity_gradient_milli_eotvos as f64 / 1_000.0
+    );
+    println!(
+        "  • Spatial Baseline Separation Distance: {} cm ({:.2} m)",
+        decoded.baseline_separation_cm,
+        decoded.baseline_separation_cm as f64 / 100.0
+    );
+    println!(
+        "  • Interference Fringe Contrast        : {} permille ({:.1}%)",
+        decoded.interferometer_contrast_permille,
+        decoded.interferometer_contrast_permille as f64 / 10.0
+    );
+    println!(
+        "  • Gravity Gradiometer Telemetry Digest: {:02x?}...",
+        &decoded.gravity_gradiometer_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Gradiometer State Root Latching & Epoch Progression:");
+    println!(
+        "  • Gradiometer Epoch Progression       : #{} (Strict Monotonicity)",
+        decoded.gradiometer_epoch
+    );
+    println!(
+        "  • Latched Post-Gradiometer State Root : {:02x?}...",
+        &decoded.latched_post_gradiometer_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAGI)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-COLD-ATOM-GRADIOMETER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  COLD-ATOM GRADIOMETER ENGINE (HAGI)                 : CERTIFIED (Stage 148)");
+    println!(
+        "  Total Stage 148 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -21034,6 +21456,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_molecular_ion_clock_stage146(action);
         }
+        "acoustoelectric-transducer" | "acoustoelectric" | "qat" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_quantum_acoustoelectric_transducer_stage147(action);
+        }
+        "cold-atom-gradiometer" | "atom-gradiometer" | "agi" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cold_atom_gradiometer_stage148(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -21419,7 +21849,13 @@ entity OrderGateway {
                 "  hyperii mic [calibrate|resolve|latch]         Execute Ultra-High Vacuum Molecular Ion Optical Clock Engine (Stage 146)"
             );
             println!(
-                "  hyperii certify                               Run 128-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii qat [calibrate|resonate|latch]        Execute Quantum Acoustoelectric Transducer Engine (Stage 147)"
+            );
+            println!(
+                "  hyperii agi [calibrate|interrogate|latch]     Execute Cold-Atom Micro-Gravity Gradiometer Engine (Stage 148)"
+            );
+            println!(
+                "  hyperii certify                               Run 130-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

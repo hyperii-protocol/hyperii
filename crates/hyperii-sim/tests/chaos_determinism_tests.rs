@@ -12217,3 +12217,279 @@ fn integration_stage146_molecular_ion_clock_chaos_invariants() {
         Err(MolecularIonClockError::NonMonotonicClockEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage147_quantum_acoustoelectric_transducer_chaos_invariants() {
+    use hyperii_crypto::quantum_acoustoelectric_transducer::{
+        AcoustoelectricTransducerCalibrationEntry, QuantumAcoustoelectricDescriptor,
+        QuantumAcoustoelectricEngine, QuantumAcoustoelectricError,
+        SpinQubitResonanceTelemetryEntry, FLAG_ALL_ACOUSTOELECTRIC_STAGES,
+        PROFILE_GAAS_ALGAAS_QUANTUM_DOT, QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_MAGIC,
+        QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let master = HgeiV3([0x71u8; 32]);
+    let target = HgeiV3([0x72u8; 32]);
+
+    let mut engine1 = QuantumAcoustoelectricEngine::new(0);
+    let mut engine2 = QuantumAcoustoelectricEngine::new(0);
+
+    let cal_entries: Vec<AcoustoelectricTransducerCalibrationEntry> = (0u32..64)
+        .map(|i| AcoustoelectricTransducerCalibrationEntry {
+            site_index: i,
+            rf_resonance_mhz: 2_500 + ((i % 30) * 40),
+            coupling_coefficient_permille: 120 + ((i as u16 % 20) * 10),
+            insertion_loss_mdb: 85 + (i as u16 % 15),
+            propagation_velocity_m_per_s: 3_400 + (i as u16 % 25),
+            calibration_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_piezo_idt_transduction(
+            PROFILE_GAAS_ALGAAS_QUANTUM_DOT,
+            &cal_entries,
+            2_500,
+            120,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_piezo_idt_transduction(
+            PROFILE_GAAS_ALGAAS_QUANTUM_DOT,
+            &cal_entries,
+            2_500,
+            120,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let res_entries: Vec<SpinQubitResonanceTelemetryEntry> = (0u16..8)
+        .map(|i| SpinQubitResonanceTelemetryEntry {
+            channel_index: i,
+            rabi_frequency_khz: 10_000 + ((i as u32 % 25) * 250),
+            spin_coherence_us: 1_500 + ((i as u32 % 20) * 60),
+            transduction_fidelity_permille: 960 + (i % 30),
+            state_tomography_purity_permille: 985 + (i % 10),
+            telemetry_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_spin_rabi_resonance(&res_entries, 10_000, 1_500, 960)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_spin_rabi_resonance(&res_entries, 10_000, 1_500, 960)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_acoustoelectric_state(1, master, target, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_acoustoelectric_state(1, master, target, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_ACOUSTOELECTRIC_STAGES);
+    assert_eq!(desc1.transducer_profile, desc2.transducer_profile);
+    assert_eq!(desc1.transducer_epoch, desc2.transducer_epoch);
+    assert_eq!(desc1.site_count, desc2.site_count);
+    assert_eq!(desc1.rf_center_frequency_mhz, desc2.rf_center_frequency_mhz);
+    assert_eq!(desc1.spin_rabi_frequency_khz, desc2.spin_rabi_frequency_khz);
+    assert_eq!(desc1.spin_coherence_us, desc2.spin_coherence_us);
+    assert_eq!(
+        desc1.coupling_coefficient_permille,
+        desc2.coupling_coefficient_permille
+    );
+    assert_eq!(
+        desc1.transduction_fidelity_permille,
+        desc2.transduction_fidelity_permille
+    );
+    assert_eq!(
+        desc1.transducer_master_node_hgei,
+        desc2.transducer_master_node_hgei
+    );
+    assert_eq!(
+        desc1.spin_qubit_target_node_hgei,
+        desc2.spin_qubit_target_node_hgei
+    );
+    assert_eq!(
+        desc1.transducer_calibration_merkle_root,
+        desc2.transducer_calibration_merkle_root
+    );
+    assert_eq!(desc1.spin_resonance_digest, desc2.spin_resonance_digest);
+    assert_eq!(
+        desc1.latched_post_transducer_state_root,
+        desc2.latched_post_transducer_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 30, 40, 72, 104, 136, 168, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumAcoustoelectricDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_acoustoelectric_state(1, master, target, start);
+    assert!(matches!(
+        reg_res,
+        Err(QuantumAcoustoelectricError::NonMonotonicAcoustoelectricEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage148_cold_atom_gradiometer_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::cold_atom_gradiometer::{
+        ColdAtomGradiometerDescriptor, ColdAtomGradiometerEngine, ColdAtomGradiometerError,
+        ColdAtomTrapCalibrationEntry, GravityGradiometerTelemetryEntry,
+        COLD_ATOM_GRADIOMETER_MAGIC, COLD_ATOM_GRADIOMETER_WIRE_LEN, FLAG_ALL_COLD_ATOM_STAGES,
+        PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
+    };
+
+    let sensor = HgeiV3([0x81u8; 32]);
+    let baseline = HgeiV3([0x82u8; 32]);
+
+    let mut engine1 = ColdAtomGradiometerEngine::new(0);
+    let mut engine2 = ColdAtomGradiometerEngine::new(0);
+
+    let cal_entries: Vec<ColdAtomTrapCalibrationEntry> = (0u32..64)
+        .map(|i| ColdAtomTrapCalibrationEntry {
+            shot_index: i,
+            ensemble_temperature_nk: 180 + ((i % 30) * 12),
+            atom_number_thousands: 600 + ((i % 25) * 20),
+            trap_depth_microkelvin: 30 + (i as u16 % 15),
+            evaporation_efficiency_permille: 940 + (i as u16 % 30),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_cold_atom_trap(
+            PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
+            &cal_entries,
+            180,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_cold_atom_trap(
+            PROFILE_RUBIDIUM_87_RAMAN_GRADIOMETER,
+            &cal_entries,
+            180,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let grad_entries: Vec<GravityGradiometerTelemetryEntry> = (0u16..8)
+        .map(|i| GravityGradiometerTelemetryEntry {
+            interrogation_bin: i,
+            interrogation_time_ms: 100 + ((i % 10) * 15),
+            gravity_gradient_milli_eotvos: 2_800 + ((i as i32 % 20) * 40),
+            interferometer_phase_micro_rad: 1_200 + ((i as i32 % 30) * 70),
+            contrast_permille: 800 + (i % 40),
+            telemetry_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_gravity_gradient(&grad_entries, 100, 2_800, 150, 800)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_gravity_gradient(&grad_entries, 100, 2_800, 150, 800)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    let start = std::time::Instant::now();
+    let desc1 = engine1
+        .execute_step3_latch_gradiometer_state(1, sensor, baseline, start)
+        .unwrap();
+    let desc2 = engine2
+        .execute_step3_latch_gradiometer_state(1, sensor, baseline, start)
+        .unwrap();
+
+    let wire1 = desc1.to_wire_bytes();
+    let _wire2 = desc2.to_wire_bytes();
+    assert_eq!(_wire2.len(), COLD_ATOM_GRADIOMETER_WIRE_LEN);
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, COLD_ATOM_GRADIOMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_COLD_ATOM_STAGES);
+    assert_eq!(desc1.gradiometer_profile, desc2.gradiometer_profile);
+    assert_eq!(desc1.gradiometer_epoch, desc2.gradiometer_epoch);
+    assert_eq!(desc1.sample_count, desc2.sample_count);
+    assert_eq!(desc1.ensemble_temperature_nk, desc2.ensemble_temperature_nk);
+    assert_eq!(desc1.interrogation_time_ms, desc2.interrogation_time_ms);
+    assert_eq!(
+        desc1.gravity_gradient_milli_eotvos,
+        desc2.gravity_gradient_milli_eotvos
+    );
+    assert_eq!(desc1.baseline_separation_cm, desc2.baseline_separation_cm);
+    assert_eq!(
+        desc1.interferometer_contrast_permille,
+        desc2.interferometer_contrast_permille
+    );
+    assert_eq!(
+        desc1.primary_sensor_node_hgei,
+        desc2.primary_sensor_node_hgei
+    );
+    assert_eq!(
+        desc1.reference_baseline_node_hgei,
+        desc2.reference_baseline_node_hgei
+    );
+    assert_eq!(
+        desc1.atom_trap_calibration_merkle_root,
+        desc2.atom_trap_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.gravity_gradiometer_digest,
+        desc2.gravity_gradiometer_digest
+    );
+    assert_eq!(
+        desc1.latched_post_gradiometer_state_root,
+        desc2.latched_post_gradiometer_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), COLD_ATOM_GRADIOMETER_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 30, 40, 72, 104, 136, 168, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = ColdAtomGradiometerDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_gradiometer_state(1, sensor, baseline, start);
+    assert!(matches!(
+        reg_res,
+        Err(ColdAtomGradiometerError::NonMonotonicGradiometerEpoch { .. })
+    ));
+}
