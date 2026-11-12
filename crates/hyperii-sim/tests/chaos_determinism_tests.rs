@@ -11177,3 +11177,236 @@ fn integration_stage138_muon_tomography_mesh_chaos_invariants() {
         Err(MuonTomographyMeshError::NonMonotonicTomographyEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage139_diamond_nv_magnetometer_chaos_invariants() {
+    use hyperii_crypto::diamond_nv_magnetometer::{
+        DiamondNvMagnetometerDescriptor, DiamondNvMagnetometerEngine, DiamondNvMagnetometerError,
+        MagneticVectorResolutionEntry, OdmrResonanceSampleRecord, DIAMOND_NV_MAGNETOMETER_MAGIC,
+        DIAMOND_NV_MAGNETOMETER_WIRE_LEN, FLAG_ALL_NV_MAGNETOMETER_STAGES,
+        PROFILE_ENSEMBLE_PICOTESLA,
+    };
+    use hyperii_crypto::HgeiV3;
+
+    let probe = HgeiV3([0xD1u8; 32]);
+    let collector = HgeiV3([0xD2u8; 32]);
+
+    let mut engine1 = DiamondNvMagnetometerEngine::new(0);
+    let mut engine2 = DiamondNvMagnetometerEngine::new(0);
+
+    let samples: Vec<OdmrResonanceSampleRecord> = (0..64)
+        .map(|i| OdmrResonanceSampleRecord {
+            sample_index: i as u32,
+            microwave_frequency_mhz: 2_800 + ((i as u32 % 50) * 2),
+            photoluminescence_cps: 1_000_000 - ((i as u32 % 30) * 1_000),
+            rf_power_dbm: -10,
+            sensor_temperature_ck: 29_500,
+            sample_digest: [(i as u8).wrapping_add(0x33); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_sample_odmr_resonance(PROFILE_ENSEMBLE_PICOTESLA, &samples)
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_sample_odmr_resonance(PROFILE_ENSEMBLE_PICOTESLA, &samples)
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let entries: Vec<MagneticVectorResolutionEntry> = (0..4)
+        .map(|i| MagneticVectorResolutionEntry {
+            axis_index: (i % 4) as u16,
+            field_component_nt: 45_000 + (i * 100),
+            zeeman_splitting_khz: 1_260,
+            spin_coherence_t2_us: 150,
+            entry_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_resolve_magnetic_vector(&entries, 2_870, 50_000, 150, 29_500)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_resolve_magnetic_vector(&entries, 2_870, 50_000, 150, 29_500)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_magnetometer_state(1, &probe.0, &collector.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_magnetometer_state(1, &probe.0, &collector.0)
+        .unwrap();
+    assert_eq!(desc1.magic, DIAMOND_NV_MAGNETOMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_NV_MAGNETOMETER_STAGES);
+    assert_eq!(desc1.magnetometer_profile, desc2.magnetometer_profile);
+    assert_eq!(desc1.magnetometer_epoch, desc2.magnetometer_epoch);
+    assert_eq!(desc1.odmr_samples, desc2.odmr_samples);
+    assert_eq!(desc1.microwave_freq_mhz, desc2.microwave_freq_mhz);
+    assert_eq!(
+        desc1.magnetic_field_magnitude_nt,
+        desc2.magnetic_field_magnitude_nt
+    );
+    assert_eq!(desc1.odmr_contrast_permille, desc2.odmr_contrast_permille);
+    assert_eq!(desc1.operating_temp_ck, desc2.operating_temp_ck);
+    assert_eq!(desc1.probe_sensor_node_hgei, desc2.probe_sensor_node_hgei);
+    assert_eq!(
+        desc1.mesh_collector_node_hgei,
+        desc2.mesh_collector_node_hgei
+    );
+    assert_eq!(
+        desc1.odmr_spectrum_merkle_root,
+        desc2.odmr_spectrum_merkle_root
+    );
+    assert_eq!(desc1.magnetic_vector_digest, desc2.magnetic_vector_digest);
+    assert_eq!(
+        desc1.latched_post_sensor_state_root,
+        desc2.latched_post_sensor_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), DIAMOND_NV_MAGNETOMETER_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DiamondNvMagnetometerDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_magnetometer_state(1, &probe.0, &collector.0);
+    assert!(matches!(
+        reg_res,
+        Err(DiamondNvMagnetometerError::NonMonotonicMagnetometerEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage140_topological_insulator_transport_chaos_invariants() {
+    use hyperii_crypto::HgeiV3;
+    use hyperii_hnx::topological_insulator_transport::{
+        DissipationlessChannelEntry, HelicalDispersionSampleEntry,
+        TopologicalInsulatorTransportDescriptor, TopologicalInsulatorTransportEngine,
+        TopologicalInsulatorTransportError, FLAG_ALL_TOPOLOGICAL_STAGES,
+        PROFILE_BISMUTH_TELLURIDE_BI2TE3, TOPOLOGICAL_INSULATOR_TRANSPORT_MAGIC,
+        TOPOLOGICAL_INSULATOR_TRANSPORT_WIRE_LEN,
+    };
+
+    let source = HgeiV3([0xE1u8; 32]);
+    let target = HgeiV3([0xE2u8; 32]);
+
+    let mut engine1 = TopologicalInsulatorTransportEngine::new(0);
+    let mut engine2 = TopologicalInsulatorTransportEngine::new(0);
+
+    let samples: Vec<HelicalDispersionSampleEntry> = (0..16)
+        .map(|i| HelicalDispersionSampleEntry {
+            sample_index: i as u32,
+            wavevector_k_inv_nm: 10 + (i as u32 * 2),
+            dirac_energy_mev: -100 + (i * 10),
+            spin_polarization_permille: 950,
+            sample_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let root1 = engine1
+        .execute_step1_calibrate_helical_dispersion(
+            PROFILE_BISMUTH_TELLURIDE_BI2TE3,
+            &samples,
+            550,
+            12_000,
+        )
+        .unwrap();
+    let root2 = engine2
+        .execute_step1_calibrate_helical_dispersion(
+            PROFILE_BISMUTH_TELLURIDE_BI2TE3,
+            &samples,
+            550,
+            12_000,
+        )
+        .unwrap();
+    assert_eq!(root1, root2);
+
+    let channels: Vec<DissipationlessChannelEntry> = (0..4)
+        .map(|i| DissipationlessChannelEntry {
+            channel_id: i as u16,
+            quantized_conductance_permille: 998,
+            backscattering_suppression_cb: 4_500,
+            topological_invariant_nu: 1,
+            channel_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let digest1 = engine1
+        .execute_step2_synthesize_quantum_conductance(&channels, 300, 998)
+        .unwrap();
+    let digest2 = engine2
+        .execute_step2_synthesize_quantum_conductance(&channels, 300, 998)
+        .unwrap();
+    assert_eq!(digest1, digest2);
+
+    // Invariant 1: Multi-node determinism
+    let (desc1, wire1) = engine1
+        .execute_step3_latch_topological_state(1, &source.0, &target.0)
+        .unwrap();
+    let (desc2, _wire2) = engine2
+        .execute_step3_latch_topological_state(1, &source.0, &target.0)
+        .unwrap();
+    assert_eq!(desc1.magic, TOPOLOGICAL_INSULATOR_TRANSPORT_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_TOPOLOGICAL_STAGES);
+    assert_eq!(desc1.topological_profile, desc2.topological_profile);
+    assert_eq!(desc1.topological_epoch, desc2.topological_epoch);
+    assert_eq!(desc1.edge_channels, desc2.edge_channels);
+    assert_eq!(desc1.fermi_velocity_km_s, desc2.fermi_velocity_km_s);
+    assert_eq!(desc1.carrier_mobility_cm2_vs, desc2.carrier_mobility_cm2_vs);
+    assert_eq!(desc1.bulk_bandgap_mev, desc2.bulk_bandgap_mev);
+    assert_eq!(desc1.conductance_permille, desc2.conductance_permille);
+    assert_eq!(desc1.source_bus_node_hgei, desc2.source_bus_node_hgei);
+    assert_eq!(desc1.target_bus_node_hgei, desc2.target_bus_node_hgei);
+    assert_eq!(
+        desc1.helical_dispersion_merkle_root,
+        desc2.helical_dispersion_merkle_root
+    );
+    assert_eq!(
+        desc1.quantum_conductance_digest,
+        desc2.quantum_conductance_digest
+    );
+    assert_eq!(
+        desc1.latched_post_topological_state_root,
+        desc2.latched_post_topological_state_root
+    );
+    assert_eq!(desc1.reserved, desc2.reserved);
+    assert!(desc1.verify_mac().is_ok());
+    assert!(desc2.verify_mac().is_ok());
+    assert_eq!(wire1.len(), TOPOLOGICAL_INSULATOR_TRANSPORT_WIRE_LEN);
+
+    // Invariant 2: Deserialization tamper resistance
+    let tamper_offsets = [
+        0, 4, 5, 6, 8, 12, 16, 20, 24, 26, 36, 68, 100, 132, 164, 208,
+    ];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = TopologicalInsulatorTransportDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_step3_latch_topological_state(1, &source.0, &target.0);
+    assert!(matches!(
+        reg_res,
+        Err(TopologicalInsulatorTransportError::NonMonotonicTopologicalEpoch { .. })
+    ));
+}

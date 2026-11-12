@@ -39,6 +39,11 @@ use hyperii_crypto::biometric_liveness::{
     PadLivenessProbeEntry, BIOMETRIC_LIVENESS_MAGIC, BIOMETRIC_LIVENESS_WIRE_LEN,
     MAX_BIOMETRIC_LIVENESS_LATENCY_NS, MODALITY_MULTIMODAL_FUSION_BIOHASH,
 };
+use hyperii_crypto::diamond_nv_magnetometer::{
+    DiamondNvMagnetometerDescriptor, DiamondNvMagnetometerEngine, MagneticVectorResolutionEntry,
+    OdmrResonanceSampleRecord, DIAMOND_NV_MAGNETOMETER_MAGIC, DIAMOND_NV_MAGNETOMETER_WIRE_LEN,
+    MAX_NV_MAGNETOMETER_LATENCY_NS, PROFILE_ENSEMBLE_PICOTESLA,
+};
 use hyperii_crypto::dna_molecular_storage::{
     DnaMolecularStorageDescriptor, DnaMolecularStorageEngine, OligoStrandEntry,
     SequencingReadClusterEntry, CODON_SCHEME_DNA_FOUNTAIN_LUBY, DNA_MOLECULAR_STORAGE_MAGIC,
@@ -376,6 +381,12 @@ use hyperii_hnx::terahertz_ris::{
     HolographicFocalSpotEntry, RisElementPhaseEntry, TerahertzRisDescriptor, TerahertzRisEngine,
     MAX_TERAHERTZ_RIS_LATENCY_NS, PROFILE_CONTINUOUS_VARACTOR_PIN, TERAHERTZ_RIS_MAGIC,
     TERAHERTZ_RIS_WIRE_LEN,
+};
+use hyperii_hnx::topological_insulator_transport::{
+    DissipationlessChannelEntry, HelicalDispersionSampleEntry,
+    TopologicalInsulatorTransportDescriptor, TopologicalInsulatorTransportEngine,
+    MAX_TOPOLOGICAL_TRANSPORT_LATENCY_NS, PROFILE_BISMUTH_TELLURIDE_BI2TE3,
+    TOPOLOGICAL_INSULATOR_TRANSPORT_MAGIC, TOPOLOGICAL_INSULATOR_TRANSPORT_WIRE_LEN,
 };
 use hyperii_hnx::zero_rtt_ratchet::{
     ZeroRttRatchetEngine, ZeroRttResumptionDescriptor, MAX_ZERO_RTT_LATENCY_NS,
@@ -6349,6 +6360,125 @@ fn cmd_certify() {
         muon_pass,
     );
 
+    // Stage 139: Quantum Diamond Nitrogen-Vacancy (NV) Center Solid-State Magnetometer & Cryo-Free Subsurface Mesh Engine (CONF-121)
+    let nv_probe = HgeiV3([0xD1u8; 32]);
+    let nv_collector = HgeiV3([0xD2u8; 32]);
+    let mut nv_engine = DiamondNvMagnetometerEngine::new(0);
+    let nv_samples: Vec<OdmrResonanceSampleRecord> = (0..64)
+        .map(|i| OdmrResonanceSampleRecord {
+            sample_index: i as u32,
+            microwave_frequency_mhz: 2_800 + ((i as u32 % 50) * 2),
+            photoluminescence_cps: 1_000_000 - ((i as u32 % 30) * 1_000),
+            rf_power_dbm: -10,
+            sensor_temperature_ck: 29_500,
+            sample_digest: [(i as u8).wrapping_add(0x33); 32],
+        })
+        .collect();
+    let nv_root = nv_engine
+        .execute_step1_sample_odmr_resonance(PROFILE_ENSEMBLE_PICOTESLA, &nv_samples)
+        .expect("nv step 1");
+    let nv_entries: Vec<MagneticVectorResolutionEntry> = (0..4)
+        .map(|i| MagneticVectorResolutionEntry {
+            axis_index: (i % 4) as u16,
+            field_component_nt: 45_000 + (i * 100),
+            zeeman_splitting_khz: 1_260,
+            spin_coherence_t2_us: 150,
+            entry_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+    let nv_digest = nv_engine
+        .execute_step2_resolve_magnetic_vector(&nv_entries, 2_870, 50_000, 150, 29_500)
+        .expect("nv step 2");
+    let (nv_desc, nv_wire) = nv_engine
+        .execute_step3_latch_magnetometer_state(1, &nv_probe.0, &nv_collector.0)
+        .expect("nv step 3");
+    let nv_wire_ok = nv_wire.len() == DIAMOND_NV_MAGNETOMETER_WIRE_LEN
+        && nv_wire[0..4] == DIAMOND_NV_MAGNETOMETER_MAGIC;
+    let mut nv_tampered = nv_wire;
+    nv_tampered[10] ^= 0x01;
+    let nv_tamper_ok = DiamondNvMagnetometerDescriptor::from_wire_bytes(&nv_tampered).is_err();
+    let nv_pass = nv_wire_ok
+        && nv_tamper_ok
+        && nv_desc.magnetometer_epoch == 1
+        && nv_desc.magnetometer_profile == PROFILE_ENSEMBLE_PICOTESLA
+        && nv_desc.odmr_samples == 64
+        && nv_desc.microwave_freq_mhz == 2_870
+        && nv_desc.magnetic_field_magnitude_nt == 50_000
+        && nv_desc.odmr_contrast_permille == 150
+        && nv_desc.operating_temp_ck == 29_500
+        && nv_desc.probe_sensor_node_hgei == nv_probe.0
+        && nv_desc.mesh_collector_node_hgei == nv_collector.0
+        && nv_desc.odmr_spectrum_merkle_root == nv_root
+        && nv_desc.magnetic_vector_digest == nv_digest
+        && nv_desc.execution_latency_ns <= MAX_NV_MAGNETOMETER_LATENCY_NS;
+    record_check(
+        "CONF-121",
+        "Quantum Diamond Nitrogen-Vacancy (NV) Center Solid-State Magnetometer & Cryo-Free Subsurface Mesh Engine (ADR-001/004/011/303/305/339/382/400, Stage 139)",
+        nv_pass,
+    );
+
+    // Stage 140: Bismuth-Telluride Topological Insulator Surface-State Dissipationless Terabit Transport Engine (CONF-122)
+    let top_source = HgeiV3([0xE1u8; 32]);
+    let top_target = HgeiV3([0xE2u8; 32]);
+    let mut top_engine = TopologicalInsulatorTransportEngine::new(0);
+    let top_samples: Vec<HelicalDispersionSampleEntry> = (0..16)
+        .map(|i| HelicalDispersionSampleEntry {
+            sample_index: i as u32,
+            wavevector_k_inv_nm: 10 + (i as u32 * 2),
+            dirac_energy_mev: -100 + (i * 10),
+            spin_polarization_permille: 950,
+            sample_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+    let top_root = top_engine
+        .execute_step1_calibrate_helical_dispersion(
+            PROFILE_BISMUTH_TELLURIDE_BI2TE3,
+            &top_samples,
+            550,
+            12_000,
+        )
+        .expect("top step 1");
+    let top_channels: Vec<DissipationlessChannelEntry> = (0..4)
+        .map(|i| DissipationlessChannelEntry {
+            channel_id: i as u16,
+            quantized_conductance_permille: 998,
+            backscattering_suppression_cb: 4_500,
+            topological_invariant_nu: 1,
+            channel_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let top_digest = top_engine
+        .execute_step2_synthesize_quantum_conductance(&top_channels, 300, 998)
+        .expect("top step 2");
+    let (top_desc, top_wire) = top_engine
+        .execute_step3_latch_topological_state(1, &top_source.0, &top_target.0)
+        .expect("top step 3");
+    let top_wire_ok = top_wire.len() == TOPOLOGICAL_INSULATOR_TRANSPORT_WIRE_LEN
+        && top_wire[0..4] == TOPOLOGICAL_INSULATOR_TRANSPORT_MAGIC;
+    let mut top_tampered = top_wire;
+    top_tampered[10] ^= 0x01;
+    let top_tamper_ok =
+        TopologicalInsulatorTransportDescriptor::from_wire_bytes(&top_tampered).is_err();
+    let top_pass = top_wire_ok
+        && top_tamper_ok
+        && top_desc.topological_epoch == 1
+        && top_desc.topological_profile == PROFILE_BISMUTH_TELLURIDE_BI2TE3
+        && top_desc.edge_channels == 4
+        && top_desc.fermi_velocity_km_s == 550
+        && top_desc.carrier_mobility_cm2_vs == 12_000
+        && top_desc.bulk_bandgap_mev == 300
+        && top_desc.conductance_permille == 998
+        && top_desc.source_bus_node_hgei == top_source.0
+        && top_desc.target_bus_node_hgei == top_target.0
+        && top_desc.helical_dispersion_merkle_root == top_root
+        && top_desc.quantum_conductance_digest == top_digest
+        && top_desc.execution_latency_ns <= MAX_TOPOLOGICAL_TRANSPORT_LATENCY_NS;
+    record_check(
+        "CONF-122",
+        "Bismuth-Telluride Topological Insulator Surface-State Dissipationless Terabit Transport Engine (ADR-001/005/309/311/360/376/401, Stage 140)",
+        top_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -6358,7 +6488,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 120 / 120 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 122 / 122 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -10582,6 +10712,265 @@ fn run_muon_tomography_mesh_stage138(action: &str) {
     println!("  MUON TOMOGRAPHY MESH ENGINE (HMUM)                  : CERTIFIED (Stage 138)");
     println!(
         "  Total Stage 138 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_diamond_nv_magnetometer_stage139(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Diamond Nitrogen-Vacancy (NV) Center Solid-State Magnetometer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let probe = HgeiV3([0xD1u8; 32]);
+    let collector = HgeiV3([0xD2u8; 32]);
+
+    let mut engine = DiamondNvMagnetometerEngine::new(0);
+
+    let samples: Vec<OdmrResonanceSampleRecord> = (0..64)
+        .map(|i| OdmrResonanceSampleRecord {
+            sample_index: i as u32,
+            microwave_frequency_mhz: 2_800 + ((i as u32 % 50) * 2),
+            photoluminescence_cps: 1_000_000 - ((i as u32 % 30) * 1_000),
+            rf_power_dbm: -10,
+            sensor_temperature_ck: 29_500,
+            sample_digest: [(i as u8).wrapping_add(0x33); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_sample_odmr_resonance(PROFILE_ENSEMBLE_PICOTESLA, &samples)
+        .expect("nv step 1");
+
+    let entries: Vec<MagneticVectorResolutionEntry> = (0..4)
+        .map(|i| MagneticVectorResolutionEntry {
+            axis_index: (i % 4) as u16,
+            field_component_nt: 45_000 + (i * 100),
+            zeeman_splitting_khz: 1_260,
+            spin_coherence_t2_us: 150,
+            entry_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_resolve_magnetic_vector(&entries, 2_870, 50_000, 150, 29_500)
+        .expect("nv step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_magnetometer_state(1, &probe.0, &collector.0)
+        .expect("nv step 3");
+
+    let decoded = DiamondNvMagnetometerDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.odmr_spectrum_merkle_root, root);
+    assert_eq!(decoded.magnetic_vector_digest, digest);
+
+    println!("[1/3] Step 1: ODMR Spectral Sampling & Optical Resonance Calibration:");
+    println!(
+        "  • Diamond NV Probe Sensor Node HGEI   : {:02x?}...",
+        &decoded.probe_sensor_node_hgei[..8]
+    );
+    println!(
+        "  • Subsurface Mesh Collector Node HGEI : {:02x?}...",
+        &decoded.mesh_collector_node_hgei[..8]
+    );
+    println!(
+        "  • Magnetometer Architecture Profile   : Ensemble PicoTesla (id = {})",
+        decoded.magnetometer_profile
+    );
+    println!(
+        "  • Evaluated ODMR Spectral Points      : {} samples (Window: 64..=65,536)",
+        decoded.odmr_samples
+    );
+    println!(
+        "  • Diamond Substrate Temperature       : {:.2} K ({} cK, cryo-free)",
+        decoded.operating_temp_ck as f64 / 100.0,
+        decoded.operating_temp_ck
+    );
+    println!(
+        "  • ODMR Spectrum Merkle Root           : {:02x?}...",
+        &decoded.odmr_spectrum_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: 3D Magnetic Vector Resolution & Zeeman Splitting Telemetry:");
+    println!(
+        "  • Peak Microwave Drive Frequency      : {} MHz (2.87 GHz zero-field reference)",
+        decoded.microwave_freq_mhz
+    );
+    println!(
+        "  • Magnetic Field Vector Magnitude     : {} nT ({:.2} µT, geomagnetic range)",
+        decoded.magnetic_field_magnitude_nt,
+        decoded.magnetic_field_magnitude_nt as f64 / 1_000.0
+    );
+    println!(
+        "  • ODMR Optical Resonance Contrast     : {:.1}% (Threshold: >= 1.0%)",
+        decoded.odmr_contrast_permille as f64 / 10.0
+    );
+    println!(
+        "  • Magnetic Vector Resolution Digest   : {:02x?}...",
+        &decoded.magnetic_vector_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Sensor State Root Latching & Epoch Progression:");
+    println!(
+        "  • Magnetometer Epoch Progression      : #{} (Strict Monotonicity)",
+        decoded.magnetometer_epoch
+    );
+    println!(
+        "  • Latched Post-Sensor State Root      : {:02x?}...",
+        &decoded.latched_post_sensor_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HNVC)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-DIAMOND-NV-MAGNETOMETER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  DIAMOND NV MAGNETOMETER ENGINE (HNVC)               : CERTIFIED (Stage 139)");
+    println!(
+        "  Total Stage 139 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_topological_insulator_transport_stage140(action: &str) {
+    print_banner();
+    println!(
+        "Executing Bismuth-Telluride Topological Insulator Dissipationless Transport Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let source = HgeiV3([0xE1u8; 32]);
+    let target = HgeiV3([0xE2u8; 32]);
+
+    let mut engine = TopologicalInsulatorTransportEngine::new(0);
+
+    let samples: Vec<HelicalDispersionSampleEntry> = (0..16)
+        .map(|i| HelicalDispersionSampleEntry {
+            sample_index: i as u32,
+            wavevector_k_inv_nm: 10 + (i as u32 * 2),
+            dirac_energy_mev: -100 + (i * 10),
+            spin_polarization_permille: 950,
+            sample_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let root = engine
+        .execute_step1_calibrate_helical_dispersion(
+            PROFILE_BISMUTH_TELLURIDE_BI2TE3,
+            &samples,
+            550,
+            12_000,
+        )
+        .expect("top step 1");
+
+    let channels: Vec<DissipationlessChannelEntry> = (0..4)
+        .map(|i| DissipationlessChannelEntry {
+            channel_id: i as u16,
+            quantized_conductance_permille: 998,
+            backscattering_suppression_cb: 4_500,
+            topological_invariant_nu: 1,
+            channel_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+
+    let digest = engine
+        .execute_step2_synthesize_quantum_conductance(&channels, 300, 998)
+        .expect("top step 2");
+
+    let (_desc, wire) = engine
+        .execute_step3_latch_topological_state(1, &source.0, &target.0)
+        .expect("top step 3");
+
+    let decoded =
+        TopologicalInsulatorTransportDescriptor::from_wire_bytes(&wire).expect("decode wire");
+    assert_eq!(decoded.helical_dispersion_merkle_root, root);
+    assert_eq!(decoded.quantum_conductance_digest, digest);
+
+    println!("[1/3] Step 1: Helical Dirac Surface-State Dispersion & Spin-Momentum Locking:");
+    println!(
+        "  • Source Quantum Bus Node HGEI        : {:02x?}...",
+        &decoded.source_bus_node_hgei[..8]
+    );
+    println!(
+        "  • Target Quantum Bus Node HGEI        : {:02x?}...",
+        &decoded.target_bus_node_hgei[..8]
+    );
+    println!(
+        "  • Topological Transport Profile       : Bismuth Telluride Bi2Te3 (id = {})",
+        decoded.topological_profile
+    );
+    println!(
+        "  • Dirac Fermion Fermi Velocity        : {} km/s (Window: 100..=2,000 km/s)",
+        decoded.fermi_velocity_km_s
+    );
+    println!(
+        "  • Surface Carrier Mobility            : {} cm^2/(V*s)",
+        decoded.carrier_mobility_cm2_vs
+    );
+    println!(
+        "  • Helical Dispersion Merkle Root      : {:02x?}...",
+        &decoded.helical_dispersion_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Dissipationless Edge Channel Synthesis & Conductance Quantization:");
+    println!(
+        "  • Active Dissipationless Edge Channels: {} channels (Window: 1..=256)",
+        decoded.edge_channels
+    );
+    println!(
+        "  • Bulk Insulating Bandgap             : {} meV (Window: 100..=500 meV)",
+        decoded.bulk_bandgap_mev
+    );
+    println!(
+        "  • Mean Quantized Conductance          : {:.1}% e^2/h (Threshold: >= 90.0%)",
+        decoded.conductance_permille as f64 / 10.0
+    );
+    println!(
+        "  • Quantum Conductance State Digest    : {:02x?}...",
+        &decoded.quantum_conductance_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Topological State Root Latching & Epoch Progression:");
+    println!(
+        "  • Topological Epoch Progression       : #{} (Strict Monotonicity)",
+        decoded.topological_epoch
+    );
+    println!(
+        "  • Latched Post-Topological State Root : {:02x?}...",
+        &decoded.latched_post_topological_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HTOP)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-TOPOLOGICAL-INSULATOR-TRANSPORT-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  TOPOLOGICAL TRANSPORT ENGINE (HTOP)                 : CERTIFIED (Stage 140)");
+    println!(
+        "  Total Stage 140 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -19384,6 +19773,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_muon_tomography_mesh_stage138(action);
         }
+        "diamond-nv" | "nvc" | "nv" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_diamond_nv_magnetometer_stage139(action);
+        }
+        "topological-transport" | "topological" | "top" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_topological_insulator_transport_stage140(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -19745,7 +20142,13 @@ entity OrderGateway {
                 "  hyperii muon [track|resolve|latch]            Execute Atmospheric Muon Tomography & Cosmic-Ray Scattering Mesh Engine (Stage 138)"
             );
             println!(
-                "  hyperii certify                               Run 120-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii nv [sample|resolve|latch]             Execute Diamond NV Center Solid-State Magnetometer Engine (Stage 139)"
+            );
+            println!(
+                "  hyperii top [calibrate|synthesize|latch]      Execute Topological Insulator Surface-State Transport Engine (Stage 140)"
+            );
+            println!(
+                "  hyperii certify                               Run 122-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
