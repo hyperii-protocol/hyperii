@@ -13040,3 +13040,268 @@ fn integration_stage152_superconducting_fluxonium_chaos_invariants() {
         Err(SuperconductingFluxoniumError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage153_quantum_diamond_siv_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_siv_node, ColorCenterCalibrationEntry, QuantumDiamondSivDescriptor,
+        QuantumDiamondSivEngine, QuantumDiamondSivError, SpinPhotonTelemetryEntry,
+        FLAG_ALL_COLOR_CENTER_STAGES, PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+        QUANTUM_DIAMOND_SIV_MAGIC, QUANTUM_DIAMOND_SIV_WIRE_LEN,
+    };
+
+    let origin = make_test_siv_node(0xE1);
+    let dest = make_test_siv_node(0xE2);
+
+    let seed = [0xB5u8; 32];
+    let engine1 = QuantumDiamondSivEngine::new(&seed);
+    let engine2 = QuantumDiamondSivEngine::new(&seed);
+
+    let cal_entries: Vec<ColorCenterCalibrationEntry> = (0u32..32)
+        .map(|i| ColorCenterCalibrationEntry {
+            site_index: i,
+            zero_phonon_wavelength_pm: 737_000 + ((i % 20) * 100),
+            ground_state_splitting_ghz: 50 + ((i % 10) * 5),
+            purcell_factor: 25 + ((i % 15) * 2),
+            debye_waller_permille: 700 + ((i % 10) * 5),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let readings: Vec<SpinPhotonTelemetryEntry> = (0u32..32)
+        .map(|i| SpinPhotonTelemetryEntry {
+            sample_index: i,
+            spin_coherence_t2_us: 100 + ((i % 20) * 10),
+            entanglement_fidelity_permille: 992 + (i % 6),
+            photon_indistinguishability_permille: 960 + (i as u16 % 20),
+            optical_snr_cb: 350 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x88u8; 32];
+
+    let desc1 = engine1
+        .execute_full_color_center_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_color_center_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, QUANTUM_DIAMOND_SIV_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_COLOR_CENTER_STAGES);
+    assert_eq!(desc1.color_center_profile, desc2.color_center_profile);
+    assert_eq!(desc1.color_center_epoch, desc2.color_center_epoch);
+    assert_eq!(desc1.site_count, desc2.site_count);
+    assert_eq!(
+        desc1.zero_phonon_wavelength_pm,
+        desc2.zero_phonon_wavelength_pm
+    );
+    assert_eq!(
+        desc1.ground_state_splitting_ghz,
+        desc2.ground_state_splitting_ghz
+    );
+    assert_eq!(desc1.debye_waller_permille, desc2.debye_waller_permille);
+    assert_eq!(
+        desc1.purcell_enhancement_factor,
+        desc2.purcell_enhancement_factor
+    );
+    assert_eq!(desc1.spin_coherence_t2_us, desc2.spin_coherence_t2_us);
+    assert_eq!(
+        desc1.entanglement_fidelity_permille,
+        desc2.entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.cavity_calibration_merkle_root,
+        desc2.cavity_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.spin_photon_telemetry_digest,
+        desc2.spin_photon_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_color_center_state_root,
+        desc2.latched_post_color_center_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), QUANTUM_DIAMOND_SIV_WIRE_LEN);
+    assert_eq!(wire2.len(), QUANTUM_DIAMOND_SIV_WIRE_LEN);
+    assert!(QuantumDiamondSivDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(QuantumDiamondSivDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumDiamondSivDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_color_center_lifecycle(
+        1,
+        1,
+        PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumDiamondSivError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage154_nanosquid_magnetometer_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_nanosquid_node, NanoscaleMagneticFluxEntry, NanosquidCalibrationEntry,
+        NanosquidMagnetometerDescriptor, NanosquidMagnetometerEngine, NanosquidMagnetometerError,
+        FLAG_ALL_NANOSQUID_STAGES, NANOSQUID_MAGNETOMETER_MAGIC, NANOSQUID_MAGNETOMETER_WIRE_LEN,
+        PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+    };
+
+    let origin = make_test_nanosquid_node(0xF1);
+    let dest = make_test_nanosquid_node(0xF2);
+
+    let seed = [0xC6u8; 32];
+    let engine1 = NanosquidMagnetometerEngine::new(&seed);
+    let engine2 = NanosquidMagnetometerEngine::new(&seed);
+
+    let cal_entries: Vec<NanosquidCalibrationEntry> = (0u32..32)
+        .map(|i| NanosquidCalibrationEntry {
+            pixel_index: i,
+            loop_diameter_nm: 100 + ((i % 20) * 10),
+            critical_current_ua: 50 + ((i % 15) * 5),
+            flux_sensitivity_nphi0: 500 + ((i % 25) * 50),
+            field_sensitivity_pt: 200 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x88); 32],
+        })
+        .collect();
+
+    let readings: Vec<NanoscaleMagneticFluxEntry> = (0u32..32)
+        .map(|i| NanoscaleMagneticFluxEntry {
+            sample_index: i,
+            spin_sensitivity_bohr: 5 + ((i % 10) * 2),
+            scan_clearance_nm: 20 + ((i % 15) * 5),
+            local_vortex_vorticity_permille: 500 + ((i % 10) * 25),
+            thermal_dissipation_pw: 100 + (i as u16 % 50),
+            hall_potential_uv: 50 + (i as u16 % 20),
+        })
+        .collect();
+
+    let prev_root = [0x99u8; 32];
+
+    let desc1 = engine1
+        .execute_full_nanosquid_lifecycle(
+            0,
+            1,
+            PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_nanosquid_lifecycle(
+            0,
+            1,
+            PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, NANOSQUID_MAGNETOMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_NANOSQUID_STAGES);
+    assert_eq!(desc1.nanosquid_profile, desc2.nanosquid_profile);
+    assert_eq!(desc1.scan_epoch, desc2.scan_epoch);
+    assert_eq!(desc1.pixel_count, desc2.pixel_count);
+    assert_eq!(desc1.loop_diameter_nm, desc2.loop_diameter_nm);
+    assert_eq!(desc1.critical_current_ua, desc2.critical_current_ua);
+    assert_eq!(desc1.flux_sensitivity_nphi0, desc2.flux_sensitivity_nphi0);
+    assert_eq!(desc1.field_sensitivity_pt, desc2.field_sensitivity_pt);
+    assert_eq!(desc1.spin_sensitivity_bohr, desc2.spin_sensitivity_bohr);
+    assert_eq!(desc1.scan_clearance_nm, desc2.scan_clearance_nm);
+    assert_eq!(
+        desc1.calibration_grid_merkle_root,
+        desc2.calibration_grid_merkle_root
+    );
+    assert_eq!(
+        desc1.flux_distribution_digest,
+        desc2.flux_distribution_digest
+    );
+    assert_eq!(
+        desc1.latched_post_scan_state_root,
+        desc2.latched_post_scan_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), NANOSQUID_MAGNETOMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), NANOSQUID_MAGNETOMETER_WIRE_LEN);
+    assert!(NanosquidMagnetometerDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(NanosquidMagnetometerDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = NanosquidMagnetometerDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_nanosquid_lifecycle(
+        1,
+        1,
+        PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(NanosquidMagnetometerError::NonMonotonicEpoch { .. })
+    ));
+}

@@ -109,6 +109,12 @@ use hyperii_crypto::quantum_acoustoelectric_transducer::{
     PROFILE_GAAS_ALGAAS_QUANTUM_DOT, QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_MAGIC,
     QUANTUM_ACOUSTOELECTRIC_TRANSDUCER_WIRE_LEN,
 };
+use hyperii_crypto::quantum_diamond_siv::{
+    ColorCenterCalibrationEntry, QuantumDiamondSivDescriptor, QuantumDiamondSivEngine,
+    SpinPhotonTelemetryEntry, MAX_COLOR_CENTER_LATENCY_NS,
+    PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY, QUANTUM_DIAMOND_SIV_MAGIC,
+    QUANTUM_DIAMOND_SIV_WIRE_LEN,
+};
 use hyperii_crypto::quantum_memory_ratchet::{
     DecouplingPulseTimingEntry, QuantumMemoryRatchetDescriptor, QuantumMemoryRatchetEngine,
     QubitMemoryRegisterEntry, MAX_QUANTUM_MEMORY_LATENCY_NS, PROFILE_CPMG_SPIN_ECHO,
@@ -406,6 +412,11 @@ use hyperii_hnx::muon_tomography_mesh::{
     DensityTomographyVoxelEntry, MuonTomographyMeshDescriptor, MuonTomographyMeshEngine,
     MuonTrackTrajectoryEntry, MAX_MUON_TOMOGRAPHY_LATENCY_NS, MUON_TOMOGRAPHY_MESH_MAGIC,
     MUON_TOMOGRAPHY_MESH_WIRE_LEN, PROFILE_COULOMB_SCATTERING_DENSITY,
+};
+use hyperii_hnx::nanosquid_magnetometer::{
+    NanoscaleMagneticFluxEntry, NanosquidCalibrationEntry, NanosquidMagnetometerDescriptor,
+    NanosquidMagnetometerEngine, MAX_NANOSQUID_LATENCY_NS, NANOSQUID_MAGNETOMETER_MAGIC,
+    NANOSQUID_MAGNETOMETER_WIRE_LEN, PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
 };
 use hyperii_hnx::oblivious_relay::{
     ObliviousRelayDescriptor, ObliviousRelayEngine, OhrSession, PreemptiveDrrScheduler,
@@ -7328,6 +7339,136 @@ fn cmd_certify() {
         flx_pass,
     );
 
+    // Stage 153: Quantum Diamond Color Center (SiV/SnV) Single-Photon Memory & Deterministic Spin-Photon Entanglement Interface Engine (CONF-135)
+    let siv_origin = HgeiV3([0xE1u8; 32]);
+    let siv_dest = HgeiV3([0xE2u8; 32]);
+    let siv_seed = [0xB5u8; 32];
+    let siv_engine = QuantumDiamondSivEngine::new(&siv_seed);
+    let siv_cals: Vec<ColorCenterCalibrationEntry> = (0u32..32)
+        .map(|i| ColorCenterCalibrationEntry {
+            site_index: i,
+            zero_phonon_wavelength_pm: 737_000 + ((i % 20) * 100),
+            ground_state_splitting_ghz: 50 + ((i % 10) * 5),
+            purcell_factor: 25 + ((i % 15) * 2),
+            debye_waller_permille: 700 + ((i % 10) * 5),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let siv_readings: Vec<SpinPhotonTelemetryEntry> = (0u32..32)
+        .map(|i| SpinPhotonTelemetryEntry {
+            sample_index: i,
+            spin_coherence_t2_us: 100 + ((i % 20) * 10),
+            entanglement_fidelity_permille: 992 + (i % 6),
+            photon_indistinguishability_permille: 960 + (i as u16 % 20),
+            optical_snr_cb: 350 + (i as u16 % 30),
+        })
+        .collect();
+    let siv_prev_root = [0x88u8; 32];
+    let siv_desc = siv_engine
+        .execute_full_color_center_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+            &siv_cals,
+            &siv_readings,
+            &siv_origin,
+            &siv_dest,
+            &siv_prev_root,
+        )
+        .expect("siv lifecycle");
+    let siv_wire = siv_desc.to_bytes();
+    let siv_wire_ok = siv_wire.len() == QUANTUM_DIAMOND_SIV_WIRE_LEN
+        && siv_wire[0..4] == QUANTUM_DIAMOND_SIV_MAGIC;
+    let mut siv_tampered = siv_wire;
+    siv_tampered[10] ^= 0x01;
+    let siv_tamper_ok =
+        QuantumDiamondSivDescriptor::from_bytes(&siv_tampered, siv_engine.mac_key()).is_err();
+    let siv_pass = siv_wire_ok
+        && siv_tamper_ok
+        && siv_desc.color_center_epoch == 1
+        && siv_desc.color_center_profile == PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY
+        && siv_desc.site_count == 32
+        && siv_desc.zero_phonon_wavelength_pm >= 500_000
+        && siv_desc.ground_state_splitting_ghz >= 40
+        && siv_desc.purcell_enhancement_factor >= 10
+        && siv_desc.spin_coherence_t2_us >= 10
+        && siv_desc.entanglement_fidelity_permille >= 900
+        && siv_desc.emitter_master_node_hgei == siv_origin.0
+        && siv_desc.entangled_target_node_hgei == siv_dest.0
+        && siv_desc.execution_latency_ns <= MAX_COLOR_CENTER_LATENCY_NS;
+    record_check(
+        "CONF-135",
+        "Quantum Diamond Color Center (SiV/SnV) Single-Photon Memory & Deterministic Spin-Photon Entanglement Interface Engine (ADR-001/004/011/303/305/339/382/402, Stage 153)",
+        siv_pass,
+    );
+
+    // Stage 154: Micro-Kelvin Superconducting Kinetic Inductance Magnetometer (SQUID-on-Tip / Nano-SQUID) Scanning Mesh Engine (CONF-136)
+    let sqt_origin = HgeiV3([0xF1u8; 32]);
+    let sqt_dest = HgeiV3([0xF2u8; 32]);
+    let sqt_seed = [0xC6u8; 32];
+    let sqt_engine = NanosquidMagnetometerEngine::new(&sqt_seed);
+    let sqt_cals: Vec<NanosquidCalibrationEntry> = (0u32..32)
+        .map(|i| NanosquidCalibrationEntry {
+            pixel_index: i,
+            loop_diameter_nm: 100 + ((i % 20) * 10),
+            critical_current_ua: 50 + ((i % 15) * 5),
+            flux_sensitivity_nphi0: 500 + ((i % 25) * 50),
+            field_sensitivity_pt: 200 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x88); 32],
+        })
+        .collect();
+    let sqt_readings: Vec<NanoscaleMagneticFluxEntry> = (0u32..32)
+        .map(|i| NanoscaleMagneticFluxEntry {
+            sample_index: i,
+            spin_sensitivity_bohr: 5 + ((i % 10) * 2),
+            scan_clearance_nm: 20 + ((i % 15) * 5),
+            local_vortex_vorticity_permille: 500 + ((i % 10) * 25),
+            thermal_dissipation_pw: 100 + (i as u16 % 50),
+            hall_potential_uv: 50 + (i as u16 % 20),
+        })
+        .collect();
+    let sqt_prev_root = [0x99u8; 32];
+    let sqt_desc = sqt_engine
+        .execute_full_nanosquid_lifecycle(
+            0,
+            1,
+            PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+            &sqt_cals,
+            &sqt_readings,
+            &sqt_origin,
+            &sqt_dest,
+            &sqt_prev_root,
+        )
+        .expect("sqt lifecycle");
+    let sqt_wire = sqt_desc.to_bytes();
+    let sqt_wire_ok = sqt_wire.len() == NANOSQUID_MAGNETOMETER_WIRE_LEN
+        && sqt_wire[0..4] == NANOSQUID_MAGNETOMETER_MAGIC;
+    let mut sqt_tampered = sqt_wire;
+    sqt_tampered[10] ^= 0x01;
+    let sqt_tamper_ok =
+        NanosquidMagnetometerDescriptor::from_bytes(&sqt_tampered, sqt_engine.mac_key()).is_err();
+    let sqt_pass = sqt_wire_ok
+        && sqt_tamper_ok
+        && sqt_desc.scan_epoch == 1
+        && sqt_desc.nanosquid_profile == PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP
+        && sqt_desc.pixel_count == 32
+        && sqt_desc.loop_diameter_nm >= 30
+        && sqt_desc.loop_diameter_nm <= 1000
+        && sqt_desc.critical_current_ua >= 1
+        && sqt_desc.critical_current_ua <= 500
+        && sqt_desc.flux_sensitivity_nphi0 >= 100
+        && sqt_desc.field_sensitivity_pt >= 1
+        && sqt_desc.spin_sensitivity_bohr >= 1
+        && sqt_desc.scan_clearance_nm >= 5
+        && sqt_desc.scanner_master_node_hgei == sqt_origin.0
+        && sqt_desc.telemetry_target_node_hgei == sqt_dest.0
+        && sqt_desc.execution_latency_ns <= MAX_NANOSQUID_LATENCY_NS;
+    record_check(
+        "CONF-136",
+        "Micro-Kelvin Superconducting Kinetic Inductance Magnetometer (SQUID-on-Tip / Nano-SQUID) Scanning Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 154)",
+        sqt_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -7337,7 +7478,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 134 / 134 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 136 / 136 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -13485,6 +13626,287 @@ fn run_superconducting_fluxonium_stage152(action: &str) {
     println!("  SUPERCONDUCTING FLUXONIUM MESH (HFLX)               : CERTIFIED (Stage 152)");
     println!(
         "  Total Stage 152 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_quantum_diamond_siv_stage153(action: &str) {
+    print_banner();
+    println!(
+        "Executing Quantum Diamond Color Center Interface Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xE1u8; 32]);
+    let dest = HgeiV3([0xE2u8; 32]);
+    let seed = [0xB5u8; 32];
+
+    let engine = QuantumDiamondSivEngine::new(&seed);
+
+    let cal_entries: Vec<ColorCenterCalibrationEntry> = (0u32..32)
+        .map(|i| ColorCenterCalibrationEntry {
+            site_index: i,
+            zero_phonon_wavelength_pm: 737_000 + ((i % 20) * 100),
+            ground_state_splitting_ghz: 50 + ((i % 10) * 5),
+            purcell_factor: 25 + ((i % 15) * 2),
+            debye_waller_permille: 700 + ((i % 10) * 5),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+
+    let readings: Vec<SpinPhotonTelemetryEntry> = (0u32..32)
+        .map(|i| SpinPhotonTelemetryEntry {
+            sample_index: i,
+            spin_coherence_t2_us: 100 + ((i % 20) * 10),
+            entanglement_fidelity_permille: 992 + (i % 6),
+            photon_indistinguishability_permille: 960 + (i as u16 % 20),
+            optical_snr_cb: 350 + (i as u16 % 30),
+        })
+        .collect();
+
+    let prev_root = [0x88u8; 32];
+
+    let desc = engine
+        .execute_full_color_center_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_VACANCY_SIV_NANOPHOTONIC_CAVITY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("siv lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded =
+        QuantumDiamondSivDescriptor::from_bytes(&wire, engine.mac_key()).expect("decode wire");
+
+    println!("[1/3] Step 1: Nanophotonic Diamond Cavity Coupling & ZPL Resonance Alignment:");
+    println!(
+        "  • Emitter Master Node HGEI            : {:02x?}...",
+        &decoded.emitter_master_node_hgei[..8]
+    );
+    println!(
+        "  • Entangled Target Node HGEI          : {:02x?}...",
+        &decoded.entangled_target_node_hgei[..8]
+    );
+    println!(
+        "  • Color Center Profile                : Silicon-Vacancy (SiV-) Nanophotonic Cavity (id = {})",
+        decoded.color_center_profile
+    );
+    println!(
+        "  • Evaluated Emitter Sites             : {} sites (Window: 16..=4,096)",
+        decoded.site_count
+    );
+    println!(
+        "  • Zero-Phonon Line (ZPL) Wavelength   : {} pm ({:.2} nm)",
+        decoded.zero_phonon_wavelength_pm,
+        decoded.zero_phonon_wavelength_pm as f64 / 1_000.0
+    );
+    println!(
+        "  • Ground-State Orbital Splitting      : {} GHz",
+        decoded.ground_state_splitting_ghz
+    );
+    println!(
+        "  • Mean Debye-Waller Factor            : {} permille ({:.1}%)",
+        decoded.debye_waller_permille,
+        decoded.debye_waller_permille as f64 / 10.0
+    );
+    println!(
+        "  • Cavity Purcell Enhancement Factor   : {}x",
+        decoded.purcell_enhancement_factor
+    );
+    println!(
+        "  • Cavity Calibration Merkle Root      : {:02x?}...",
+        &decoded.cavity_calibration_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Deterministic Spin-Photon Entanglement Generation & Verification:");
+    println!(
+        "  • Spin Coherence Lifetime T_2         : {} us ({:.2} ms)",
+        decoded.spin_coherence_t2_us,
+        decoded.spin_coherence_t2_us as f64 / 1_000.0
+    );
+    println!(
+        "  • Spin-Photon Entanglement Fidelity   : {} permille ({:.2}%)",
+        decoded.entanglement_fidelity_permille,
+        decoded.entanglement_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Spin-Photon Telemetry Digest        : {:02x?}...",
+        &decoded.spin_photon_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Color-Center State Root Latching & Epoch Progression:");
+    println!(
+        "  • Color Center Epoch Progression      : #{} (Strict Monotonicity)",
+        decoded.color_center_epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_color_center_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HSIV)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-DIAMOND-SIV-COLOR-CENTER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM DIAMOND SIV COLOR CENTER (HSIV)             : CERTIFIED (Stage 153)");
+    println!(
+        "  Total Stage 153 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_nanosquid_magnetometer_stage154(action: &str) {
+    print_banner();
+    println!(
+        "Executing Nano-SQUID Scanning Magnetometer Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let origin = HgeiV3([0xF1u8; 32]);
+    let dest = HgeiV3([0xF2u8; 32]);
+    let seed = [0xC6u8; 32];
+
+    let engine = NanosquidMagnetometerEngine::new(&seed);
+
+    let cal_entries: Vec<NanosquidCalibrationEntry> = (0u32..32)
+        .map(|i| NanosquidCalibrationEntry {
+            pixel_index: i,
+            loop_diameter_nm: 100 + ((i % 20) * 10),
+            critical_current_ua: 50 + ((i % 15) * 5),
+            flux_sensitivity_nphi0: 500 + ((i % 25) * 50),
+            field_sensitivity_pt: 200 + ((i % 10) * 20),
+            calibration_digest: [(i as u8).wrapping_add(0x88); 32],
+        })
+        .collect();
+
+    let readings: Vec<NanoscaleMagneticFluxEntry> = (0u32..32)
+        .map(|i| NanoscaleMagneticFluxEntry {
+            sample_index: i,
+            spin_sensitivity_bohr: 5 + ((i % 10) * 2),
+            scan_clearance_nm: 20 + ((i % 15) * 5),
+            local_vortex_vorticity_permille: 500 + ((i % 10) * 25),
+            thermal_dissipation_pw: 100 + (i as u16 % 50),
+            hall_potential_uv: 50 + (i as u16 % 20),
+        })
+        .collect();
+
+    let prev_root = [0x99u8; 32];
+
+    let desc = engine
+        .execute_full_nanosquid_lifecycle(
+            0,
+            1,
+            PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("sqt lifecycle");
+
+    let wire = desc.to_bytes();
+    let decoded =
+        NanosquidMagnetometerDescriptor::from_bytes(&wire, engine.mac_key()).expect("decode wire");
+
+    println!("[1/3] Step 1: Nano-SQUID Sensor Array Bias & Geometry Calibration:");
+    println!(
+        "  • Scanner Master Node HGEI            : {:02x?}...",
+        &decoded.scanner_master_node_hgei[..8]
+    );
+    println!(
+        "  • Target Telemetry Node HGEI          : {:02x?}...",
+        &decoded.telemetry_target_node_hgei[..8]
+    );
+    println!(
+        "  • Nano-SQUID Profile                  : Quartz Capillary SQUID-on-Tip (id = {})",
+        decoded.nanosquid_profile
+    );
+    println!(
+        "  • Evaluated Scan Pixels               : {} pixels (Window: 16..=4,096)",
+        decoded.pixel_count
+    );
+    println!(
+        "  • Effective SQUID Loop Diameter       : {} nm",
+        decoded.loop_diameter_nm
+    );
+    println!(
+        "  • Critical Current I_c                : {} uA",
+        decoded.critical_current_ua
+    );
+    println!(
+        "  • Magnetic Flux Sensitivity           : {} nPhi_0/rtHz",
+        decoded.flux_sensitivity_nphi0
+    );
+    println!(
+        "  • Magnetic Field Sensitivity          : {} pT/rtHz",
+        decoded.field_sensitivity_pt
+    );
+    println!(
+        "  • Calibration Grid Merkle Root        : {:02x?}...",
+        &decoded.calibration_grid_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Nanoscale Magnetic Flux & Spin Sensitivity Mapping:");
+    println!(
+        "  • Spin Sensitivity                    : {} mu_B/rtHz",
+        decoded.spin_sensitivity_bohr
+    );
+    println!(
+        "  • Scan Clearance Distance             : {} nm",
+        decoded.scan_clearance_nm
+    );
+    println!(
+        "  • Flux Distribution Digest            : {:02x?}...",
+        &decoded.flux_distribution_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Scan State Root Latching & Epoch Progression:");
+    println!(
+        "  • Scan Epoch Progression              : #{} (Strict Monotonicity)",
+        decoded.scan_epoch
+    );
+    println!(
+        "  • Latched Post-Scan State Root        : {:02x?}...",
+        &decoded.latched_post_scan_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HSQT)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SUPERCONDUCTING-NANOSQUID-MESH-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  NANOSQUID SCANNING MAGNETOMETER (HSQT)              : CERTIFIED (Stage 154)");
+    println!(
+        "  Total Stage 154 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -22343,6 +22765,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_superconducting_fluxonium_stage152(action);
         }
+        "color-center" | "diamond-siv" | "siv" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_quantum_diamond_siv_stage153(action);
+        }
+        "nanosquid" | "squid-on-tip" | "sqt" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_nanosquid_magnetometer_stage154(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -22746,7 +23176,13 @@ entity OrderGateway {
                 "  hyperii flx [calibrate|measure|latch]         Execute Superconducting Fluxonium Qubit Mesh Engine (Stage 152)"
             );
             println!(
-                "  hyperii certify                               Run 134-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii siv [calibrate|entangle|latch]        Execute Quantum Diamond SiV Color Center Interface Engine (Stage 153)"
+            );
+            println!(
+                "  hyperii sqt [calibrate|scan|latch]            Execute Nano-SQUID Scanning Magnetometer Mesh Engine (Stage 154)"
+            );
+            println!(
+                "  hyperii certify                               Run 136-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
