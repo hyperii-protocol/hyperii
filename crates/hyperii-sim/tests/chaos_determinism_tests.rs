@@ -15347,3 +15347,244 @@ fn integration_stage170_transition_edge_sensor_chaos_invariants() {
         Err(TransitionEdgeSensorError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage171_snspd_array_receiver_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_snspd_array_node, SnspdArrayReceiverDescriptor, SnspdArrayReceiverEngine,
+        SnspdArrayReceiverError, SnspdElementCalibrationEntry, SnspdTimingTelemetryEntry,
+        FLAG_ALL_SNSPD_ARRAY_STAGES, PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY,
+        SNSPD_ARRAY_RECEIVER_MAGIC, SNSPD_ARRAY_RECEIVER_WIRE_LEN,
+    };
+
+    let origin = make_test_snspd_array_node(0x31);
+    let dest = make_test_snspd_array_node(0x32);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<SnspdElementCalibrationEntry> = (0u32..24)
+        .map(|i| SnspdElementCalibrationEntry {
+            element_index: i,
+            bias_current_ua: 20 + ((i % 10) * 2),
+            critical_current_ua: 45 + ((i % 10) * 2),
+            system_detection_efficiency_permille: 965 + (i % 25),
+        })
+        .collect();
+
+    let readings: Vec<SnspdTimingTelemetryEntry> = (0u32..24)
+        .map(|i| SnspdTimingTelemetryEntry {
+            element_index: i,
+            timing_jitter_ps: 6 + (i % 5),
+            dark_count_rate_hz: 8 + (i % 12),
+            dead_time_ps: 1800 + (i % 300),
+            max_count_rate_mhz: 2200 + (i % 250),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let mut engine1 = SnspdArrayReceiverEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnspdArrayReceiverEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snspd_array_lifecycle(
+            PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY,
+            &cal_entries,
+            &readings,
+            800,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("snspd array lifecycle 1");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snspd_array_lifecycle(
+            PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY,
+            &cal_entries,
+            &readings,
+            800,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("snspd array lifecycle 2");
+
+    assert_eq!(desc1.magic, SNSPD_ARRAY_RECEIVER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_SNSPD_ARRAY_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.element_count, desc2.element_count);
+    assert_eq!(desc1.bias_current_ua, desc2.bias_current_ua);
+    assert_eq!(
+        desc1.system_detection_efficiency_permille,
+        desc2.system_detection_efficiency_permille
+    );
+    assert_eq!(desc1.timing_jitter_ps, desc2.timing_jitter_ps);
+    assert_eq!(desc1.dark_count_rate_hz, desc2.dark_count_rate_hz);
+    assert_eq!(desc1.max_count_rate_mhz, desc2.max_count_rate_mhz);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.snspd_calibration_merkle_root,
+        desc2.snspd_calibration_merkle_root
+    );
+    assert_eq!(desc1.timing_telemetry_digest, desc2.timing_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNSPD_ARRAY_RECEIVER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNSPD_ARRAY_RECEIVER_WIRE_LEN);
+    assert!(SnspdArrayReceiverDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(SnspdArrayReceiverDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnspdArrayReceiverDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnspdArrayReceiverEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snspd_array_lifecycle(
+        PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY,
+        &cal_entries,
+        &readings,
+        800,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnspdArrayReceiverError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage172_eit_rydberg_electrometry_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_eit_rydberg_node, EitRydbergCalibrationEntry, EitRydbergElectrometryDescriptor,
+        EitRydbergElectrometryEngine, EitRydbergError, EitRydbergTelemetryEntry,
+        EIT_RYDBERG_ELECTROMETRY_MAGIC, EIT_RYDBERG_ELECTROMETRY_WIRE_LEN,
+        FLAG_ALL_EIT_RYDBERG_STAGES, PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
+    };
+
+    let origin = make_test_eit_rydberg_node(0x41);
+    let dest = make_test_eit_rydberg_node(0x42);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<EitRydbergCalibrationEntry> = (0u32..24)
+        .map(|i| EitRydbergCalibrationEntry {
+            channel_index: i,
+            principal_quantum_number_n: 55 + (i % 15),
+            probe_wavelength_pm: 780_000 + (i % 10) * 100,
+            coupling_wavelength_pm: 480_000 + (i % 10) * 100,
+            rabi_frequency_mhz: 30 + (i % 10) * 2,
+        })
+        .collect();
+
+    let readings: Vec<EitRydbergTelemetryEntry> = (0u32..24)
+        .map(|i| EitRydbergTelemetryEntry {
+            channel_index: i,
+            autler_townes_splitting_khz: 18_000 + (i % 10) * 1_000,
+            electric_field_uv_per_cm: 2_800 + (i % 10) * 150,
+            cell_temperature_mk: 300_000,
+            transduction_fidelity_permille: 955 + (i % 25),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let mut engine1 = EitRydbergElectrometryEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = EitRydbergElectrometryEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_eit_rydberg_lifecycle(
+            PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("eit rydberg lifecycle 1");
+
+    let (desc2, wire2) = engine2
+        .execute_full_eit_rydberg_lifecycle(
+            PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("eit rydberg lifecycle 2");
+
+    assert_eq!(desc1.magic, EIT_RYDBERG_ELECTROMETRY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_EIT_RYDBERG_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.channel_count, desc2.channel_count);
+    assert_eq!(
+        desc1.principal_quantum_number_n,
+        desc2.principal_quantum_number_n
+    );
+    assert_eq!(desc1.probe_wavelength_pm, desc2.probe_wavelength_pm);
+    assert_eq!(
+        desc1.autler_townes_splitting_khz,
+        desc2.autler_townes_splitting_khz
+    );
+    assert_eq!(
+        desc1.electric_field_uv_per_cm,
+        desc2.electric_field_uv_per_cm
+    );
+    assert_eq!(desc1.cell_temperature_mk, desc2.cell_temperature_mk);
+    assert_eq!(
+        desc1.transduction_fidelity_permille,
+        desc2.transduction_fidelity_permille
+    );
+    assert_eq!(
+        desc1.eit_calibration_merkle_root,
+        desc2.eit_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), EIT_RYDBERG_ELECTROMETRY_WIRE_LEN);
+    assert_eq!(wire2.len(), EIT_RYDBERG_ELECTROMETRY_WIRE_LEN);
+    assert!(EitRydbergElectrometryDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(EitRydbergElectrometryDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = EitRydbergElectrometryDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = EitRydbergElectrometryEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_eit_rydberg_lifecycle(
+        PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(EitRydbergError::NonMonotonicEpoch { .. })
+    ));
+}

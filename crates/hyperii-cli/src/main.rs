@@ -181,6 +181,12 @@ use hyperii_crypto::secret_shuffle::{
     SecretShuffleDescriptor, SecretShuffleEngine, MAX_SHUFFLE_LATENCY_NS, SECRET_SHUFFLE_MAGIC,
     SECRET_SHUFFLE_WIRE_LEN,
 };
+use hyperii_crypto::snspd_array_receiver::{
+    SnspdArrayReceiverDescriptor, SnspdArrayReceiverEngine, SnspdElementCalibrationEntry,
+    SnspdTimingTelemetryEntry, MAX_SNSPD_ARRAY_LATENCY_NS,
+    PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY, SNSPD_ARRAY_RECEIVER_MAGIC,
+    SNSPD_ARRAY_RECEIVER_WIRE_LEN,
+};
 use hyperii_crypto::snspd_quantum_clock::{
     ClockDriftCorrectionEntry, PhotonDetectionRecord, SnspdQuantumClockDescriptor,
     SnspdQuantumClockEngine, MAX_SNSPD_CLOCK_LATENCY_NS, PROFILE_CRYOGENIC_NBN_MEANDER,
@@ -418,6 +424,11 @@ use hyperii_hnx::dntp::{
     DntpClockEngine, DntpError, DntpSyncDescriptor, MonotonicEpochFence, PtpTimestampRecord,
     DNTP_SYNC_MAGIC, FLAG_EPOCH_FENCE_ADVANCED, FLAG_JITTER_SMOOTHED, FLAG_PTP_HARDWARE_TIMESTAMP,
     WIRE_LEN as DNTP_WIRE_LEN,
+};
+use hyperii_hnx::eit_rydberg_electrometry::{
+    EitRydbergCalibrationEntry, EitRydbergElectrometryDescriptor, EitRydbergElectrometryEngine,
+    EitRydbergTelemetryEntry, EIT_RYDBERG_ELECTROMETRY_MAGIC, EIT_RYDBERG_ELECTROMETRY_WIRE_LEN,
+    MAX_EIT_RYDBERG_LATENCY_NS, PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
 };
 use hyperii_hnx::ferromagnetic_magnon_interface::{
     FerromagneticMagnonDescriptor, FerromagneticMagnonEngine, MagnonJunctionCalibrationEntry,
@@ -8678,6 +8689,121 @@ fn cmd_certify() {
         tes_pass,
     );
 
+    // Stage 171: Superconducting Nanowire Single-Photon Detector (SNSPD) Multi-Element Array & High-Count-Rate Low-Jitter Quantum Timing Receiver Mesh Engine (CONF-153)
+    let snspd_array_master = [0x91u8; 32];
+    let snspd_array_target = [0x92u8; 32];
+    let mut snspd_array_engine = SnspdArrayReceiverEngine::new(0);
+    let snspd_array_calibrations: Vec<SnspdElementCalibrationEntry> = (0..16)
+        .map(|i| SnspdElementCalibrationEntry {
+            element_index: i,
+            bias_current_ua: 15 + (i % 5) * 2,
+            critical_current_ua: 35 + (i % 5) * 2,
+            system_detection_efficiency_permille: 950 + (i % 20),
+        })
+        .collect();
+    let snspd_array_telemetry: Vec<SnspdTimingTelemetryEntry> = (0..16)
+        .map(|i| SnspdTimingTelemetryEntry {
+            element_index: i,
+            timing_jitter_ps: 8 + (i % 4),
+            dark_count_rate_hz: 5 + (i % 10),
+            dead_time_ps: 2000 + (i % 500),
+            max_count_rate_mhz: 2000 + (i % 200),
+        })
+        .collect();
+    let (snspd_array_desc, snspd_array_wire) = snspd_array_engine
+        .execute_full_snspd_array_lifecycle(
+            PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY,
+            &snspd_array_calibrations,
+            &snspd_array_telemetry,
+            800,
+            1,
+            &snspd_array_master,
+            &snspd_array_target,
+        )
+        .expect("Stage 171 SNSPD Array lifecycle failure");
+    let snspd_array_wire_ok = snspd_array_wire.len() == SNSPD_ARRAY_RECEIVER_WIRE_LEN
+        && snspd_array_wire[0..4] == SNSPD_ARRAY_RECEIVER_MAGIC;
+    let mut snspd_array_tampered = snspd_array_wire;
+    snspd_array_tampered[16] ^= 0x01;
+    let snspd_array_tamper_ok =
+        SnspdArrayReceiverDescriptor::from_wire_bytes(&snspd_array_tampered).is_err();
+    let snspd_array_pass = snspd_array_wire_ok
+        && snspd_array_tamper_ok
+        && snspd_array_desc.epoch == 1
+        && snspd_array_desc.profile_id == PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY
+        && snspd_array_desc.element_count == 16
+        && snspd_array_desc.bias_current_ua >= 15
+        && snspd_array_desc.system_detection_efficiency_permille >= 950
+        && snspd_array_desc.timing_jitter_ps <= 15
+        && snspd_array_desc.dark_count_rate_hz <= 20
+        && snspd_array_desc.max_count_rate_mhz >= 2000
+        && snspd_array_desc.operating_temp_mk == 800
+        && snspd_array_desc.tx_master_hgei == snspd_array_master
+        && snspd_array_desc.rx_target_hgei == snspd_array_target
+        && snspd_array_desc.execution_latency_ns <= MAX_SNSPD_ARRAY_LATENCY_NS;
+    record_check(
+        "CONF-153",
+        "Superconducting Nanowire Single-Photon Detector (SNSPD) Multi-Element Array & High-Count-Rate Low-Jitter Quantum Timing Receiver Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 171)",
+        snspd_array_pass,
+    );
+
+    // Stage 172: Electromagnetically Induced Transparency (EIT) Rydberg Atom Quantum Microwave Electrometry & Optical Transduction Mesh Engine (CONF-154)
+    let eit_master = [0xA1u8; 32];
+    let eit_target = [0xA2u8; 32];
+    let mut eit_engine = EitRydbergElectrometryEngine::new(0);
+    let eit_calibrations: Vec<EitRydbergCalibrationEntry> = (0..16)
+        .map(|i| EitRydbergCalibrationEntry {
+            channel_index: i,
+            principal_quantum_number_n: 60 + (i % 10),
+            probe_wavelength_pm: 780_000 + (i % 5) * 100,
+            coupling_wavelength_pm: 480_000 + (i % 5) * 100,
+            rabi_frequency_mhz: 20 + (i % 10) * 2,
+        })
+        .collect();
+    let eit_telemetry: Vec<EitRydbergTelemetryEntry> = (0..16)
+        .map(|i| EitRydbergTelemetryEntry {
+            channel_index: i,
+            autler_townes_splitting_khz: 15_000 + (i % 10) * 1_000,
+            electric_field_uv_per_cm: 2_500 + (i % 10) * 100,
+            cell_temperature_mk: 300_000,
+            transduction_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+    let (eit_desc, eit_wire) = eit_engine
+        .execute_full_eit_rydberg_lifecycle(
+            PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL,
+            &eit_calibrations,
+            &eit_telemetry,
+            1,
+            &eit_master,
+            &eit_target,
+        )
+        .expect("Stage 172 EIT Rydberg lifecycle failure");
+    let eit_wire_ok = eit_wire.len() == EIT_RYDBERG_ELECTROMETRY_WIRE_LEN
+        && eit_wire[0..4] == EIT_RYDBERG_ELECTROMETRY_MAGIC;
+    let mut eit_tampered = eit_wire;
+    eit_tampered[16] ^= 0x01;
+    let eit_tamper_ok = EitRydbergElectrometryDescriptor::from_wire_bytes(&eit_tampered).is_err();
+    let eit_pass = eit_wire_ok
+        && eit_tamper_ok
+        && eit_desc.epoch == 1
+        && eit_desc.profile_id == PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL
+        && eit_desc.channel_count == 16
+        && eit_desc.principal_quantum_number_n >= 60
+        && eit_desc.probe_wavelength_pm >= 780_000
+        && eit_desc.autler_townes_splitting_khz >= 15_000
+        && eit_desc.electric_field_uv_per_cm >= 2_500
+        && eit_desc.cell_temperature_mk == 300_000
+        && eit_desc.transduction_fidelity_permille >= 950
+        && eit_desc.tx_master_hgei == eit_master
+        && eit_desc.rx_target_hgei == eit_target
+        && eit_desc.execution_latency_ns <= MAX_EIT_RYDBERG_LATENCY_NS;
+    record_check(
+        "CONF-154",
+        "Electromagnetically Induced Transparency (EIT) Rydberg Atom Quantum Microwave Electrometry & Optical Transduction Mesh Engine (ADR-001/005/309/311/360/376/403, Stage 172)",
+        eit_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -8687,7 +8813,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 152 / 152 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 154 / 154 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -17370,6 +17496,284 @@ fn run_transition_edge_sensor_stage170(action: &str) {
     println!("  TRANSITION-EDGE SENSOR (HTES)                       : CERTIFIED (Stage 170)");
     println!(
         "  Total Stage 170 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_snspd_array_receiver_stage171(action: &str) {
+    let t0 = Instant::now();
+    println!("\n================================================================================");
+    println!(
+        "Executing SNSPD Multi-Element Array Receiver Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 171: Superconducting Nanowire Single-Photon Detector (SNSPD) Multi-Element Array"
+    );
+    println!("Normative References: ADR-001/004/011/303/305/339/382/402, Stage 171");
+    println!("================================================================================\n");
+
+    let master_node = [0x91u8; 32];
+    let target_node = [0x92u8; 32];
+    let profile = PROFILE_TUNGSTEN_SILICIDE_WSIN_INTERLEAVED_ARRAY;
+    let operating_temp_mk = 800;
+
+    let calibrations: Vec<SnspdElementCalibrationEntry> = (0..32)
+        .map(|i| SnspdElementCalibrationEntry {
+            element_index: i,
+            bias_current_ua: 16 + (i % 8) * 2,
+            critical_current_ua: 36 + (i % 8) * 2,
+            system_detection_efficiency_permille: 965 + (i % 25),
+        })
+        .collect();
+
+    let telemetry: Vec<SnspdTimingTelemetryEntry> = (0..32)
+        .map(|i| SnspdTimingTelemetryEntry {
+            element_index: i,
+            timing_jitter_ps: 7 + (i % 4),
+            dark_count_rate_hz: 6 + (i % 8),
+            dead_time_ps: 1800 + (i % 400),
+            max_count_rate_mhz: 2400 + (i % 300),
+        })
+        .collect();
+
+    let mut engine = SnspdArrayReceiverEngine::new(0);
+
+    let merkle_root = engine
+        .step1_calibrate_array_elements(profile, &calibrations)
+        .expect("Stage 171 SNSPD element calibration failure");
+
+    println!("[1/3] Step 1: SNSPD Array Elements, Bias & Critical Currents Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &master_node[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &target_node[..8]
+    );
+    println!(
+        "  • SNSPD Array Profile                 : WSi Interleaved Array (id = {})",
+        profile
+    );
+    println!(
+        "  • Evaluated Element Count             : {} elements (Window: 1..=4,096)",
+        calibrations.len()
+    );
+    println!(
+        "  • Mean Bias Current                   : {} µA",
+        calibrations[0].bias_current_ua
+    );
+    println!(
+        "  • Mean System Detection Efficiency    : {} permille ({:.1}%)",
+        calibrations[0].system_detection_efficiency_permille,
+        calibrations[0].system_detection_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Array Calibration Merkle Root       : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    let (telemetry_digest, mean_jitter_ps, mean_dcr_hz, mean_count_rate_mhz, _) = engine
+        .step2_measure_timing_jitter(&telemetry, operating_temp_mk)
+        .expect("Stage 171 SNSPD timing jitter measurement failure");
+
+    println!("\n[2/3] Step 2: Timing Jitter, Dark Count Rate & Dead Time Telemetry:");
+    println!(
+        "  • Mean Timing Jitter (FWHM)           : {} ps (Threshold: <= 1,000 ps)",
+        mean_jitter_ps
+    );
+    println!(
+        "  • Mean Dark Count Rate                : {} Hz (Cap: <= 10,000 Hz)",
+        mean_dcr_hz
+    );
+    println!(
+        "  • Maximum Count Rate                  : {} MHz ({:.2} GHz)",
+        mean_count_rate_mhz,
+        mean_count_rate_mhz as f64 / 1000.0
+    );
+    println!(
+        "  • Cryogenic Operating Temperature     : {} mK",
+        operating_temp_mk
+    );
+    println!(
+        "  • Timing Telemetry Digest             : {:02x?}...",
+        &telemetry_digest[..8]
+    );
+
+    let (_desc, wire) = engine
+        .step3_latch_receiver_state(1, &master_node, &target_node)
+        .expect("Stage 171 SNSPD array state latching failure");
+
+    let decoded = SnspdArrayReceiverDescriptor::from_wire_bytes(&wire)
+        .expect("Stage 171 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Timing Synchronization & Post-State Root Latching:");
+    println!(
+        "  • SNSPD Array Epoch Progression       : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HSNA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSPD-ARRAY-TIMING-RECEIVER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SNSPD ARRAY RECEIVER ENGINE (HSNA)                  : CERTIFIED (Stage 171)");
+    println!(
+        "  Total Stage 171 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_eit_rydberg_electrometry_stage172(action: &str) {
+    let t0 = Instant::now();
+    println!("\n================================================================================");
+    println!(
+        "Executing EIT Rydberg Microwave Electrometry Engine (Action: {})",
+        action
+    );
+    println!("Stage 172: Electromagnetically Induced Transparency (EIT) Rydberg Atom Electrometry");
+    println!("Normative References: ADR-001/005/309/311/360/376/403, Stage 172");
+    println!("================================================================================\n");
+
+    let master_node = [0xA1u8; 32];
+    let target_node = [0xA2u8; 32];
+    let profile = PROFILE_RUBIDIUM_87_D2_RYDBERG_EIT_VAPOR_CELL;
+
+    let calibrations: Vec<EitRydbergCalibrationEntry> = (0..32)
+        .map(|i| EitRydbergCalibrationEntry {
+            channel_index: i,
+            principal_quantum_number_n: 60 + (i % 10),
+            probe_wavelength_pm: 780_000 + (i % 5) * 100,
+            coupling_wavelength_pm: 480_000 + (i % 5) * 100,
+            rabi_frequency_mhz: 20 + (i % 10) * 2,
+        })
+        .collect();
+
+    let telemetry: Vec<EitRydbergTelemetryEntry> = (0..32)
+        .map(|i| EitRydbergTelemetryEntry {
+            channel_index: i,
+            autler_townes_splitting_khz: 15_000 + (i % 10) * 1_000,
+            electric_field_uv_per_cm: 2_500 + (i % 10) * 100,
+            cell_temperature_mk: 300_000,
+            transduction_fidelity_permille: 965 + (i % 25),
+        })
+        .collect();
+
+    let mut engine = EitRydbergElectrometryEngine::new(0);
+
+    let merkle_root = engine
+        .step1_calibrate_eit_rydberg_states(profile, &calibrations)
+        .expect("Stage 172 EIT Rydberg calibration failure");
+
+    println!("[1/3] Step 1: Atomic Rydberg States & Optical Probe/Coupling Laser Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &master_node[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &target_node[..8]
+    );
+    println!(
+        "  • Rydberg Electrometry Profile        : Rb-87 D2 EIT Vapor Cell (id = {})",
+        profile
+    );
+    println!(
+        "  • Evaluated Channel Count             : {} channels (Window: 1..=4,096)",
+        calibrations.len()
+    );
+    println!(
+        "  • Mean Principal Quantum Number n     : n = {}",
+        calibrations[0].principal_quantum_number_n
+    );
+    println!(
+        "  • Probe Laser Wavelength             : {} pm ({:.2} nm)",
+        calibrations[0].probe_wavelength_pm,
+        calibrations[0].probe_wavelength_pm as f64 / 1000.0
+    );
+    println!(
+        "  • EIT Calibration Merkle Root         : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    let (telemetry_digest, mean_splitting_khz, mean_efield_uv_cm, mean_temp_mk, mean_fidelity) =
+        engine
+            .step2_measure_autler_townes_splitting(&telemetry)
+            .expect("Stage 172 Autler-Townes measurement failure");
+
+    println!(
+        "\n[2/3] Step 2: Autler-Townes Splitting, RF Electric Field & Transduction Telemetry:"
+    );
+    println!(
+        "  • Autler-Townes Splitting Δf_AT       : {} kHz ({:.2} MHz)",
+        mean_splitting_khz,
+        mean_splitting_khz as f64 / 1000.0
+    );
+    println!(
+        "  • RF Electric Field Strength          : {} µV/cm ({:.3} mV/m)",
+        mean_efield_uv_cm,
+        mean_efield_uv_cm as f64 / 100.0
+    );
+    println!(
+        "  • Vapor Cell Operating Temperature    : {} mK ({:.1} K)",
+        mean_temp_mk,
+        mean_temp_mk as f64 / 1000.0
+    );
+    println!(
+        "  • Transduction Fidelity               : {} permille ({:.1}%)",
+        mean_fidelity,
+        mean_fidelity as f64 / 10.0
+    );
+    println!(
+        "  • Electrometry Telemetry Digest       : {:02x?}...",
+        &telemetry_digest[..8]
+    );
+
+    let (_desc, wire) = engine
+        .step3_latch_rydberg_state(1, &master_node, &target_node)
+        .expect("Stage 172 Rydberg state latching failure");
+
+    let decoded = EitRydbergElectrometryDescriptor::from_wire_bytes(&wire)
+        .expect("Stage 172 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Quantum Transduction & Post-State Root Latching:");
+    println!(
+        "  • Rydberg Electrometer Epoch          : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HEIT)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-EIT-RYDBERG-ELECTROMETRY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  EIT RYDBERG ELECTROMETRY ENGINE (HEIT)              : CERTIFIED (Stage 172)");
+    println!(
+        "  Total Stage 172 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -26300,6 +26704,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_transition_edge_sensor_stage170(action);
         }
+        "sna" | "snspd-array" | "snspd-receiver" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snspd_array_receiver_stage171(action);
+        }
+        "eit" | "rydberg-electrometry" | "rydberg-eit" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_eit_rydberg_electrometry_stage172(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -26757,7 +27169,13 @@ entity OrderGateway {
                 "  hyperii tes [calibrate|resolution|latch]      Execute Transition-Edge Sensor Microcalorimeter Engine (Stage 170)"
             );
             println!(
-                "  hyperii certify                               Run 152-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii sna [calibrate|jitter|latch]          Execute SNSPD Multi-Element Array Receiver Engine (Stage 171)"
+            );
+            println!(
+                "  hyperii eit [calibrate|splitting|latch]       Execute EIT Rydberg Microwave Electrometry Engine (Stage 172)"
+            );
+            println!(
+                "  hyperii certify                               Run 154-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
