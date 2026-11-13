@@ -13829,3 +13829,275 @@ fn integration_stage158_superconducting_sqif_receiver_chaos_invariants() {
         Err(SuperconductingSqifError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage159_wgm_cavity_qed_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_wgm_node, CavityQedTelemetryEntry, WgmCavityQedDescriptor, WgmCavityQedEngine,
+        WgmCavityQedError, WgmResonatorCalibrationEntry, FLAG_ALL_WGM_STAGES,
+        PROFILE_SILICA_MICROTOROID_TAPERED_FIBER, WGM_CAVITY_QED_MAGIC, WGM_CAVITY_QED_WIRE_LEN,
+    };
+
+    let origin = make_test_wgm_node(0xFA);
+    let dest = make_test_wgm_node(0xFB);
+    let prev_root = [0x55u8; 32];
+    let shared_seed = [0x97u8; 32];
+
+    let cal_entries: Vec<WgmResonatorCalibrationEntry> = (0..32)
+        .map(|i| WgmResonatorCalibrationEntry {
+            resonator_index: i as u32,
+            quality_factor_q_million: 250 + ((i as u32 * 17) % 600),
+            optical_wavelength_pm: 1_550_000 + ((i as u32 * 31) % 5_000),
+            coupling_gap_nm: 220 + ((i as u32 * 13) % 400),
+        })
+        .collect();
+
+    let readings: Vec<CavityQedTelemetryEntry> = (0..32)
+        .map(|i| CavityQedTelemetryEntry {
+            resonator_index: i as u32,
+            cooperativity_c_x100: 3_500 + ((i as u32 * 43) % 20_000),
+            photon_blockade_fidelity_permille: 955 + (i as u32 % 35),
+            cavity_decay_rate_kappa_mhz: 35 + ((i as u32 * 7) % 150),
+            emitter_coupling_rate_g_mhz: 180 + ((i as u32 * 11) % 250),
+        })
+        .collect();
+
+    let engine1 = WgmCavityQedEngine::new(&shared_seed);
+    let engine2 = WgmCavityQedEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_wgm_lifecycle(
+            0,
+            1,
+            PROFILE_SILICA_MICROTOROID_TAPERED_FIBER,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_wgm_lifecycle(
+            0,
+            1,
+            PROFILE_SILICA_MICROTOROID_TAPERED_FIBER,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, WGM_CAVITY_QED_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_WGM_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.wgm_resonators, desc2.wgm_resonators);
+    assert_eq!(
+        desc1.quality_factor_q_million,
+        desc2.quality_factor_q_million
+    );
+    assert_eq!(desc1.optical_wavelength_pm, desc2.optical_wavelength_pm);
+    assert_eq!(
+        desc1.coupling_cooperativity_c_x100,
+        desc2.coupling_cooperativity_c_x100
+    );
+    assert_eq!(
+        desc1.photon_blockade_fidelity_permille,
+        desc2.photon_blockade_fidelity_permille
+    );
+    assert_eq!(
+        desc1.cavity_decay_rate_kappa_mhz,
+        desc2.cavity_decay_rate_kappa_mhz
+    );
+    assert_eq!(
+        desc1.emitter_coupling_rate_g_mhz,
+        desc2.emitter_coupling_rate_g_mhz
+    );
+    assert_eq!(
+        desc1.wgm_resonators_merkle_root,
+        desc2.wgm_resonators_merkle_root
+    );
+    assert_eq!(
+        desc1.cavity_qed_telemetry_digest,
+        desc2.cavity_qed_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_wgm_state_root,
+        desc2.latched_post_wgm_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), WGM_CAVITY_QED_WIRE_LEN);
+    assert_eq!(wire2.len(), WGM_CAVITY_QED_WIRE_LEN);
+    assert!(WgmCavityQedDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(WgmCavityQedDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = WgmCavityQedDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_wgm_lifecycle(
+        1,
+        1,
+        PROFILE_SILICA_MICROTOROID_TAPERED_FIBER,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(WgmCavityQedError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage160_ferromagnetic_magnon_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_magnon_node, FerromagneticMagnonDescriptor, FerromagneticMagnonEngine,
+        FerromagneticMagnonError, MagnonJunctionCalibrationEntry, MagnonSpectroscopyTelemetryEntry,
+        FERROMAGNETIC_MAGNON_MAGIC, FERROMAGNETIC_MAGNON_WIRE_LEN, FLAG_ALL_MAGNON_STAGES,
+        PROFILE_YIG_SPHERE_TRANSMON_DISPERSIVE,
+    };
+
+    let origin = make_test_magnon_node(0xFC);
+    let dest = make_test_magnon_node(0xFD);
+    let prev_root = [0x66u8; 32];
+    let shared_seed = [0x88u8; 32];
+
+    let cal_entries: Vec<MagnonJunctionCalibrationEntry> = (0..32)
+        .map(|i| MagnonJunctionCalibrationEntry {
+            junction_index: i as u32,
+            kittel_frequency_mhz: 7_000 + ((i as u32 * 23) % 8_000),
+            coupling_g_mhz: 40 + ((i as u32 * 7) % 180),
+            damping_alpha_ppm: 90 + ((i as u32 * 11) % 400),
+            calibration_digest: [(((i + 1) * 41) & 0xFF) as u8; 32],
+        })
+        .collect();
+
+    let readings: Vec<MagnonSpectroscopyTelemetryEntry> = (0..32)
+        .map(|i| MagnonSpectroscopyTelemetryEntry {
+            sample_index: i as u32,
+            coherence_time_ns: 4_000 + ((i as u32 * 50) % 15_000),
+            operating_temp_mk: 25 + ((i as u32 * 3) % 40),
+            spin_wave_fidelity_permille: 960 + (i as u32 % 30),
+        })
+        .collect();
+
+    let engine1 = FerromagneticMagnonEngine::new(&shared_seed);
+    let engine2 = FerromagneticMagnonEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_magnon_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_TRANSMON_DISPERSIVE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_magnon_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_TRANSMON_DISPERSIVE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, FERROMAGNETIC_MAGNON_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_MAGNON_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.magnon_junctions, desc2.magnon_junctions);
+    assert_eq!(desc1.kittel_frequency_mhz, desc2.kittel_frequency_mhz);
+    assert_eq!(
+        desc1.magnon_qubit_coupling_g_mhz,
+        desc2.magnon_qubit_coupling_g_mhz
+    );
+    assert_eq!(
+        desc1.ferromagnetic_damping_alpha_ppm,
+        desc2.ferromagnetic_damping_alpha_ppm
+    );
+    assert_eq!(
+        desc1.magnon_coherence_time_ns,
+        desc2.magnon_coherence_time_ns
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.spin_wave_fidelity_permille,
+        desc2.spin_wave_fidelity_permille
+    );
+    assert_eq!(
+        desc1.magnon_junctions_merkle_root,
+        desc2.magnon_junctions_merkle_root
+    );
+    assert_eq!(
+        desc1.magnon_spectroscopy_digest,
+        desc2.magnon_spectroscopy_digest
+    );
+    assert_eq!(
+        desc1.latched_post_magnon_state_root,
+        desc2.latched_post_magnon_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), FERROMAGNETIC_MAGNON_WIRE_LEN);
+    assert_eq!(wire2.len(), FERROMAGNETIC_MAGNON_WIRE_LEN);
+    assert!(FerromagneticMagnonDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(FerromagneticMagnonDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = FerromagneticMagnonDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_magnon_lifecycle(
+        1,
+        1,
+        PROFILE_YIG_SPHERE_TRANSMON_DISPERSIVE,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(FerromagneticMagnonError::NonMonotonicEpoch { .. })
+    ));
+}
