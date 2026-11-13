@@ -15093,3 +15093,257 @@ fn integration_stage168_hot_electron_bolometer_chaos_invariants() {
         Err(HotElectronBolometerError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage169_cavity_optomechanical_squeezed_pumping_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_optomechanical_squeezed_node, CavityOptomechanicalError,
+        CavityOptomechanicalModeCalibrationEntry, CavityOptomechanicalSqueezedPumpingDescriptor,
+        CavityOptomechanicalSqueezedPumpingEngine, CavityOptomechanicalSqueezingTelemetryEntry,
+        CAVITY_OPTOMECHANICAL_SQUEEZED_PUMPING_MAGIC,
+        CAVITY_OPTOMECHANICAL_SQUEEZED_PUMPING_WIRE_LEN,
+        FLAG_ALL_OPTOMECHANICAL_SQUEEZED_PUMPING_STAGES,
+        PROFILE_SILICON_NITRIDE_MEMBRANE_IN_THE_MIDDLE,
+    };
+
+    let origin = make_test_optomechanical_squeezed_node(0xC1);
+    let dest = make_test_optomechanical_squeezed_node(0xC2);
+    let prev_root = [0x77u8; 32];
+    let shared_seed = [0xDFu8; 32];
+
+    let cal_entries: Vec<CavityOptomechanicalModeCalibrationEntry> = (0u32..24)
+        .map(|i| CavityOptomechanicalModeCalibrationEntry {
+            mode_index: i,
+            pump_frequency_ghz: 193_400 + ((i % 15) * 50),
+            mechanical_resonance_mhz: 60 + ((i % 10) * 5),
+            optomechanical_coupling_g0_khz: 900 + ((i % 20) * 10),
+        })
+        .collect();
+
+    let readings: Vec<CavityOptomechanicalSqueezingTelemetryEntry> = (0u32..24)
+        .map(|i| CavityOptomechanicalSqueezingTelemetryEntry {
+            mode_index: i,
+            cooperativity_c: 200 + ((i % 25) * 10),
+            squeezing_level_centidb: 1_100 + ((i % 20) * 20),
+            operating_temp_mk: 20 + (i % 10),
+            entanglement_fidelity_permille: 965 + (i % 15),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let engine1 = CavityOptomechanicalSqueezedPumpingEngine::new(&shared_seed);
+    let engine2 = CavityOptomechanicalSqueezedPumpingEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_optomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_MEMBRANE_IN_THE_MIDDLE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("optomechanical lifecycle 1");
+
+    let desc2 = engine2
+        .execute_full_optomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_NITRIDE_MEMBRANE_IN_THE_MIDDLE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("optomechanical lifecycle 2");
+
+    assert_eq!(desc1.magic, CAVITY_OPTOMECHANICAL_SQUEEZED_PUMPING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_OPTOMECHANICAL_SQUEEZED_PUMPING_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.mode_count, desc2.mode_count);
+    assert_eq!(desc1.pump_frequency_ghz, desc2.pump_frequency_ghz);
+    assert_eq!(
+        desc1.optomechanical_coupling_g0_khz,
+        desc2.optomechanical_coupling_g0_khz
+    );
+    assert_eq!(desc1.cooperativity_c, desc2.cooperativity_c);
+    assert_eq!(desc1.squeezing_level_centidb, desc2.squeezing_level_centidb);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.entanglement_fidelity_permille,
+        desc2.entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.optomechanical_merkle_root,
+        desc2.optomechanical_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), CAVITY_OPTOMECHANICAL_SQUEEZED_PUMPING_WIRE_LEN);
+    assert_eq!(wire2.len(), CAVITY_OPTOMECHANICAL_SQUEEZED_PUMPING_WIRE_LEN);
+    assert!(
+        CavityOptomechanicalSqueezedPumpingDescriptor::from_bytes(&wire1, engine1.mac_key())
+            .is_ok()
+    );
+    assert!(
+        CavityOptomechanicalSqueezedPumpingDescriptor::from_bytes(&wire2, engine2.mac_key())
+            .is_ok()
+    );
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res =
+            CavityOptomechanicalSqueezedPumpingDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_optomechanical_lifecycle(
+        1,
+        1,
+        PROFILE_SILICON_NITRIDE_MEMBRANE_IN_THE_MIDDLE,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CavityOptomechanicalError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage170_transition_edge_sensor_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_tes_node, TesChannelCalibrationEntry, TesResolutionTelemetryEntry,
+        TransitionEdgeSensorDescriptor, TransitionEdgeSensorEngine, TransitionEdgeSensorError,
+        FLAG_ALL_TES_STAGES, PROFILE_TUNGSTEN_W_OPTICAL_SINGLE_PHOTON_TES,
+        TRANSITION_EDGE_SENSOR_MAGIC, TRANSITION_EDGE_SENSOR_WIRE_LEN,
+    };
+
+    let origin = make_test_tes_node(0xD1);
+    let dest = make_test_tes_node(0xD2);
+    let prev_root = [0x88u8; 32];
+    let shared_seed = [0xE0u8; 32];
+
+    let cal_entries: Vec<TesChannelCalibrationEntry> = (0u32..24)
+        .map(|i| TesChannelCalibrationEntry {
+            channel_index: i,
+            transition_temp_mk: 115 + ((i % 15) * 5),
+            bias_current_ua: 280 + ((i % 25) * 10),
+            normal_resistance_mohm: 480 + ((i % 15) * 20),
+        })
+        .collect();
+
+    let readings: Vec<TesResolutionTelemetryEntry> = (0u32..24)
+        .map(|i| TesResolutionTelemetryEntry {
+            channel_index: i,
+            energy_resolution_centi_ev: 18 + ((i % 10) * 2),
+            time_constant_us: 48 + ((i % 15) * 5),
+            operating_temp_mk: 28 + (i % 8),
+            pnr_fidelity_permille: 970 + (i % 15),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let engine1 = TransitionEdgeSensorEngine::new(&shared_seed);
+    let engine2 = TransitionEdgeSensorEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_tes_lifecycle(
+            0,
+            1,
+            PROFILE_TUNGSTEN_W_OPTICAL_SINGLE_PHOTON_TES,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("tes lifecycle 1");
+
+    let desc2 = engine2
+        .execute_full_tes_lifecycle(
+            0,
+            1,
+            PROFILE_TUNGSTEN_W_OPTICAL_SINGLE_PHOTON_TES,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("tes lifecycle 2");
+
+    assert_eq!(desc1.magic, TRANSITION_EDGE_SENSOR_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_TES_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.sensor_channels, desc2.sensor_channels);
+    assert_eq!(desc1.transition_temp_mk, desc2.transition_temp_mk);
+    assert_eq!(desc1.bias_current_ua, desc2.bias_current_ua);
+    assert_eq!(
+        desc1.energy_resolution_centi_ev,
+        desc2.energy_resolution_centi_ev
+    );
+    assert_eq!(desc1.time_constant_us, desc2.time_constant_us);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(desc1.pnr_fidelity_permille, desc2.pnr_fidelity_permille);
+    assert_eq!(desc1.tes_merkle_root, desc2.tes_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), TRANSITION_EDGE_SENSOR_WIRE_LEN);
+    assert_eq!(wire2.len(), TRANSITION_EDGE_SENSOR_WIRE_LEN);
+    assert!(TransitionEdgeSensorDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(TransitionEdgeSensorDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = TransitionEdgeSensorDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_tes_lifecycle(
+        1,
+        1,
+        PROFILE_TUNGSTEN_W_OPTICAL_SINGLE_PHOTON_TES,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(TransitionEdgeSensorError::NonMonotonicEpoch { .. })
+    ));
+}
