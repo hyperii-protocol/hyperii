@@ -14101,3 +14101,261 @@ fn integration_stage160_ferromagnetic_magnon_chaos_invariants() {
         Err(FerromagneticMagnonError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage161_quantum_acoustic_synthesizer_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_acoustic_node, AcousticModeCalibrationEntry, PhononTelemetryEntry,
+        QuantumAcousticSynthesizerDescriptor, QuantumAcousticSynthesizerEngine,
+        QuantumAcousticSynthesizerError, FLAG_ALL_ACOUSTIC_STAGES,
+        PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING, QUANTUM_ACOUSTIC_SYNTHESIZER_MAGIC,
+        QUANTUM_ACOUSTIC_SYNTHESIZER_WIRE_LEN,
+    };
+
+    let origin = make_test_acoustic_node(0xE1);
+    let dest = make_test_acoustic_node(0xE2);
+    let prev_root = [0x77u8; 32];
+    let shared_seed = [0x99u8; 32];
+
+    let cal_entries: Vec<AcousticModeCalibrationEntry> = (0..32)
+        .map(|i| AcousticModeCalibrationEntry {
+            mode_index: i as u32,
+            phonon_frequency_mhz: 2_500 + ((i as u32 * 19) % 3_000),
+            coupling_g0_khz: 150 + ((i as u32 * 7) % 500),
+            mechanical_damping_hz: 60 + ((i as u32 * 3) % 200),
+        })
+        .collect();
+
+    let readings: Vec<PhononTelemetryEntry> = (0..32)
+        .map(|i| PhononTelemetryEntry {
+            mode_index: i as u32,
+            phonon_squeezing_cb: 80 + ((i as u32 * 5) % 60),
+            thermal_occupancy_milli: 15 + ((i as u32 * 2) % 30),
+            sideband_cooling_factor: 1_000 + ((i as u32 * 25) % 500),
+            state_fidelity_permille: 950 + (i as u32 % 30),
+        })
+        .collect();
+
+    let engine1 = QuantumAcousticSynthesizerEngine::new(&shared_seed);
+    let engine2 = QuantumAcousticSynthesizerEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_acoustic_lifecycle(
+            0,
+            1,
+            PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_acoustic_lifecycle(
+            0,
+            1,
+            PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, QUANTUM_ACOUSTIC_SYNTHESIZER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_ACOUSTIC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.acoustic_modes, desc2.acoustic_modes);
+    assert_eq!(desc1.phonon_frequency_mhz, desc2.phonon_frequency_mhz);
+    assert_eq!(desc1.phonon_squeezing_cb, desc2.phonon_squeezing_cb);
+    assert_eq!(
+        desc1.thermal_phonon_occupancy_milli,
+        desc2.thermal_phonon_occupancy_milli
+    );
+    assert_eq!(
+        desc1.optomechanical_coupling_g0_khz,
+        desc2.optomechanical_coupling_g0_khz
+    );
+    assert_eq!(desc1.sideband_cooling_factor, desc2.sideband_cooling_factor);
+    assert_eq!(desc1.state_fidelity_permille, desc2.state_fidelity_permille);
+    assert_eq!(
+        desc1.acoustic_modes_merkle_root,
+        desc2.acoustic_modes_merkle_root
+    );
+    assert_eq!(desc1.phonon_telemetry_digest, desc2.phonon_telemetry_digest);
+    assert_eq!(
+        desc1.latched_post_acoustic_state_root,
+        desc2.latched_post_acoustic_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), QUANTUM_ACOUSTIC_SYNTHESIZER_WIRE_LEN);
+    assert_eq!(wire2.len(), QUANTUM_ACOUSTIC_SYNTHESIZER_WIRE_LEN);
+    assert!(QuantumAcousticSynthesizerDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(QuantumAcousticSynthesizerDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumAcousticSynthesizerDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_acoustic_lifecycle(
+        1,
+        1,
+        PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumAcousticSynthesizerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage162_josephson_parametric_converter_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_jpc_node, JosephsonParametricConverterDescriptor,
+        JosephsonParametricConverterEngine, JosephsonParametricConverterError,
+        JpcChannelCalibrationEntry, JpcParametricTelemetryEntry, FLAG_ALL_JPC_STAGES,
+        JOSEPHSON_PARAMETRIC_CONVERTER_MAGIC, JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN,
+        PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+    };
+
+    let origin = make_test_jpc_node(0xD1);
+    let dest = make_test_jpc_node(0xD2);
+    let prev_root = [0x88u8; 32];
+    let shared_seed = [0xAAu8; 32];
+
+    let cal_entries: Vec<JpcChannelCalibrationEntry> = (0..32)
+        .map(|i| JpcChannelCalibrationEntry {
+            channel_index: i as u32,
+            signal_frequency_mhz: 6_000 + ((i as u32 * 29) % 4_000),
+            idler_frequency_mhz: 8_000 + ((i as u32 * 17) % 3_000),
+            pump_power_dbm_neg: 88 + ((i as u32 * 3) % 20),
+            calibration_digest: [(((i + 1) * 43) & 0xFF) as u8; 32],
+        })
+        .collect();
+
+    let readings: Vec<JpcParametricTelemetryEntry> = (0..32)
+        .map(|i| JpcParametricTelemetryEntry {
+            sample_index: i as u32,
+            parametric_gain_cb: 200 + ((i as u32 * 5) % 80),
+            instantaneous_bandwidth_mhz: 200 + ((i as u32 * 13) % 300),
+            saturation_power_dbm_neg: 110 + (i as u32 % 15),
+            added_noise_milliphotons: 750 + ((i as u32 * 11) % 400),
+        })
+        .collect();
+
+    let engine1 = JosephsonParametricConverterEngine::new(&shared_seed);
+    let engine2 = JosephsonParametricConverterEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_jpc_lifecycle(
+            0,
+            1,
+            PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_jpc_lifecycle(
+            0,
+            1,
+            PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, JOSEPHSON_PARAMETRIC_CONVERTER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_JPC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.multiplex_channels, desc2.multiplex_channels);
+    assert_eq!(desc1.signal_frequency_mhz, desc2.signal_frequency_mhz);
+    assert_eq!(desc1.idler_frequency_mhz, desc2.idler_frequency_mhz);
+    assert_eq!(desc1.parametric_gain_cb, desc2.parametric_gain_cb);
+    assert_eq!(
+        desc1.instantaneous_bandwidth_mhz,
+        desc2.instantaneous_bandwidth_mhz
+    );
+    assert_eq!(
+        desc1.saturation_power_dbm_neg,
+        desc2.saturation_power_dbm_neg
+    );
+    assert_eq!(
+        desc1.added_noise_milliphotons,
+        desc2.added_noise_milliphotons
+    );
+    assert_eq!(desc1.channels_merkle_root, desc2.channels_merkle_root);
+    assert_eq!(
+        desc1.parametric_telemetry_digest,
+        desc2.parametric_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_jpc_state_root,
+        desc2.latched_post_jpc_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN);
+    assert_eq!(wire2.len(), JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN);
+    assert!(JosephsonParametricConverterDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(JosephsonParametricConverterDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = JosephsonParametricConverterDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_jpc_lifecycle(
+        1,
+        1,
+        PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(JosephsonParametricConverterError::NonMonotonicEpoch { .. })
+    ));
+}

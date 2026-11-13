@@ -108,6 +108,12 @@ use hyperii_crypto::qkd_entropy::{
     QkdEntropyDescriptor, QkdEntropyEngine, MAX_QKD_ENTROPY_LATENCY_NS, PROTOCOL_BB84,
     QKD_ENTROPY_MAGIC, QKD_ENTROPY_WIRE_LEN,
 };
+use hyperii_crypto::quantum_acoustic_synthesizer::{
+    AcousticModeCalibrationEntry, PhononTelemetryEntry, QuantumAcousticSynthesizerDescriptor,
+    QuantumAcousticSynthesizerEngine, MAX_ACOUSTIC_LATENCY_NS,
+    PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING, QUANTUM_ACOUSTIC_SYNTHESIZER_MAGIC,
+    QUANTUM_ACOUSTIC_SYNTHESIZER_WIRE_LEN,
+};
 use hyperii_crypto::quantum_acoustoelectric_transducer::{
     AcoustoelectricTransducerCalibrationEntry, QuantumAcoustoelectricDescriptor,
     QuantumAcoustoelectricEngine, SpinQubitResonanceTelemetryEntry, MAX_ACOUSTOELECTRIC_LATENCY_NS,
@@ -407,6 +413,12 @@ use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
     FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
     WIRE_LEN as HCACHE_WIRE_LEN,
+};
+use hyperii_hnx::josephson_parametric_converter::{
+    JosephsonParametricConverterDescriptor, JosephsonParametricConverterEngine,
+    JpcChannelCalibrationEntry, JpcParametricTelemetryEntry, JOSEPHSON_PARAMETRIC_CONVERTER_MAGIC,
+    JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN, MAX_JPC_LATENCY_NS,
+    PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
 };
 use hyperii_hnx::kitwpa_parametric_amplifier::{
     FwmPumpCalibrationEntry, GainCompressionTelemetryEntry, KitwpaParametricAmplifierDescriptor,
@@ -7928,6 +7940,147 @@ fn cmd_certify() {
         magnon_pass,
     );
 
+    // Stage 161: Cavity Optomechanical Squeezed Phonon & Quantum Acoustic State Synthesizer Engine (CONF-143)
+    let acoustic_master = [0xFAu8; 32];
+    let acoustic_target = [0xFBu8; 32];
+    let acoustic_seed = [0xFCu8; 32];
+    let acoustic_engine = QuantumAcousticSynthesizerEngine::new(&acoustic_seed);
+    let acoustic_cals: Vec<AcousticModeCalibrationEntry> = (0u32..32)
+        .map(|i| AcousticModeCalibrationEntry {
+            mode_index: i,
+            phonon_frequency_mhz: 2_400 + ((i % 30) * 20),
+            coupling_g0_khz: 100 + ((i % 20) * 5),
+            mechanical_damping_hz: 50 + ((i % 10) * 2),
+        })
+        .collect();
+    let acoustic_readings: Vec<PhononTelemetryEntry> = (0u32..32)
+        .map(|i| PhononTelemetryEntry {
+            mode_index: i,
+            phonon_squeezing_cb: 100 + ((i % 20) * 3),
+            thermal_occupancy_milli: 10 + ((i % 10) * 2),
+            sideband_cooling_factor: 1_000 + ((i % 25) * 40),
+            state_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+    let acoustic_prev_root = [0xBCu8; 32];
+    let acoustic_desc = acoustic_engine
+        .execute_full_acoustic_lifecycle(
+            0,
+            1,
+            PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING,
+            &acoustic_cals,
+            &acoustic_readings,
+            &acoustic_master,
+            &acoustic_target,
+            &acoustic_prev_root,
+        )
+        .expect("acoustic lifecycle");
+    let acoustic_wire = acoustic_desc.to_bytes();
+    let acoustic_wire_ok = acoustic_wire.len() == QUANTUM_ACOUSTIC_SYNTHESIZER_WIRE_LEN
+        && acoustic_wire[0..4] == QUANTUM_ACOUSTIC_SYNTHESIZER_MAGIC;
+    let mut acoustic_tampered = acoustic_wire;
+    acoustic_tampered[10] ^= 0x01;
+    let acoustic_tamper_ok = QuantumAcousticSynthesizerDescriptor::from_bytes(
+        &acoustic_tampered,
+        acoustic_engine.mac_key(),
+    )
+    .is_err();
+    let acoustic_pass = acoustic_wire_ok
+        && acoustic_tamper_ok
+        && acoustic_desc.epoch == 1
+        && acoustic_desc.profile_id == PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING
+        && acoustic_desc.acoustic_modes == 32
+        && acoustic_desc.phonon_frequency_mhz >= 10
+        && acoustic_desc.phonon_frequency_mhz <= 10_000
+        && acoustic_desc.phonon_squeezing_cb >= 10
+        && acoustic_desc.phonon_squeezing_cb <= 200
+        && acoustic_desc.thermal_phonon_occupancy_milli >= 1
+        && acoustic_desc.thermal_phonon_occupancy_milli <= 2_000
+        && acoustic_desc.optomechanical_coupling_g0_khz >= 1
+        && acoustic_desc.optomechanical_coupling_g0_khz <= 5_000
+        && acoustic_desc.sideband_cooling_factor >= 10
+        && acoustic_desc.sideband_cooling_factor <= 10_000
+        && acoustic_desc.state_fidelity_permille >= 800
+        && acoustic_desc.state_fidelity_permille <= 999
+        && acoustic_desc.tx_master_hgei == acoustic_master
+        && acoustic_desc.rx_target_hgei == acoustic_target
+        && acoustic_desc.execution_latency_ns <= MAX_ACOUSTIC_LATENCY_NS;
+    record_check(
+        "CONF-143",
+        "Cavity Optomechanical Squeezed Phonon & Quantum Acoustic State Synthesizer Engine (ADR-001/004/011/303/305/339/382/402, Stage 161)",
+        acoustic_pass,
+    );
+
+    // Stage 162: Micro-Kelvin Superconducting Kinetic Inductance Traveling-Wave Josephson Parametric Converter (JPC) Frequency-Multiplexed Mesh Engine (CONF-144)
+    let jpc_master = [0xFEu8; 32];
+    let jpc_target = [0xFFu8; 32];
+    let jpc_seed = [0xEEu8; 32];
+    let jpc_engine = JosephsonParametricConverterEngine::new(&jpc_seed);
+    let jpc_cals: Vec<JpcChannelCalibrationEntry> = (0u32..32)
+        .map(|i| JpcChannelCalibrationEntry {
+            channel_index: i,
+            signal_frequency_mhz: 5_000 + ((i % 30) * 100),
+            idler_frequency_mhz: 7_000 + ((i % 25) * 100),
+            pump_power_dbm_neg: 85 + ((i % 15) * 2),
+            calibration_digest: [(i as u8).wrapping_add(0x66); 32],
+        })
+        .collect();
+    let jpc_readings: Vec<JpcParametricTelemetryEntry> = (0u32..32)
+        .map(|i| JpcParametricTelemetryEntry {
+            sample_index: i,
+            parametric_gain_cb: 200 + ((i % 20) * 4),
+            instantaneous_bandwidth_mhz: 100 + ((i % 20) * 15),
+            saturation_power_dbm_neg: 100 + (i % 15),
+            added_noise_milliphotons: 700 + ((i % 20) * 20),
+        })
+        .collect();
+    let jpc_prev_root = [0xCDu8; 32];
+    let jpc_desc = jpc_engine
+        .execute_full_jpc_lifecycle(
+            0,
+            1,
+            PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+            &jpc_cals,
+            &jpc_readings,
+            &jpc_master,
+            &jpc_target,
+            &jpc_prev_root,
+        )
+        .expect("jpc lifecycle");
+    let jpc_wire = jpc_desc.to_bytes();
+    let jpc_wire_ok = jpc_wire.len() == JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN
+        && jpc_wire[0..4] == JOSEPHSON_PARAMETRIC_CONVERTER_MAGIC;
+    let mut jpc_tampered = jpc_wire;
+    jpc_tampered[10] ^= 0x01;
+    let jpc_tamper_ok =
+        JosephsonParametricConverterDescriptor::from_bytes(&jpc_tampered, jpc_engine.mac_key())
+            .is_err();
+    let jpc_pass = jpc_wire_ok
+        && jpc_tamper_ok
+        && jpc_desc.epoch == 1
+        && jpc_desc.profile_id == PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC
+        && jpc_desc.multiplex_channels == 32
+        && jpc_desc.signal_frequency_mhz >= 2_000
+        && jpc_desc.signal_frequency_mhz <= 12_000
+        && jpc_desc.idler_frequency_mhz >= 2_000
+        && jpc_desc.idler_frequency_mhz <= 12_000
+        && jpc_desc.parametric_gain_cb >= 100
+        && jpc_desc.parametric_gain_cb <= 350
+        && jpc_desc.instantaneous_bandwidth_mhz >= 10
+        && jpc_desc.instantaneous_bandwidth_mhz <= 2_000
+        && jpc_desc.saturation_power_dbm_neg >= 80
+        && jpc_desc.saturation_power_dbm_neg <= 140
+        && jpc_desc.added_noise_milliphotons >= 500
+        && jpc_desc.added_noise_milliphotons <= 2_000
+        && jpc_desc.tx_master_hgei == jpc_master
+        && jpc_desc.rx_target_hgei == jpc_target
+        && jpc_desc.execution_latency_ns <= MAX_JPC_LATENCY_NS;
+    record_check(
+        "CONF-144",
+        "Micro-Kelvin Superconducting Kinetic Inductance Traveling-Wave Josephson Parametric Converter (JPC) Frequency-Multiplexed Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 162)",
+        jpc_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -7937,7 +8090,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 142 / 142 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 144 / 144 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -15223,6 +15376,287 @@ fn run_ferromagnetic_magnon_stage160(action: &str) {
     println!("  FERROMAGNETIC MAGNON INTERFACE (HMGN)               : CERTIFIED (Stage 160)");
     println!(
         "  Total Stage 160 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_quantum_acoustic_synthesizer_stage161(action: &str) {
+    print_banner();
+    println!(
+        "Executing Cavity Optomechanical Squeezed Phonon & Quantum Acoustic State Synthesizer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let seed_key = [0x61u8; 32];
+    let engine = QuantumAcousticSynthesizerEngine::new(&seed_key);
+
+    let master = [0x55u8; 32];
+    let target = [0x66u8; 32];
+
+    let cal_entries: Vec<AcousticModeCalibrationEntry> = (0u32..32)
+        .map(|i| AcousticModeCalibrationEntry {
+            mode_index: i,
+            phonon_frequency_mhz: 2_450 + ((i % 30) * 25),
+            coupling_g0_khz: 110 + ((i % 20) * 6),
+            mechanical_damping_hz: 55 + ((i % 10) * 3),
+        })
+        .collect();
+
+    let telemetry_readings: Vec<PhononTelemetryEntry> = (0u32..32)
+        .map(|i| PhononTelemetryEntry {
+            mode_index: i,
+            phonon_squeezing_cb: 105 + ((i % 20) * 3),
+            thermal_occupancy_milli: 12 + ((i % 10) * 2),
+            sideband_cooling_factor: 1_200 + ((i % 25) * 50),
+            state_fidelity_permille: 960 + (i % 20),
+        })
+        .collect();
+
+    let prev_state_root = [0xCCu8; 32];
+
+    let descriptor = engine
+        .execute_full_acoustic_lifecycle(
+            0,
+            1,
+            PROFILE_MEMBRANE_IN_THE_MIDDLE_PHONON_SQUEEZING,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 161 Quantum Acoustic Synthesizer lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = QuantumAcousticSynthesizerDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 161 wire roundtrip failure");
+
+    println!("[1/3] Step 1: Acoustic Modes & Optomechanical Coupling Calibration:");
+    println!(
+        "  • Acoustic Tx Master Node HGEI        : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Acoustic Rx Target Node HGEI        : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • Acoustic Synthesizer Profile        : Membrane-in-the-Middle Phonon Squeezing (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Acoustic Modes            : {} modes (Window: 16..=4,096)",
+        decoded.acoustic_modes
+    );
+    println!(
+        "  • Mean Mechanical Phonon Frequency    : {} MHz ({:.2} GHz)",
+        decoded.phonon_frequency_mhz,
+        decoded.phonon_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Single-Photon Coupling Rate g0      : {} kHz",
+        decoded.optomechanical_coupling_g0_khz
+    );
+    println!(
+        "  • Acoustic Modes Merkle Root          : {:02x?}...",
+        &decoded.acoustic_modes_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Phonon Squeezing & Sideband Cooling Telemetry:");
+    println!(
+        "  • Measured Phonon Squeezing           : {} cB ({:.1} dB)",
+        decoded.phonon_squeezing_cb,
+        decoded.phonon_squeezing_cb as f64 / 10.0
+    );
+    println!(
+        "  • Thermal Phonon Occupancy            : {} milli-phonons ({:.3})",
+        decoded.thermal_phonon_occupancy_milli,
+        decoded.thermal_phonon_occupancy_milli as f64 / 1_000.0
+    );
+    println!(
+        "  • Resolved-Sideband Cooling Factor    : {}",
+        decoded.sideband_cooling_factor
+    );
+    println!(
+        "  • Synthesized Quantum Acoustic Fidelity: {} permille ({:.1}%)",
+        decoded.state_fidelity_permille,
+        decoded.state_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Phonon Telemetry Digest             : {:02x?}...",
+        &decoded.phonon_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Acoustic State Root Latching & Epoch Progression:");
+    println!(
+        "  • Acoustic Epoch Progression          : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_acoustic_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HQAS)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-QUANTUM-ACOUSTIC-SYNTHESIZER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM ACOUSTIC SYNTHESIZER (HQAS)                 : CERTIFIED (Stage 161)");
+    println!(
+        "  Total Stage 161 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_josephson_parametric_converter_stage162(action: &str) {
+    print_banner();
+    println!(
+        "Executing Josephson Parametric Converter (JPC) Frequency-Multiplexed Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let seed_key = [0x62u8; 32];
+    let engine = JosephsonParametricConverterEngine::new(&seed_key);
+
+    let master = [0x77u8; 32];
+    let target = [0x88u8; 32];
+
+    let cal_entries: Vec<JpcChannelCalibrationEntry> = (0u32..32)
+        .map(|i| JpcChannelCalibrationEntry {
+            channel_index: i,
+            signal_frequency_mhz: 5_200 + ((i % 30) * 110),
+            idler_frequency_mhz: 7_300 + ((i % 25) * 90),
+            pump_power_dbm_neg: 86 + ((i % 15) * 2),
+            calibration_digest: [(((i + 1) * 47) & 0xFF) as u8; 32],
+        })
+        .collect();
+
+    let telemetry_readings: Vec<JpcParametricTelemetryEntry> = (0u32..32)
+        .map(|i| JpcParametricTelemetryEntry {
+            sample_index: i,
+            parametric_gain_cb: 215 + ((i % 20) * 4),
+            instantaneous_bandwidth_mhz: 120 + ((i % 20) * 15),
+            saturation_power_dbm_neg: 102 + (i % 15),
+            added_noise_milliphotons: 720 + ((i % 20) * 20),
+        })
+        .collect();
+
+    let prev_state_root = [0xDDu8; 32];
+
+    let descriptor = engine
+        .execute_full_jpc_lifecycle(
+            0,
+            1,
+            PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 162 Josephson Parametric Converter lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = JosephsonParametricConverterDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 162 wire roundtrip failure");
+
+    println!("[1/3] Step 1: Multiplex Channels & Parametric Mixing Calibration:");
+    println!(
+        "  • JPC Master Node HGEI                : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • JPC Profile                         : Lumped-Element Ring Modulator (JRM) (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Multiplex Channels        : {} channels (Window: 16..=4,096)",
+        decoded.multiplex_channels
+    );
+    println!(
+        "  • Mean Signal Frequency               : {} MHz ({:.2} GHz)",
+        decoded.signal_frequency_mhz,
+        decoded.signal_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Mean Idler Frequency                : {} MHz ({:.2} GHz)",
+        decoded.idler_frequency_mhz,
+        decoded.idler_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Channels Merkle Root                : {:02x?}...",
+        &decoded.channels_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Parametric Gain & Noise Telemetry:");
+    println!(
+        "  • Parametric Conversion Gain          : {} cB ({:.1} dB)",
+        decoded.parametric_gain_cb,
+        decoded.parametric_gain_cb as f64 / 10.0
+    );
+    println!(
+        "  • Instantaneous Bandwidth             : {} MHz",
+        decoded.instantaneous_bandwidth_mhz
+    );
+    println!(
+        "  • Saturation Power                    : -{} dBm",
+        decoded.saturation_power_dbm_neg
+    );
+    println!(
+        "  • Added Noise                         : {} milli-photons ({:.2} photons)",
+        decoded.added_noise_milliphotons,
+        decoded.added_noise_milliphotons as f64 / 1_000.0
+    );
+    println!(
+        "  • Parametric Telemetry Digest         : {:02x?}...",
+        &decoded.parametric_telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-JPC State Root Latching & Epoch Progression:");
+    println!(
+        "  • JPC Epoch Progression               : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_jpc_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HJPC)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-JOSEPHSON-PARAMETRIC-CONVERTER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  JOSEPHSON PARAMETRIC CONVERTER (HJPC)               : CERTIFIED (Stage 162)");
+    println!(
+        "  Total Stage 162 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -24113,6 +24547,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_ferromagnetic_magnon_stage160(action);
         }
+        "qas" | "acoustic" | "phonon" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_quantum_acoustic_synthesizer_stage161(action);
+        }
+        "jpc" | "parametric-converter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_josephson_parametric_converter_stage162(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -24540,7 +24982,13 @@ entity OrderGateway {
                 "  hyperii magnon [calibrate|spectroscopy|latch] Execute Superconducting Ferromagnetic Magnon Engine (Stage 160)"
             );
             println!(
-                "  hyperii certify                               Run 142-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii qas [calibrate|squeezing|latch]       Execute Cavity Optomechanical Squeezed Phonon Synthesizer Engine (Stage 161)"
+            );
+            println!(
+                "  hyperii jpc [calibrate|multiplex|latch]       Execute Josephson Parametric Converter Mesh Engine (Stage 162)"
+            );
+            println!(
+                "  hyperii certify                               Run 144-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
