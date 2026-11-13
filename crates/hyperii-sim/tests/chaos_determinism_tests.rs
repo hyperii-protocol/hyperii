@@ -13575,3 +13575,257 @@ fn integration_stage156_cpw_tls_spectroscopy_chaos_invariants() {
         Err(CpwTlsSpectroscopyError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage157_optical_parametric_oscillator_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_opo_node, HomodyneTelemetryEntry, OpoChannelCalibrationEntry,
+        OpticalParametricOscillatorDescriptor, OpticalParametricOscillatorEngine,
+        OpticalParametricOscillatorError, FLAG_ALL_OPO_STAGES, OPTICAL_PARAMETRIC_OSCILLATOR_MAGIC,
+        OPTICAL_PARAMETRIC_OSCILLATOR_WIRE_LEN, PROFILE_PPKTP_SUB_HARMONIC_DEGENERATE_OPO,
+    };
+
+    let origin = make_test_opo_node(0xFA);
+    let dest = make_test_opo_node(0xFB);
+
+    let seed = [0xD8u8; 32];
+    let engine1 = OpticalParametricOscillatorEngine::new(&seed);
+    let engine2 = OpticalParametricOscillatorEngine::new(&seed);
+
+    let cal_entries: Vec<OpoChannelCalibrationEntry> = (0u32..32)
+        .map(|i| OpoChannelCalibrationEntry {
+            channel_index: i,
+            optical_wavelength_pm: 1_550_000 + ((i % 20) * 100),
+            cavity_finesse: 5_000 + ((i % 15) * 200),
+            pump_power_mw: 50 + ((i % 10) * 15),
+            phase_matching_temp_mk: 320_000 + ((i % 25) * 500),
+            calibration_digest: [(i as u8).wrapping_add(0x55); 32],
+        })
+        .collect();
+
+    let readings: Vec<HomodyneTelemetryEntry> = (0u32..32)
+        .map(|i| HomodyneTelemetryEntry {
+            sample_index: i,
+            squeezing_level_cb: 100 + ((i % 20) * 2),
+            anti_squeezing_cb: 180 + ((i % 15) * 3),
+            homodyne_efficiency_permille: 950 + (i % 10),
+            excess_noise_milli_snu: 20 + (i % 15),
+            quadrature_angle_mrad: 1_570 + (i as u16 % 100),
+            secret_key_rate_kbps: 1_200 + (i as u16 % 500),
+        })
+        .collect();
+
+    let prev_root = [0x99u8; 32];
+
+    let desc1 = engine1
+        .execute_full_opo_cv_qkd_lifecycle(
+            0,
+            1,
+            PROFILE_PPKTP_SUB_HARMONIC_DEGENERATE_OPO,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_opo_cv_qkd_lifecycle(
+            0,
+            1,
+            PROFILE_PPKTP_SUB_HARMONIC_DEGENERATE_OPO,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, OPTICAL_PARAMETRIC_OSCILLATOR_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_OPO_STAGES);
+    assert_eq!(desc1.opo_profile, desc2.opo_profile);
+    assert_eq!(desc1.opo_epoch, desc2.opo_epoch);
+    assert_eq!(desc1.channel_count, desc2.channel_count);
+    assert_eq!(desc1.wavelength_pm, desc2.wavelength_pm);
+    assert_eq!(desc1.squeezing_level_cb, desc2.squeezing_level_cb);
+    assert_eq!(desc1.anti_squeezing_cb, desc2.anti_squeezing_cb);
+    assert_eq!(desc1.pump_power_mw, desc2.pump_power_mw);
+    assert_eq!(
+        desc1.homodyne_efficiency_permille,
+        desc2.homodyne_efficiency_permille
+    );
+    assert_eq!(desc1.excess_noise_milli_snu, desc2.excess_noise_milli_snu);
+    assert_eq!(
+        desc1.opo_channels_merkle_root,
+        desc2.opo_channels_merkle_root
+    );
+    assert_eq!(
+        desc1.homodyne_telemetry_digest,
+        desc2.homodyne_telemetry_digest
+    );
+    assert_eq!(
+        desc1.latched_post_cv_qkd_state_root,
+        desc2.latched_post_cv_qkd_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), OPTICAL_PARAMETRIC_OSCILLATOR_WIRE_LEN);
+    assert_eq!(wire2.len(), OPTICAL_PARAMETRIC_OSCILLATOR_WIRE_LEN);
+    assert!(OpticalParametricOscillatorDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(OpticalParametricOscillatorDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OpticalParametricOscillatorDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_opo_cv_qkd_lifecycle(
+        1,
+        1,
+        PROFILE_PPKTP_SUB_HARMONIC_DEGENERATE_OPO,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OpticalParametricOscillatorError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage158_superconducting_sqif_receiver_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_sqif_node, SqifCellCalibrationEntry, SqifRfSpectroscopyTelemetryEntry,
+        SuperconductingSqifDescriptor, SuperconductingSqifEngine, SuperconductingSqifError,
+        FLAG_ALL_SQIF_STAGES, PROFILE_SERIES_PARALLEL_2D_SQIF_ARRAY, SUPERCONDUCTING_SQIF_MAGIC,
+        SUPERCONDUCTING_SQIF_WIRE_LEN,
+    };
+
+    let origin = make_test_sqif_node(0xFC);
+    let dest = make_test_sqif_node(0xFD);
+
+    let seed = [0xE9u8; 32];
+    let engine1 = SuperconductingSqifEngine::new(&seed);
+    let engine2 = SuperconductingSqifEngine::new(&seed);
+
+    let cal_entries: Vec<SqifCellCalibrationEntry> = (0u32..32)
+        .map(|i| SqifCellCalibrationEntry {
+            cell_index: i,
+            loop_area_um2: 10 + ((i % 30) * 15),
+            critical_current_ua: 25 + ((i % 15) * 5),
+            normal_resistance_mohm: 200 + ((i % 20) * 50),
+            loop_inductance_ph: 40 + ((i % 10) * 10),
+            calibration_digest: [(i as u8).wrapping_add(0x44); 32],
+        })
+        .collect();
+
+    let readings: Vec<SqifRfSpectroscopyTelemetryEntry> = (0u32..32)
+        .map(|i| SqifRfSpectroscopyTelemetryEntry {
+            sample_index: i,
+            sensitivity_ft: 15 + ((i % 20) * 2),
+            dynamic_range_db: 110 + ((i % 15) * 2),
+            transfer_voltage_uv: 450 + ((i % 25) * 20),
+            noise_temp_mk: 100 + ((i % 10) * 20),
+            signal_frequency_mhz: 2_400 + ((i % 20) * 100),
+            intermodulation_suppression_cb: 750 + (i as u16 % 50),
+            linearity_score_permille: 975 + (i as u16 % 20),
+        })
+        .collect();
+
+    let prev_root = [0x88u8; 32];
+
+    let desc1 = engine1
+        .execute_full_sqif_receiver_lifecycle(
+            0,
+            1,
+            PROFILE_SERIES_PARALLEL_2D_SQIF_ARRAY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    let desc2 = engine2
+        .execute_full_sqif_receiver_lifecycle(
+            0,
+            1,
+            PROFILE_SERIES_PARALLEL_2D_SQIF_ARRAY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .unwrap();
+
+    // Invariant 1: Complete bit-for-bit determinism
+    assert_eq!(desc1.magic, SUPERCONDUCTING_SQIF_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_SQIF_STAGES);
+    assert_eq!(desc1.sqif_profile, desc2.sqif_profile);
+    assert_eq!(desc1.sqif_epoch, desc2.sqif_epoch);
+    assert_eq!(desc1.cell_count, desc2.cell_count);
+    assert_eq!(desc1.sensitivity_ft, desc2.sensitivity_ft);
+    assert_eq!(desc1.dynamic_range_db, desc2.dynamic_range_db);
+    assert_eq!(desc1.rf_bandwidth_mhz, desc2.rf_bandwidth_mhz);
+    assert_eq!(desc1.transfer_voltage_uv, desc2.transfer_voltage_uv);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(desc1.noise_temp_mk, desc2.noise_temp_mk);
+    assert_eq!(desc1.sqif_cells_merkle_root, desc2.sqif_cells_merkle_root);
+    assert_eq!(desc1.rf_spectroscopy_digest, desc2.rf_spectroscopy_digest);
+    assert_eq!(
+        desc1.latched_post_sqif_state_root,
+        desc2.latched_post_sqif_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), SUPERCONDUCTING_SQIF_WIRE_LEN);
+    assert_eq!(wire2.len(), SUPERCONDUCTING_SQIF_WIRE_LEN);
+    assert!(SuperconductingSqifDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(SuperconductingSqifDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SuperconductingSqifDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_sqif_receiver_lifecycle(
+        1,
+        1,
+        PROFILE_SERIES_PARALLEL_2D_SQIF_ARRAY,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SuperconductingSqifError::NonMonotonicEpoch { .. })
+    ));
+}
