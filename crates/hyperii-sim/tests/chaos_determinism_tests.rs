@@ -14847,3 +14847,249 @@ fn integration_stage166_josephson_parametric_amplifier_chaos_invariants() {
         Err(JosephsonParametricAmplifierError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage167_continuous_variable_cluster_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_cv_cluster_node, ContinuousVariableClusterDescriptor,
+        ContinuousVariableClusterEngine, ContinuousVariableClusterError,
+        CvClusterModeCalibrationEntry, CvNullifierTelemetryEntry,
+        CONTINUOUS_VARIABLE_CLUSTER_MAGIC, CONTINUOUS_VARIABLE_CLUSTER_WIRE_LEN,
+        FLAG_ALL_CV_CLUSTER_STAGES, PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+    };
+
+    let origin = make_test_cv_cluster_node(0xE1);
+    let dest = make_test_cv_cluster_node(0xE2);
+    let prev_root = [0x66u8; 32];
+    let shared_seed = [0xDEu8; 32];
+
+    let cal_entries: Vec<CvClusterModeCalibrationEntry> = (0..32)
+        .map(|i| CvClusterModeCalibrationEntry {
+            mode_index: i as u32,
+            pump_power_mw: 130 + ((i as u32 * 11) % 400),
+            repetition_rate_mhz: 1_200 + ((i as u32 * 17) % 500),
+            homodyne_efficiency_permille: 975 + ((i as u32 * 3) % 20),
+        })
+        .collect();
+
+    let readings: Vec<CvNullifierTelemetryEntry> = (0..32)
+        .map(|i| CvNullifierTelemetryEntry {
+            mode_index: i as u32,
+            nullifier_squeezing_centidb: 1_180 + ((i as u32 * 13) % 250),
+            operating_temp_mk: 293_000 + ((i as u32 * 23) % 4_000),
+            cluster_fidelity_permille: 982 + ((i as u32 * 5) % 15),
+        })
+        .collect();
+
+    let engine1 = ContinuousVariableClusterEngine::new(&shared_seed);
+    let engine2 = ContinuousVariableClusterEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_cv_cluster_lifecycle(
+            0,
+            1,
+            PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_cv_cluster_lifecycle(
+            0,
+            1,
+            PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, CONTINUOUS_VARIABLE_CLUSTER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_CV_CLUSTER_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.cluster_modes, desc2.cluster_modes);
+    assert_eq!(
+        desc1.comb_repetition_rate_mhz,
+        desc2.comb_repetition_rate_mhz
+    );
+    assert_eq!(
+        desc1.nullifier_squeezing_centidb,
+        desc2.nullifier_squeezing_centidb
+    );
+    assert_eq!(desc1.pump_power_mw, desc2.pump_power_mw);
+    assert_eq!(
+        desc1.homodyne_efficiency_permille,
+        desc2.homodyne_efficiency_permille
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.cluster_fidelity_permille,
+        desc2.cluster_fidelity_permille
+    );
+    assert_eq!(desc1.cluster_merkle_root, desc2.cluster_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), CONTINUOUS_VARIABLE_CLUSTER_WIRE_LEN);
+    assert_eq!(wire2.len(), CONTINUOUS_VARIABLE_CLUSTER_WIRE_LEN);
+    assert!(ContinuousVariableClusterDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(ContinuousVariableClusterDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = ContinuousVariableClusterDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_cv_cluster_lifecycle(
+        1,
+        1,
+        PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(ContinuousVariableClusterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage168_hot_electron_bolometer_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_heb_node, HebChannelCalibrationEntry, HebNoiseTelemetryEntry,
+        HotElectronBolometerDescriptor, HotElectronBolometerEngine, HotElectronBolometerError,
+        FLAG_ALL_HEB_STAGES, HOT_ELECTRON_BOLOMETER_MAGIC, HOT_ELECTRON_BOLOMETER_WIRE_LEN,
+        PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+    };
+
+    let origin = make_test_heb_node(0xF1);
+    let dest = make_test_heb_node(0xF2);
+    let prev_root = [0x55u8; 32];
+    let shared_seed = [0xEFu8; 32];
+
+    let cal_entries: Vec<HebChannelCalibrationEntry> = (0..32)
+        .map(|i| HebChannelCalibrationEntry {
+            channel_index: i as u32,
+            rf_carrier_frequency_ghz: 1_350 + ((i as u32 * 19) % 300),
+            lo_pump_power_nw: 240 + ((i as u32 * 13) % 60),
+            bridge_resistance_ohms: 72 + ((i as u32 * 3) % 15),
+        })
+        .collect();
+
+    let readings: Vec<HebNoiseTelemetryEntry> = (0..32)
+        .map(|i| HebNoiseTelemetryEntry {
+            channel_index: i as u32,
+            if_bandwidth_mhz: 3_900 + ((i as u32 * 17) % 300),
+            noise_temperature_k: 820 + ((i as u32 * 11) % 60),
+            operating_temp_mk: 4_100 + ((i as u32 * 7) % 200),
+            heterodyne_fidelity_permille: 958 + ((i as u32 * 3) % 20),
+        })
+        .collect();
+
+    let engine1 = HotElectronBolometerEngine::new(&shared_seed);
+    let engine2 = HotElectronBolometerEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_heb_lifecycle(
+            0,
+            1,
+            PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_heb_lifecycle(
+            0,
+            1,
+            PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, HOT_ELECTRON_BOLOMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_HEB_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.receiver_channels, desc2.receiver_channels);
+    assert_eq!(
+        desc1.rf_carrier_frequency_ghz,
+        desc2.rf_carrier_frequency_ghz
+    );
+    assert_eq!(desc1.lo_pump_power_nw, desc2.lo_pump_power_nw);
+    assert_eq!(desc1.if_bandwidth_mhz, desc2.if_bandwidth_mhz);
+    assert_eq!(desc1.noise_temperature_k, desc2.noise_temperature_k);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.heterodyne_fidelity_permille,
+        desc2.heterodyne_fidelity_permille
+    );
+    assert_eq!(desc1.heb_merkle_root, desc2.heb_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), HOT_ELECTRON_BOLOMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), HOT_ELECTRON_BOLOMETER_WIRE_LEN);
+    assert!(HotElectronBolometerDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(HotElectronBolometerDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HotElectronBolometerDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_heb_lifecycle(
+        1,
+        1,
+        PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HotElectronBolometerError::NonMonotonicEpoch { .. })
+    ));
+}

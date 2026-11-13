@@ -57,6 +57,12 @@ use hyperii_crypto::cavity_optomechanics::{
     SidebandCoolingSampleEntry, CAVITY_OPTOMECHANICS_MAGIC, CAVITY_OPTOMECHANICS_WIRE_LEN,
     MAX_OPTOMECHANICS_LATENCY_NS, PROFILE_SILICON_PHONONIC_CRYSTAL,
 };
+use hyperii_crypto::continuous_variable_cluster_synthesizer::{
+    ContinuousVariableClusterDescriptor, ContinuousVariableClusterEngine,
+    CvClusterModeCalibrationEntry, CvNullifierTelemetryEntry, CONTINUOUS_VARIABLE_CLUSTER_MAGIC,
+    CONTINUOUS_VARIABLE_CLUSTER_WIRE_LEN, MAX_CV_CLUSTER_LATENCY_NS,
+    PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+};
 use hyperii_crypto::diamond_nv_magnetometer::{
     DiamondNvMagnetometerDescriptor, DiamondNvMagnetometerEngine, MagneticVectorResolutionEntry,
     OdmrResonanceSampleRecord, DIAMOND_NV_MAGNETOMETER_MAGIC, DIAMOND_NV_MAGNETOMETER_WIRE_LEN,
@@ -425,6 +431,11 @@ use hyperii_hnx::hcache::{
     HCacheEngine, HCacheSlice, HCacheSliceDescriptor, MulticastDeltaAggregator, FLAG_BAO_PROVEN,
     FLAG_BLIND_ENCRYPTED, FLAG_ORIGIN_AUTHORITATIVE, HCACHE_SLICE_MAGIC,
     WIRE_LEN as HCACHE_WIRE_LEN,
+};
+use hyperii_hnx::hot_electron_bolometer_receiver::{
+    HebChannelCalibrationEntry, HebNoiseTelemetryEntry, HotElectronBolometerDescriptor,
+    HotElectronBolometerEngine, HOT_ELECTRON_BOLOMETER_MAGIC, HOT_ELECTRON_BOLOMETER_WIRE_LEN,
+    MAX_HEB_LATENCY_NS, PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
 };
 use hyperii_hnx::josephson_parametric_amplifier::{
     JosephsonParametricAmplifierDescriptor, JosephsonParametricAmplifierEngine,
@@ -8381,6 +8392,142 @@ fn cmd_certify() {
         jpa_pass,
     );
 
+    // Stage 167: Continuous-Variable Cluster-State Multimode Squeezed Frequency Comb Synthesizer & Fault-Tolerant Quantum Router Engine (CONF-149)
+    let cvc_tx = [0x51u8; 32];
+    let cvc_rx = [0x52u8; 32];
+    let cvc_seed = [0x53u8; 32];
+    let cvc_engine = ContinuousVariableClusterEngine::new(&cvc_seed);
+    let cvc_cals: Vec<CvClusterModeCalibrationEntry> = (0u32..64)
+        .map(|i| CvClusterModeCalibrationEntry {
+            mode_index: i,
+            pump_power_mw: 500 + ((i % 15) * 10),
+            repetition_rate_mhz: 10_000 + ((i % 20) * 100),
+            homodyne_efficiency_permille: 950 + (i % 20),
+        })
+        .collect();
+    let cvc_readings: Vec<CvNullifierTelemetryEntry> = (0u32..64)
+        .map(|i| CvNullifierTelemetryEntry {
+            mode_index: i,
+            nullifier_squeezing_centidb: 850 + ((i % 15) * 20),
+            operating_temp_mk: 100 + (i % 10),
+            cluster_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+    let cvc_prev_root = [0x54u8; 32];
+    let cvc_desc = cvc_engine
+        .execute_full_cv_cluster_lifecycle(
+            0,
+            1,
+            PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+            &cvc_cals,
+            &cvc_readings,
+            &cvc_tx,
+            &cvc_rx,
+            &cvc_prev_root,
+        )
+        .expect("cv cluster lifecycle");
+    let cvc_wire = cvc_desc.to_bytes();
+    let cvc_wire_ok = cvc_wire.len() == CONTINUOUS_VARIABLE_CLUSTER_WIRE_LEN
+        && cvc_wire[0..4] == CONTINUOUS_VARIABLE_CLUSTER_MAGIC;
+    let mut cvc_tampered = cvc_wire;
+    cvc_tampered[10] ^= 0x01;
+    let cvc_tamper_ok =
+        ContinuousVariableClusterDescriptor::from_bytes(&cvc_tampered, cvc_engine.mac_key())
+            .is_err();
+    let cvc_pass = cvc_wire_ok
+        && cvc_tamper_ok
+        && cvc_desc.epoch == 1
+        && cvc_desc.profile_id == PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB
+        && cvc_desc.cluster_modes == 64
+        && cvc_desc.comb_repetition_rate_mhz >= 10
+        && cvc_desc.comb_repetition_rate_mhz <= 50_000
+        && cvc_desc.nullifier_squeezing_centidb >= 100
+        && cvc_desc.nullifier_squeezing_centidb <= 2_500
+        && cvc_desc.pump_power_mw >= 1
+        && cvc_desc.pump_power_mw <= 5_000
+        && cvc_desc.homodyne_efficiency_permille >= 800
+        && cvc_desc.homodyne_efficiency_permille <= 999
+        && cvc_desc.operating_temp_mk >= 10
+        && cvc_desc.operating_temp_mk <= 400_000
+        && cvc_desc.cluster_fidelity_permille >= 800
+        && cvc_desc.cluster_fidelity_permille <= 999
+        && cvc_desc.tx_master_hgei == cvc_tx
+        && cvc_desc.rx_target_hgei == cvc_rx
+        && cvc_desc.execution_latency_ns <= MAX_CV_CLUSTER_LATENCY_NS;
+    record_check(
+        "CONF-149",
+        "Continuous-Variable Cluster-State Multimode Squeezed Frequency Comb Synthesizer & Fault-Tolerant Quantum Router Engine (ADR-001/004/011/303/305/339/382/402, Stage 167)",
+        cvc_pass,
+    );
+
+    // Stage 168: Cryogenic Superconducting Nanowire Hot-Electron Bolometer (HEB) Sub-THz Quantum Heterodyne Receiver Mesh Engine (CONF-150)
+    let heb_master = [0x61u8; 32];
+    let heb_target = [0x62u8; 32];
+    let heb_seed = [0x63u8; 32];
+    let heb_engine = HotElectronBolometerEngine::new(&heb_seed);
+    let heb_cals: Vec<HebChannelCalibrationEntry> = (0u32..32)
+        .map(|i| HebChannelCalibrationEntry {
+            channel_index: i,
+            rf_carrier_frequency_ghz: 1_200 + ((i % 15) * 50),
+            lo_pump_power_nw: 250 + ((i % 20) * 10),
+            bridge_resistance_ohms: 100 + ((i % 10) * 5),
+        })
+        .collect();
+    let heb_readings: Vec<HebNoiseTelemetryEntry> = (0u32..32)
+        .map(|i| HebNoiseTelemetryEntry {
+            channel_index: i,
+            if_bandwidth_mhz: 3_000 + ((i % 10) * 100),
+            noise_temperature_k: 250 + (i % 20),
+            operating_temp_mk: 4_200 + (i % 50),
+            heterodyne_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+    let heb_prev_root = [0x64u8; 32];
+    let heb_desc = heb_engine
+        .execute_full_heb_lifecycle(
+            0,
+            1,
+            PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+            &heb_cals,
+            &heb_readings,
+            &heb_master,
+            &heb_target,
+            &heb_prev_root,
+        )
+        .expect("heb lifecycle");
+    let heb_wire = heb_desc.to_bytes();
+    let heb_wire_ok = heb_wire.len() == HOT_ELECTRON_BOLOMETER_WIRE_LEN
+        && heb_wire[0..4] == HOT_ELECTRON_BOLOMETER_MAGIC;
+    let mut heb_tampered = heb_wire;
+    heb_tampered[10] ^= 0x01;
+    let heb_tamper_ok =
+        HotElectronBolometerDescriptor::from_bytes(&heb_tampered, heb_engine.mac_key()).is_err();
+    let heb_pass = heb_wire_ok
+        && heb_tamper_ok
+        && heb_desc.epoch == 1
+        && heb_desc.profile_id == PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB
+        && heb_desc.receiver_channels == 32
+        && heb_desc.rf_carrier_frequency_ghz >= 100
+        && heb_desc.rf_carrier_frequency_ghz <= 10_000
+        && heb_desc.lo_pump_power_nw >= 10
+        && heb_desc.lo_pump_power_nw <= 50_000
+        && heb_desc.if_bandwidth_mhz >= 500
+        && heb_desc.if_bandwidth_mhz <= 12_000
+        && heb_desc.noise_temperature_k >= 5
+        && heb_desc.noise_temperature_k <= 2_000
+        && heb_desc.operating_temp_mk >= 100
+        && heb_desc.operating_temp_mk <= 9_000
+        && heb_desc.heterodyne_fidelity_permille >= 800
+        && heb_desc.heterodyne_fidelity_permille <= 999
+        && heb_desc.tx_master_hgei == heb_master
+        && heb_desc.rx_target_hgei == heb_target
+        && heb_desc.execution_latency_ns <= MAX_HEB_LATENCY_NS;
+    record_check(
+        "CONF-150",
+        "Cryogenic Superconducting Nanowire Hot-Electron Bolometer (HEB) Sub-THz Quantum Heterodyne Receiver Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 168)",
+        heb_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -8390,7 +8537,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 148 / 148 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 150 / 150 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -16511,6 +16658,287 @@ fn run_josephson_parametric_amplifier_stage166(action: &str) {
     println!("  JOSEPHSON PARAMETRIC AMPLIFIER (HJPA)               : CERTIFIED (Stage 166)");
     println!(
         "  Total Stage 166 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_continuous_variable_cluster_stage167(action: &str) {
+    let t0 = Instant::now();
+    println!("\n================================================================================");
+    println!(
+        "Executing Continuous-Variable Cluster-State Synthesizer Engine (Action: {})",
+        action
+    );
+    println!("Stage 167: Continuous-Variable Cluster Multimode Squeezed Comb & Quantum Router");
+    println!("Normative References: ADR-001/004/011/303/305/339/382/402, Stage 167");
+    println!("================================================================================\n");
+
+    let master = [0x51u8; 32];
+    let target = [0x52u8; 32];
+    let seed = [0x53u8; 32];
+    let engine = ContinuousVariableClusterEngine::new(&seed);
+
+    let cal_entries: Vec<CvClusterModeCalibrationEntry> = (0u32..64)
+        .map(|i| CvClusterModeCalibrationEntry {
+            mode_index: i,
+            pump_power_mw: 500 + ((i % 15) * 10),
+            repetition_rate_mhz: 10_000 + ((i % 20) * 100),
+            homodyne_efficiency_permille: 950 + (i % 20),
+        })
+        .collect();
+
+    let telemetry_readings: Vec<CvNullifierTelemetryEntry> = (0u32..64)
+        .map(|i| CvNullifierTelemetryEntry {
+            mode_index: i,
+            nullifier_squeezing_centidb: 850 + ((i % 15) * 20),
+            operating_temp_mk: 100 + (i % 10),
+            cluster_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+
+    let prev_state_root = [0x54u8; 32];
+    let descriptor = engine
+        .execute_full_cv_cluster_lifecycle(
+            0,
+            1,
+            PROFILE_1D_DUAL_RAIL_CV_CLUSTER_COMB,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 167 Continuous-Variable Cluster Synthesizer lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = ContinuousVariableClusterDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 167 wire roundtrip failure");
+
+    println!("[1/3] Step 1: Multimode Squeezed Comb Lines & Pump Laser Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • CV Cluster Comb Profile             : 1D Dual-Rail CV Cluster Comb (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Cluster Mode Count        : {} modes (Window: 16..=4,096)",
+        decoded.cluster_modes
+    );
+    println!(
+        "  • Comb Repetition Rate                : {} MHz ({:.2} GHz)",
+        decoded.comb_repetition_rate_mhz,
+        decoded.comb_repetition_rate_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Optical Pump Power                  : {} mW ({:.2} W)",
+        decoded.pump_power_mw,
+        decoded.pump_power_mw as f64 / 1_000.0
+    );
+    println!(
+        "  • Cluster Comb Merkle Root            : {:02x?}...",
+        &decoded.cluster_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Balanced Homodyne Nullifier Squeezing & Temperature Telemetry:");
+    println!(
+        "  • Nullifier Variance Squeezing        : {} centi-dB ({:.2} dB below shot noise)",
+        decoded.nullifier_squeezing_centidb,
+        decoded.nullifier_squeezing_centidb as f64 / 100.0
+    );
+    println!(
+        "  • Balanced Homodyne Efficiency        : {} permille ({:.1}%)",
+        decoded.homodyne_efficiency_permille,
+        decoded.homodyne_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Cryogenic Operating Temperature     : {} mK",
+        decoded.operating_temp_mk
+    );
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &decoded.telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Cluster Fidelity Verification & State Root Latching:");
+    println!(
+        "  • Cluster Entanglement Fidelity       : {} permille ({:.1}%)",
+        decoded.cluster_fidelity_permille,
+        decoded.cluster_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • CV Cluster Epoch Progression        : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-Cluster State Root     : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HCVC)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-CONTINUOUS-VARIABLE-CLUSTER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CONTINUOUS-VARIABLE CLUSTER (HCVC)                  : CERTIFIED (Stage 167)");
+    println!(
+        "  Total Stage 167 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hot_electron_bolometer_stage168(action: &str) {
+    let t0 = Instant::now();
+    println!("\n================================================================================");
+    println!(
+        "Executing Hot-Electron Bolometer (HEB) Sub-THz Heterodyne Engine (Action: {})",
+        action
+    );
+    println!("Stage 168: Cryogenic Nanowire Hot-Electron Bolometer Sub-THz Receiver Mesh");
+    println!("Normative References: ADR-001/004/011/303/305/339/382/402, Stage 168");
+    println!("================================================================================\n");
+
+    let master = [0x61u8; 32];
+    let target = [0x62u8; 32];
+    let seed = [0x63u8; 32];
+    let engine = HotElectronBolometerEngine::new(&seed);
+
+    let cal_entries: Vec<HebChannelCalibrationEntry> = (0u32..32)
+        .map(|i| HebChannelCalibrationEntry {
+            channel_index: i,
+            rf_carrier_frequency_ghz: 1_200 + ((i % 15) * 50),
+            lo_pump_power_nw: 250 + ((i % 20) * 10),
+            bridge_resistance_ohms: 100 + ((i % 10) * 5),
+        })
+        .collect();
+
+    let telemetry_readings: Vec<HebNoiseTelemetryEntry> = (0u32..32)
+        .map(|i| HebNoiseTelemetryEntry {
+            channel_index: i,
+            if_bandwidth_mhz: 3_000 + ((i % 10) * 100),
+            noise_temperature_k: 250 + (i % 20),
+            operating_temp_mk: 4_200 + (i % 50),
+            heterodyne_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+
+    let prev_state_root = [0x64u8; 32];
+    let descriptor = engine
+        .execute_full_heb_lifecycle(
+            0,
+            1,
+            PROFILE_ULTRATHIN_NBN_PHONON_COOLED_HEB,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 168 Hot-Electron Bolometer lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = HotElectronBolometerDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 168 wire roundtrip failure");
+
+    println!("[1/3] Step 1: Sub-THz RF Carrier & Local Oscillator Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • HEB Receiver Profile                : Ultrathin NbN Phonon-Cooled HEB (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Channel Count             : {} channels (Window: 1..=4,096)",
+        decoded.receiver_channels
+    );
+    println!(
+        "  • Sub-THz RF Carrier Frequency        : {} GHz ({:.2} THz)",
+        decoded.rf_carrier_frequency_ghz,
+        decoded.rf_carrier_frequency_ghz as f64 / 1_000.0
+    );
+    println!(
+        "  • Local Oscillator (LO) Pump Power    : {} nW ({:.2} µW)",
+        decoded.lo_pump_power_nw,
+        decoded.lo_pump_power_nw as f64 / 1_000.0
+    );
+    println!(
+        "  • Intermediate Frequency Bandwidth    : {} MHz ({:.2} GHz)",
+        decoded.if_bandwidth_mhz,
+        decoded.if_bandwidth_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • HEB Channel Merkle Root             : {:02x?}...",
+        &decoded.heb_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: DSB Noise Temperature & Cryogenic Thermal Telemetry:");
+    println!(
+        "  • Double-Sideband Noise Temp T_rec    : {} K",
+        decoded.noise_temperature_k
+    );
+    println!(
+        "  • Cryogenic Operating Temperature     : {} mK ({:.2} K)",
+        decoded.operating_temp_mk,
+        decoded.operating_temp_mk as f64 / 1_000.0
+    );
+    println!(
+        "  • Heterodyne Telemetry Digest         : {:02x?}...",
+        &decoded.telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Heterodyne Fidelity & Post-State Root Latching:");
+    println!(
+        "  • Heterodyne Quantum Fidelity         : {} permille ({:.1}%)",
+        decoded.heterodyne_fidelity_permille,
+        decoded.heterodyne_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • HEB Epoch Progression               : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HHEB)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HOT-ELECTRON-BOLOMETER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  HOT-ELECTRON BOLOMETER (HHEB)                       : CERTIFIED (Stage 168)");
+    println!(
+        "  Total Stage 168 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -25425,6 +25853,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_josephson_parametric_amplifier_stage166(action);
         }
+        "cvc" | "cluster-comb" | "cv-cluster" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_continuous_variable_cluster_stage167(action);
+        }
+        "heb" | "bolometer" | "hot-electron" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hot_electron_bolometer_stage168(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -25870,7 +26306,13 @@ entity OrderGateway {
                 "  hyperii jpa [calibrate|squeezing|latch]       Execute Josephson Parametric Amplifier Mesh Engine (Stage 166)"
             );
             println!(
-                "  hyperii certify                               Run 148-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii cvc [calibrate|cluster|latch]         Execute Continuous-Variable Cluster Synthesizer Engine (Stage 167)"
+            );
+            println!(
+                "  hyperii heb [calibrate|heterodyne|latch]      Execute Hot-Electron Bolometer Receiver Mesh Engine (Stage 168)"
+            );
+            println!(
+                "  hyperii certify                               Run 150-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
