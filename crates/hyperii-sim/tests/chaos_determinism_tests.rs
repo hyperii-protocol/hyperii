@@ -14604,3 +14604,246 @@ fn integration_stage164_kinetic_inductance_magnetometer_chaos_invariants() {
         Err(KineticInductanceMagnetometerError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage165_topological_photonic_crystal_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_topological_node, TopologicalLatticeCalibrationEntry,
+        TopologicalPhotonicCrystalDescriptor, TopologicalPhotonicCrystalEngine,
+        TopologicalPhotonicCrystalError, ValleyHallRoutingTelemetryEntry,
+        FLAG_ALL_TOPOLOGICAL_STAGES, PROFILE_SILICON_HONEYCOMB_VALLEY_HALL_CIRCUIT,
+        TOPOLOGICAL_PHOTONIC_CRYSTAL_MAGIC, TOPOLOGICAL_PHOTONIC_CRYSTAL_WIRE_LEN,
+    };
+
+    let origin = make_test_topological_node(0xC1);
+    let dest = make_test_topological_node(0xC2);
+    let prev_root = [0x78u8; 32];
+    let shared_seed = [0xBCu8; 32];
+
+    let cal_entries: Vec<TopologicalLatticeCalibrationEntry> = (0..32)
+        .map(|i| TopologicalLatticeCalibrationEntry {
+            element_index: i as u32,
+            bandgap_center_ghz: 192_000 + ((i as u32 * 11) % 5_000),
+            valley_splitting_mhz: 2_200 + ((i as u32 * 17) % 500),
+            backscattering_suppression_db: 42 + ((i as u32 * 3) % 20),
+        })
+        .collect();
+
+    let readings: Vec<ValleyHallRoutingTelemetryEntry> = (0..32)
+        .map(|i| ValleyHallRoutingTelemetryEntry {
+            element_index: i as u32,
+            propagation_loss_md_b_per_mm: 60 + ((i as u32 * 7) % 80),
+            operating_temp_mk: 292_000 + ((i as u32 * 31) % 5_000),
+            routing_fidelity_permille: 970 + ((i as u32 * 3) % 25),
+        })
+        .collect();
+
+    let engine1 = TopologicalPhotonicCrystalEngine::new(&shared_seed);
+    let engine2 = TopologicalPhotonicCrystalEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_topological_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_HONEYCOMB_VALLEY_HALL_CIRCUIT,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_topological_lifecycle(
+            0,
+            1,
+            PROFILE_SILICON_HONEYCOMB_VALLEY_HALL_CIRCUIT,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, TOPOLOGICAL_PHOTONIC_CRYSTAL_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_TOPOLOGICAL_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.lattice_elements, desc2.lattice_elements);
+    assert_eq!(desc1.bandgap_center_ghz, desc2.bandgap_center_ghz);
+    assert_eq!(desc1.valley_splitting_mhz, desc2.valley_splitting_mhz);
+    assert_eq!(
+        desc1.backscattering_suppression_db,
+        desc2.backscattering_suppression_db
+    );
+    assert_eq!(
+        desc1.propagation_loss_md_b_per_mm,
+        desc2.propagation_loss_md_b_per_mm
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.routing_fidelity_permille,
+        desc2.routing_fidelity_permille
+    );
+    assert_eq!(desc1.lattice_merkle_root, desc2.lattice_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), TOPOLOGICAL_PHOTONIC_CRYSTAL_WIRE_LEN);
+    assert_eq!(wire2.len(), TOPOLOGICAL_PHOTONIC_CRYSTAL_WIRE_LEN);
+    assert!(TopologicalPhotonicCrystalDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(TopologicalPhotonicCrystalDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = TopologicalPhotonicCrystalDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_topological_lifecycle(
+        1,
+        1,
+        PROFILE_SILICON_HONEYCOMB_VALLEY_HALL_CIRCUIT,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(TopologicalPhotonicCrystalError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage166_josephson_parametric_amplifier_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_jpa_node, JosephsonParametricAmplifierDescriptor,
+        JosephsonParametricAmplifierEngine, JosephsonParametricAmplifierError,
+        JpaResonatorCalibrationEntry, JpaSqueezingTelemetryEntry, FLAG_ALL_JPA_STAGES,
+        JOSEPHSON_PARAMETRIC_AMPLIFIER_MAGIC, JOSEPHSON_PARAMETRIC_AMPLIFIER_WIRE_LEN,
+        PROFILE_RESONANT_FLUX_DRIVEN_SQUID_JPA,
+    };
+
+    let origin = make_test_jpa_node(0xD1);
+    let dest = make_test_jpa_node(0xD2);
+    let prev_root = [0x67u8; 32];
+    let shared_seed = [0xCDu8; 32];
+
+    let cal_entries: Vec<JpaResonatorCalibrationEntry> = (0..32)
+        .map(|i| JpaResonatorCalibrationEntry {
+            junction_index: i as u32,
+            pump_frequency_mhz: 11_000 + ((i as u32 * 17) % 3_000),
+            gain_centidb: 1_900 + ((i as u32 * 13) % 400),
+            instantaneous_bandwidth_mhz: 90 + ((i as u32 * 5) % 30),
+        })
+        .collect();
+
+    let readings: Vec<JpaSqueezingTelemetryEntry> = (0..32)
+        .map(|i| JpaSqueezingTelemetryEntry {
+            junction_index: i as u32,
+            squeezing_level_centidb: 1_150 + ((i as u32 * 19) % 200),
+            operating_temp_mk: 14 + ((i as u32 * 3) % 8),
+            quantum_efficiency_permille: 955 + ((i as u32 * 7) % 30),
+        })
+        .collect();
+
+    let engine1 = JosephsonParametricAmplifierEngine::new(&shared_seed);
+    let engine2 = JosephsonParametricAmplifierEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_jpa_lifecycle(
+            0,
+            1,
+            PROFILE_RESONANT_FLUX_DRIVEN_SQUID_JPA,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_jpa_lifecycle(
+            0,
+            1,
+            PROFILE_RESONANT_FLUX_DRIVEN_SQUID_JPA,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, JOSEPHSON_PARAMETRIC_AMPLIFIER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_JPA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.junction_count, desc2.junction_count);
+    assert_eq!(desc1.pump_frequency_mhz, desc2.pump_frequency_mhz);
+    assert_eq!(desc1.gain_centidb, desc2.gain_centidb);
+    assert_eq!(
+        desc1.instantaneous_bandwidth_mhz,
+        desc2.instantaneous_bandwidth_mhz
+    );
+    assert_eq!(desc1.squeezing_level_centidb, desc2.squeezing_level_centidb);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.quantum_efficiency_permille,
+        desc2.quantum_efficiency_permille
+    );
+    assert_eq!(desc1.jpa_merkle_root, desc2.jpa_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), JOSEPHSON_PARAMETRIC_AMPLIFIER_WIRE_LEN);
+    assert_eq!(wire2.len(), JOSEPHSON_PARAMETRIC_AMPLIFIER_WIRE_LEN);
+    assert!(JosephsonParametricAmplifierDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(JosephsonParametricAmplifierDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = JosephsonParametricAmplifierDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_jpa_lifecycle(
+        1,
+        1,
+        PROFILE_RESONANT_FLUX_DRIVEN_SQUID_JPA,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(JosephsonParametricAmplifierError::NonMonotonicEpoch { .. })
+    ));
+}
