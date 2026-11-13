@@ -14359,3 +14359,248 @@ fn integration_stage162_josephson_parametric_converter_chaos_invariants() {
         Err(JosephsonParametricConverterError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage163_cavity_magnomechanical_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_magnomechanical_node, CavityMagnomechanicalDescriptor,
+        CavityMagnomechanicalEngine, CavityMagnomechanicalError,
+        MagnomechanicalModeCalibrationEntry, SpinPhononTelemetryEntry,
+        CAVITY_MAGNOMECHANICAL_MAGIC, CAVITY_MAGNOMECHANICAL_WIRE_LEN,
+        FLAG_ALL_MAGNOMECHANICAL_STAGES, PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+    };
+
+    let origin = make_test_magnomechanical_node(0xC1);
+    let dest = make_test_magnomechanical_node(0xC2);
+    let prev_root = [0x78u8; 32];
+    let shared_seed = [0x9Au8; 32];
+
+    let cal_entries: Vec<MagnomechanicalModeCalibrationEntry> = (0..32)
+        .map(|i| MagnomechanicalModeCalibrationEntry {
+            mode_index: i as u32,
+            kittel_frequency_mhz: 7_500 + ((i as u32 * 23) % 4_000),
+            phonon_frequency_mhz: 60 + ((i as u32 * 7) % 200),
+            coupling_g_khz: 120 + ((i as u32 * 11) % 300),
+        })
+        .collect();
+
+    let readings: Vec<SpinPhononTelemetryEntry> = (0..32)
+        .map(|i| SpinPhononTelemetryEntry {
+            mode_index: i as u32,
+            entanglement_centi_ebits: 90 + ((i as u32 * 5) % 60),
+            operating_temp_mk: 22 + ((i as u32 * 2) % 30),
+            state_fidelity_permille: 955 + (i as u32 % 25),
+        })
+        .collect();
+
+    let engine1 = CavityMagnomechanicalEngine::new(&shared_seed);
+    let engine2 = CavityMagnomechanicalEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_magnomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_magnomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, CAVITY_MAGNOMECHANICAL_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_MAGNOMECHANICAL_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.mode_count, desc2.mode_count);
+    assert_eq!(desc1.magnon_frequency_mhz, desc2.magnon_frequency_mhz);
+    assert_eq!(desc1.phonon_frequency_mhz, desc2.phonon_frequency_mhz);
+    assert_eq!(desc1.coupling_g_khz, desc2.coupling_g_khz);
+    assert_eq!(
+        desc1.entanglement_centi_ebits,
+        desc2.entanglement_centi_ebits
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(desc1.state_fidelity_permille, desc2.state_fidelity_permille);
+    assert_eq!(desc1.modes_merkle_root, desc2.modes_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), CAVITY_MAGNOMECHANICAL_WIRE_LEN);
+    assert_eq!(wire2.len(), CAVITY_MAGNOMECHANICAL_WIRE_LEN);
+    assert!(CavityMagnomechanicalDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(CavityMagnomechanicalDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = CavityMagnomechanicalDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_magnomechanical_lifecycle(
+        1,
+        1,
+        PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CavityMagnomechanicalError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage164_kinetic_inductance_magnetometer_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_kim_node, KimQuasiparticleTelemetryEntry, KimSensorCalibrationEntry,
+        KineticInductanceMagnetometerDescriptor, KineticInductanceMagnetometerEngine,
+        KineticInductanceMagnetometerError, FLAG_ALL_KIM_STAGES,
+        KINETIC_INDUCTANCE_MAGNETOMETER_MAGIC, KINETIC_INDUCTANCE_MAGNETOMETER_WIRE_LEN,
+        PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+    };
+
+    let origin = make_test_kim_node(0xB1);
+    let dest = make_test_kim_node(0xB2);
+    let prev_root = [0x89u8; 32];
+    let shared_seed = [0xABu8; 32];
+
+    let cal_entries: Vec<KimSensorCalibrationEntry> = (0..32)
+        .map(|i| KimSensorCalibrationEntry {
+            sensor_index: i as u32,
+            surface_inductance_ph_sq: 650 + ((i as u32 * 19) % 800),
+            recombination_rate_mhz: 210 + ((i as u32 * 13) % 400),
+            bias_current_ua: 70 + ((i as u32 * 3) % 30),
+            calibration_digest: [(((i + 1) * 47) & 0xFF) as u8; 32],
+        })
+        .collect();
+
+    let readings: Vec<KimQuasiparticleTelemetryEntry> = (0..32)
+        .map(|i| KimQuasiparticleTelemetryEntry {
+            sample_index: i as u32,
+            magnetic_sensitivity_ft: 18 + ((i as u32 * 3) % 40),
+            quasiparticle_relaxation_us: 140 + ((i as u32 * 17) % 300),
+            operating_temp_mk: 28 + ((i as u32 * 2) % 20),
+            readout_fidelity_permille: 965 + ((i as u32 * 5) % 25),
+        })
+        .collect();
+
+    let engine1 = KineticInductanceMagnetometerEngine::new(&shared_seed);
+    let engine2 = KineticInductanceMagnetometerEngine::new(&shared_seed);
+
+    let desc1 = engine1
+        .execute_full_kim_lifecycle(
+            0,
+            1,
+            PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 1 lifecycle must succeed");
+
+    let desc2 = engine2
+        .execute_full_kim_lifecycle(
+            0,
+            1,
+            PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+            &cal_entries,
+            &readings,
+            &origin,
+            &dest,
+            &prev_root,
+        )
+        .expect("Engine 2 lifecycle must succeed");
+
+    // Invariant 1: Cross-run bit-exact determinism
+    assert_eq!(desc1.magic, KINETIC_INDUCTANCE_MAGNETOMETER_MAGIC);
+    assert_eq!(desc1.flags, FLAG_ALL_KIM_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.sensor_count, desc2.sensor_count);
+    assert_eq!(desc1.magnetic_sensitivity_ft, desc2.magnetic_sensitivity_ft);
+    assert_eq!(
+        desc1.quasiparticle_relaxation_us,
+        desc2.quasiparticle_relaxation_us
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.surface_inductance_ph_sq,
+        desc2.surface_inductance_ph_sq
+    );
+    assert_eq!(desc1.recombination_rate_mhz, desc2.recombination_rate_mhz);
+    assert_eq!(
+        desc1.readout_fidelity_permille,
+        desc2.readout_fidelity_permille
+    );
+    assert_eq!(desc1.sensors_merkle_root, desc2.sensors_merkle_root);
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(
+        desc1.latched_post_kim_state_root,
+        desc2.latched_post_kim_state_root
+    );
+
+    let wire1 = desc1.to_bytes();
+    let wire2 = desc2.to_bytes();
+    assert_eq!(wire1.len(), KINETIC_INDUCTANCE_MAGNETOMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), KINETIC_INDUCTANCE_MAGNETOMETER_WIRE_LEN);
+    assert!(KineticInductanceMagnetometerDescriptor::from_bytes(&wire1, engine1.mac_key()).is_ok());
+    assert!(KineticInductanceMagnetometerDescriptor::from_bytes(&wire2, engine2.mac_key()).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 48, 80, 112, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = KineticInductanceMagnetometerDescriptor::from_bytes(&tampered, engine1.mac_key());
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let reg_res = engine1.execute_full_kim_lifecycle(
+        1,
+        1,
+        PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+        &cal_entries,
+        &readings,
+        &origin,
+        &dest,
+        &prev_root,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(KineticInductanceMagnetometerError::NonMonotonicEpoch { .. })
+    ));
+}

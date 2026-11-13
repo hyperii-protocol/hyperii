@@ -39,6 +39,12 @@ use hyperii_crypto::biometric_liveness::{
     PadLivenessProbeEntry, BIOMETRIC_LIVENESS_MAGIC, BIOMETRIC_LIVENESS_WIRE_LEN,
     MAX_BIOMETRIC_LIVENESS_LATENCY_NS, MODALITY_MULTIMODAL_FUSION_BIOHASH,
 };
+use hyperii_crypto::cavity_magnomechanical_synthesizer::{
+    CavityMagnomechanicalDescriptor, CavityMagnomechanicalEngine,
+    MagnomechanicalModeCalibrationEntry, SpinPhononTelemetryEntry, CAVITY_MAGNOMECHANICAL_MAGIC,
+    CAVITY_MAGNOMECHANICAL_WIRE_LEN, MAX_MAGNOMECHANICAL_LATENCY_NS,
+    PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+};
 use hyperii_crypto::cavity_opto_electro_mechanical_transducer::{
     CavityOptoElectroMechanicalDescriptor, CavityOptoElectroMechanicalEngine,
     OpticalConversionTelemetryEntry, TransducerNodeCalibrationEntry,
@@ -419,6 +425,12 @@ use hyperii_hnx::josephson_parametric_converter::{
     JpcChannelCalibrationEntry, JpcParametricTelemetryEntry, JOSEPHSON_PARAMETRIC_CONVERTER_MAGIC,
     JOSEPHSON_PARAMETRIC_CONVERTER_WIRE_LEN, MAX_JPC_LATENCY_NS,
     PROFILE_LUMPED_ELEMENT_RING_MODULATOR_JPC,
+};
+use hyperii_hnx::kinetic_inductance_magnetometer::{
+    KimQuasiparticleTelemetryEntry, KimSensorCalibrationEntry,
+    KineticInductanceMagnetometerDescriptor, KineticInductanceMagnetometerEngine,
+    KINETIC_INDUCTANCE_MAGNETOMETER_MAGIC, KINETIC_INDUCTANCE_MAGNETOMETER_WIRE_LEN,
+    MAX_KIM_LATENCY_NS, PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
 };
 use hyperii_hnx::kitwpa_parametric_amplifier::{
     FwmPumpCalibrationEntry, GainCompressionTelemetryEntry, KitwpaParametricAmplifierDescriptor,
@@ -8081,6 +8093,146 @@ fn cmd_certify() {
         jpc_pass,
     );
 
+    // Stage 163: Cavity Magnomechanical Entanglement & Quantum Spin-Phonon Hybrid State Synthesizer Engine (CONF-145)
+    let magnomechanical_master = [0xABu8; 32];
+    let magnomechanical_target = [0xCDu8; 32];
+    let magnomechanical_seed = [0xEFu8; 32];
+    let magnomechanical_engine = CavityMagnomechanicalEngine::new(&magnomechanical_seed);
+    let magnomechanical_cals: Vec<MagnomechanicalModeCalibrationEntry> = (0u32..32)
+        .map(|i| MagnomechanicalModeCalibrationEntry {
+            mode_index: i,
+            kittel_frequency_mhz: 8_000 + ((i % 30) * 100),
+            phonon_frequency_mhz: 50 + ((i % 20) * 10),
+            coupling_g_khz: 100 + ((i % 20) * 20),
+        })
+        .collect();
+    let magnomechanical_readings: Vec<SpinPhononTelemetryEntry> = (0u32..32)
+        .map(|i| SpinPhononTelemetryEntry {
+            mode_index: i,
+            entanglement_centi_ebits: 100 + ((i % 20) * 4),
+            operating_temp_mk: 20 + ((i % 10) * 2),
+            state_fidelity_permille: 950 + (i % 20),
+        })
+        .collect();
+    let magnomechanical_prev_root = [0xD1u8; 32];
+    let magnomechanical_desc = magnomechanical_engine
+        .execute_full_magnomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+            &magnomechanical_cals,
+            &magnomechanical_readings,
+            &magnomechanical_master,
+            &magnomechanical_target,
+            &magnomechanical_prev_root,
+        )
+        .expect("magnomechanical lifecycle");
+    let magnomechanical_wire = magnomechanical_desc.to_bytes();
+    let magnomechanical_wire_ok = magnomechanical_wire.len() == CAVITY_MAGNOMECHANICAL_WIRE_LEN
+        && magnomechanical_wire[0..4] == CAVITY_MAGNOMECHANICAL_MAGIC;
+    let mut magnomechanical_tampered = magnomechanical_wire;
+    magnomechanical_tampered[10] ^= 0x01;
+    let magnomechanical_tamper_ok = CavityMagnomechanicalDescriptor::from_bytes(
+        &magnomechanical_tampered,
+        magnomechanical_engine.mac_key(),
+    )
+    .is_err();
+    let magnomechanical_pass = magnomechanical_wire_ok
+        && magnomechanical_tamper_ok
+        && magnomechanical_desc.epoch == 1
+        && magnomechanical_desc.profile_id == PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE
+        && magnomechanical_desc.mode_count == 32
+        && magnomechanical_desc.magnon_frequency_mhz >= 2_000
+        && magnomechanical_desc.magnon_frequency_mhz <= 20_000
+        && magnomechanical_desc.phonon_frequency_mhz >= 10
+        && magnomechanical_desc.phonon_frequency_mhz <= 1_000
+        && magnomechanical_desc.coupling_g_khz >= 10
+        && magnomechanical_desc.coupling_g_khz <= 2_000
+        && magnomechanical_desc.entanglement_centi_ebits >= 10
+        && magnomechanical_desc.entanglement_centi_ebits <= 300
+        && magnomechanical_desc.operating_temp_mk >= 10
+        && magnomechanical_desc.operating_temp_mk <= 500
+        && magnomechanical_desc.state_fidelity_permille >= 800
+        && magnomechanical_desc.state_fidelity_permille <= 999
+        && magnomechanical_desc.tx_master_hgei == magnomechanical_master
+        && magnomechanical_desc.rx_target_hgei == magnomechanical_target
+        && magnomechanical_desc.execution_latency_ns <= MAX_MAGNOMECHANICAL_LATENCY_NS;
+    record_check(
+        "CONF-145",
+        "Cavity Magnomechanical Entanglement & Quantum Spin-Phonon Hybrid State Synthesizer Engine (ADR-001/004/011/303/305/339/382/402, Stage 163)",
+        magnomechanical_pass,
+    );
+
+    // Stage 164: Micro-Kelvin Superconducting Kinetic Inductance Magnetometer Array & Non-Equilibrium Quasiparticle Relaxation Mesh Engine (CONF-146)
+    let kim_master = [0xBCu8; 32];
+    let kim_target = [0xDEu8; 32];
+    let kim_seed = [0xF0u8; 32];
+    let kim_engine = KineticInductanceMagnetometerEngine::new(&kim_seed);
+    let kim_cals: Vec<KimSensorCalibrationEntry> = (0u32..32)
+        .map(|i| KimSensorCalibrationEntry {
+            sensor_index: i,
+            surface_inductance_ph_sq: 500 + ((i % 25) * 50),
+            recombination_rate_mhz: 200 + ((i % 20) * 20),
+            bias_current_ua: 50 + (i % 10),
+            calibration_digest: [(i as u8).wrapping_add(0x77); 32],
+        })
+        .collect();
+    let kim_readings: Vec<KimQuasiparticleTelemetryEntry> = (0u32..32)
+        .map(|i| KimQuasiparticleTelemetryEntry {
+            sample_index: i,
+            magnetic_sensitivity_ft: 15 + ((i % 15) * 2),
+            quasiparticle_relaxation_us: 120 + ((i % 20) * 10),
+            operating_temp_mk: 25 + ((i % 10) * 2),
+            readout_fidelity_permille: 960 + (i % 20),
+        })
+        .collect();
+    let kim_prev_root = [0xE2u8; 32];
+    let kim_desc = kim_engine
+        .execute_full_kim_lifecycle(
+            0,
+            1,
+            PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+            &kim_cals,
+            &kim_readings,
+            &kim_master,
+            &kim_target,
+            &kim_prev_root,
+        )
+        .expect("kim lifecycle");
+    let kim_wire = kim_desc.to_bytes();
+    let kim_wire_ok = kim_wire.len() == KINETIC_INDUCTANCE_MAGNETOMETER_WIRE_LEN
+        && kim_wire[0..4] == KINETIC_INDUCTANCE_MAGNETOMETER_MAGIC;
+    let mut kim_tampered = kim_wire;
+    kim_tampered[10] ^= 0x01;
+    let kim_tamper_ok =
+        KineticInductanceMagnetometerDescriptor::from_bytes(&kim_tampered, kim_engine.mac_key())
+            .is_err();
+    let kim_pass = kim_wire_ok
+        && kim_tamper_ok
+        && kim_desc.epoch == 1
+        && kim_desc.profile_id == PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY
+        && kim_desc.sensor_count == 32
+        && kim_desc.magnetic_sensitivity_ft >= 1
+        && kim_desc.magnetic_sensitivity_ft <= 500
+        && kim_desc.quasiparticle_relaxation_us >= 10
+        && kim_desc.quasiparticle_relaxation_us <= 10_000
+        && kim_desc.operating_temp_mk >= 10
+        && kim_desc.operating_temp_mk <= 400
+        && kim_desc.surface_inductance_ph_sq >= 10
+        && kim_desc.surface_inductance_ph_sq <= 5_000
+        && kim_desc.recombination_rate_mhz >= 10
+        && kim_desc.recombination_rate_mhz <= 2_000
+        && kim_desc.readout_fidelity_permille >= 800
+        && kim_desc.readout_fidelity_permille <= 999
+        && kim_desc.tx_master_hgei == kim_master
+        && kim_desc.rx_target_hgei == kim_target
+        && kim_desc.execution_latency_ns <= MAX_KIM_LATENCY_NS;
+    record_check(
+        "CONF-146",
+        "Micro-Kelvin Superconducting Kinetic Inductance Magnetometer Array & Non-Equilibrium Quasiparticle Relaxation Mesh Engine (ADR-001/004/011/303/305/339/382/402, Stage 164)",
+        kim_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -8090,7 +8242,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 144 / 144 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 146 / 146 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -15657,6 +15809,282 @@ fn run_josephson_parametric_converter_stage162(action: &str) {
     println!("  JOSEPHSON PARAMETRIC CONVERTER (HJPC)               : CERTIFIED (Stage 162)");
     println!(
         "  Total Stage 162 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_cavity_magnomechanical_stage163(action: &str) {
+    print_banner();
+    println!(
+        "Executing Cavity Magnomechanical Entanglement & Quantum Spin-Phonon Hybrid State Synthesizer Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let seed_key = [0x63u8; 32];
+    let engine = CavityMagnomechanicalEngine::new(&seed_key);
+
+    let master = [0x11u8; 32];
+    let target = [0x22u8; 32];
+
+    let cal_entries: Vec<MagnomechanicalModeCalibrationEntry> = (0u32..32)
+        .map(|i| MagnomechanicalModeCalibrationEntry {
+            mode_index: i,
+            kittel_frequency_mhz: 8_500 + ((i % 30) * 120),
+            phonon_frequency_mhz: 65 + ((i % 20) * 12),
+            coupling_g_khz: 130 + ((i % 20) * 25),
+        })
+        .collect();
+
+    let telemetry_readings: Vec<SpinPhononTelemetryEntry> = (0u32..32)
+        .map(|i| SpinPhononTelemetryEntry {
+            mode_index: i,
+            entanglement_centi_ebits: 115 + ((i % 20) * 5),
+            operating_temp_mk: 22 + ((i % 10) * 2),
+            state_fidelity_permille: 965 + (i % 20),
+        })
+        .collect();
+
+    let prev_state_root = [0xEEu8; 32];
+
+    let descriptor = engine
+        .execute_full_magnomechanical_lifecycle(
+            0,
+            1,
+            PROFILE_YIG_SPHERE_MAGNOMECHANICAL_TRIPARTITE,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 163 Cavity Magnomechanical lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = CavityMagnomechanicalDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 163 wire roundtrip failure");
+
+    println!("[1/3] Step 1: Magnomechanical Modes & Coupling Calibration:");
+    println!(
+        "  • Magnomechanical Tx Master HGEI      : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Target Rx Node HGEI                 : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • Magnomechanical Profile             : YIG Sphere Tripartite Entanglement (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Mode Count                : {} modes (Window: 16..=4,096)",
+        decoded.mode_count
+    );
+    println!(
+        "  • Mean Magnon Kittel Frequency        : {} MHz ({:.2} GHz)",
+        decoded.magnon_frequency_mhz,
+        decoded.magnon_frequency_mhz as f64 / 1_000.0
+    );
+    println!(
+        "  • Mean Mechanical Phonon Frequency    : {} MHz",
+        decoded.phonon_frequency_mhz
+    );
+    println!(
+        "  • Coupling Rate g_mb                  : {} kHz",
+        decoded.coupling_g_khz
+    );
+    println!(
+        "  • Modes Merkle Root                   : {:02x?}...",
+        &decoded.modes_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Spin-Phonon Entanglement & Fidelity Telemetry:");
+    println!(
+        "  • Spin-Phonon Entanglement            : {} centi-ebits ({:.2} ebits)",
+        decoded.entanglement_centi_ebits,
+        decoded.entanglement_centi_ebits as f64 / 100.0
+    );
+    println!(
+        "  • Cryogenic Operating Temperature     : {} mK",
+        decoded.operating_temp_mk
+    );
+    println!(
+        "  • Synthesized Entanglement Fidelity   : {} permille ({:.1}%)",
+        decoded.state_fidelity_permille,
+        decoded.state_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Spin-Phonon Telemetry Digest        : {:02x?}...",
+        &decoded.telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-Magnomechanical State Root Latching & Epoch Progression:");
+    println!(
+        "  • Magnomechanical Epoch Progression   : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HQMM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-CAVITY-MAGNOMECHANICAL-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CAVITY MAGNOMECHANICAL SYNTHESIZER (HQMM)           : CERTIFIED (Stage 163)");
+    println!(
+        "  Total Stage 163 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_kinetic_inductance_magnetometer_stage164(action: &str) {
+    print_banner();
+    println!(
+        "Executing Superconducting Kinetic Inductance Magnetometer Array & Quasiparticle Relaxation Mesh Engine (Action: {})",
+        action
+    );
+    println!("--------------------------------------------------------------------------------");
+
+    let t0 = Instant::now();
+    let seed_key = [0x64u8; 32];
+    let engine = KineticInductanceMagnetometerEngine::new(&seed_key);
+
+    let master = [0x33u8; 32];
+    let target = [0x44u8; 32];
+
+    let cal_entries: Vec<KimSensorCalibrationEntry> = (0u32..32)
+        .map(|i| KimSensorCalibrationEntry {
+            sensor_index: i,
+            surface_inductance_ph_sq: 580 + ((i % 25) * 45),
+            recombination_rate_mhz: 220 + ((i % 20) * 18),
+            bias_current_ua: 65 + ((i % 10) * 4),
+            calibration_digest: [(((i + 1) * 51) & 0xFF) as u8; 32],
+        })
+        .collect();
+
+    let telemetry_readings: Vec<KimQuasiparticleTelemetryEntry> = (0u32..32)
+        .map(|i| KimQuasiparticleTelemetryEntry {
+            sample_index: i,
+            magnetic_sensitivity_ft: 18 + ((i % 15) * 2),
+            quasiparticle_relaxation_us: 135 + ((i % 20) * 12),
+            operating_temp_mk: 26 + ((i % 10) * 2),
+            readout_fidelity_permille: 970 + ((i % 10) * 2),
+        })
+        .collect();
+
+    let prev_state_root = [0xFFu8; 32];
+
+    let descriptor = engine
+        .execute_full_kim_lifecycle(
+            0,
+            1,
+            PROFILE_DISORDERED_NBN_KINETIC_INDUCTANCE_ARRAY,
+            &cal_entries,
+            &telemetry_readings,
+            &master,
+            &target,
+            &prev_state_root,
+        )
+        .expect("Stage 164 Kinetic Inductance Magnetometer lifecycle failure");
+
+    let wire = descriptor.to_bytes();
+    let decoded = KineticInductanceMagnetometerDescriptor::from_bytes(&wire, engine.mac_key())
+        .expect("Stage 164 wire roundtrip failure");
+
+    println!("[1/3] Step 1: KIM Sensor Array & Surface Inductance Calibration:");
+    println!(
+        "  • KIM Master Node HGEI                : {:02x?}...",
+        &decoded.tx_master_hgei[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &decoded.rx_target_hgei[..8]
+    );
+    println!(
+        "  • KIM Array Profile                   : Disordered NbN Thin Film Array (id = {})",
+        decoded.profile_id
+    );
+    println!(
+        "  • Evaluated Sensor Count              : {} sensors (Window: 16..=4,096)",
+        decoded.sensor_count
+    );
+    println!(
+        "  • Mean Surface Inductance Lk          : {} pH/sq",
+        decoded.surface_inductance_ph_sq
+    );
+    println!(
+        "  • Quasiparticle Recombination Rate    : {} MHz",
+        decoded.recombination_rate_mhz
+    );
+    println!(
+        "  • Sensors Merkle Root                 : {:02x?}...",
+        &decoded.sensors_merkle_root[..8]
+    );
+
+    println!("\n[2/3] Step 2: Sensitivity & Non-Equilibrium Quasiparticle Relaxation Telemetry:");
+    println!(
+        "  • Magnetic Field Sensitivity          : {} fT/rtHz",
+        decoded.magnetic_sensitivity_ft
+    );
+    println!(
+        "  • Quasiparticle Relaxation Time       : {} us",
+        decoded.quasiparticle_relaxation_us
+    );
+    println!(
+        "  • Cryogenic Operating Temperature     : {} mK",
+        decoded.operating_temp_mk
+    );
+    println!(
+        "  • Sensor Readout Fidelity             : {} permille ({:.1}%)",
+        decoded.readout_fidelity_permille,
+        decoded.readout_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Quasiparticle Telemetry Digest      : {:02x?}...",
+        &decoded.telemetry_digest[..8]
+    );
+
+    println!("\n[3/3] Step 3: Post-KIM State Root Latching & Epoch Progression:");
+    println!(
+        "  • KIM Epoch Progression               : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_kim_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HKIM)",
+        wire.len()
+    );
+    println!(
+        "  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-KINETIC-INDUCTANCE-MAGNETOMETER-V1)"
+    );
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  KINETIC INDUCTANCE MAGNETOMETER (HKIM)              : CERTIFIED (Stage 164)");
+    println!(
+        "  Total Stage 164 Execution Time                      : {:.2} ms",
         total_elapsed.as_secs_f64() * 1000.0
     );
     println!("================================================================================\n");
@@ -24555,6 +24983,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_josephson_parametric_converter_stage162(action);
         }
+        "cmm" | "magnomechanical" | "spin-phonon" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cavity_magnomechanical_stage163(action);
+        }
+        "kim" | "kinetic-magnetometer" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_kinetic_inductance_magnetometer_stage164(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -24988,7 +25424,13 @@ entity OrderGateway {
                 "  hyperii jpc [calibrate|multiplex|latch]       Execute Josephson Parametric Converter Mesh Engine (Stage 162)"
             );
             println!(
-                "  hyperii certify                               Run 144-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii cmm [calibrate|entangle|latch]        Execute Cavity Magnomechanical Spin-Phonon Engine (Stage 163)"
+            );
+            println!(
+                "  hyperii kim [calibrate|relaxation|latch]      Execute Kinetic Inductance Magnetometer Array Engine (Stage 164)"
+            );
+            println!(
+                "  hyperii certify                               Run 146-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
