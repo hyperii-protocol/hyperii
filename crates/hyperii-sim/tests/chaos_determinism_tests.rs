@@ -15588,3 +15588,241 @@ fn integration_stage172_eit_rydberg_electrometry_chaos_invariants() {
         Err(EitRydbergError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage173_rsfq_coprocessor_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_rsfq_node, RsfqCoprocessorDescriptor, RsfqCoprocessorEngine,
+        RsfqCoprocessorError, RsfqGateCalibrationEntry, RsfqSwitchingTelemetryEntry,
+        FLAG_ALL_RSFQ_STAGES, PROFILE_NIOBIUM_ALUMINUM_OXIDE_JOSEPHSON_RSFQ,
+        RSFQ_COPROCESSOR_MAGIC, RSFQ_COPROCESSOR_WIRE_LEN,
+    };
+
+    let origin = make_test_rsfq_node(0x51);
+    let dest = make_test_rsfq_node(0x52);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<RsfqGateCalibrationEntry> = (0u32..24)
+        .map(|i| RsfqGateCalibrationEntry {
+            gate_index: i,
+            critical_current_ua: 160 + ((i % 10) * 10),
+            normal_resistance_mohm: 1250 + ((i % 10) * 40),
+            bias_margin_percent: 24 + (i % 6),
+        })
+        .collect();
+
+    let readings: Vec<RsfqSwitchingTelemetryEntry> = (0u32..24)
+        .map(|i| RsfqSwitchingTelemetryEntry {
+            gate_index: i,
+            clock_frequency_mhz: 22_000 + ((i % 10) * 1_000),
+            switching_energy_zj: 110 + ((i % 10) * 15),
+            bit_error_rate_log10: 13 + (i % 3),
+            coherence_preservation_permille: 982 + (i % 12),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let mut engine1 = RsfqCoprocessorEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = RsfqCoprocessorEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_rsfq_lifecycle(
+            PROFILE_NIOBIUM_ALUMINUM_OXIDE_JOSEPHSON_RSFQ,
+            &cal_entries,
+            &readings,
+            4_200,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("rsfq coprocessor lifecycle 1");
+
+    let (desc2, wire2) = engine2
+        .execute_full_rsfq_lifecycle(
+            PROFILE_NIOBIUM_ALUMINUM_OXIDE_JOSEPHSON_RSFQ,
+            &cal_entries,
+            &readings,
+            4_200,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("rsfq coprocessor lifecycle 2");
+
+    assert_eq!(desc1.magic, RSFQ_COPROCESSOR_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_RSFQ_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.gate_count, desc2.gate_count);
+    assert_eq!(desc1.clock_frequency_mhz, desc2.clock_frequency_mhz);
+    assert_eq!(desc1.bias_margin_percent, desc2.bias_margin_percent);
+    assert_eq!(desc1.switching_energy_zj, desc2.switching_energy_zj);
+    assert_eq!(desc1.bit_error_rate_log10, desc2.bit_error_rate_log10);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.coherence_preservation_permille,
+        desc2.coherence_preservation_permille
+    );
+    assert_eq!(
+        desc1.rsfq_calibration_merkle_root,
+        desc2.rsfq_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), RSFQ_COPROCESSOR_WIRE_LEN);
+    assert_eq!(wire2.len(), RSFQ_COPROCESSOR_WIRE_LEN);
+    assert!(RsfqCoprocessorDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(RsfqCoprocessorDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = RsfqCoprocessorDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = RsfqCoprocessorEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_rsfq_lifecycle(
+        PROFILE_NIOBIUM_ALUMINUM_OXIDE_JOSEPHSON_RSFQ,
+        &cal_entries,
+        &readings,
+        4_200,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(RsfqCoprocessorError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage174_molmer_sorensen_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_molmer_sorensen_node, MolmerSorensenError, MolmerSorensenGateDescriptor,
+        MolmerSorensenGateEngine, MolmerSorensenGateTelemetryEntry,
+        MolmerSorensenQubitCalibrationEntry, FLAG_ALL_MS_STAGES, MOLMER_SORENSEN_GATE_MAGIC,
+        MOLMER_SORENSEN_GATE_WIRE_LEN, PROFILE_CALCIUM_40_SURFACE_ELECTRODE_PAUL_TRAP,
+    };
+
+    let origin = make_test_molmer_sorensen_node(0x61);
+    let dest = make_test_molmer_sorensen_node(0x62);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<MolmerSorensenQubitCalibrationEntry> = (0u32..24)
+        .map(|i| MolmerSorensenQubitCalibrationEntry {
+            qubit_pair_index: i,
+            secular_frequency_khz: 2_600 + ((i % 10) * 150),
+            lamb_dicke_parameter_permille: 82 + ((i % 8) * 3),
+            carrier_rabi_frequency_khz: 220 + ((i % 8) * 10),
+            sideband_detuning_khz: 26 + ((i % 4) * 2),
+        })
+        .collect();
+
+    let readings: Vec<MolmerSorensenGateTelemetryEntry> = (0u32..24)
+        .map(|i| MolmerSorensenGateTelemetryEntry {
+            qubit_pair_index: i,
+            gate_duration_us: 42 + ((i % 8) * 2),
+            motional_heating_rate_quanta_s: 12 + ((i % 10) * 4),
+            trap_temperature_mk: 4_200,
+            entanglement_fidelity_permille: 982 + (i % 12),
+        })
+        .collect();
+
+    // Invariant 1: Exact Bitwise Determinism across twin engines
+    let mut engine1 = MolmerSorensenGateEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = MolmerSorensenGateEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_ms_lifecycle(
+            PROFILE_CALCIUM_40_SURFACE_ELECTRODE_PAUL_TRAP,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("ms lifecycle 1");
+
+    let (desc2, wire2) = engine2
+        .execute_full_ms_lifecycle(
+            PROFILE_CALCIUM_40_SURFACE_ELECTRODE_PAUL_TRAP,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("ms lifecycle 2");
+
+    assert_eq!(desc1.magic, MOLMER_SORENSEN_GATE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_MS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.qubit_pair_count, desc2.qubit_pair_count);
+    assert_eq!(desc1.secular_frequency_khz, desc2.secular_frequency_khz);
+    assert_eq!(
+        desc1.lamb_dicke_parameter_permille,
+        desc2.lamb_dicke_parameter_permille
+    );
+    assert_eq!(desc1.gate_duration_us, desc2.gate_duration_us);
+    assert_eq!(
+        desc1.motional_heating_rate_quanta_s,
+        desc2.motional_heating_rate_quanta_s
+    );
+    assert_eq!(desc1.trap_temperature_mk, desc2.trap_temperature_mk);
+    assert_eq!(
+        desc1.entanglement_fidelity_permille,
+        desc2.entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.ms_calibration_merkle_root,
+        desc2.ms_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), MOLMER_SORENSEN_GATE_WIRE_LEN);
+    assert_eq!(wire2.len(), MOLMER_SORENSEN_GATE_WIRE_LEN);
+    assert!(MolmerSorensenGateDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(MolmerSorensenGateDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MolmerSorensenGateDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = MolmerSorensenGateEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_ms_lifecycle(
+        PROFILE_CALCIUM_40_SURFACE_ELECTRODE_PAUL_TRAP,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(MolmerSorensenError::NonMonotonicEpoch { .. })
+    ));
+}
