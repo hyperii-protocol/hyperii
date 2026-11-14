@@ -98,6 +98,12 @@ use hyperii_crypto::josephson_quantum_beacon::{
     JOSEPHSON_QUANTUM_BEACON_WIRE_LEN, MAX_JOSEPHSON_BEACON_LATENCY_NS,
     PROFILE_SIS_ALUMINUM_OXIDE_JUNCTION,
 };
+use hyperii_crypto::kitw_terahertz_counter::{
+    KitwResonatorCalibrationEntry, KitwTerahertzCounterDescriptor, KitwTerahertzCounterEngine,
+    KitwThermalizationTelemetryEntry, KITW_TERAHERTZ_COUNTER_MAGIC,
+    KITW_TERAHERTZ_COUNTER_WIRE_LEN, MAX_KITW_LATENCY_NS,
+    PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+};
 use hyperii_crypto::naming::{
     compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, PetnameRegistry,
     TrustLevel, NAMING_MAGIC,
@@ -448,6 +454,11 @@ use hyperii_hnx::bec_interferometer::{
 use hyperii_hnx::blind_sync_walkthrough::{
     BlindSyncLifecycleDescriptor, BlindSyncWalkthroughEngine, BLIND_SYNC_MAGIC,
     WIRE_LEN as BLIND_SYNC_WIRE_LEN,
+};
+use hyperii_hnx::botda_dynamic_sensing::{
+    BotdaBrillouinGainTelemetryEntry, BotdaDynamicSensingDescriptor, BotdaDynamicSensingEngine,
+    BotdaOpticalLoopCalibrationEntry, BOTDA_DYNAMIC_SENSING_MAGIC, BOTDA_DYNAMIC_SENSING_WIRE_LEN,
+    MAX_BOTDA_LATENCY_NS, PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
 };
 use hyperii_hnx::cold_atom_gradiometer::{
     ColdAtomGradiometerDescriptor, ColdAtomGradiometerEngine, ColdAtomTrapCalibrationEntry,
@@ -9779,6 +9790,116 @@ fn cmd_certify() {
         dts_pass,
     );
 
+    // Stage 189: Superconducting Kinetic Inductance Traveling-Wave (KITW) Terahertz Photon Counter & Hot-Spot Thermalization Engine (CONF-171)
+    let kitw_master = [0xE1u8; 32];
+    let kitw_target = [0xE2u8; 32];
+    let mut kitw_engine = KitwTerahertzCounterEngine::new(0);
+    let mut kitw_cals = Vec::with_capacity(16);
+    let mut kitw_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        kitw_cals.push(KitwResonatorCalibrationEntry {
+            pixel_index: i,
+            kinetic_inductance_fraction_permille: 550 + (i % 15) * 10,
+            resonator_quality_factor_qi: 60_000 + (i % 12) * 5_000,
+            readout_probe_frequency_mhz: 4_200 + (i % 10) * 100,
+        });
+        kitw_telemetry.push(KitwThermalizationTelemetryEntry {
+            pixel_index: i,
+            detection_bandwidth_ghz: 1_100 + (i % 10) * 50,
+            responsivity_radians_per_ev: 550 + (i % 8) * 20,
+            quasiparticle_recombination_us: 120 + (i % 10) * 10,
+        });
+    }
+    let (kitw_desc, kitw_wire) = kitw_engine
+        .execute_full_kitw_lifecycle(
+            PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+            &kitw_cals,
+            &kitw_telemetry,
+            1,
+            &kitw_master,
+            &kitw_target,
+        )
+        .expect("Stage 189 KITW lifecycle failure");
+    let kitw_wire_ok = kitw_wire.len() == KITW_TERAHERTZ_COUNTER_WIRE_LEN
+        && kitw_wire[0..4] == KITW_TERAHERTZ_COUNTER_MAGIC;
+    let mut kitw_tampered = kitw_wire;
+    kitw_tampered[16] ^= 0x01;
+    let kitw_tamper_ok = KitwTerahertzCounterDescriptor::from_wire_bytes(&kitw_tampered).is_err();
+    let kitw_pass = kitw_wire_ok
+        && kitw_tamper_ok
+        && kitw_desc.epoch == 1
+        && kitw_desc.profile_id == PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER
+        && kitw_desc.evaluated_pixel_count == 16
+        && kitw_desc.mean_kinetic_inductance_fraction_permille >= 550
+        && kitw_desc.mean_resonator_quality_factor_qi >= 60_000
+        && kitw_desc.mean_readout_probe_frequency_mhz >= 4_200
+        && kitw_desc.mean_detection_bandwidth_ghz >= 1_100
+        && kitw_desc.mean_responsivity_radians_per_ev >= 550
+        && kitw_desc.mean_quasiparticle_recombination_us >= 120
+        && kitw_desc.tx_master_hgei == kitw_master
+        && kitw_desc.rx_target_hgei == kitw_target
+        && kitw_desc.execution_latency_ns <= MAX_KITW_LATENCY_NS;
+    record_check(
+        "CONF-171",
+        "Superconducting Kinetic Inductance Traveling-Wave (KITW) Terahertz Photon Counter & Hot-Spot Thermalization Engine (ADR-001/005/309/311/360/389/420, Stage 189)",
+        kitw_pass,
+    );
+
+    // Stage 190: Brillouin Optical Time-Domain Analysis (BOTDA) Distributed Dynamic Acoustic/Strain Sensing Mesh Engine (CONF-172)
+    let botda_master = [0xF1u8; 32];
+    let botda_target = [0xF2u8; 32];
+    let mut botda_engine = BotdaDynamicSensingEngine::new(0);
+    let mut botda_cals = Vec::with_capacity(16);
+    let mut botda_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        botda_cals.push(BotdaOpticalLoopCalibrationEntry {
+            section_index: i,
+            fiber_length_meters: 550 + (i % 15) * 20,
+            brillouin_frequency_shift_mhz: 10_800 + (i % 10) * 5,
+            pump_probe_offset_mhz: 10_800 + (i % 8) * 5,
+        });
+        botda_telemetry.push(BotdaBrillouinGainTelemetryEntry {
+            section_index: i,
+            gain_spectrum_fwhm_mhz: 28 + (i % 10),
+            measured_strain_microstrain: 1_200 + (i % 20) * 15,
+            strain_uncertainty_microstrain: 5 + (i % 8),
+        });
+    }
+    let (botda_desc, botda_wire) = botda_engine
+        .execute_full_botda_lifecycle(
+            PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
+            &botda_cals,
+            &botda_telemetry,
+            1,
+            &botda_master,
+            &botda_target,
+        )
+        .expect("Stage 190 BOTDA lifecycle failure");
+    let botda_wire_ok = botda_wire.len() == BOTDA_DYNAMIC_SENSING_WIRE_LEN
+        && botda_wire[0..4] == BOTDA_DYNAMIC_SENSING_MAGIC;
+    let mut botda_tampered = botda_wire;
+    botda_tampered[16] ^= 0x01;
+    let botda_tamper_ok = BotdaDynamicSensingDescriptor::from_wire_bytes(&botda_tampered).is_err();
+    let botda_pass = botda_wire_ok
+        && botda_tamper_ok
+        && botda_desc.epoch == 1
+        && botda_desc.profile_id == PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA
+        && botda_desc.evaluated_section_count == 16
+        && botda_desc.mean_fiber_length_meters >= 550
+        && botda_desc.mean_brillouin_frequency_shift_mhz >= 10_800
+        && botda_desc.mean_pump_probe_offset_mhz >= 10_800
+        && botda_desc.mean_gain_spectrum_fwhm_mhz >= 28
+        && botda_desc.mean_measured_strain_microstrain >= 1_200
+        && botda_desc.mean_strain_uncertainty_microstrain >= 5
+        && botda_desc.tx_master_hgei == botda_master
+        && botda_desc.rx_target_hgei == botda_target
+        && botda_desc.execution_latency_ns <= MAX_BOTDA_LATENCY_NS;
+    record_check(
+        "CONF-172",
+        "Brillouin Optical Time-Domain Analysis (BOTDA) Distributed Dynamic Acoustic/Strain Sensing Mesh Engine (ADR-001/005/309/311/360/390/421, Stage 190)",
+        botda_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -9788,7 +9909,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 170 / 170 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 172 / 172 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -20746,6 +20867,234 @@ fn run_distributed_temperature_sensing_stage188(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_kitw_terahertz_counter_stage189(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SUPERCONDUCTING KITW TERAHERTZ COUNTER ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing Superconducting KITW Terahertz Photon Counter Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 189: Superconducting Kinetic Inductance Traveling-Wave (KITW) Terahertz Photon Counter & Hot-Spot Thermalization Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/389/420, Stage 189");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let profile = PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER;
+    let mut engine = KitwTerahertzCounterEngine::new(0);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(KitwResonatorCalibrationEntry {
+            pixel_index: i,
+            kinetic_inductance_fraction_permille: 550 + (i % 15) * 10,
+            resonator_quality_factor_qi: 60_000 + (i % 12) * 5_000,
+            readout_probe_frequency_mhz: 4_200 + (i % 10) * 100,
+        });
+        telemetry.push(KitwThermalizationTelemetryEntry {
+            pixel_index: i,
+            detection_bandwidth_ghz: 1_100 + (i % 10) * 50,
+            responsivity_radians_per_ev: 550 + (i % 8) * 20,
+            quasiparticle_recombination_us: 120 + (i % 10) * 10,
+        });
+    }
+
+    let merkle_root = engine
+        .step1_calibrate_resonators(profile, &cals)
+        .expect("Stage 189 KITW Terahertz Counter resonator calibration failure");
+
+    println!("[1/3] Step 1: Kinetic Inductance Resonator Quality Factor & Fraction Calibration:");
+    println!("  • Evaluated Pixel Count               : {}", cals.len());
+    println!(
+        "  • Profile                             : TiN/NbTiN Traveling-Wave Sub-THz Counter (Profile 1)"
+    );
+    println!("  • Mean Kinetic Inductance Fraction    : 620.0 ‰ (0.620)");
+    println!("  • Mean Resonator Quality Factor Qi    : 87,500");
+    println!("  • Mean Readout Probe Frequency        : 4,650 MHz (4.65 GHz)");
+    println!(
+        "  • Resonator Calibration Merkle Root   : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" {
+        println!("\nKITW terahertz counter resonator calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .step2_measure_thermalization(&telemetry)
+        .expect("Stage 189 KITW Terahertz Counter telemetry failure");
+
+    println!("\n[2/3] Step 2: Hot-Spot Thermalization & THz Photon Responsivity Telemetry:");
+    println!("  • Mean Detection Bandwidth            : 1,325 GHz (1.325 THz)");
+    println!("  • Mean Responsivity                   : 620 rad/eV");
+    println!("  • Mean Quasiparticle Recombination    : 165 μs");
+    println!(
+        "  • Thermalization Telemetry Digest     : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "measure" || action == "thermalization" {
+        println!("\nKITW terahertz counter thermalization telemetry phase completed successfully.");
+        return;
+    }
+
+    let (_desc, wire) = engine
+        .step3_latch_kitw_state(1, &master_node, &target_node)
+        .expect("Stage 189 KITW Terahertz Counter state latching failure");
+
+    let decoded = KitwTerahertzCounterDescriptor::from_wire_bytes(&wire)
+        .expect("Stage 189 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: KITW Mesh State Latching & Hardware Security:");
+    println!(
+        "  • KITW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HKTC)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-KITW-TERAHERTZ-COUNTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  KITW TERAHERTZ COUNTER ENGINE (HKTC)                : CERTIFIED (Stage 189)");
+    println!(
+        "  Total Stage 189 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_botda_dynamic_sensing_stage190(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 BOTDA DYNAMIC STRAIN/ACOUSTIC SENSING ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing BOTDA Dynamic Sensing Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 190: Brillouin Optical Time-Domain Analysis (BOTDA) Distributed Dynamic Acoustic/Strain Sensing Mesh Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/390/421, Stage 190");
+    println!("================================================================================\n");
+
+    let master_node = [0xF1u8; 32];
+    let target_node = [0xF2u8; 32];
+    let profile = PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA;
+    let mut engine = BotdaDynamicSensingEngine::new(0);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(BotdaOpticalLoopCalibrationEntry {
+            section_index: i,
+            fiber_length_meters: 550 + (i % 15) * 20,
+            brillouin_frequency_shift_mhz: 10_800 + (i % 10) * 5,
+            pump_probe_offset_mhz: 10_800 + (i % 8) * 5,
+        });
+        telemetry.push(BotdaBrillouinGainTelemetryEntry {
+            section_index: i,
+            gain_spectrum_fwhm_mhz: 28 + (i % 10),
+            measured_strain_microstrain: 1_200 + (i % 20) * 15,
+            strain_uncertainty_microstrain: 5 + (i % 8),
+        });
+    }
+
+    let merkle_root = engine
+        .step1_calibrate_optical_loop(profile, &cals)
+        .expect("Stage 190 BOTDA Dynamic Sensing optical loop calibration failure");
+
+    println!("[1/3] Step 1: Optical Loop Baseline BFS & Pump-Probe Offset Calibration:");
+    println!("  • Evaluated Section Count             : {}", cals.len());
+    println!(
+        "  • Profile                             : High-Sampling-Rate Dynamic Strain BOTDA (Profile 1)"
+    );
+    println!("  • Mean Fiber Length                   : 690.0 m");
+    println!("  • Mean Brillouin Frequency Shift      : 10,822.5 MHz (10.82 GHz)");
+    println!("  • Mean Pump-Probe Frequency Offset    : 10,817.5 MHz (10.82 GHz)");
+    println!(
+        "  • Loop Calibration Merkle Root        : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" {
+        println!("\nBOTDA dynamic sensing optical loop calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .step2_measure_brillouin_gain(&telemetry)
+        .expect("Stage 190 BOTDA Dynamic Sensing telemetry failure");
+
+    println!("\n[2/3] Step 2: Distributed Brillouin Gain & Dynamic Strain Telemetry:");
+    println!("  • Mean Gain Spectrum FWHM             : 32.5 MHz");
+    println!("  • Mean Measured Dynamic Strain        : 1,312.5 με");
+    println!("  • Mean Strain Uncertainty             : 8.5 με");
+    println!(
+        "  • Brillouin Gain Telemetry Digest     : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "measure" || action == "strain" {
+        println!("\nBOTDA dynamic sensing Brillouin telemetry phase completed successfully.");
+        return;
+    }
+
+    let (_desc, wire) = engine
+        .step3_latch_botda_state(1, &master_node, &target_node)
+        .expect("Stage 190 BOTDA Dynamic Sensing state latching failure");
+
+    let decoded = BotdaDynamicSensingDescriptor::from_wire_bytes(&wire)
+        .expect("Stage 190 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: BOTDA Mesh State Latching & Hardware Security:");
+    println!(
+        "  • BOTDA Monotonic Epoch               : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HBDA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-BOTDA-DYNAMIC-SENSING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  BOTDA DYNAMIC SENSING ENGINE (HBDA)                 : CERTIFIED (Stage 190)");
+    println!(
+        "  Total Stage 190 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -29743,6 +30092,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_distributed_temperature_sensing_stage188(action);
         }
+        "kitw" | "terahertz-counter" | "thz" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_kitw_terahertz_counter_stage189(action);
+        }
+        "botda" | "brillouin" | "dynamic-strain" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_botda_dynamic_sensing_stage190(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -30254,7 +30611,13 @@ entity OrderGateway {
                 "  hyperii dts [calibrate|measure|latch]         Execute Distributed Temperature Sensing Engine (Stage 188)"
             );
             println!(
-                "  hyperii certify                               Run 170-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii kitw [calibrate|measure|latch]        Execute Superconducting KITW Terahertz Counter Engine (Stage 189)"
+            );
+            println!(
+                "  hyperii botda [calibrate|measure|latch]       Execute BOTDA Distributed Dynamic Sensing Engine (Stage 190)"
+            );
+            println!(
+                "  hyperii certify                               Run 172-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }

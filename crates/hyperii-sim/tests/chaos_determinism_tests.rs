@@ -17566,3 +17566,265 @@ fn integration_stage188_distributed_temperature_sensing_chaos_invariants() {
         Err(DistributedTemperatureSensingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage189_kitw_terahertz_counter_chaos_invariants() {
+    use hyperii_crypto::kitw_terahertz_counter::{
+        make_test_kitw_node, KitwResonatorCalibrationEntry, KitwTerahertzCounterDescriptor,
+        KitwTerahertzCounterEngine, KitwTerahertzCounterError, KitwThermalizationTelemetryEntry,
+        FLAG_ALL_KITW_STAGES, KITW_TERAHERTZ_COUNTER_MAGIC, KITW_TERAHERTZ_COUNTER_WIRE_LEN,
+        PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+    };
+
+    let origin = make_test_kitw_node(0x33);
+    let dest = make_test_kitw_node(0x44);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<KitwResonatorCalibrationEntry> = (0..16)
+        .map(|i| KitwResonatorCalibrationEntry {
+            pixel_index: i as u32,
+            kinetic_inductance_fraction_permille: 550 + ((i % 15) as u32) * 10,
+            resonator_quality_factor_qi: 60_000 + ((i % 12) as u32) * 5_000,
+            readout_probe_frequency_mhz: 4_200 + ((i % 10) as u32) * 100,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<KitwThermalizationTelemetryEntry> = (0..16)
+        .map(|i| KitwThermalizationTelemetryEntry {
+            pixel_index: i as u32,
+            detection_bandwidth_ghz: 1_100 + ((i % 10) as u32) * 50,
+            responsivity_radians_per_ev: 550 + ((i % 8) as u32) * 20,
+            quasiparticle_recombination_us: 120 + ((i % 10) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = KitwTerahertzCounterEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = KitwTerahertzCounterEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_kitw_lifecycle(
+            PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 KITW lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_kitw_lifecycle(
+            PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 KITW lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, KITW_TERAHERTZ_COUNTER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_KITW_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_pixel_count, desc2.evaluated_pixel_count);
+    assert_eq!(
+        desc1.mean_kinetic_inductance_fraction_permille,
+        desc2.mean_kinetic_inductance_fraction_permille
+    );
+    assert_eq!(
+        desc1.mean_resonator_quality_factor_qi,
+        desc2.mean_resonator_quality_factor_qi
+    );
+    assert_eq!(
+        desc1.mean_readout_probe_frequency_mhz,
+        desc2.mean_readout_probe_frequency_mhz
+    );
+    assert_eq!(
+        desc1.mean_detection_bandwidth_ghz,
+        desc2.mean_detection_bandwidth_ghz
+    );
+    assert_eq!(
+        desc1.mean_responsivity_radians_per_ev,
+        desc2.mean_responsivity_radians_per_ev
+    );
+    assert_eq!(
+        desc1.mean_quasiparticle_recombination_us,
+        desc2.mean_quasiparticle_recombination_us
+    );
+    assert_eq!(
+        desc1.resonator_calibration_merkle_root,
+        desc2.resonator_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.thermalization_telemetry_digest,
+        desc2.thermalization_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), KITW_TERAHERTZ_COUNTER_WIRE_LEN);
+    assert_eq!(wire2.len(), KITW_TERAHERTZ_COUNTER_WIRE_LEN);
+    assert!(KitwTerahertzCounterDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(KitwTerahertzCounterDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = KitwTerahertzCounterDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = KitwTerahertzCounterEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_kitw_lifecycle(
+        PROFILE_TIN_NBTI_TRAVELING_WAVE_SUB_THZ_COUNTER,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(KitwTerahertzCounterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage190_botda_dynamic_sensing_chaos_invariants() {
+    use hyperii_hnx::botda_dynamic_sensing::{
+        make_test_botda_node, BotdaBrillouinGainTelemetryEntry, BotdaDynamicSensingDescriptor,
+        BotdaDynamicSensingEngine, BotdaDynamicSensingError, BotdaOpticalLoopCalibrationEntry,
+        BOTDA_DYNAMIC_SENSING_MAGIC, BOTDA_DYNAMIC_SENSING_WIRE_LEN, FLAG_ALL_BOTDA_STAGES,
+        PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
+    };
+
+    let origin = make_test_botda_node(0x33);
+    let dest = make_test_botda_node(0x44);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<BotdaOpticalLoopCalibrationEntry> = (0..16)
+        .map(|i| BotdaOpticalLoopCalibrationEntry {
+            section_index: i as u32,
+            fiber_length_meters: 550 + ((i % 15) as u32) * 20,
+            brillouin_frequency_shift_mhz: 10_800 + ((i % 10) as u32) * 5,
+            pump_probe_offset_mhz: 10_800 + ((i % 8) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<BotdaBrillouinGainTelemetryEntry> = (0..16)
+        .map(|i| BotdaBrillouinGainTelemetryEntry {
+            section_index: i as u32,
+            gain_spectrum_fwhm_mhz: 28 + ((i % 10) as u32),
+            measured_strain_microstrain: 1_200 + ((i % 20) as u32) * 15,
+            strain_uncertainty_microstrain: 5 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = BotdaDynamicSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = BotdaDynamicSensingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_botda_lifecycle(
+            PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 BOTDA lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_botda_lifecycle(
+            PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 BOTDA lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, BOTDA_DYNAMIC_SENSING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_BOTDA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_section_count, desc2.evaluated_section_count);
+    assert_eq!(
+        desc1.mean_fiber_length_meters,
+        desc2.mean_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_brillouin_frequency_shift_mhz,
+        desc2.mean_brillouin_frequency_shift_mhz
+    );
+    assert_eq!(
+        desc1.mean_pump_probe_offset_mhz,
+        desc2.mean_pump_probe_offset_mhz
+    );
+    assert_eq!(
+        desc1.mean_gain_spectrum_fwhm_mhz,
+        desc2.mean_gain_spectrum_fwhm_mhz
+    );
+    assert_eq!(
+        desc1.mean_measured_strain_microstrain,
+        desc2.mean_measured_strain_microstrain
+    );
+    assert_eq!(
+        desc1.mean_strain_uncertainty_microstrain,
+        desc2.mean_strain_uncertainty_microstrain
+    );
+    assert_eq!(
+        desc1.loop_calibration_merkle_root,
+        desc2.loop_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.brillouin_gain_telemetry_digest,
+        desc2.brillouin_gain_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), BOTDA_DYNAMIC_SENSING_WIRE_LEN);
+    assert_eq!(wire2.len(), BOTDA_DYNAMIC_SENSING_WIRE_LEN);
+    assert!(BotdaDynamicSensingDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(BotdaDynamicSensingDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = BotdaDynamicSensingDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = BotdaDynamicSensingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_botda_lifecycle(
+        PROFILE_HIGH_SAMPLING_RATE_DYNAMIC_STRAIN_BOTDA,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(BotdaDynamicSensingError::NonMonotonicEpoch { .. })
+    ));
+}
