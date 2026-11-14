@@ -16536,3 +16536,256 @@ fn integration_stage180_planar_penning_trap_chaos_invariants() {
         Err(PlanarPenningTrapError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage181_serf_magnetometer_chaos_invariants() {
+    use hyperii_crypto::serf_magnetometer::{
+        make_test_serf_node, SerfCellCalibrationEntry, SerfMagnetometerDescriptor,
+        SerfMagnetometerEngine, SerfMagnetometerError, SerfTelemetryEntry, FLAG_ALL_SERF_STAGES,
+        PROFILE_POTASSIUM_39_ULTRA_HIGH_SENSITIVITY_SERF, SERF_MAGNETOMETER_MAGIC,
+        SERF_MAGNETOMETER_WIRE_LEN,
+    };
+
+    let origin = make_test_serf_node(0x71);
+    let dest = make_test_serf_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(SerfCellCalibrationEntry {
+            cell_index: i,
+            cell_temperature_celsius: 170 + (i % 25),
+            transverse_relaxation_t2_ms: 120 + (i % 40) * 5,
+            pumping_polarization_permille: 920 + (i % 8) * 10,
+        });
+
+        readings.push(SerfTelemetryEntry {
+            cell_index: i,
+            magnetic_sensitivity_ft_rt_hz: 3 + (i % 12),
+            residual_bias_field_pt: 80 + (i % 30) * 10,
+            optical_rotation_angle_urad: 1_200 + (i % 20) * 100,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = SerfMagnetometerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SerfMagnetometerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_serf_lifecycle(
+            PROFILE_POTASSIUM_39_ULTRA_HIGH_SENSITIVITY_SERF,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_serf_lifecycle(
+            PROFILE_POTASSIUM_39_ULTRA_HIGH_SENSITIVITY_SERF,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SERF_MAGNETOMETER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_SERF_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.vapor_cell_count, desc2.vapor_cell_count);
+    assert_eq!(
+        desc1.cell_temperature_celsius,
+        desc2.cell_temperature_celsius
+    );
+    assert_eq!(
+        desc1.magnetic_sensitivity_ft_rt_hz,
+        desc2.magnetic_sensitivity_ft_rt_hz
+    );
+    assert_eq!(desc1.residual_bias_field_pt, desc2.residual_bias_field_pt);
+    assert_eq!(
+        desc1.transverse_relaxation_t2_ms,
+        desc2.transverse_relaxation_t2_ms
+    );
+    assert_eq!(
+        desc1.pumping_polarization_permille,
+        desc2.pumping_polarization_permille
+    );
+    assert_eq!(
+        desc1.optical_rotation_angle_urad,
+        desc2.optical_rotation_angle_urad
+    );
+    assert_eq!(
+        desc1.serf_calibration_merkle_root,
+        desc2.serf_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SERF_MAGNETOMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), SERF_MAGNETOMETER_WIRE_LEN);
+    assert!(SerfMagnetometerDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(SerfMagnetometerDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SerfMagnetometerDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SerfMagnetometerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_serf_lifecycle(
+        PROFILE_POTASSIUM_39_ULTRA_HIGH_SENSITIVITY_SERF,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SerfMagnetometerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage182_bec_interferometer_chaos_invariants() {
+    use hyperii_hnx::bec_interferometer::{
+        make_test_bec_node, BecCondensateCalibrationEntry, BecInterferometerDescriptor,
+        BecInterferometerEngine, BecInterferometerError, BecMatterWaveTelemetryEntry,
+        BEC_INTERFEROMETER_MAGIC, BEC_INTERFEROMETER_WIRE_LEN, FLAG_ALL_BEC_STAGES,
+        PROFILE_RUBIDIUM_87_ALL_OPTICAL_GRAVIMETRIC_BEC,
+    };
+
+    let origin = make_test_bec_node(0x71);
+    let dest = make_test_bec_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(BecCondensateCalibrationEntry {
+            site_index: i,
+            condensate_atom_count: 50_000 + (i % 25) * 2_000,
+            condensate_fraction_permille: 820 + (i % 15) * 10,
+            condensate_temperature_nk: 30 + (i % 20) * 5,
+        });
+
+        readings.push(BecMatterWaveTelemetryEntry {
+            site_index: i,
+            bragg_pulse_recoil_velocity_um_s: 1_200 + (i % 15) * 80,
+            interferometer_baseline_time_ms: 80 + (i % 25) * 15,
+            fringe_visibility_permille: 750 + (i % 20) * 10,
+            gravitational_gradient_eotvos: 150 + (i % 12) * 25,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = BecInterferometerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = BecInterferometerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_bec_lifecycle(
+            PROFILE_RUBIDIUM_87_ALL_OPTICAL_GRAVIMETRIC_BEC,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_bec_lifecycle(
+            PROFILE_RUBIDIUM_87_ALL_OPTICAL_GRAVIMETRIC_BEC,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, BEC_INTERFEROMETER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_BEC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.condensate_site_count, desc2.condensate_site_count);
+    assert_eq!(desc1.condensate_atom_count, desc2.condensate_atom_count);
+    assert_eq!(
+        desc1.condensate_fraction_permille,
+        desc2.condensate_fraction_permille
+    );
+    assert_eq!(
+        desc1.condensate_temperature_nk,
+        desc2.condensate_temperature_nk
+    );
+    assert_eq!(
+        desc1.bragg_pulse_recoil_velocity_um_s,
+        desc2.bragg_pulse_recoil_velocity_um_s
+    );
+    assert_eq!(
+        desc1.interferometer_baseline_time_ms,
+        desc2.interferometer_baseline_time_ms
+    );
+    assert_eq!(
+        desc1.fringe_visibility_permille,
+        desc2.fringe_visibility_permille
+    );
+    assert_eq!(
+        desc1.bec_calibration_merkle_root,
+        desc2.bec_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), BEC_INTERFEROMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), BEC_INTERFEROMETER_WIRE_LEN);
+    assert!(BecInterferometerDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(BecInterferometerDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = BecInterferometerDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = BecInterferometerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_bec_lifecycle(
+        PROFILE_RUBIDIUM_87_ALL_OPTICAL_GRAVIMETRIC_BEC,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(BecInterferometerError::NonMonotonicEpoch { .. })
+    ));
+}
