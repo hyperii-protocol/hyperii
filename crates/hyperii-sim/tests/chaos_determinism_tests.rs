@@ -17306,3 +17306,263 @@ fn integration_stage186_optically_levitated_nanoparticle_chaos_invariants() {
         Err(LevitatedNanoparticleError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage187_single_photon_source_chaos_invariants() {
+    use hyperii_crypto::single_photon_source::{
+        make_test_sps_node, SinglePhotonSourceDescriptor, SinglePhotonSourceEngine,
+        SinglePhotonSourceError, SpsMicrocavityCalibrationEntry, SpsQuantumOpticsTelemetryEntry,
+        FLAG_ALL_SPS_STAGES, PROFILE_INGAAS_MICROPILLED_CAVITY_DETERMINISTIC_SPS,
+        SINGLE_PHOTON_SOURCE_MAGIC, SINGLE_PHOTON_SOURCE_WIRE_LEN,
+    };
+
+    let origin = make_test_sps_node(0x33);
+    let dest = make_test_sps_node(0x44);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<SpsMicrocavityCalibrationEntry> = (0..16)
+        .map(|i| SpsMicrocavityCalibrationEntry {
+            emitter_index: i as u32,
+            purcell_factor_fp: 15 + ((i % 15) as u32),
+            cavity_quality_factor_q: 12_000 + ((i % 12) as u32) * 500,
+            pulse_repetition_rate_mhz: 80 + ((i % 10) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SpsQuantumOpticsTelemetryEntry> = (0..16)
+        .map(|i| SpsQuantumOpticsTelemetryEntry {
+            emitter_index: i as u32,
+            second_order_correlation_g2_permille: 10 + ((i % 10) as u32),
+            hom_indistinguishability_permille: 950 + ((i % 8) as u32) * 4,
+            first_lens_brightness_permille: 400 + ((i % 10) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = SinglePhotonSourceEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SinglePhotonSourceEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sps_lifecycle(
+            PROFILE_INGAAS_MICROPILLED_CAVITY_DETERMINISTIC_SPS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SPS lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sps_lifecycle(
+            PROFILE_INGAAS_MICROPILLED_CAVITY_DETERMINISTIC_SPS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SPS lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, SINGLE_PHOTON_SOURCE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_SPS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_emitter_count, desc2.evaluated_emitter_count);
+    assert_eq!(desc1.mean_purcell_factor_fp, desc2.mean_purcell_factor_fp);
+    assert_eq!(
+        desc1.mean_cavity_quality_factor_q,
+        desc2.mean_cavity_quality_factor_q
+    );
+    assert_eq!(
+        desc1.mean_pulse_repetition_rate_mhz,
+        desc2.mean_pulse_repetition_rate_mhz
+    );
+    assert_eq!(
+        desc1.mean_second_order_correlation_g2_permille,
+        desc2.mean_second_order_correlation_g2_permille
+    );
+    assert_eq!(
+        desc1.mean_hom_indistinguishability_permille,
+        desc2.mean_hom_indistinguishability_permille
+    );
+    assert_eq!(
+        desc1.mean_first_lens_brightness_permille,
+        desc2.mean_first_lens_brightness_permille
+    );
+    assert_eq!(
+        desc1.microcavity_calibration_merkle_root,
+        desc2.microcavity_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.quantum_optics_telemetry_digest,
+        desc2.quantum_optics_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SINGLE_PHOTON_SOURCE_WIRE_LEN);
+    assert_eq!(wire2.len(), SINGLE_PHOTON_SOURCE_WIRE_LEN);
+    assert!(SinglePhotonSourceDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(SinglePhotonSourceDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SinglePhotonSourceDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SinglePhotonSourceEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sps_lifecycle(
+        PROFILE_INGAAS_MICROPILLED_CAVITY_DETERMINISTIC_SPS,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SinglePhotonSourceError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage188_distributed_temperature_sensing_chaos_invariants() {
+    use hyperii_hnx::distributed_temperature_sensing::{
+        make_test_dts_node, DistributedTemperatureSensingDescriptor,
+        DistributedTemperatureSensingEngine, DistributedTemperatureSensingError,
+        DtsFiberLoopCalibrationEntry, DtsRamanThermometryTelemetryEntry,
+        DISTRIBUTED_TEMPERATURE_SENSING_MAGIC, DISTRIBUTED_TEMPERATURE_SENSING_WIRE_LEN,
+        FLAG_ALL_DTS_STAGES, PROFILE_METROPOLITAN_LONG_HAUL_RAMAN_ANTI_STOKES_DTS,
+    };
+
+    let origin = make_test_dts_node(0x33);
+    let dest = make_test_dts_node(0x44);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<DtsFiberLoopCalibrationEntry> = (0..16)
+        .map(|i| DtsFiberLoopCalibrationEntry {
+            segment_index: i as u32,
+            fiber_length_meters: 150 + ((i % 15) as u32) * 10,
+            spatial_resolution_mm: 500 + ((i % 10) as u32) * 50,
+            raman_pump_wavelength_nm: 1064 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<DtsRamanThermometryTelemetryEntry> = (0..16)
+        .map(|i| DtsRamanThermometryTelemetryEntry {
+            segment_index: i as u32,
+            anti_stokes_ratio_permille: 400 + ((i % 20) as u32) * 5,
+            temperature_reading_millikelvin: 295_000 + ((i % 50) as u32) * 100,
+            temperature_uncertainty_millikelvin: 50 + ((i % 10) as u32) * 5,
+        })
+        .collect();
+
+    let mut engine1 = DistributedTemperatureSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = DistributedTemperatureSensingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_dts_lifecycle(
+            PROFILE_METROPOLITAN_LONG_HAUL_RAMAN_ANTI_STOKES_DTS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 DTS lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_dts_lifecycle(
+            PROFILE_METROPOLITAN_LONG_HAUL_RAMAN_ANTI_STOKES_DTS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 DTS lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, DISTRIBUTED_TEMPERATURE_SENSING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_DTS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_segment_count, desc2.evaluated_segment_count);
+    assert_eq!(
+        desc1.mean_fiber_length_meters,
+        desc2.mean_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_spatial_resolution_mm,
+        desc2.mean_spatial_resolution_mm
+    );
+    assert_eq!(
+        desc1.mean_raman_pump_wavelength_nm,
+        desc2.mean_raman_pump_wavelength_nm
+    );
+    assert_eq!(
+        desc1.mean_anti_stokes_ratio_permille,
+        desc2.mean_anti_stokes_ratio_permille
+    );
+    assert_eq!(
+        desc1.mean_temperature_reading_millikelvin,
+        desc2.mean_temperature_reading_millikelvin
+    );
+    assert_eq!(
+        desc1.mean_temperature_uncertainty_millikelvin,
+        desc2.mean_temperature_uncertainty_millikelvin
+    );
+    assert_eq!(
+        desc1.fiber_calibration_merkle_root,
+        desc2.fiber_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.thermometry_telemetry_digest,
+        desc2.thermometry_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DISTRIBUTED_TEMPERATURE_SENSING_WIRE_LEN);
+    assert_eq!(wire2.len(), DISTRIBUTED_TEMPERATURE_SENSING_WIRE_LEN);
+    assert!(DistributedTemperatureSensingDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(DistributedTemperatureSensingDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DistributedTemperatureSensingDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DistributedTemperatureSensingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_dts_lifecycle(
+        PROFILE_METROPOLITAN_LONG_HAUL_RAMAN_ANTI_STOKES_DTS,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DistributedTemperatureSensingError::NonMonotonicEpoch { .. })
+    ));
+}
