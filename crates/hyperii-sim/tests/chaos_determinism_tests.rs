@@ -16059,3 +16059,245 @@ fn integration_stage176_mems_nanoresonator_chaos_invariants() {
         Err(MemsNanoresonatorError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage177_phonon_laser_chaos_invariants() {
+    use hyperii_crypto::phonon_laser::{
+        make_test_phonon_laser_node, PhononCavityCalibrationEntry, PhononLaserDescriptor,
+        PhononLaserEngine, PhononLaserError, PhononLasingTelemetryEntry, FLAG_ALL_PHONON_STAGES,
+        PHONON_LASER_MAGIC, PHONON_LASER_WIRE_LEN, PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+    };
+
+    let origin = make_test_phonon_laser_node(0x71);
+    let dest = make_test_phonon_laser_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(PhononCavityCalibrationEntry {
+            cavity_index: i,
+            lasing_frequency_mhz: 300 + (i % 10) * 20,
+            threshold_pump_power_uw: 1_000 + (i % 5) * 200,
+            acoustic_gain_db: 15 + (i % 8) * 2,
+        });
+
+        readings.push(PhononLasingTelemetryEntry {
+            cavity_index: i,
+            lasing_linewidth_hz: 50 + (i % 10) * 5,
+            injected_phonon_flux_rate_khz: 100_000 + (i % 10) * 10_000,
+            operating_temp_mk: 50 + (i % 10) * 10,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = PhononLaserEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = PhononLaserEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_phonon_lifecycle(
+            PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_phonon_lifecycle(
+            PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, PHONON_LASER_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_PHONON_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.cavity_count, desc2.cavity_count);
+    assert_eq!(
+        desc1.phonon_lasing_frequency_mhz,
+        desc2.phonon_lasing_frequency_mhz
+    );
+    assert_eq!(desc1.threshold_pump_power_uw, desc2.threshold_pump_power_uw);
+    assert_eq!(desc1.lasing_linewidth_hz, desc2.lasing_linewidth_hz);
+    assert_eq!(
+        desc1.injected_phonon_flux_rate_khz,
+        desc2.injected_phonon_flux_rate_khz
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(desc1.acoustic_gain_db, desc2.acoustic_gain_db);
+    assert_eq!(
+        desc1.phonon_calibration_merkle_root,
+        desc2.phonon_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), PHONON_LASER_WIRE_LEN);
+    assert_eq!(wire2.len(), PHONON_LASER_WIRE_LEN);
+    assert!(PhononLaserDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(PhononLaserDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = PhononLaserDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = PhononLaserEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_phonon_lifecycle(
+        PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(PhononLaserError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage178_nmr_quantum_gyro_chaos_invariants() {
+    use hyperii_hnx::nmr_quantum_gyro::{
+        make_test_nmr_node, NmrGyroTelemetryEntry, NmrQuantumGyroDescriptor, NmrQuantumGyroEngine,
+        NmrQuantumGyroError, NmrSpinCellCalibrationEntry, FLAG_ALL_NMR_STAGES,
+        NMR_QUANTUM_GYRO_MAGIC, NMR_QUANTUM_GYRO_WIRE_LEN,
+        PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
+    };
+
+    let origin = make_test_nmr_node(0x71);
+    let dest = make_test_nmr_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(NmrSpinCellCalibrationEntry {
+            cell_index: i,
+            larmor_precession_frequency_hz: 5_000 + (i % 10) * 100,
+            hyperpolarization_permille: 700 + (i % 20) * 10,
+            transverse_relaxation_t2_ms: 2_000 + (i % 10) * 200,
+        });
+
+        readings.push(NmrGyroTelemetryEntry {
+            cell_index: i,
+            angular_random_walk_udeg_rt_hr: 50 + (i % 10) * 5,
+            bias_instability_udeg_per_hr: 20 + (i % 10) * 2,
+            operating_temp_mk: 350_000,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = NmrQuantumGyroEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = NmrQuantumGyroEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_gyro_lifecycle(
+            PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_gyro_lifecycle(
+            PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, NMR_QUANTUM_GYRO_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_NMR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.spin_cell_count, desc2.spin_cell_count);
+    assert_eq!(
+        desc1.larmor_precession_frequency_hz,
+        desc2.larmor_precession_frequency_hz
+    );
+    assert_eq!(
+        desc1.hyperpolarization_permille,
+        desc2.hyperpolarization_permille
+    );
+    assert_eq!(
+        desc1.transverse_relaxation_t2_ms,
+        desc2.transverse_relaxation_t2_ms
+    );
+    assert_eq!(
+        desc1.angular_random_walk_udeg_rt_hr,
+        desc2.angular_random_walk_udeg_rt_hr
+    );
+    assert_eq!(
+        desc1.bias_instability_udeg_per_hr,
+        desc2.bias_instability_udeg_per_hr
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.nmr_calibration_merkle_root,
+        desc2.nmr_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), NMR_QUANTUM_GYRO_WIRE_LEN);
+    assert_eq!(wire2.len(), NMR_QUANTUM_GYRO_WIRE_LEN);
+    assert!(NmrQuantumGyroDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(NmrQuantumGyroDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = NmrQuantumGyroDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = NmrQuantumGyroEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_gyro_lifecycle(
+        PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(NmrQuantumGyroError::NonMonotonicEpoch { .. })
+    ));
+}

@@ -34,7 +34,7 @@ try {
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 1073 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 1087 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow

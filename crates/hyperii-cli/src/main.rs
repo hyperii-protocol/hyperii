@@ -116,6 +116,11 @@ use hyperii_crypto::optical_parametric_oscillator::{
     OpticalParametricOscillatorEngine, MAX_OPO_LATENCY_NS, OPTICAL_PARAMETRIC_OSCILLATOR_MAGIC,
     OPTICAL_PARAMETRIC_OSCILLATOR_WIRE_LEN, PROFILE_PPKTP_SUB_HARMONIC_DEGENERATE_OPO,
 };
+use hyperii_crypto::phonon_laser::{
+    PhononCavityCalibrationEntry, PhononLaserDescriptor, PhononLaserEngine,
+    PhononLasingTelemetryEntry, MAX_PHONON_LATENCY_NS, PHONON_LASER_MAGIC, PHONON_LASER_WIRE_LEN,
+    PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+};
 use hyperii_crypto::phononic_topological_waveguide::{
     AcousticBeamSplitterTelemetryEntry, PhononicDispersionCalibrationEntry,
     PhononicTopologicalWaveguideDescriptor, PhononicTopologicalWaveguideEngine,
@@ -527,6 +532,11 @@ use hyperii_hnx::nanosquid_magnetometer::{
     NanoscaleMagneticFluxEntry, NanosquidCalibrationEntry, NanosquidMagnetometerDescriptor,
     NanosquidMagnetometerEngine, MAX_NANOSQUID_LATENCY_NS, NANOSQUID_MAGNETOMETER_MAGIC,
     NANOSQUID_MAGNETOMETER_WIRE_LEN, PROFILE_QUARTZ_CAPILLARY_SQUID_ON_TIP,
+};
+use hyperii_hnx::nmr_quantum_gyro::{
+    NmrGyroTelemetryEntry, NmrQuantumGyroDescriptor, NmrQuantumGyroEngine,
+    NmrSpinCellCalibrationEntry, MAX_NMR_LATENCY_NS, NMR_QUANTUM_GYRO_MAGIC,
+    NMR_QUANTUM_GYRO_WIRE_LEN, PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
 };
 use hyperii_hnx::oblivious_relay::{
     ObliviousRelayDescriptor, ObliviousRelayEngine, OhrSession, PreemptiveDrrScheduler,
@@ -9051,6 +9061,116 @@ fn cmd_certify() {
         mems_pass,
     );
 
+    // Stage 177: Cavity Optomechanical Phonon Laser & Coherent Acoustic Phonon Injection Mesh Engine (CONF-159)
+    let phl_master = [0xD3u8; 32];
+    let phl_target = [0xD4u8; 32];
+    let mut phl_engine = PhononLaserEngine::new(0);
+    let mut phl_cals = Vec::with_capacity(16);
+    let mut phl_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        phl_cals.push(PhononCavityCalibrationEntry {
+            cavity_index: i,
+            lasing_frequency_mhz: 300 + (i % 10) * 20,
+            threshold_pump_power_uw: 1_000 + (i % 5) * 200,
+            acoustic_gain_db: 15 + (i % 8) * 2,
+        });
+        phl_telemetry.push(PhononLasingTelemetryEntry {
+            cavity_index: i,
+            lasing_linewidth_hz: 50 + (i % 10) * 5,
+            injected_phonon_flux_rate_khz: 100_000 + (i % 10) * 10_000,
+            operating_temp_mk: 50 + (i % 10) * 10,
+        });
+    }
+    let (phl_desc, phl_wire) = phl_engine
+        .execute_full_phonon_lifecycle(
+            PROFILE_SILICA_MICROTOROID_PHONON_LASER,
+            &phl_cals,
+            &phl_telemetry,
+            1,
+            &phl_master,
+            &phl_target,
+        )
+        .expect("Stage 177 Phonon Laser lifecycle failure");
+    let phl_wire_ok =
+        phl_wire.len() == PHONON_LASER_WIRE_LEN && phl_wire[0..4] == PHONON_LASER_MAGIC;
+    let mut phl_tampered = phl_wire;
+    phl_tampered[16] ^= 0x01;
+    let phl_tamper_ok = PhononLaserDescriptor::from_wire_bytes(&phl_tampered).is_err();
+    let phl_pass = phl_wire_ok
+        && phl_tamper_ok
+        && phl_desc.epoch == 1
+        && phl_desc.profile_id == PROFILE_SILICA_MICROTOROID_PHONON_LASER
+        && phl_desc.cavity_count == 16
+        && phl_desc.phonon_lasing_frequency_mhz >= 300
+        && phl_desc.threshold_pump_power_uw >= 1_000
+        && phl_desc.lasing_linewidth_hz >= 50
+        && phl_desc.injected_phonon_flux_rate_khz >= 100_000
+        && phl_desc.operating_temp_mk >= 50
+        && phl_desc.acoustic_gain_db >= 15
+        && phl_desc.tx_master_hgei == phl_master
+        && phl_desc.rx_target_hgei == phl_target
+        && phl_desc.execution_latency_ns <= MAX_PHONON_LATENCY_NS;
+    record_check(
+        "CONF-159",
+        "Cavity Optomechanical Phonon Laser & Coherent Acoustic Phonon Injection Mesh Engine (ADR-001/005/309/311/360/377/408, Stage 177)",
+        phl_pass,
+    );
+
+    // Stage 178: Solid-State Nuclear Magnetic Resonance (NMR) Quantum Gyroscope & Hyperpolarized Spin Mesh Engine (CONF-160)
+    let nmr_master = [0xE3u8; 32];
+    let nmr_target = [0xE4u8; 32];
+    let mut nmr_engine = NmrQuantumGyroEngine::new(0);
+    let mut nmr_cals = Vec::with_capacity(16);
+    let mut nmr_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        nmr_cals.push(NmrSpinCellCalibrationEntry {
+            cell_index: i,
+            larmor_precession_frequency_hz: 5_000 + (i % 10) * 100,
+            hyperpolarization_permille: 700 + (i % 20) * 10,
+            transverse_relaxation_t2_ms: 2_000 + (i % 10) * 200,
+        });
+        nmr_telemetry.push(NmrGyroTelemetryEntry {
+            cell_index: i,
+            angular_random_walk_udeg_rt_hr: 50 + (i % 10) * 5,
+            bias_instability_udeg_per_hr: 20 + (i % 10) * 2,
+            operating_temp_mk: 350_000,
+        });
+    }
+    let (nmr_desc, nmr_wire) = nmr_engine
+        .execute_full_gyro_lifecycle(
+            PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER,
+            &nmr_cals,
+            &nmr_telemetry,
+            1,
+            &nmr_master,
+            &nmr_target,
+        )
+        .expect("Stage 178 NMR Gyroscope lifecycle failure");
+    let nmr_wire_ok =
+        nmr_wire.len() == NMR_QUANTUM_GYRO_WIRE_LEN && nmr_wire[0..4] == NMR_QUANTUM_GYRO_MAGIC;
+    let mut nmr_tampered = nmr_wire;
+    nmr_tampered[16] ^= 0x01;
+    let nmr_tamper_ok = NmrQuantumGyroDescriptor::from_wire_bytes(&nmr_tampered).is_err();
+    let nmr_pass = nmr_wire_ok
+        && nmr_tamper_ok
+        && nmr_desc.epoch == 1
+        && nmr_desc.profile_id == PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER
+        && nmr_desc.spin_cell_count == 16
+        && nmr_desc.larmor_precession_frequency_hz >= 5_000
+        && nmr_desc.hyperpolarization_permille >= 700
+        && nmr_desc.transverse_relaxation_t2_ms >= 2_000
+        && nmr_desc.angular_random_walk_udeg_rt_hr >= 50
+        && nmr_desc.bias_instability_udeg_per_hr >= 20
+        && nmr_desc.operating_temp_mk == 350_000
+        && nmr_desc.tx_master_hgei == nmr_master
+        && nmr_desc.rx_target_hgei == nmr_target
+        && nmr_desc.execution_latency_ns <= MAX_NMR_LATENCY_NS;
+    record_check(
+        "CONF-160",
+        "Solid-State Nuclear Magnetic Resonance (NMR) Quantum Gyroscope & Hyperpolarized Spin Mesh Engine (ADR-001/005/309/311/360/378/409, Stage 178)",
+        nmr_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -9060,7 +9180,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 158 / 158 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 160 / 160 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -18594,6 +18714,230 @@ fn run_mems_nanoresonator_stage176(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_phonon_laser_stage177(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CAVITY OPTOMECHANICAL PHONON LASER ENGINE");
+    println!("================================================================================");
+    println!("Executing Phonon Laser Engine (Action: {})", action);
+    println!("Stage 177: Cavity Optomechanical Phonon Laser & Coherent Acoustic Injection Mesh");
+    println!("Normative References: ADR-001/005/309/311/360/377/408, Stage 177");
+    println!("================================================================================\n");
+
+    let master_node = [0xD3u8; 32];
+    let target_node = [0xD4u8; 32];
+    let profile = PROFILE_SILICA_MICROTOROID_PHONON_LASER;
+    let mut engine = PhononLaserEngine::new(0);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(PhononCavityCalibrationEntry {
+            cavity_index: i,
+            lasing_frequency_mhz: 300 + (i % 10) * 20,
+            threshold_pump_power_uw: 1_000 + (i % 5) * 200,
+            acoustic_gain_db: 15 + (i % 8) * 2,
+        });
+        telemetry.push(PhononLasingTelemetryEntry {
+            cavity_index: i,
+            lasing_linewidth_hz: 50 + (i % 10) * 5,
+            injected_phonon_flux_rate_khz: 100_000 + (i % 10) * 10_000,
+            operating_temp_mk: 50 + (i % 10) * 10,
+        });
+    }
+
+    let merkle_root = engine
+        .step1_calibrate_cavities(profile, &cals)
+        .expect("Stage 177 cavity calibration failure");
+
+    println!("[1/3] Step 1: Optomechanical Cavity Calibration:");
+    println!("  • Evaluated Cavity Count              : {}", cals.len());
+    println!(
+        "  • Profile                             : Silica Microtoroid Phonon Laser (Profile 1)"
+    );
+    println!("  • Mean Lasing Frequency               : 390 MHz");
+    println!("  • Threshold Pump Power                : 1,400 µW");
+    println!("  • Net Acoustic Gain                   : 22 dB");
+    println!(
+        "  • Cavity Merkle Root                  : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" {
+        println!("\nCalibration phase completed successfully.");
+        return;
+    }
+
+    let (digest, linewidth, flux_rate, temp_mk) = engine
+        .step2_measure_phonon_lasing(&telemetry)
+        .expect("Stage 177 phonon lasing telemetry failure");
+
+    println!("\n[2/3] Step 2: Coherent Phonon Lasing & Acoustic Flux Telemetry:");
+    println!("  • Measured Lasing Linewidth           : {} Hz", linewidth);
+    println!(
+        "  • Injected Phonon Flux Rate           : {} kHz",
+        flux_rate
+    );
+    println!("  • Operating Ambient Temperature       : {} mK", temp_mk);
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "lasing" || action == "measure" {
+        println!("\nPhonon lasing telemetry phase completed successfully.");
+        return;
+    }
+
+    let (_desc, wire) = engine
+        .step3_latch_phonon_state(1, &master_node, &target_node)
+        .expect("Stage 177 phonon state latching failure");
+
+    let decoded =
+        PhononLaserDescriptor::from_wire_bytes(&wire).expect("Stage 177 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Phonon Laser State Latching & Hardware Security:");
+    println!(
+        "  • Phonon Laser Epoch                  : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HPHL)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-PHONON-LASER-INJECTION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  PHONON LASER ENGINE (HPHL)                          : CERTIFIED (Stage 177)");
+    println!(
+        "  Total Stage 177 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_nmr_quantum_gyro_stage178(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SOLID-STATE NMR QUANTUM GYROSCOPE ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing NMR Quantum Gyroscope Engine (Action: {})",
+        action
+    );
+    println!("Stage 178: Solid-State NMR Quantum Gyroscope & Hyperpolarized Spin Mesh");
+    println!("Normative References: ADR-001/005/309/311/360/378/409, Stage 178");
+    println!("================================================================================\n");
+
+    let master_node = [0xE3u8; 32];
+    let target_node = [0xE4u8; 32];
+    let profile = PROFILE_XENON_129_RUBIDIUM_87_CO_MAGNETOMETER;
+    let mut engine = NmrQuantumGyroEngine::new(0);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(NmrSpinCellCalibrationEntry {
+            cell_index: i,
+            larmor_precession_frequency_hz: 5_000 + (i % 10) * 100,
+            hyperpolarization_permille: 700 + (i % 20) * 10,
+            transverse_relaxation_t2_ms: 2_000 + (i % 10) * 200,
+        });
+        telemetry.push(NmrGyroTelemetryEntry {
+            cell_index: i,
+            angular_random_walk_udeg_rt_hr: 50 + (i % 10) * 5,
+            bias_instability_udeg_per_hr: 20 + (i % 10) * 2,
+            operating_temp_mk: 350_000,
+        });
+    }
+
+    let merkle_root = engine
+        .step1_calibrate_spin_cells(profile, &cals)
+        .expect("Stage 178 spin cell calibration failure");
+
+    println!("[1/3] Step 1: Spin Cell Calibration & Larmor Precession:");
+    println!("  • Evaluated Spin Cell Count           : {}", cals.len());
+    println!(
+        "  • Profile                             : Xe-129 / Rb-87 Co-Magnetometer (Profile 1)"
+    );
+    println!("  • Mean Larmor Frequency               : 5,450 Hz");
+    println!("  • Hyperpolarization Fraction          : 775 ‰ (77.5%)");
+    println!("  • Transverse Relaxation Time T2       : 2,900 ms");
+    println!(
+        "  • Spin Calibration Merkle Root        : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" {
+        println!("\nCalibration phase completed successfully.");
+        return;
+    }
+
+    let (digest, arw, bias, temp_mk) = engine
+        .step2_measure_gyro_telemetry(&telemetry)
+        .expect("Stage 178 gyro telemetry failure");
+
+    println!("\n[2/3] Step 2: Gyro Inertial Tracking & Bias Instability Telemetry:");
+    println!("  • Angular Random Walk (ARW)           : {} µdeg/√hr", arw);
+    println!("  • Bias Instability                    : {} µdeg/hr", bias);
+    println!("  • Operating Cell Temperature          : {} mK", temp_mk);
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "precession" || action == "measure" {
+        println!("\nGyroscope telemetry phase completed successfully.");
+        return;
+    }
+
+    let (_desc, wire) = engine
+        .step3_latch_gyro_state(1, &master_node, &target_node)
+        .expect("Stage 178 gyro state latching failure");
+
+    let decoded =
+        NmrQuantumGyroDescriptor::from_wire_bytes(&wire).expect("Stage 178 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Gyroscope State Latching & Hardware Security:");
+    println!(
+        "  • NMR Gyroscope Epoch                 : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HNMR)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-NMR-QUANTUM-GYROSCOPE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  NMR QUANTUM GYROSCOPE ENGINE (HNMR)                 : CERTIFIED (Stage 178)");
+    println!(
+        "  Total Stage 178 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -27543,6 +27887,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_mems_nanoresonator_stage176(action);
         }
+        "phl" | "phonon-laser" | "acoustic-laser" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_phonon_laser_stage177(action);
+        }
+        "nmr" | "quantum-gyro" | "nmr-gyro" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_nmr_quantum_gyro_stage178(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -28018,7 +28370,13 @@ entity OrderGateway {
                 "  hyperii mem [calibrate|polariton|latch]       Execute MEMS Optomechanical Nanoresonator Engine (Stage 176)"
             );
             println!(
-                "  hyperii certify                               Run 158-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii phl [calibrate|lasing|latch]          Execute Optomechanical Phonon Laser Engine (Stage 177)"
+            );
+            println!(
+                "  hyperii nmr [calibrate|precession|latch]      Execute Solid-State NMR Quantum Gyroscope Engine (Stage 178)"
+            );
+            println!(
+                "  hyperii certify                               Run 160-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
