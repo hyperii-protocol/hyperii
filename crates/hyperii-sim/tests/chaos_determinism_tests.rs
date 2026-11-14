@@ -16789,3 +16789,258 @@ fn integration_stage182_bec_interferometer_chaos_invariants() {
         Err(BecInterferometerError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage183_optical_lattice_clock_chaos_invariants() {
+    use hyperii_crypto::optical_lattice_clock::{
+        make_test_olc_node, OlcLatticeTrapCalibrationEntry, OlcSpectroscopyTelemetryEntry,
+        OpticalLatticeClockDescriptor, OpticalLatticeClockEngine, OpticalLatticeClockError,
+        FLAG_ALL_OLC_STAGES, OPTICAL_LATTICE_CLOCK_MAGIC, OPTICAL_LATTICE_CLOCK_WIRE_LEN,
+        PROFILE_STRONTIUM_87_MAGIC_WAVELENGTH_LATTICE_CLOCK,
+    };
+
+    let origin = make_test_olc_node(0x71);
+    let dest = make_test_olc_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(OlcLatticeTrapCalibrationEntry {
+            site_index: i,
+            trapped_atom_count: 5_000 + (i % 25) * 500,
+            lattice_depth_recoil_er: 50 + (i % 15) * 5,
+            magic_wavelength_detuning_khz: 10 + (i % 20) * 10,
+        });
+
+        readings.push(OlcSpectroscopyTelemetryEntry {
+            site_index: i,
+            fractional_frequency_instability_e18: 2 + (i % 10),
+            rabi_excitation_fraction_permille: 900 + (i % 20) * 4,
+            clock_laser_linewidth_mhz: 50 + (i % 15) * 10,
+            bbr_stark_correction_permille: 850 + (i % 12) * 10,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = OpticalLatticeClockEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OpticalLatticeClockEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_olc_lifecycle(
+            PROFILE_STRONTIUM_87_MAGIC_WAVELENGTH_LATTICE_CLOCK,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_olc_lifecycle(
+            PROFILE_STRONTIUM_87_MAGIC_WAVELENGTH_LATTICE_CLOCK,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, OPTICAL_LATTICE_CLOCK_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_OLC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_site_count, desc2.evaluated_site_count);
+    assert_eq!(desc1.mean_trapped_atom_count, desc2.mean_trapped_atom_count);
+    assert_eq!(
+        desc1.mean_lattice_depth_recoil_er,
+        desc2.mean_lattice_depth_recoil_er
+    );
+    assert_eq!(
+        desc1.mean_magic_wavelength_detuning_khz,
+        desc2.mean_magic_wavelength_detuning_khz
+    );
+    assert_eq!(
+        desc1.mean_fractional_instability_e18,
+        desc2.mean_fractional_instability_e18
+    );
+    assert_eq!(
+        desc1.mean_rabi_excitation_permille,
+        desc2.mean_rabi_excitation_permille
+    );
+    assert_eq!(
+        desc1.mean_clock_laser_linewidth_mhz,
+        desc2.mean_clock_laser_linewidth_mhz
+    );
+    assert_eq!(
+        desc1.olc_calibration_merkle_root,
+        desc2.olc_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OPTICAL_LATTICE_CLOCK_WIRE_LEN);
+    assert_eq!(wire2.len(), OPTICAL_LATTICE_CLOCK_WIRE_LEN);
+    assert!(OpticalLatticeClockDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(OpticalLatticeClockDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OpticalLatticeClockDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OpticalLatticeClockEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_olc_lifecycle(
+        PROFILE_STRONTIUM_87_MAGIC_WAVELENGTH_LATTICE_CLOCK,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OpticalLatticeClockError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage184_distributed_acoustic_sensing_chaos_invariants() {
+    use hyperii_hnx::distributed_acoustic_sensing::{
+        make_test_das_node, DasCoherentOtdrDescriptor, DasFiberSegmentCalibrationEntry,
+        DasStrainInterferometryTelemetryEntry, DistributedAcousticSensingEngine,
+        DistributedAcousticSensingError, DISTRIBUTED_ACOUSTIC_SENSING_MAGIC,
+        DISTRIBUTED_ACOUSTIC_SENSING_WIRE_LEN, FLAG_ALL_DAS_STAGES,
+        PROFILE_ULTRA_LOW_NOISE_FIBER_ACOUSTIC_SENSING,
+    };
+
+    let origin = make_test_das_node(0x71);
+    let dest = make_test_das_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(DasFiberSegmentCalibrationEntry {
+            segment_index: i,
+            fiber_length_meters: 10_000 + (i % 25) * 1_000,
+            optical_pulse_width_ns: 80 + (i % 15) * 10,
+            repetition_rate_hz: 2_000 + (i % 20) * 100,
+        });
+
+        readings.push(DasStrainInterferometryTelemetryEntry {
+            segment_index: i,
+            acoustic_strain_picostrain: 150 + (i % 15) * 20,
+            phase_noise_spectral_density_urad_rt_hz: 10 + (i % 10) * 2,
+            optical_snr_db: 35 + (i % 12),
+            fringe_contrast_permille: 900 + (i % 10) * 5,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = DistributedAcousticSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = DistributedAcousticSensingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_das_lifecycle(
+            PROFILE_ULTRA_LOW_NOISE_FIBER_ACOUSTIC_SENSING,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_das_lifecycle(
+            PROFILE_ULTRA_LOW_NOISE_FIBER_ACOUSTIC_SENSING,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, DISTRIBUTED_ACOUSTIC_SENSING_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_DAS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_segment_count, desc2.evaluated_segment_count);
+    assert_eq!(
+        desc1.mean_fiber_length_meters,
+        desc2.mean_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_optical_pulse_width_ns,
+        desc2.mean_optical_pulse_width_ns
+    );
+    assert_eq!(
+        desc1.mean_acoustic_strain_picostrain,
+        desc2.mean_acoustic_strain_picostrain
+    );
+    assert_eq!(
+        desc1.mean_phase_noise_urad_rt_hz,
+        desc2.mean_phase_noise_urad_rt_hz
+    );
+    assert_eq!(desc1.mean_optical_snr_db, desc2.mean_optical_snr_db);
+    assert_eq!(
+        desc1.mean_fringe_contrast_permille,
+        desc2.mean_fringe_contrast_permille
+    );
+    assert_eq!(
+        desc1.das_calibration_merkle_root,
+        desc2.das_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DISTRIBUTED_ACOUSTIC_SENSING_WIRE_LEN);
+    assert_eq!(wire2.len(), DISTRIBUTED_ACOUSTIC_SENSING_WIRE_LEN);
+    assert!(DasCoherentOtdrDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(DasCoherentOtdrDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DasCoherentOtdrDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DistributedAcousticSensingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_das_lifecycle(
+        PROFILE_ULTRA_LOW_NOISE_FIBER_ACOUSTIC_SENSING,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DistributedAcousticSensingError::NonMonotonicEpoch { .. })
+    ));
+}
