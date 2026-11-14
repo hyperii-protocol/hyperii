@@ -16301,3 +16301,238 @@ fn integration_stage178_nmr_quantum_gyro_chaos_invariants() {
         Err(NmrQuantumGyroError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage179_optical_tweezers_chaos_invariants() {
+    use hyperii_crypto::optical_tweezers::{
+        make_test_optical_tweezers_node, OpticalTweezerCalibrationEntry, OpticalTweezersDescriptor,
+        OpticalTweezersEngine, OpticalTweezersError, RydbergGateTelemetryEntry,
+        FLAG_ALL_TWEEZERS_STAGES, OPTICAL_TWEEZERS_MAGIC, OPTICAL_TWEEZERS_WIRE_LEN,
+        PROFILE_RUBIDIUM_87_DUAL_RAIL_TWEEZER_ARRAY,
+    };
+
+    let origin = make_test_optical_tweezers_node(0x71);
+    let dest = make_test_optical_tweezers_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(OpticalTweezerCalibrationEntry {
+            tweezer_index: i,
+            trap_depth_uk: 800 + (i % 10) * 50,
+            tweezer_waist_nm: 1_200 + (i % 5) * 50,
+            cooling_temp_uk: 20 + (i % 8) * 2,
+        });
+
+        readings.push(RydbergGateTelemetryEntry {
+            tweezer_index: i,
+            rydberg_blockade_radius_um: 8 + (i % 5),
+            two_qubit_gate_fidelity_permille: 990 + (i % 8),
+            rearrangement_filling_permille: 980 + (i % 10) * 2,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = OpticalTweezersEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OpticalTweezersEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_tweezers_lifecycle(
+            PROFILE_RUBIDIUM_87_DUAL_RAIL_TWEEZER_ARRAY,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_tweezers_lifecycle(
+            PROFILE_RUBIDIUM_87_DUAL_RAIL_TWEEZER_ARRAY,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, OPTICAL_TWEEZERS_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_TWEEZERS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.tweezer_atom_count, desc2.tweezer_atom_count);
+    assert_eq!(desc1.trap_depth_uk, desc2.trap_depth_uk);
+    assert_eq!(desc1.tweezer_waist_nm, desc2.tweezer_waist_nm);
+    assert_eq!(
+        desc1.rydberg_blockade_radius_um,
+        desc2.rydberg_blockade_radius_um
+    );
+    assert_eq!(
+        desc1.two_qubit_gate_fidelity_permille,
+        desc2.two_qubit_gate_fidelity_permille
+    );
+    assert_eq!(desc1.cooling_temp_uk, desc2.cooling_temp_uk);
+    assert_eq!(
+        desc1.rearrangement_filling_fraction_permille,
+        desc2.rearrangement_filling_fraction_permille
+    );
+    assert_eq!(
+        desc1.tweezer_calibration_merkle_root,
+        desc2.tweezer_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OPTICAL_TWEEZERS_WIRE_LEN);
+    assert_eq!(wire2.len(), OPTICAL_TWEEZERS_WIRE_LEN);
+    assert!(OpticalTweezersDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(OpticalTweezersDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OpticalTweezersDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OpticalTweezersEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_tweezers_lifecycle(
+        PROFILE_RUBIDIUM_87_DUAL_RAIL_TWEEZER_ARRAY,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OpticalTweezersError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage180_planar_penning_trap_chaos_invariants() {
+    use hyperii_hnx::planar_penning_trap::{
+        make_test_penning_node, PenningEigenmodeTelemetryEntry, PenningTrapCalibrationEntry,
+        PlanarPenningTrapDescriptor, PlanarPenningTrapEngine, PlanarPenningTrapError,
+        FLAG_ALL_PENNING_STAGES, PLANAR_PENNING_TRAP_MAGIC, PLANAR_PENNING_TRAP_WIRE_LEN,
+        PROFILE_CRYOGENIC_SINGLE_ELECTRON_QUANTUM_CYCLOTRON,
+    };
+
+    let origin = make_test_penning_node(0x71);
+    let dest = make_test_penning_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(PenningTrapCalibrationEntry {
+            trap_index: i,
+            magnetic_field_mt: 5_000 + (i % 10) * 100,
+            electric_potential_mv: 10_000 + (i % 5) * 500,
+            cyclotron_frequency_mhz: 140_000 + (i % 10) * 1_000,
+        });
+
+        readings.push(PenningEigenmodeTelemetryEntry {
+            trap_index: i,
+            axial_frequency_khz: 60_000 + (i % 10) * 500,
+            magnetron_frequency_khz: 12_000 + (i % 10) * 100,
+            cyclotron_quantum_number_n: (i % 5),
+            operating_temp_mk: 50 + (i % 10) * 10,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = PlanarPenningTrapEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = PlanarPenningTrapEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_penning_lifecycle(
+            PROFILE_CRYOGENIC_SINGLE_ELECTRON_QUANTUM_CYCLOTRON,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_penning_lifecycle(
+            PROFILE_CRYOGENIC_SINGLE_ELECTRON_QUANTUM_CYCLOTRON,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, PLANAR_PENNING_TRAP_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_PENNING_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.trap_site_count, desc2.trap_site_count);
+    assert_eq!(desc1.cyclotron_frequency_mhz, desc2.cyclotron_frequency_mhz);
+    assert_eq!(desc1.axial_frequency_khz, desc2.axial_frequency_khz);
+    assert_eq!(desc1.magnetron_frequency_khz, desc2.magnetron_frequency_khz);
+    assert_eq!(desc1.magnetic_field_mt, desc2.magnetic_field_mt);
+    assert_eq!(desc1.electric_potential_mv, desc2.electric_potential_mv);
+    assert_eq!(
+        desc1.cyclotron_quantum_number_n,
+        desc2.cyclotron_quantum_number_n
+    );
+    assert_eq!(
+        desc1.penning_calibration_merkle_root,
+        desc2.penning_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), PLANAR_PENNING_TRAP_WIRE_LEN);
+    assert_eq!(wire2.len(), PLANAR_PENNING_TRAP_WIRE_LEN);
+    assert!(PlanarPenningTrapDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(PlanarPenningTrapDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = PlanarPenningTrapDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = PlanarPenningTrapEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_penning_lifecycle(
+        PROFILE_CRYOGENIC_SINGLE_ELECTRON_QUANTUM_CYCLOTRON,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(PlanarPenningTrapError::NonMonotonicEpoch { .. })
+    ));
+}

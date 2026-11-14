@@ -618,6 +618,24 @@ pub use phonon_laser::{
     PROFILE_SUPERCONDUCTING_PIEZO_ACOUSTIC_INJECTOR,
 };
 
+pub mod optical_tweezers;
+pub use optical_tweezers::{
+    compute_optical_tweezers_calibration_merkle_root, compute_optical_tweezers_mac,
+    compute_optical_tweezers_telemetry_digest, make_test_optical_tweezers_node,
+    OpticalTweezerCalibrationEntry, OpticalTweezersDescriptor, OpticalTweezersEngine,
+    OpticalTweezersError, RydbergGateTelemetryEntry, TweezerTelemetryOutput,
+    DOMAIN_OPTICAL_TWEEZERS_STR, FLAG_ALL_TWEEZERS_STAGES, FLAG_RYDBERG_GATES_MEASURED,
+    FLAG_TWEEZERS_CALIBRATED, FLAG_TWEEZERS_DESCRIPTOR_SEALED, FLAG_TWEEZERS_STATE_LATCHED,
+    MAX_COOLING_TEMP_UK, MAX_REARRANGEMENT_FILLING_PERMILLE, MAX_RYDBERG_RADIUS_UM,
+    MAX_TRAP_DEPTH_UK, MAX_TWEEZERS_LATENCY_NS, MAX_TWEEZER_ATOMS, MAX_TWEEZER_WAIST_NM,
+    MAX_TWO_QUBIT_FIDELITY_PERMILLE, MIN_COOLING_TEMP_UK, MIN_REARRANGEMENT_FILLING_PERMILLE,
+    MIN_RYDBERG_RADIUS_UM, MIN_TRAP_DEPTH_UK, MIN_TWEEZER_ATOMS, MIN_TWEEZER_WAIST_NM,
+    MIN_TWO_QUBIT_FIDELITY_PERMILLE, OPTICAL_TWEEZERS_MAC_DOMAIN_CTX, OPTICAL_TWEEZERS_MAGIC,
+    OPTICAL_TWEEZERS_VERSION, OPTICAL_TWEEZERS_WIRE_LEN,
+    PROFILE_CESIUM_133_RYDBERG_BLOCKADE_GATE_LATTICE, PROFILE_RUBIDIUM_87_DUAL_RAIL_TWEEZER_ARRAY,
+    PROFILE_STRONTIUM_88_CLOCK_STATE_TWEEZERS, PROFILE_YTTERBIUM_171_NUCLEAR_SPIN_TWEEZER_MEM,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
