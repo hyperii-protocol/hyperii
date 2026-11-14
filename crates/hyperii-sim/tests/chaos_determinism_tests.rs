@@ -15826,3 +15826,236 @@ fn integration_stage174_molmer_sorensen_chaos_invariants() {
         Err(MolmerSorensenError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage175_diamond_nv_chaos_invariants() {
+    use hyperii_crypto::diamond_nv_magnetometry::{
+        make_test_diamond_nv_node, DiamondNvCalibrationEntry, DiamondNvDescriptor, DiamondNvEngine,
+        DiamondNvError, DiamondNvTelemetryEntry, DIAMOND_NV_MAGNETOMETRY_MAGIC,
+        DIAMOND_NV_MAGNETOMETRY_WIRE_LEN, FLAG_ALL_NV_STAGES,
+        PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+    };
+
+    let origin = make_test_diamond_nv_node(0x71);
+    let dest = make_test_diamond_nv_node(0x72);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(DiamondNvCalibrationEntry {
+            center_index: i,
+            zero_field_splitting_mhz: 2_870 + (i % 5),
+            odmr_contrast_permille: 100 + (i % 15) * 5,
+            spin_dephasing_time_ns: 20_000 + (i % 10) * 1_000,
+        });
+
+        readings.push(DiamondNvTelemetryEntry {
+            center_index: i,
+            zeeman_splitting_khz: 14_000 + (i % 20) * 500,
+            magnetic_sensitivity_pt: 100 + (i % 15) * 10,
+            operating_temp_mk: 300_000,
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = DiamondNvEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = DiamondNvEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_nv_lifecycle(
+            PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_nv_lifecycle(
+            PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, DIAMOND_NV_MAGNETOMETRY_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_NV_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.nv_center_count, desc2.nv_center_count);
+    assert_eq!(
+        desc1.zero_field_splitting_mhz,
+        desc2.zero_field_splitting_mhz
+    );
+    assert_eq!(desc1.zeeman_splitting_khz, desc2.zeeman_splitting_khz);
+    assert_eq!(desc1.magnetic_sensitivity_pt, desc2.magnetic_sensitivity_pt);
+    assert_eq!(desc1.odmr_contrast_permille, desc2.odmr_contrast_permille);
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(desc1.spin_dephasing_time_ns, desc2.spin_dephasing_time_ns);
+    assert_eq!(
+        desc1.nv_calibration_merkle_root,
+        desc2.nv_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DIAMOND_NV_MAGNETOMETRY_WIRE_LEN);
+    assert_eq!(wire2.len(), DIAMOND_NV_MAGNETOMETRY_WIRE_LEN);
+    assert!(DiamondNvDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(DiamondNvDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DiamondNvDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DiamondNvEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_nv_lifecycle(
+        PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DiamondNvError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage176_mems_nanoresonator_chaos_invariants() {
+    use hyperii_hnx::mems_nanoresonator::{
+        make_test_mems_node, MemsNanoresonatorDescriptor, MemsNanoresonatorEngine,
+        MemsNanoresonatorError, MemsPolaritonTelemetryEntry, MemsResonatorCalibrationEntry,
+        FLAG_ALL_MEMS_STAGES, MEMS_NANORESONATOR_MAGIC, MEMS_NANORESONATOR_WIRE_LEN,
+        PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
+    };
+
+    let origin = make_test_mems_node(0x81);
+    let dest = make_test_mems_node(0x82);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let mut cal_entries = Vec::with_capacity(32);
+    let mut readings = Vec::with_capacity(32);
+
+    for i in 0..32 {
+        cal_entries.push(MemsResonatorCalibrationEntry {
+            resonator_index: i,
+            resonance_frequency_khz: 1_250 + (i % 20) * 50,
+            quality_factor_q: 150_000 + (i % 15) * 10_000,
+            effective_mass_pg: 50 + (i % 10) * 5,
+            optomechanical_coupling_khz: 450 + (i % 10) * 20,
+        });
+
+        readings.push(MemsPolaritonTelemetryEntry {
+            resonator_index: i,
+            thermal_phonon_occupancy: 12 + (i % 5),
+            displacement_sensitivity_fm_rt_hz: 35 + (i % 10),
+            operating_temp_mk: 4_200,
+            polariton_coherence_permille: 975 + (i % 10),
+        });
+    }
+
+    // Invariant 1: Cross-engine determinism under identical seeds and inputs
+    let mut engine1 = MemsNanoresonatorEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = MemsNanoresonatorEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_mems_lifecycle(
+            PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_mems_lifecycle(
+            PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, MEMS_NANORESONATOR_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_MEMS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.resonator_count, desc2.resonator_count);
+    assert_eq!(desc1.resonance_frequency_khz, desc2.resonance_frequency_khz);
+    assert_eq!(desc1.quality_factor_q, desc2.quality_factor_q);
+    assert_eq!(desc1.effective_mass_pg, desc2.effective_mass_pg);
+    assert_eq!(
+        desc1.optomechanical_coupling_khz,
+        desc2.optomechanical_coupling_khz
+    );
+    assert_eq!(
+        desc1.thermal_phonon_occupancy,
+        desc2.thermal_phonon_occupancy
+    );
+    assert_eq!(desc1.operating_temp_mk, desc2.operating_temp_mk);
+    assert_eq!(
+        desc1.mems_calibration_merkle_root,
+        desc2.mems_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), MEMS_NANORESONATOR_WIRE_LEN);
+    assert_eq!(wire2.len(), MEMS_NANORESONATOR_WIRE_LEN);
+    assert!(MemsNanoresonatorDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(MemsNanoresonatorDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MemsNanoresonatorDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = MemsNanoresonatorEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_mems_lifecycle(
+        PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(MemsNanoresonatorError::NonMonotonicEpoch { .. })
+    ));
+}

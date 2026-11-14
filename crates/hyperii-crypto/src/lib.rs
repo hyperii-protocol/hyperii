@@ -583,6 +583,22 @@ pub use rsfq_coprocessor::{
     RSFQ_COPROCESSOR_MAGIC, RSFQ_COPROCESSOR_VERSION, RSFQ_COPROCESSOR_WIRE_LEN,
 };
 
+pub mod diamond_nv_magnetometry;
+pub use diamond_nv_magnetometry::{
+    compute_diamond_nv_calibration_merkle_root, compute_diamond_nv_mac,
+    compute_diamond_nv_telemetry_digest, make_test_diamond_nv_node, DiamondNvCalibrationEntry,
+    DiamondNvDescriptor, DiamondNvEngine, DiamondNvError, DiamondNvTelemetryEntry,
+    DiamondNvTelemetryOutput, DIAMOND_NV_MAC_DOMAIN_CTX, DIAMOND_NV_MAGNETOMETRY_MAGIC,
+    DIAMOND_NV_MAGNETOMETRY_VERSION, DIAMOND_NV_MAGNETOMETRY_WIRE_LEN, FLAG_ALL_NV_STAGES,
+    FLAG_NV_CENTERS_CALIBRATED, FLAG_NV_DESCRIPTOR_SEALED, FLAG_NV_RESONANCE_MEASURED,
+    FLAG_NV_STATE_LATCHED, MAX_NV_CENTERS, MAX_NV_LATENCY_NS, MAX_NV_ODMR_CONTRAST_PERMILLE,
+    MAX_NV_SENSITIVITY_PT, MAX_NV_T2_STAR_NS, MAX_NV_TEMP_MK, MAX_NV_ZEEMAN_SPLITTING_KHZ,
+    MAX_NV_ZFS_MHZ, MIN_NV_CENTERS, MIN_NV_ODMR_CONTRAST_PERMILLE, MIN_NV_SENSITIVITY_PT,
+    MIN_NV_T2_STAR_NS, MIN_NV_TEMP_MK, MIN_NV_ZEEMAN_SPLITTING_KHZ, MIN_NV_ZFS_MHZ,
+    PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE, PROFILE_HIGH_PRESSURE_HIGH_TEMPERATURE_HPHT_NV,
+    PROFILE_ISOTOPICALLY_PURIFIED_CARBON12_NV_MEM, PROFILE_SINGLE_NV_NANODIAMOND_SCANNING_PROBE,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

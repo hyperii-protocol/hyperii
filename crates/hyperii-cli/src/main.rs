@@ -74,6 +74,11 @@ use hyperii_crypto::diamond_nv_magnetometer::{
     OdmrResonanceSampleRecord, DIAMOND_NV_MAGNETOMETER_MAGIC, DIAMOND_NV_MAGNETOMETER_WIRE_LEN,
     MAX_NV_MAGNETOMETER_LATENCY_NS, PROFILE_ENSEMBLE_PICOTESLA,
 };
+use hyperii_crypto::diamond_nv_magnetometry::{
+    DiamondNvCalibrationEntry, DiamondNvDescriptor, DiamondNvEngine, DiamondNvTelemetryEntry,
+    DIAMOND_NV_MAGNETOMETRY_MAGIC, DIAMOND_NV_MAGNETOMETRY_WIRE_LEN, MAX_NV_LATENCY_NS,
+    PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+};
 use hyperii_crypto::dna_molecular_storage::{
     DnaMolecularStorageDescriptor, DnaMolecularStorageEngine, OligoStrandEntry,
     SequencingReadClusterEntry, CODON_SCHEME_DNA_FOUNTAIN_LUBY, DNA_MOLECULAR_STORAGE_MAGIC,
@@ -488,6 +493,11 @@ use hyperii_hnx::magneto_inductive_mesh::{
     CoilAntennaAlignmentEntry, ConductiveMediumPermeabilityEntry, MagnetoInductiveMeshDescriptor,
     MagnetoInductiveMeshEngine, MAGNETO_INDUCTIVE_MESH_MAGIC, MAGNETO_INDUCTIVE_MESH_WIRE_LEN,
     MAX_MAGNETO_INDUCTIVE_LATENCY_NS, PROFILE_QUASI_STATIC_NEAR_FIELD,
+};
+use hyperii_hnx::mems_nanoresonator::{
+    MemsNanoresonatorDescriptor, MemsNanoresonatorEngine, MemsPolaritonTelemetryEntry,
+    MemsResonatorCalibrationEntry, MAX_MEMS_LATENCY_NS, MEMS_NANORESONATOR_MAGIC,
+    MEMS_NANORESONATOR_WIRE_LEN, PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
 };
 use hyperii_hnx::molecular_ion_clock::{
     IonTrapPotentialCalibrationEntry, MolecularIonClockDescriptor, MolecularIonClockEngine,
@@ -8929,6 +8939,118 @@ fn cmd_certify() {
         ms_pass,
     );
 
+    // Stage 175: Diamond Nitrogen-Vacancy (NV) Center Quantum Magnetometry & Low-Frequency Spin Resonance Mesh Engine (CONF-157)
+    let nv_master = [0xD1u8; 32];
+    let nv_target = [0xD2u8; 32];
+    let mut nv_engine = DiamondNvEngine::new(0);
+    let nv_calibrations: Vec<DiamondNvCalibrationEntry> = (0..16)
+        .map(|i| DiamondNvCalibrationEntry {
+            center_index: i,
+            zero_field_splitting_mhz: 2_870 + (i % 5),
+            odmr_contrast_permille: 120 + (i % 10) * 5,
+            spin_dephasing_time_ns: 25_000 + (i % 10) * 1_000,
+        })
+        .collect();
+    let nv_telemetry: Vec<DiamondNvTelemetryEntry> = (0..16)
+        .map(|i| DiamondNvTelemetryEntry {
+            center_index: i,
+            zeeman_splitting_khz: 14_000 + (i % 10) * 500,
+            magnetic_sensitivity_pt: 120 + (i % 10) * 10,
+            operating_temp_mk: 300_000,
+        })
+        .collect();
+    let (nv_desc, nv_wire) = nv_engine
+        .execute_full_nv_lifecycle(
+            PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE,
+            &nv_calibrations,
+            &nv_telemetry,
+            1,
+            &nv_master,
+            &nv_target,
+        )
+        .expect("Stage 175 NV lifecycle failure");
+    let nv_wire_ok = nv_wire.len() == DIAMOND_NV_MAGNETOMETRY_WIRE_LEN
+        && nv_wire[0..4] == DIAMOND_NV_MAGNETOMETRY_MAGIC;
+    let mut nv_tampered = nv_wire;
+    nv_tampered[16] ^= 0x01;
+    let nv_tamper_ok = DiamondNvDescriptor::from_wire_bytes(&nv_tampered).is_err();
+    let nv_pass = nv_wire_ok
+        && nv_tamper_ok
+        && nv_desc.epoch == 1
+        && nv_desc.profile_id == PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE
+        && nv_desc.nv_center_count == 16
+        && nv_desc.zero_field_splitting_mhz >= 2_870
+        && nv_desc.zeeman_splitting_khz >= 14_000
+        && nv_desc.magnetic_sensitivity_pt >= 120
+        && nv_desc.odmr_contrast_permille >= 120
+        && nv_desc.operating_temp_mk == 300_000
+        && nv_desc.spin_dephasing_time_ns >= 25_000
+        && nv_desc.tx_master_hgei == nv_master
+        && nv_desc.rx_target_hgei == nv_target
+        && nv_desc.execution_latency_ns <= MAX_NV_LATENCY_NS;
+    record_check(
+        "CONF-157",
+        "Diamond Nitrogen-Vacancy (NV) Center Quantum Magnetometry & Low-Frequency Spin Resonance Mesh Engine (ADR-001/005/309/311/360/376/406, Stage 175)",
+        nv_pass,
+    );
+
+    // Stage 176: Micro-Electromechanical System (MEMS) Cantilever Optomechanical Nanoresonator & Phonon-Polariton Mesh Engine (CONF-158)
+    let mems_master = [0xE1u8; 32];
+    let mems_target = [0xE2u8; 32];
+    let mut mems_engine = MemsNanoresonatorEngine::new(0);
+    let mems_calibrations: Vec<MemsResonatorCalibrationEntry> = (0..16)
+        .map(|i| MemsResonatorCalibrationEntry {
+            resonator_index: i,
+            resonance_frequency_khz: 1_250 + (i % 10) * 50,
+            quality_factor_q: 150_000 + (i % 10) * 10_000,
+            effective_mass_pg: 50 + (i % 5) * 5,
+            optomechanical_coupling_khz: 450 + (i % 10) * 20,
+        })
+        .collect();
+    let mems_telemetry: Vec<MemsPolaritonTelemetryEntry> = (0..16)
+        .map(|i| MemsPolaritonTelemetryEntry {
+            resonator_index: i,
+            thermal_phonon_occupancy: 12 + (i % 5),
+            displacement_sensitivity_fm_rt_hz: 35 + (i % 5),
+            operating_temp_mk: 4_200,
+            polariton_coherence_permille: 975 + (i % 10),
+        })
+        .collect();
+    let (mems_desc, mems_wire) = mems_engine
+        .execute_full_mems_lifecycle(
+            PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR,
+            &mems_calibrations,
+            &mems_telemetry,
+            1,
+            &mems_master,
+            &mems_target,
+        )
+        .expect("Stage 176 MEMS lifecycle failure");
+    let mems_wire_ok = mems_wire.len() == MEMS_NANORESONATOR_WIRE_LEN
+        && mems_wire[0..4] == MEMS_NANORESONATOR_MAGIC;
+    let mut mems_tampered = mems_wire;
+    mems_tampered[16] ^= 0x01;
+    let mems_tamper_ok = MemsNanoresonatorDescriptor::from_wire_bytes(&mems_tampered).is_err();
+    let mems_pass = mems_wire_ok
+        && mems_tamper_ok
+        && mems_desc.epoch == 1
+        && mems_desc.profile_id == PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR
+        && mems_desc.resonator_count == 16
+        && mems_desc.resonance_frequency_khz >= 1_250
+        && mems_desc.quality_factor_q >= 150_000
+        && mems_desc.effective_mass_pg >= 50
+        && mems_desc.optomechanical_coupling_khz >= 450
+        && mems_desc.thermal_phonon_occupancy >= 12
+        && mems_desc.operating_temp_mk == 4_200
+        && mems_desc.tx_master_hgei == mems_master
+        && mems_desc.rx_target_hgei == mems_target
+        && mems_desc.execution_latency_ns <= MAX_MEMS_LATENCY_NS;
+    record_check(
+        "CONF-158",
+        "Micro-Electromechanical System (MEMS) Cantilever Optomechanical Nanoresonator & Phonon-Polariton Mesh Engine (ADR-001/005/309/311/360/376/407, Stage 176)",
+        mems_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -8938,7 +9060,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 156 / 156 MANDATORY GATES PASSED (100%)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 158 / 158 MANDATORY GATES PASSED (100%)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -18188,6 +18310,290 @@ fn run_molmer_sorensen_gate_stage174(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_diamond_nv_stage175(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 DIAMOND NV CENTER QUANTUM MAGNETOMETRY ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing Diamond NV Center Magnetometry Engine (Action: {})",
+        action
+    );
+    println!("Stage 175: Diamond NV Center Quantum Magnetometry & Low-Frequency Spin Resonance");
+    println!("Normative References: ADR-001/005/309/311/360/376/406, Stage 175");
+    println!("================================================================================\n");
+
+    let master_node = [0xD1u8; 32];
+    let target_node = [0xD2u8; 32];
+    let profile = PROFILE_BULK_DIAMOND_HIGH_DENSITY_NV_ENSEMBLE;
+
+    let calibrations: Vec<DiamondNvCalibrationEntry> = (0..32)
+        .map(|i| DiamondNvCalibrationEntry {
+            center_index: i,
+            zero_field_splitting_mhz: 2_870 + (i % 5),
+            odmr_contrast_permille: 120 + (i % 10) * 5,
+            spin_dephasing_time_ns: 25_000 + (i % 10) * 1_000,
+        })
+        .collect();
+
+    let telemetry: Vec<DiamondNvTelemetryEntry> = (0..32)
+        .map(|i| DiamondNvTelemetryEntry {
+            center_index: i,
+            zeeman_splitting_khz: 14_000 + (i % 10) * 500,
+            magnetic_sensitivity_pt: 120 + (i % 10) * 10,
+            operating_temp_mk: 300_000,
+        })
+        .collect();
+
+    let mut engine = DiamondNvEngine::new(0);
+
+    let merkle_root = engine
+        .step1_calibrate_nv_centers(profile, &calibrations)
+        .expect("Stage 175 NV center calibration failure");
+
+    println!("[1/3] Step 1: NV Optical Pumping, ZFS & ODMR Contrast Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &master_node[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &target_node[..8]
+    );
+    println!(
+        "  • Diamond NV Profile                  : Bulk Diamond High-Density Ensemble (id = {})",
+        profile
+    );
+    println!(
+        "  • Evaluated NV Center Count           : {} centers (Window: 1..=65,536)",
+        calibrations.len()
+    );
+    println!(
+        "  • Zero-Field Splitting D_gs           : {} MHz ({:.3} GHz)",
+        calibrations[0].zero_field_splitting_mhz,
+        calibrations[0].zero_field_splitting_mhz as f64 / 1000.0
+    );
+    println!(
+        "  • ODMR Contrast                       : {} permille ({:.1}%)",
+        calibrations[0].odmr_contrast_permille,
+        calibrations[0].odmr_contrast_permille as f64 / 10.0
+    );
+    println!(
+        "  • Spin Dephasing Time T2*             : {} ns ({:.1} µs)",
+        calibrations[0].spin_dephasing_time_ns,
+        calibrations[0].spin_dephasing_time_ns as f64 / 1000.0
+    );
+    println!(
+        "  • NV Calibration Merkle Root          : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    let (telemetry_digest, mean_zeeman_khz, mean_sens_pt, mean_temp_mk) = engine
+        .step2_measure_magnetic_resonance(&telemetry)
+        .expect("Stage 175 NV resonance measurement failure");
+
+    println!("\n[2/3] Step 2: Spin Resonance, Zeeman Splitting & Sensitivity Telemetry:");
+    println!(
+        "  • Mean Zeeman Splitting Δf_Z          : {} kHz ({:.2} MHz)",
+        mean_zeeman_khz,
+        mean_zeeman_khz as f64 / 1000.0
+    );
+    println!(
+        "  • Magnetic Sensitivity                : {} pT/√Hz",
+        mean_sens_pt
+    );
+    println!(
+        "  • Diamond Operating Temperature       : {} mK ({:.1} K)",
+        mean_temp_mk,
+        mean_temp_mk as f64 / 1000.0
+    );
+    println!(
+        "  • NV Telemetry Digest                 : {:02x?}...",
+        &telemetry_digest[..8]
+    );
+
+    let (_desc, wire) = engine
+        .step3_latch_nv_state(1, &master_node, &target_node)
+        .expect("Stage 175 NV state latching failure");
+
+    let decoded =
+        DiamondNvDescriptor::from_wire_bytes(&wire).expect("Stage 175 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Magnetometry Post-State Latching & Hardware Security:");
+    println!(
+        "  • NV Magnetometry Epoch               : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HNVQ)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-DIAMOND-NV-MAGNETOMETRY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  DIAMOND NV MAGNETOMETRY ENGINE (HNVQ)               : CERTIFIED (Stage 175)");
+    println!(
+        "  Total Stage 175 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_mems_nanoresonator_stage176(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 MEMS OPTOMECHANICAL NANORESONATOR MESH ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing MEMS Optomechanical Nanoresonator Engine (Action: {})",
+        action
+    );
+    println!("Stage 176: MEMS Cantilever Optomechanical Nanoresonator & Phonon-Polariton Mesh");
+    println!("Normative References: ADR-001/005/309/311/360/376/407, Stage 176");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let profile = PROFILE_SILICON_NITRIDE_HIGH_Q_MEMBRANE_RESONATOR;
+
+    let calibrations: Vec<MemsResonatorCalibrationEntry> = (0..32)
+        .map(|i| MemsResonatorCalibrationEntry {
+            resonator_index: i,
+            resonance_frequency_khz: 1_250 + (i % 10) * 50,
+            quality_factor_q: 150_000 + (i % 10) * 10_000,
+            effective_mass_pg: 50 + (i % 5) * 5,
+            optomechanical_coupling_khz: 450 + (i % 10) * 20,
+        })
+        .collect();
+
+    let telemetry: Vec<MemsPolaritonTelemetryEntry> = (0..32)
+        .map(|i| MemsPolaritonTelemetryEntry {
+            resonator_index: i,
+            thermal_phonon_occupancy: 12 + (i % 5),
+            displacement_sensitivity_fm_rt_hz: 35 + (i % 5),
+            operating_temp_mk: 4_200,
+            polariton_coherence_permille: 975 + (i % 10),
+        })
+        .collect();
+
+    let mut engine = MemsNanoresonatorEngine::new(0);
+
+    let merkle_root = engine
+        .step1_calibrate_resonators(profile, &calibrations)
+        .expect("Stage 176 MEMS resonator calibration failure");
+
+    println!("[1/3] Step 1: Mechanical Resonance, Quality Factor & Mass Calibration:");
+    println!(
+        "  • Master Transmitter Node HGEI        : {:02x?}...",
+        &master_node[..8]
+    );
+    println!(
+        "  • Receiver Target Node HGEI           : {:02x?}...",
+        &target_node[..8]
+    );
+    println!(
+        "  • MEMS Nanoresonator Profile          : Si3N4 High-Q Membrane Resonator (id = {})",
+        profile
+    );
+    println!(
+        "  • Evaluated Resonator Count           : {} resonators (Window: 1..=4,096)",
+        calibrations.len()
+    );
+    println!(
+        "  • Resonance Frequency f_m             : {} kHz ({:.3} MHz)",
+        calibrations[0].resonance_frequency_khz,
+        calibrations[0].resonance_frequency_khz as f64 / 1000.0
+    );
+    println!(
+        "  • Mechanical Quality Factor Q         : {}",
+        calibrations[0].quality_factor_q
+    );
+    println!(
+        "  • Effective Motional Mass m_eff       : {} pg",
+        calibrations[0].effective_mass_pg
+    );
+    println!(
+        "  • Optomechanical Coupling g0          : {} kHz",
+        calibrations[0].optomechanical_coupling_khz
+    );
+    println!(
+        "  • MEMS Calibration Merkle Root        : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    let (telemetry_digest, mean_phonons, mean_disp, mean_temp_mk, mean_coherence) = engine
+        .step2_measure_polariton_dynamics(&telemetry)
+        .expect("Stage 176 MEMS polariton measurement failure");
+
+    println!("\n[2/3] Step 2: Thermal Phonon Occupancy, Displacement & Polariton Telemetry:");
+    println!(
+        "  • Mean Thermal Phonon Occupancy n_th  : {} quanta",
+        mean_phonons
+    );
+    println!(
+        "  • Displacement Sensitivity            : {} fm/√Hz",
+        mean_disp
+    );
+    println!(
+        "  • Operating Cryogenic Temperature     : {} mK ({:.2} K)",
+        mean_temp_mk,
+        mean_temp_mk as f64 / 1000.0
+    );
+    println!(
+        "  • Polariton Coherence Preservation    : {} permille ({:.1}%)",
+        mean_coherence,
+        mean_coherence as f64 / 10.0
+    );
+    println!(
+        "  • MEMS Telemetry Digest               : {:02x?}...",
+        &telemetry_digest[..8]
+    );
+
+    let (_desc, wire) = engine
+        .step3_latch_mems_state(1, &master_node, &target_node)
+        .expect("Stage 176 MEMS state latching failure");
+
+    let decoded = MemsNanoresonatorDescriptor::from_wire_bytes(&wire)
+        .expect("Stage 176 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: Nanoresonator State Latching & Hardware Security:");
+    println!(
+        "  • MEMS Nanoresonator Epoch            : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HMEM)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-MEMS-OPTOMECHANICAL-NANORESONATOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  MEMS NANORESONATOR ENGINE (HMEM)                    : CERTIFIED (Stage 176)");
+    println!(
+        "  Total Stage 176 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -27129,6 +27535,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_molmer_sorensen_gate_stage174(action);
         }
+        "nvq" | "diamond-nvq" | "nv-center" | "nv-magnetometry" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_diamond_nv_stage175(action);
+        }
+        "mem" | "mems" | "nanoresonator" | "mems-cantilever" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_mems_nanoresonator_stage176(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -27598,7 +28012,13 @@ entity OrderGateway {
                 "  hyperii msg [calibrate|dynamics|latch]        Execute Mølmer-Sørensen Entanglement Gate Engine (Stage 174)"
             );
             println!(
-                "  hyperii certify                               Run 156-gate IETF normative conformance attestation (100% Master Complete)"
+                "  hyperii nvq [calibrate|resonance|latch]       Execute Diamond NV Center Quantum Magnetometry Engine (Stage 175)"
+            );
+            println!(
+                "  hyperii mem [calibrate|polariton|latch]       Execute MEMS Optomechanical Nanoresonator Engine (Stage 176)"
+            );
+            println!(
+                "  hyperii certify                               Run 158-gate IETF normative conformance attestation (100% Master Complete)"
             );
         }
     }
