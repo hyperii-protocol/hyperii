@@ -17044,3 +17044,265 @@ fn integration_stage184_distributed_acoustic_sensing_chaos_invariants() {
         Err(DistributedAcousticSensingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage185_quantum_gas_microscope_chaos_invariants() {
+    use hyperii_crypto::quantum_gas_microscope::{
+        make_test_qgm_node, QgmManyBodyTelemetryEntry, QgmSiteCalibrationEntry,
+        QuantumGasMicroscopeDescriptor, QuantumGasMicroscopeEngine, QuantumGasMicroscopeError,
+        FLAG_ALL_QGM_STAGES, PROFILE_LITHIUM_6_FERMI_HUBBARD_ANTIFERROMAGNETIC_LATTICE,
+        QUANTUM_GAS_MICROSCOPE_MAGIC, QUANTUM_GAS_MICROSCOPE_WIRE_LEN,
+    };
+
+    let tx_master = make_test_qgm_node(0x11);
+    let rx_target = make_test_qgm_node(0x22);
+    let auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<QgmSiteCalibrationEntry> = (0..16)
+        .map(|i| QgmSiteCalibrationEntry {
+            site_index: i,
+            lattice_depth_recoil_er: 30 + (i % 10),
+            molasses_temp_nk: 400 + (i % 10) * 20,
+            single_site_fidelity_permille: 950 + (i % 5) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<QgmManyBodyTelemetryEntry> = (0..16)
+        .map(|i| QgmManyBodyTelemetryEntry {
+            site_index: i,
+            spin_polarization_permille: 920 + (i % 10) * 4,
+            antiferromagnetic_correlation_permille: 810 + (i % 8) * 10,
+            parity_projection_permille: 930 + (i % 6) * 6,
+        })
+        .collect();
+
+    let mut engine1 = QuantumGasMicroscopeEngine::new(0).with_auth_key(auth_key);
+    let mut engine2 = QuantumGasMicroscopeEngine::new(0).with_auth_key(auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_qgm_lifecycle(
+            PROFILE_LITHIUM_6_FERMI_HUBBARD_ANTIFERROMAGNETIC_LATTICE,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Engine 1 lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_qgm_lifecycle(
+            PROFILE_LITHIUM_6_FERMI_HUBBARD_ANTIFERROMAGNETIC_LATTICE,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Engine 2 lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, QUANTUM_GAS_MICROSCOPE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_QGM_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.resolved_site_count, desc2.resolved_site_count);
+    assert_eq!(
+        desc1.mean_lattice_depth_recoil_er,
+        desc2.mean_lattice_depth_recoil_er
+    );
+    assert_eq!(
+        desc1.mean_optical_molasses_temp_nk,
+        desc2.mean_optical_molasses_temp_nk
+    );
+    assert_eq!(
+        desc1.mean_single_site_fidelity_permille,
+        desc2.mean_single_site_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_spin_polarization_permille,
+        desc2.mean_spin_polarization_permille
+    );
+    assert_eq!(
+        desc1.mean_antiferromagnetic_correlation_permille,
+        desc2.mean_antiferromagnetic_correlation_permille
+    );
+    assert_eq!(
+        desc1.mean_parity_projection_permille,
+        desc2.mean_parity_projection_permille
+    );
+    assert_eq!(
+        desc1.lattice_calibration_merkle_root,
+        desc2.lattice_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.manybody_telemetry_digest,
+        desc2.manybody_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), QUANTUM_GAS_MICROSCOPE_WIRE_LEN);
+    assert_eq!(wire2.len(), QUANTUM_GAS_MICROSCOPE_WIRE_LEN);
+    assert!(QuantumGasMicroscopeDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(QuantumGasMicroscopeDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QuantumGasMicroscopeDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = QuantumGasMicroscopeEngine::new(1).with_auth_key(auth_key);
+    let reg_res = reg_engine.execute_full_qgm_lifecycle(
+        PROFILE_LITHIUM_6_FERMI_HUBBARD_ANTIFERROMAGNETIC_LATTICE,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &tx_master,
+        &rx_target,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QuantumGasMicroscopeError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage186_optically_levitated_nanoparticle_chaos_invariants() {
+    use hyperii_hnx::optically_levitated_nanoparticle::{
+        make_test_lev_node, LevitatedNanoparticleDescriptor, LevitatedNanoparticleEngine,
+        LevitatedNanoparticleError, LevitatedTelemetryEntry, LevitatedTrapCalibrationEntry,
+        FLAG_ALL_LEV_STAGES, LEVITATED_NANOPARTICLE_MAGIC, LEVITATED_NANOPARTICLE_WIRE_LEN,
+        PROFILE_SILICA_NANOSPHERE_GROUND_STATE_FORCE_SENSOR,
+    };
+
+    let origin = make_test_lev_node(0x33);
+    let dest = make_test_lev_node(0x44);
+    let shared_auth_key = [0x5Au8; 32];
+
+    let cal_entries: Vec<LevitatedTrapCalibrationEntry> = (0..16)
+        .map(|i| LevitatedTrapCalibrationEntry {
+            particle_index: i,
+            trapping_frequency_khz: 200 + (i % 10) * 15,
+            phonon_occupancy_milli_quanta: 150 + (i % 10) * 20,
+            vacuum_pressure_nano_mbar: 30 + (i % 5) * 8,
+        })
+        .collect();
+
+    let readings: Vec<LevitatedTelemetryEntry> = (0..16)
+        .map(|i| LevitatedTelemetryEntry {
+            particle_index: i,
+            force_sensitivity_zeptonewtons: 70 + (i % 8) * 5,
+            torque_sensitivity_yocto_nm: 45 + (i % 6) * 5,
+            rotation_frequency_mhz: 700 + (i % 8) * 30,
+        })
+        .collect();
+
+    let mut engine1 = LevitatedNanoparticleEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = LevitatedNanoparticleEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_lev_lifecycle(
+            PROFILE_SILICA_NANOSPHERE_GROUND_STATE_FORCE_SENSOR,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_lev_lifecycle(
+            PROFILE_SILICA_NANOSPHERE_GROUND_STATE_FORCE_SENSOR,
+            &cal_entries,
+            &readings,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, LEVITATED_NANOPARTICLE_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_LEV_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_particle_count,
+        desc2.evaluated_particle_count
+    );
+    assert_eq!(
+        desc1.mean_trapping_frequency_khz,
+        desc2.mean_trapping_frequency_khz
+    );
+    assert_eq!(
+        desc1.mean_phonon_occupancy_milli_quanta,
+        desc2.mean_phonon_occupancy_milli_quanta
+    );
+    assert_eq!(
+        desc1.mean_force_sensitivity_zeptonewtons,
+        desc2.mean_force_sensitivity_zeptonewtons
+    );
+    assert_eq!(
+        desc1.mean_torque_sensitivity_yocto_nm,
+        desc2.mean_torque_sensitivity_yocto_nm
+    );
+    assert_eq!(
+        desc1.mean_rotation_frequency_mhz,
+        desc2.mean_rotation_frequency_mhz
+    );
+    assert_eq!(
+        desc1.mean_vacuum_pressure_nano_mbar,
+        desc2.mean_vacuum_pressure_nano_mbar
+    );
+    assert_eq!(
+        desc1.trap_calibration_merkle_root,
+        desc2.trap_calibration_merkle_root
+    );
+    assert_eq!(desc1.sensor_telemetry_digest, desc2.sensor_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), LEVITATED_NANOPARTICLE_WIRE_LEN);
+    assert_eq!(wire2.len(), LEVITATED_NANOPARTICLE_WIRE_LEN);
+    assert!(LevitatedNanoparticleDescriptor::from_wire_bytes(&wire1).is_ok());
+    assert!(LevitatedNanoparticleDescriptor::from_wire_bytes(&wire2).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = LevitatedNanoparticleDescriptor::from_wire_bytes(&tampered);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = LevitatedNanoparticleEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_lev_lifecycle(
+        PROFILE_SILICA_NANOSPHERE_GROUND_STATE_FORCE_SENSOR,
+        &cal_entries,
+        &readings,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(LevitatedNanoparticleError::NonMonotonicEpoch { .. })
+    ));
+}
