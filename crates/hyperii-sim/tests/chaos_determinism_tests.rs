@@ -18090,3 +18090,266 @@ fn integration_stage192_dpxa_fiber_inspection_chaos_invariants() {
         Err(DpxaFiberInspectionError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage193_hcpr_polariton_condensate_chaos_invariants() {
+    use hyperii_crypto::cavity_polariton_condensate::{
+        make_test_hcpr_node, HcprCavityPumpingCalibrationEntry, HcprPolaritonCondensateDescriptor,
+        HcprPolaritonCondensateEngine, HcprPolaritonCondensateError,
+        HcprSolitonRoutingTelemetryEntry, FLAG_ALL_HCPR_STAGES, HCPR_POLARITON_CONDENSATE_MAGIC,
+        HCPR_POLARITON_CONDENSATE_VERSION, HCPR_POLARITON_CONDENSATE_WIRE_LEN,
+        PROFILE_PEROVSKITE_MICROCAVITY_ROOM_TEMP_POLARITON,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hcpr_node(0x19);
+    let dest = make_test_hcpr_node(0x93);
+
+    let cal_entries: Vec<HcprCavityPumpingCalibrationEntry> = (0..16)
+        .map(|i| HcprCavityPumpingCalibrationEntry {
+            channel_index: i as u32,
+            rabi_splitting_energy_mev: 60 + (i as u32 * 5),
+            condensation_threshold_u_w: 800 + (i as u32 * 50),
+            bistability_hysteresis_width_permille: 250 + (i as u32 * 10),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HcprSolitonRoutingTelemetryEntry> = (0..16)
+        .map(|i| HcprSolitonRoutingTelemetryEntry {
+            channel_index: i as u32,
+            soliton_propagation_velocity_km_s: 1_500 + (i as u32 * 100),
+            switching_energy_attojoules: 10 + (i as u32),
+            extinction_ratio_permille: 900 + (i as u32 * 3),
+        })
+        .collect();
+
+    let mut engine1 = HcprPolaritonCondensateEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hcpr_lifecycle(
+            PROFILE_PEROVSKITE_MICROCAVITY_ROOM_TEMP_POLARITON,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HCPR lifecycle execution failed");
+
+    let mut engine2 = HcprPolaritonCondensateEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hcpr_lifecycle(
+            PROFILE_PEROVSKITE_MICROCAVITY_ROOM_TEMP_POLARITON,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HCPR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HCPR_POLARITON_CONDENSATE_MAGIC);
+    assert_eq!(desc2.magic, HCPR_POLARITON_CONDENSATE_MAGIC);
+    assert_eq!(desc1.version, HCPR_POLARITON_CONDENSATE_VERSION);
+    assert_eq!(desc2.version, HCPR_POLARITON_CONDENSATE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HCPR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HCPR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_channel_count, desc2.evaluated_channel_count);
+    assert_eq!(
+        desc1.mean_rabi_splitting_energy_mev,
+        desc2.mean_rabi_splitting_energy_mev
+    );
+    assert_eq!(
+        desc1.mean_condensation_threshold_u_w,
+        desc2.mean_condensation_threshold_u_w
+    );
+    assert_eq!(
+        desc1.mean_bistability_hysteresis_width_permille,
+        desc2.mean_bistability_hysteresis_width_permille
+    );
+    assert_eq!(
+        desc1.mean_soliton_propagation_velocity_km_s,
+        desc2.mean_soliton_propagation_velocity_km_s
+    );
+    assert_eq!(
+        desc1.mean_switching_energy_attojoules,
+        desc2.mean_switching_energy_attojoules
+    );
+    assert_eq!(
+        desc1.mean_extinction_ratio_permille,
+        desc2.mean_extinction_ratio_permille
+    );
+    assert_eq!(
+        desc1.cavity_calibration_merkle_root,
+        desc2.cavity_calibration_merkle_root
+    );
+    assert_eq!(desc1.soliton_routing_digest, desc2.soliton_routing_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HCPR_POLARITON_CONDENSATE_WIRE_LEN);
+    assert_eq!(wire2.len(), HCPR_POLARITON_CONDENSATE_WIRE_LEN);
+    assert!(HcprPolaritonCondensateDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HcprPolaritonCondensateDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HcprPolaritonCondensateDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HcprPolaritonCondensateEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hcpr_lifecycle(
+        PROFILE_PEROVSKITE_MICROCAVITY_ROOM_TEMP_POLARITON,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HcprPolaritonCondensateError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage194_hpoa_acoustic_emission_chaos_invariants() {
+    use hyperii_hnx::phi_otdr_acoustic_emission::{
+        make_test_hpoa_node, HpoaAcousticEmissionDescriptor, HpoaAcousticEmissionEngine,
+        HpoaAcousticEmissionError, HpoaAcousticTransientTelemetryEntry,
+        HpoaInterferometerCalibrationEntry, FLAG_ALL_HPOA_STAGES, HPOA_ACOUSTIC_EMISSION_MAGIC,
+        HPOA_ACOUSTIC_EMISSION_VERSION, HPOA_ACOUSTIC_EMISSION_WIRE_LEN,
+        PROFILE_HIGH_FREQUENCY_ULTRASONIC_ACOUSTIC_EMISSION_OTDR,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hpoa_node(0x19);
+    let dest = make_test_hpoa_node(0x94);
+
+    let cal_entries: Vec<HpoaInterferometerCalibrationEntry> = (0..16)
+        .map(|i| HpoaInterferometerCalibrationEntry {
+            segment_index: i as u32,
+            sensing_fiber_length_meters: 3_000 + (i as u32 * 200),
+            acoustic_sampling_rate_khz: 80 + (i as u32 * 10),
+            spatial_resolution_cm: 30 + (i as u32 * 5),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HpoaAcousticTransientTelemetryEntry> = (0..16)
+        .map(|i| HpoaAcousticTransientTelemetryEntry {
+            segment_index: i as u32,
+            strain_resolution_picostrain: 80 + (i as u32 * 10),
+            acoustic_frequency_peak_hz: 25_000 + (i as u32 * 2_000),
+            signal_to_noise_ratio_scaled: 280 + (i as u32 * 15),
+        })
+        .collect();
+
+    let mut engine1 = HpoaAcousticEmissionEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hpoa_lifecycle(
+            PROFILE_HIGH_FREQUENCY_ULTRASONIC_ACOUSTIC_EMISSION_OTDR,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HPOA lifecycle execution failed");
+
+    let mut engine2 = HpoaAcousticEmissionEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hpoa_lifecycle(
+            PROFILE_HIGH_FREQUENCY_ULTRASONIC_ACOUSTIC_EMISSION_OTDR,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HPOA lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HPOA_ACOUSTIC_EMISSION_MAGIC);
+    assert_eq!(desc2.magic, HPOA_ACOUSTIC_EMISSION_MAGIC);
+    assert_eq!(desc1.version, HPOA_ACOUSTIC_EMISSION_VERSION);
+    assert_eq!(desc2.version, HPOA_ACOUSTIC_EMISSION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HPOA_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HPOA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_segment_count, desc2.evaluated_segment_count);
+    assert_eq!(
+        desc1.mean_sensing_fiber_length_meters,
+        desc2.mean_sensing_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_acoustic_sampling_rate_khz,
+        desc2.mean_acoustic_sampling_rate_khz
+    );
+    assert_eq!(
+        desc1.mean_spatial_resolution_cm,
+        desc2.mean_spatial_resolution_cm
+    );
+    assert_eq!(
+        desc1.mean_strain_resolution_picostrain,
+        desc2.mean_strain_resolution_picostrain
+    );
+    assert_eq!(
+        desc1.mean_acoustic_frequency_peak_hz,
+        desc2.mean_acoustic_frequency_peak_hz
+    );
+    assert_eq!(
+        desc1.mean_signal_to_noise_ratio_scaled,
+        desc2.mean_signal_to_noise_ratio_scaled
+    );
+    assert_eq!(
+        desc1.interferometer_calibration_merkle_root,
+        desc2.interferometer_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.acoustic_transient_digest,
+        desc2.acoustic_transient_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HPOA_ACOUSTIC_EMISSION_WIRE_LEN);
+    assert_eq!(wire2.len(), HPOA_ACOUSTIC_EMISSION_WIRE_LEN);
+    assert!(HpoaAcousticEmissionDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HpoaAcousticEmissionDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HpoaAcousticEmissionDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HpoaAcousticEmissionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hpoa_lifecycle(
+        PROFILE_HIGH_FREQUENCY_ULTRASONIC_ACOUSTIC_EMISSION_OTDR,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HpoaAcousticEmissionError::NonMonotonicEpoch { .. })
+    ));
+}
