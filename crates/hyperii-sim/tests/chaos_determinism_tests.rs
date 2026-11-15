@@ -18886,3 +18886,262 @@ fn integration_stage198_hbof_bofda_chaos_invariants() {
         Err(HbofBofdaError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage199_hric_rydberg_ion_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hric_node, HricMultipoleTelemetryEntry, HricRydbergIonDescriptor,
+        HricRydbergIonEngine, HricRydbergIonError, HricTrapCalibrationEntry, FLAG_ALL_HRIC_STAGES,
+        HRIC_RYDBERG_ION_MAGIC, HRIC_RYDBERG_ION_VERSION, HRIC_RYDBERG_ION_WIRE_LEN,
+        PROFILE_STRONTIUM_88_RYDBERG_ION_COULOMB_CRYSTAL,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hric_node(0x55);
+    let dest = make_test_hric_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HricTrapCalibrationEntry {
+            ion_index: i as u32,
+            principal_quantum_number_n: 40 + ((i % 25) as u32),
+            secular_trap_frequency_khz: 1_200 + ((i % 20) as u32) * 50,
+            electric_polarizability_scaled: 60_000 + ((i % 15) as u32) * 10_000,
+        });
+        telemetry_entries.push(HricMultipoleTelemetryEntry {
+            ion_index: i as u32,
+            rydberg_lifetime_us: 120 + ((i % 20) as u32) * 15,
+            phonon_exchange_rate_khz: 60 + ((i % 15) as u32) * 10,
+            entanglement_fidelity_permille: 940 + ((i % 10) as u32) * 5,
+        });
+    }
+
+    let mut engine1 = HricRydbergIonEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hric_lifecycle(
+            PROFILE_STRONTIUM_88_RYDBERG_ION_COULOMB_CRYSTAL,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HRIC lifecycle execution failed");
+
+    let mut engine2 = HricRydbergIonEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hric_lifecycle(
+            PROFILE_STRONTIUM_88_RYDBERG_ION_COULOMB_CRYSTAL,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HRIC lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HRIC_RYDBERG_ION_MAGIC);
+    assert_eq!(desc2.magic, HRIC_RYDBERG_ION_MAGIC);
+    assert_eq!(desc1.version, HRIC_RYDBERG_ION_VERSION);
+    assert_eq!(desc2.version, HRIC_RYDBERG_ION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HRIC_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HRIC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_ion_count, desc2.evaluated_ion_count);
+    assert_eq!(
+        desc1.mean_principal_quantum_number_n,
+        desc2.mean_principal_quantum_number_n
+    );
+    assert_eq!(
+        desc1.mean_secular_trap_frequency_khz,
+        desc2.mean_secular_trap_frequency_khz
+    );
+    assert_eq!(
+        desc1.mean_electric_polarizability_scaled,
+        desc2.mean_electric_polarizability_scaled
+    );
+    assert_eq!(
+        desc1.mean_rydberg_lifetime_us,
+        desc2.mean_rydberg_lifetime_us
+    );
+    assert_eq!(
+        desc1.mean_phonon_exchange_rate_khz,
+        desc2.mean_phonon_exchange_rate_khz
+    );
+    assert_eq!(
+        desc1.mean_entanglement_fidelity_permille,
+        desc2.mean_entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.trap_calibration_merkle_root,
+        desc2.trap_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.multipole_telemetry_digest,
+        desc2.multipole_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HRIC_RYDBERG_ION_WIRE_LEN);
+    assert_eq!(wire2.len(), HRIC_RYDBERG_ION_WIRE_LEN);
+    assert!(HricRydbergIonDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HricRydbergIonDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HricRydbergIonDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HricRydbergIonEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hric_lifecycle(
+        PROFILE_STRONTIUM_88_RYDBERG_ION_COULOMB_CRYSTAL,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HricRydbergIonError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage200_hgeo_geodynamic_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hgeo_node, HgeoGeodynamicDescriptor, HgeoGeodynamicEngine, HgeoGeodynamicError,
+        HgeoGeodynamicTelemetryEntry, HgeoSectorCalibrationEntry, FLAG_ALL_HGEO_STAGES,
+        HGEO_GEODYNAMIC_MAGIC, HGEO_GEODYNAMIC_VERSION, HGEO_GEODYNAMIC_WIRE_LEN,
+        PROFILE_SUBSEA_TRANSOCCIDENTAL_FIBER_ACOUSTIC_ARRAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hgeo_node(0x77);
+    let dest = make_test_hgeo_node(0x88);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HgeoSectorCalibrationEntry {
+            sector_index: i as u32,
+            cable_length_km: 120 + ((i % 40) as u32) * 25,
+            interferometric_snr_cb: 3_200 + ((i % 30) as u32) * 90,
+            optical_phase_drift_urad_s: 350 + ((i % 25) as u32) * 60,
+        });
+        telemetry_entries.push(HgeoGeodynamicTelemetryEntry {
+            sector_index: i as u32,
+            seismic_strain_picostrain: 2_100 + ((i % 35) as u32) * 200,
+            geo_acoustic_velocity_m_s: 4_200 + ((i % 25) as u32) * 120,
+            common_mode_rejection_cb: 5_100 + ((i % 20) as u32) * 100,
+        });
+    }
+
+    let mut engine1 = HgeoGeodynamicEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hgeo_lifecycle(
+            PROFILE_SUBSEA_TRANSOCCIDENTAL_FIBER_ACOUSTIC_ARRAY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HGEO lifecycle execution failed");
+
+    let mut engine2 = HgeoGeodynamicEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hgeo_lifecycle(
+            PROFILE_SUBSEA_TRANSOCCIDENTAL_FIBER_ACOUSTIC_ARRAY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HGEO lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HGEO_GEODYNAMIC_MAGIC);
+    assert_eq!(desc2.magic, HGEO_GEODYNAMIC_MAGIC);
+    assert_eq!(desc1.version, HGEO_GEODYNAMIC_VERSION);
+    assert_eq!(desc2.version, HGEO_GEODYNAMIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HGEO_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HGEO_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_sector_count, desc2.evaluated_sector_count);
+    assert_eq!(desc1.mean_cable_length_km, desc2.mean_cable_length_km);
+    assert_eq!(
+        desc1.mean_interferometric_snr_cb,
+        desc2.mean_interferometric_snr_cb
+    );
+    assert_eq!(
+        desc1.mean_optical_phase_drift_urad_s,
+        desc2.mean_optical_phase_drift_urad_s
+    );
+    assert_eq!(
+        desc1.mean_seismic_strain_picostrain,
+        desc2.mean_seismic_strain_picostrain
+    );
+    assert_eq!(
+        desc1.mean_geo_acoustic_velocity_m_s,
+        desc2.mean_geo_acoustic_velocity_m_s
+    );
+    assert_eq!(
+        desc1.mean_common_mode_rejection_cb,
+        desc2.mean_common_mode_rejection_cb
+    );
+    assert_eq!(
+        desc1.sector_calibration_merkle_root,
+        desc2.sector_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.geodynamic_telemetry_digest,
+        desc2.geodynamic_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HGEO_GEODYNAMIC_WIRE_LEN);
+    assert_eq!(wire2.len(), HGEO_GEODYNAMIC_WIRE_LEN);
+    assert!(HgeoGeodynamicDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HgeoGeodynamicDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HgeoGeodynamicDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HgeoGeodynamicEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hgeo_lifecycle(
+        PROFILE_SUBSEA_TRANSOCCIDENTAL_FIBER_ACOUSTIC_ARRAY,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HgeoGeodynamicError::NonMonotonicEpoch { .. })
+    ));
+}
