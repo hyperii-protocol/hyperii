@@ -17828,3 +17828,265 @@ fn integration_stage190_botda_dynamic_sensing_chaos_invariants() {
         Err(BotdaDynamicSensingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage191_hagr_quantum_rotation_chaos_invariants() {
+    use hyperii_crypto::hagr_quantum_rotation::{
+        make_test_hagr_node, HagrPumpingCalibrationEntry, HagrQuantumRotationDescriptor,
+        HagrQuantumRotationEngine, HagrQuantumRotationError, HagrRotationTelemetryEntry,
+        FLAG_ALL_HAGR_STAGES, HAGR_QUANTUM_ROTATION_MAGIC, HAGR_QUANTUM_ROTATION_VERSION,
+        HAGR_QUANTUM_ROTATION_WIRE_LEN, PROFILE_RUBIDIUM_87_VAPOR_CELL_MAGNETO_OPTICAL_ROTATION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hagr_node(0x19);
+    let dest = make_test_hagr_node(0x91);
+
+    let cal_entries: Vec<HagrPumpingCalibrationEntry> = (0..16)
+        .map(|i| HagrPumpingCalibrationEntry {
+            channel_index: i as u32,
+            optical_depth_scaled: 450 + (i as u32 * 10),
+            polarization_pumping_permille: 950 + (i as u32 * 2),
+            magnetic_field_sensitivity_ft_rt_hz: 20 + (i as u32),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HagrRotationTelemetryEntry> = (0..16)
+        .map(|i| HagrRotationTelemetryEntry {
+            channel_index: i as u32,
+            sagnac_rotation_rate_ndeg_s: 3_000 + (i as u32 * 50),
+            bias_instability_ndeg_rt_hr: 40 + (i as u32 * 2),
+            scale_factor_stability_ppm: 60 + (i as u32 * 3),
+        })
+        .collect();
+
+    let mut engine1 = HagrQuantumRotationEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hagr_lifecycle(
+            PROFILE_RUBIDIUM_87_VAPOR_CELL_MAGNETO_OPTICAL_ROTATION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAGR lifecycle execution failed");
+
+    let mut engine2 = HagrQuantumRotationEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hagr_lifecycle(
+            PROFILE_RUBIDIUM_87_VAPOR_CELL_MAGNETO_OPTICAL_ROTATION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAGR lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, HAGR_QUANTUM_ROTATION_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, HAGR_QUANTUM_ROTATION_VERSION);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_HAGR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_channel_count, desc2.evaluated_channel_count);
+    assert_eq!(
+        desc1.mean_optical_depth_scaled,
+        desc2.mean_optical_depth_scaled
+    );
+    assert_eq!(
+        desc1.mean_polarization_pumping_permille,
+        desc2.mean_polarization_pumping_permille
+    );
+    assert_eq!(
+        desc1.mean_magnetic_field_sensitivity_ft_rt_hz,
+        desc2.mean_magnetic_field_sensitivity_ft_rt_hz
+    );
+    assert_eq!(
+        desc1.mean_sagnac_rotation_rate_ndeg_s,
+        desc2.mean_sagnac_rotation_rate_ndeg_s
+    );
+    assert_eq!(
+        desc1.mean_bias_instability_ndeg_rt_hr,
+        desc2.mean_bias_instability_ndeg_rt_hr
+    );
+    assert_eq!(
+        desc1.mean_scale_factor_stability_ppm,
+        desc2.mean_scale_factor_stability_ppm
+    );
+    assert_eq!(
+        desc1.pumping_calibration_merkle_root,
+        desc2.pumping_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.rotation_telemetry_digest,
+        desc2.rotation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAGR_QUANTUM_ROTATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAGR_QUANTUM_ROTATION_WIRE_LEN);
+    assert!(HagrQuantumRotationDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HagrQuantumRotationDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HagrQuantumRotationDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HagrQuantumRotationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hagr_lifecycle(
+        PROFILE_RUBIDIUM_87_VAPOR_CELL_MAGNETO_OPTICAL_ROTATION,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HagrQuantumRotationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage192_dpxa_fiber_inspection_chaos_invariants() {
+    use hyperii_hnx::dpxa_fiber_inspection::{
+        make_test_dpxa_node, DpxaCrosstalkTelemetryEntry, DpxaFiberInspectionDescriptor,
+        DpxaFiberInspectionEngine, DpxaFiberInspectionError, DpxaInterferometerCalibrationEntry,
+        DPXA_FIBER_INSPECTION_MAGIC, DPXA_FIBER_INSPECTION_VERSION, DPXA_FIBER_INSPECTION_WIRE_LEN,
+        FLAG_ALL_DPXA_STAGES, PROFILE_POLARIZATION_MAINTAINING_FIBER_COUPLING_DPXA,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_dpxa_node(0x27);
+    let dest = make_test_dpxa_node(0x72);
+
+    let cal_entries: Vec<DpxaInterferometerCalibrationEntry> = (0..16)
+        .map(|i| DpxaInterferometerCalibrationEntry {
+            point_index: i as u32,
+            fiber_length_meters: 350 + (i as u32 * 15),
+            spatial_resolution_mm: 60 + (i as u32 * 5),
+            group_delay_difference_fs: 600 + (i as u32 * 25),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<DpxaCrosstalkTelemetryEntry> = (0..16)
+        .map(|i| DpxaCrosstalkTelemetryEntry {
+            point_index: i as u32,
+            polarization_crosstalk_cb: 2_800 + (i as u32 * 30),
+            polarization_extinction_ratio_permille: 960 + (i as u32),
+            birefringence_beat_length_mm: 25 + (i as u32 * 2),
+        })
+        .collect();
+
+    let mut engine1 = DpxaFiberInspectionEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_dpxa_lifecycle(
+            PROFILE_POLARIZATION_MAINTAINING_FIBER_COUPLING_DPXA,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 DPXA lifecycle execution failed");
+
+    let mut engine2 = DpxaFiberInspectionEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_dpxa_lifecycle(
+            PROFILE_POLARIZATION_MAINTAINING_FIBER_COUPLING_DPXA,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 DPXA lifecycle execution failed");
+
+    // Invariant 1: Deterministic state latching and Merkle root calculation
+    assert_eq!(desc1.magic, DPXA_FIBER_INSPECTION_MAGIC);
+    assert_eq!(desc1.magic, desc2.magic);
+    assert_eq!(desc1.version, DPXA_FIBER_INSPECTION_VERSION);
+    assert_eq!(desc1.version, desc2.version);
+    assert_eq!(desc1.flags, FLAG_ALL_DPXA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_point_count, desc2.evaluated_point_count);
+    assert_eq!(
+        desc1.mean_fiber_length_meters,
+        desc2.mean_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_spatial_resolution_mm,
+        desc2.mean_spatial_resolution_mm
+    );
+    assert_eq!(
+        desc1.mean_group_delay_difference_fs,
+        desc2.mean_group_delay_difference_fs
+    );
+    assert_eq!(
+        desc1.mean_polarization_crosstalk_cb,
+        desc2.mean_polarization_crosstalk_cb
+    );
+    assert_eq!(
+        desc1.mean_polarization_extinction_ratio_permille,
+        desc2.mean_polarization_extinction_ratio_permille
+    );
+    assert_eq!(
+        desc1.mean_birefringence_beat_length_mm,
+        desc2.mean_birefringence_beat_length_mm
+    );
+    assert_eq!(
+        desc1.interferometer_calibration_merkle_root,
+        desc2.interferometer_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.crosstalk_telemetry_digest,
+        desc2.crosstalk_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DPXA_FIBER_INSPECTION_WIRE_LEN);
+    assert_eq!(wire2.len(), DPXA_FIBER_INSPECTION_WIRE_LEN);
+    assert!(DpxaFiberInspectionDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(DpxaFiberInspectionDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DpxaFiberInspectionDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DpxaFiberInspectionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_dpxa_lifecycle(
+        PROFILE_POLARIZATION_MAINTAINING_FIBER_COUPLING_DPXA,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DpxaFiberInspectionError::NonMonotonicEpoch { .. })
+    ));
+}
