@@ -18353,3 +18353,271 @@ fn integration_stage194_hpoa_acoustic_emission_chaos_invariants() {
         Err(HpoaAcousticEmissionError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage195_hgcv_color_center_chaos_invariants() {
+    use hyperii_crypto::gev_snv_color_center::{
+        make_test_hgcv_node, HgcvColorCenterDescriptor, HgcvColorCenterEngine,
+        HgcvColorCenterError, HgcvSpectroscopyCalibrationEntry, HgcvSpinCoherenceTelemetryEntry,
+        FLAG_ALL_HGCV_STAGES, HGCV_COLOR_CENTER_MAGIC, HGCV_COLOR_CENTER_VERSION,
+        HGCV_COLOR_CENTER_WIRE_LEN, PROFILE_GERMANIUM_VACANCY_OPTICAL_TRANSITION_COHERENCE,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hgcv_node(0x19);
+    let dest = make_test_hgcv_node(0x95);
+
+    let cal_entries: Vec<HgcvSpectroscopyCalibrationEntry> = (0..16)
+        .map(|i| HgcvSpectroscopyCalibrationEntry {
+            emitter_index: i as u32,
+            zero_phonon_line_linewidth_mhz: 30 + (i as u32 * 5),
+            debye_waller_factor_permille: 650 + (i as u32 * 10),
+            purcell_enhancement_factor: 15 + (i as u32 * 2),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HgcvSpinCoherenceTelemetryEntry> = (0..16)
+        .map(|i| HgcvSpinCoherenceTelemetryEntry {
+            emitter_index: i as u32,
+            spin_dephasing_time_t2_us: 200 + (i as u32 * 20),
+            spin_readout_fidelity_permille: 960 + (i as u32 * 2),
+            photon_indistinguishability_permille: 920 + (i as u32 * 3),
+        })
+        .collect();
+
+    let mut engine1 = HgcvColorCenterEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hgcv_lifecycle(
+            PROFILE_GERMANIUM_VACANCY_OPTICAL_TRANSITION_COHERENCE,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HGCV lifecycle execution failed");
+
+    let mut engine2 = HgcvColorCenterEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hgcv_lifecycle(
+            PROFILE_GERMANIUM_VACANCY_OPTICAL_TRANSITION_COHERENCE,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HGCV lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HGCV_COLOR_CENTER_MAGIC);
+    assert_eq!(desc2.magic, HGCV_COLOR_CENTER_MAGIC);
+    assert_eq!(desc1.version, HGCV_COLOR_CENTER_VERSION);
+    assert_eq!(desc2.version, HGCV_COLOR_CENTER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HGCV_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HGCV_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_emitter_count, desc2.evaluated_emitter_count);
+    assert_eq!(
+        desc1.mean_zero_phonon_line_linewidth_mhz,
+        desc2.mean_zero_phonon_line_linewidth_mhz
+    );
+    assert_eq!(
+        desc1.mean_debye_waller_factor_permille,
+        desc2.mean_debye_waller_factor_permille
+    );
+    assert_eq!(
+        desc1.mean_purcell_enhancement_factor,
+        desc2.mean_purcell_enhancement_factor
+    );
+    assert_eq!(
+        desc1.mean_spin_dephasing_time_t2_us,
+        desc2.mean_spin_dephasing_time_t2_us
+    );
+    assert_eq!(
+        desc1.mean_spin_readout_fidelity_permille,
+        desc2.mean_spin_readout_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_photon_indistinguishability_permille,
+        desc2.mean_photon_indistinguishability_permille
+    );
+    assert_eq!(
+        desc1.spectroscopy_calibration_merkle_root,
+        desc2.spectroscopy_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.spin_coherence_telemetry_digest,
+        desc2.spin_coherence_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HGCV_COLOR_CENTER_WIRE_LEN);
+    assert_eq!(wire2.len(), HGCV_COLOR_CENTER_WIRE_LEN);
+    assert!(HgcvColorCenterDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HgcvColorCenterDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HgcvColorCenterDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HgcvColorCenterEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hgcv_lifecycle(
+        PROFILE_GERMANIUM_VACANCY_OPTICAL_TRANSITION_COHERENCE,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HgcvColorCenterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage196_hdap_heterodyne_sensing_chaos_invariants() {
+    use hyperii_hnx::dap_heterodyne_sensing::{
+        make_test_hdap_node, HdapDualParameterTelemetryEntry, HdapHeterodyneCalibrationEntry,
+        HdapHeterodyneSensingDescriptor, HdapHeterodyneSensingEngine, HdapHeterodyneSensingError,
+        FLAG_ALL_HDAP_STAGES, HDAP_HETERODYNE_SENSING_MAGIC, HDAP_HETERODYNE_SENSING_VERSION,
+        HDAP_HETERODYNE_SENSING_WIRE_LEN,
+        PROFILE_ACOUSTIC_POLARIZATION_SIMULTANEOUS_HETERODYNE_FAS,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hdap_node(0x19);
+    let dest = make_test_hdap_node(0x96);
+
+    let cal_entries: Vec<HdapHeterodyneCalibrationEntry> = (0..16)
+        .map(|i| HdapHeterodyneCalibrationEntry {
+            zone_index: i as u32,
+            sensing_range_meters: 6_000 + (i as u32 * 500),
+            heterodyne_beat_frequency_mhz: 60 + (i as u32 * 10),
+            polarization_extinction_permille: 930 + (i as u32 * 3),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HdapDualParameterTelemetryEntry> = (0..16)
+        .map(|i| HdapDualParameterTelemetryEntry {
+            zone_index: i as u32,
+            acoustic_strain_sensitivity_pn_strain: 15 + (i as u32 * 2),
+            sop_rotation_rate_mrad_s: 150 + (i as u32 * 20),
+            crosstalk_isolation_cb: 3_200 + (i as u32 * 100),
+        })
+        .collect();
+
+    let mut engine1 = HdapHeterodyneSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hdap_lifecycle(
+            PROFILE_ACOUSTIC_POLARIZATION_SIMULTANEOUS_HETERODYNE_FAS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HDAP lifecycle execution failed");
+
+    let mut engine2 = HdapHeterodyneSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hdap_lifecycle(
+            PROFILE_ACOUSTIC_POLARIZATION_SIMULTANEOUS_HETERODYNE_FAS,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HDAP lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HDAP_HETERODYNE_SENSING_MAGIC);
+    assert_eq!(desc2.magic, HDAP_HETERODYNE_SENSING_MAGIC);
+    assert_eq!(desc1.version, HDAP_HETERODYNE_SENSING_VERSION);
+    assert_eq!(desc2.version, HDAP_HETERODYNE_SENSING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HDAP_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HDAP_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fiber_zone_count,
+        desc2.evaluated_fiber_zone_count
+    );
+    assert_eq!(
+        desc1.mean_sensing_range_meters,
+        desc2.mean_sensing_range_meters
+    );
+    assert_eq!(
+        desc1.mean_heterodyne_beat_frequency_mhz,
+        desc2.mean_heterodyne_beat_frequency_mhz
+    );
+    assert_eq!(
+        desc1.mean_polarization_extinction_permille,
+        desc2.mean_polarization_extinction_permille
+    );
+    assert_eq!(
+        desc1.mean_acoustic_strain_sensitivity_pn_strain,
+        desc2.mean_acoustic_strain_sensitivity_pn_strain
+    );
+    assert_eq!(
+        desc1.mean_sop_rotation_rate_mrad_s,
+        desc2.mean_sop_rotation_rate_mrad_s
+    );
+    assert_eq!(
+        desc1.mean_crosstalk_isolation_cb,
+        desc2.mean_crosstalk_isolation_cb
+    );
+    assert_eq!(
+        desc1.heterodyne_calibration_merkle_root,
+        desc2.heterodyne_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.dual_parameter_telemetry_digest,
+        desc2.dual_parameter_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HDAP_HETERODYNE_SENSING_WIRE_LEN);
+    assert_eq!(wire2.len(), HDAP_HETERODYNE_SENSING_WIRE_LEN);
+    assert!(HdapHeterodyneSensingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HdapHeterodyneSensingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HdapHeterodyneSensingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HdapHeterodyneSensingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hdap_lifecycle(
+        PROFILE_ACOUSTIC_POLARIZATION_SIMULTANEOUS_HETERODYNE_FAS,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HdapHeterodyneSensingError::NonMonotonicEpoch { .. })
+    ));
+}
