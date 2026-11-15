@@ -18621,3 +18621,268 @@ fn integration_stage196_hdap_heterodyne_sensing_chaos_invariants() {
         Err(HdapHeterodyneSensingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage197_hcom_optomagnonic_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hcom_node, HcomOptomagnonicDescriptor, HcomOptomagnonicEngine,
+        HcomOptomagnonicError, HcomPolaritonTelemetryEntry, HcomTransductionCalibrationEntry,
+        FLAG_ALL_HCOM_STAGES, HCOM_OPTOMAGNONIC_MAGIC, HCOM_OPTOMAGNONIC_VERSION,
+        HCOM_OPTOMAGNONIC_WIRE_LEN, PROFILE_YIG_SPHERE_CAVITY_OPTOMAGNONIC_MICROWAVE_TRANSDUCER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hcom_node(0x11);
+    let dest = make_test_hcom_node(0x22);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HcomTransductionCalibrationEntry {
+            transducer_index: i,
+            ferromagnetic_resonance_mhz: 5_000 + (i % 15) * 200,
+            optomagnonic_coupling_rate_khz: 100 + (i % 10) * 20,
+            microwave_to_optical_efficiency_permille: 350 + (i % 12) * 25,
+        });
+        telemetry_entries.push(HcomPolaritonTelemetryEntry {
+            transducer_index: i,
+            added_thermal_noise_quanta_scaled: 50 + (i % 8) * 10,
+            cavity_photon_lifetime_ns: 120 + (i % 14) * 20,
+            polariton_coherence_time_us: 75 + (i % 10) * 15,
+        });
+    }
+
+    let mut engine1 = HcomOptomagnonicEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hcom_lifecycle(
+            PROFILE_YIG_SPHERE_CAVITY_OPTOMAGNONIC_MICROWAVE_TRANSDUCER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HCOM lifecycle execution failed");
+
+    let mut engine2 = HcomOptomagnonicEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hcom_lifecycle(
+            PROFILE_YIG_SPHERE_CAVITY_OPTOMAGNONIC_MICROWAVE_TRANSDUCER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HCOM lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HCOM_OPTOMAGNONIC_MAGIC);
+    assert_eq!(desc2.magic, HCOM_OPTOMAGNONIC_MAGIC);
+    assert_eq!(desc1.version, HCOM_OPTOMAGNONIC_VERSION);
+    assert_eq!(desc2.version, HCOM_OPTOMAGNONIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HCOM_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HCOM_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_transducer_count,
+        desc2.evaluated_transducer_count
+    );
+    assert_eq!(
+        desc1.mean_ferromagnetic_resonance_mhz,
+        desc2.mean_ferromagnetic_resonance_mhz
+    );
+    assert_eq!(
+        desc1.mean_optomagnonic_coupling_rate_khz,
+        desc2.mean_optomagnonic_coupling_rate_khz
+    );
+    assert_eq!(
+        desc1.mean_microwave_to_optical_efficiency_permille,
+        desc2.mean_microwave_to_optical_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_added_thermal_noise_quanta_scaled,
+        desc2.mean_added_thermal_noise_quanta_scaled
+    );
+    assert_eq!(
+        desc1.mean_cavity_photon_lifetime_ns,
+        desc2.mean_cavity_photon_lifetime_ns
+    );
+    assert_eq!(
+        desc1.mean_polariton_coherence_time_us,
+        desc2.mean_polariton_coherence_time_us
+    );
+    assert_eq!(
+        desc1.transduction_calibration_merkle_root,
+        desc2.transduction_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.polariton_telemetry_digest,
+        desc2.polariton_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HCOM_OPTOMAGNONIC_WIRE_LEN);
+    assert_eq!(wire2.len(), HCOM_OPTOMAGNONIC_WIRE_LEN);
+    assert!(HcomOptomagnonicDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HcomOptomagnonicDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HcomOptomagnonicDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HcomOptomagnonicEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hcom_lifecycle(
+        PROFILE_YIG_SPHERE_CAVITY_OPTOMAGNONIC_MICROWAVE_TRANSDUCER,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HcomOptomagnonicError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage198_hbof_bofda_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hbof_node, HbofBofdaCalibrationEntry, HbofBofdaDescriptor, HbofBofdaEngine,
+        HbofBofdaError, HbofTransferFunctionTelemetryEntry, FLAG_ALL_HBOF_STAGES, HBOF_BOFDA_MAGIC,
+        HBOF_BOFDA_VERSION, HBOF_BOFDA_WIRE_LEN,
+        PROFILE_SUB_CENTIMETER_HIGH_RESOLUTION_BOFDA_STRUCTURAL_HEALTH,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hbof_node(0x33);
+    let dest = make_test_hbof_node(0x44);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HbofBofdaCalibrationEntry {
+            section_index: i,
+            baseband_modulation_bandwidth_mhz: 400 + (i % 12) * 50,
+            sub_centimeter_spatial_resolution_mm: 5 + (i % 10) * 2,
+            sensing_distance_meters: 1_200 + (i % 15) * 400,
+        });
+        telemetry_entries.push(HbofTransferFunctionTelemetryEntry {
+            section_index: i,
+            brillouin_frequency_shift_mhz: 10_600 + (i % 14) * 40,
+            temperature_resolution_scaled_m_k: 70 + (i % 10) * 15,
+            dynamic_range_cb: 3_000 + (i % 16) * 100,
+        });
+    }
+
+    let mut engine1 = HbofBofdaEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hbof_lifecycle(
+            PROFILE_SUB_CENTIMETER_HIGH_RESOLUTION_BOFDA_STRUCTURAL_HEALTH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HBOF lifecycle execution failed");
+
+    let mut engine2 = HbofBofdaEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hbof_lifecycle(
+            PROFILE_SUB_CENTIMETER_HIGH_RESOLUTION_BOFDA_STRUCTURAL_HEALTH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HBOF lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HBOF_BOFDA_MAGIC);
+    assert_eq!(desc2.magic, HBOF_BOFDA_MAGIC);
+    assert_eq!(desc1.version, HBOF_BOFDA_VERSION);
+    assert_eq!(desc2.version, HBOF_BOFDA_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HBOF_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HBOF_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fiber_section_count,
+        desc2.evaluated_fiber_section_count
+    );
+    assert_eq!(
+        desc1.mean_baseband_modulation_bandwidth_mhz,
+        desc2.mean_baseband_modulation_bandwidth_mhz
+    );
+    assert_eq!(
+        desc1.mean_sub_centimeter_spatial_resolution_mm,
+        desc2.mean_sub_centimeter_spatial_resolution_mm
+    );
+    assert_eq!(
+        desc1.mean_sensing_distance_meters,
+        desc2.mean_sensing_distance_meters
+    );
+    assert_eq!(
+        desc1.mean_brillouin_frequency_shift_mhz,
+        desc2.mean_brillouin_frequency_shift_mhz
+    );
+    assert_eq!(
+        desc1.mean_temperature_resolution_scaled_m_k,
+        desc2.mean_temperature_resolution_scaled_m_k
+    );
+    assert_eq!(desc1.mean_dynamic_range_cb, desc2.mean_dynamic_range_cb);
+    assert_eq!(
+        desc1.bofda_calibration_merkle_root,
+        desc2.bofda_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.transfer_function_telemetry_digest,
+        desc2.transfer_function_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HBOF_BOFDA_WIRE_LEN);
+    assert_eq!(wire2.len(), HBOF_BOFDA_WIRE_LEN);
+    assert!(HbofBofdaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HbofBofdaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HbofBofdaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HbofBofdaEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hbof_lifecycle(
+        PROFILE_SUB_CENTIMETER_HIGH_RESOLUTION_BOFDA_STRUCTURAL_HEALTH,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HbofBofdaError::NonMonotonicEpoch { .. })
+    ));
+}
