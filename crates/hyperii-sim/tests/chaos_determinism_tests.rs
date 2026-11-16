@@ -22919,3 +22919,270 @@ fn integration_stage228_aqkd_decoy_state_qkd_chaos_invariants() {
         Err(AqkdDecoyStateQkdError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage229_twpa_parametric_amplifier_chaos_invariants() {
+    use hyperii_crypto::kinetic_inductance_twpa_amplifier::{
+        make_test_twpa_node, TwpaDescriptor, TwpaParametricAmplifierEngine,
+        TwpaParametricAmplifierError, TwpaPumpCalibrationEntry, TwpaTelemetryEntry,
+        FLAG_ALL_TWPA_STAGES, PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+        TWPA_PARAMETRIC_AMPLIFIER_MAGIC, TWPA_PARAMETRIC_AMPLIFIER_VERSION,
+        TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_twpa_node(0x01);
+    let dest = make_test_twpa_node(0x02);
+
+    let calibration_entries: Vec<TwpaPumpCalibrationEntry> = (0..16)
+        .map(|i| TwpaPumpCalibrationEntry {
+            channel_id: i as u32 + 1,
+            pump_frequency_mhz: 7_000 + (i as u32) * 50,
+            pump_power_dbm_scaled_100: 1_200 + (i as u32) * 10,
+            phase_mismatch_rad_scaled_1e4: 40 + ((i % 10) as u32) * 2,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<TwpaTelemetryEntry> = (0..16)
+        .map(|i| TwpaTelemetryEntry {
+            mode_id: i as u32 + 1,
+            measured_gain_db_scaled_100: 2_000 + ((i % 15) as u32) * 20,
+            added_noise_quanta_milli: 500 + ((i % 20) as u32) * 10,
+            saturation_power_dbm_scaled_100: 9_500 + ((i % 10) as u32) * 15,
+        })
+        .collect();
+
+    let mut engine1 = TwpaParametricAmplifierEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = TwpaParametricAmplifierEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_twpa_lifecycle(
+            PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 TWPA lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_twpa_lifecycle(
+            PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 TWPA lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, TWPA_PARAMETRIC_AMPLIFIER_MAGIC);
+    assert_eq!(desc2.magic, TWPA_PARAMETRIC_AMPLIFIER_MAGIC);
+    assert_eq!(desc1.version, TWPA_PARAMETRIC_AMPLIFIER_VERSION);
+    assert_eq!(desc2.version, TWPA_PARAMETRIC_AMPLIFIER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_TWPA_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_TWPA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_readout_modes_count,
+        desc2.evaluated_readout_modes_count
+    );
+    assert_eq!(desc1.mean_gain_db_scaled_100, desc2.mean_gain_db_scaled_100);
+    assert_eq!(
+        desc1.mean_added_noise_quanta_milli,
+        desc2.mean_added_noise_quanta_milli
+    );
+    assert_eq!(
+        desc1.mean_instantaneous_bandwidth_mhz,
+        desc2.mean_instantaneous_bandwidth_mhz
+    );
+    assert_eq!(
+        desc1.mean_saturation_power_dbm_scaled_100,
+        desc2.mean_saturation_power_dbm_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_phase_matching_efficiency_permille,
+        desc2.mean_phase_matching_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_noise_temperature_mk,
+        desc2.mean_noise_temperature_mk
+    );
+    assert_eq!(
+        desc1.pump_calibration_merkle_root,
+        desc2.pump_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.readout_telemetry_digest,
+        desc2.readout_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN);
+    assert_eq!(wire2.len(), TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN);
+    assert!(TwpaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(TwpaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = TwpaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = TwpaParametricAmplifierEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_twpa_lifecycle(
+        PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(TwpaParametricAmplifierError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage230_oamf_feeder_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_oam_feeder_fabric::{
+        make_test_oamf_node, OamfDescriptor, OamfFeederFabricEngine, OamfFeederFabricError,
+        OamfTelemetryEntry, OamfVortexCalibrationEntry, FLAG_ALL_OAMF_STAGES,
+        OAMF_FEEDER_FABRIC_MAGIC, OAMF_FEEDER_FABRIC_VERSION, OAMF_FEEDER_FABRIC_WIRE_LEN,
+        PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_oamf_node(0x01);
+    let dest = make_test_oamf_node(0x02);
+
+    let calibration_entries: Vec<OamfVortexCalibrationEntry> = (0..16)
+        .map(|i| OamfVortexCalibrationEntry {
+            vortex_mode_id: i as u32 + 1,
+            topological_charge_encoded: (i as u32 % 8) + 1,
+            aperture_diameter_mm: 500 + (i as u32) * 10,
+            initial_phase_offset_mrad: 20 + ((i % 10) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<OamfTelemetryEntry> = (0..16)
+        .map(|i| OamfTelemetryEntry {
+            beam_index: i as u32 + 1,
+            mode_purity_permille: 920 + ((i % 15) as u32) * 5,
+            inter_modal_crosstalk_db_scaled_100: 2_200 + ((i % 20) as u32) * 20,
+            received_optical_snr_cb: 300 + ((i % 10) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = OamfFeederFabricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OamfFeederFabricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_oamf_lifecycle(
+            PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 OAMF lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_oamf_lifecycle(
+            PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 OAMF lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, OAMF_FEEDER_FABRIC_MAGIC);
+    assert_eq!(desc2.magic, OAMF_FEEDER_FABRIC_MAGIC);
+    assert_eq!(desc1.version, OAMF_FEEDER_FABRIC_VERSION);
+    assert_eq!(desc2.version, OAMF_FEEDER_FABRIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_OAMF_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_OAMF_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_vortex_modes_count,
+        desc2.evaluated_vortex_modes_count
+    );
+    assert_eq!(
+        desc1.aggregate_feeder_throughput_gbps,
+        desc2.aggregate_feeder_throughput_gbps
+    );
+    assert_eq!(
+        desc1.mean_mode_purity_permille,
+        desc2.mean_mode_purity_permille
+    );
+    assert_eq!(
+        desc1.mean_inter_modal_crosstalk_db_scaled_100,
+        desc2.mean_inter_modal_crosstalk_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_spiral_wavefront_residual_mrad,
+        desc2.mean_spiral_wavefront_residual_mrad
+    );
+    assert_eq!(
+        desc1.mean_turbulence_scintillation_index_scaled_1e4,
+        desc2.mean_turbulence_scintillation_index_scaled_1e4
+    );
+    assert_eq!(
+        desc1.mean_coupling_efficiency_permille,
+        desc2.mean_coupling_efficiency_permille
+    );
+    assert_eq!(
+        desc1.vortex_array_merkle_root,
+        desc2.vortex_array_merkle_root
+    );
+    assert_eq!(desc1.feeder_telemetry_digest, desc2.feeder_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OAMF_FEEDER_FABRIC_WIRE_LEN);
+    assert_eq!(wire2.len(), OAMF_FEEDER_FABRIC_WIRE_LEN);
+    assert!(OamfDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(OamfDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OamfDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OamfFeederFabricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_oamf_lifecycle(
+        PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OamfFeederFabricError::NonMonotonicEpoch { .. })
+    ));
+}

@@ -158,6 +158,11 @@ use hyperii_crypto::kinetic_inductance_magnetometer::{
     PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER, SKIM_MAGNETOMETER_MAGIC,
     SKIM_MAGNETOMETER_WIRE_LEN,
 };
+use hyperii_crypto::kinetic_inductance_twpa_amplifier::{
+    TwpaDescriptor, TwpaParametricAmplifierEngine, TwpaPumpCalibrationEntry, TwpaTelemetryEntry,
+    MAX_TWPA_LATENCY_NS, PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+    TWPA_PARAMETRIC_AMPLIFIER_MAGIC, TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN,
+};
 use hyperii_crypto::kitw_terahertz_counter::{
     KitwResonatorCalibrationEntry, KitwTerahertzCounterDescriptor, KitwTerahertzCounterEngine,
     KitwThermalizationTelemetryEntry, KITW_TERAHERTZ_COUNTER_MAGIC,
@@ -814,6 +819,11 @@ use hyperii_hnx::space_ground_decoy_state_qkd::{
     AqkdDecoyStateQkdEngine, AqkdDecoyTelemetryEntry, AqkdDescriptor,
     AqkdTransceiverCalibrationEntry, AQKD_DECOY_STATE_QKD_MAGIC, AQKD_DECOY_STATE_QKD_WIRE_LEN,
     MAX_AQKD_LATENCY_NS, PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+};
+use hyperii_hnx::space_ground_oam_feeder_fabric::{
+    OamfDescriptor, OamfFeederFabricEngine, OamfTelemetryEntry, OamfVortexCalibrationEntry,
+    MAX_OAMF_LATENCY_NS, OAMF_FEEDER_FABRIC_MAGIC, OAMF_FEEDER_FABRIC_WIRE_LEN,
+    PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
 };
 use hyperii_hnx::stratospheric_lidar_diversity::{
     HsldLidarTelemetryEntry, HsldStratosphericLidarDescriptor, HsldStratosphericLidarEngine,
@@ -12258,6 +12268,118 @@ fn cmd_certify() {
         aqkd_pass,
     );
 
+    // 211. CONF-211: Cryogenic Superconducting Kinetic Inductance Traveling-Wave Parametric Amplifier (TWPA) Quantum Readout Engine (ADR-001/004/011/302/304/338/381/460, Stage 229)
+    let twpa_auth = [0x5Au8; 32];
+    let twpa_master = [0xE1u8; 32];
+    let twpa_target = [0xE2u8; 32];
+    let mut twpa_engine = TwpaParametricAmplifierEngine::new(0).with_auth_key(twpa_auth);
+    let mut twpa_calibrations = Vec::with_capacity(16);
+    let mut twpa_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        twpa_calibrations.push(TwpaPumpCalibrationEntry {
+            channel_id: i as u32 + 1,
+            pump_frequency_mhz: 7_000 + (i as u32) * 50,
+            pump_power_dbm_scaled_100: 1_200 + (i as u32) * 10,
+            phase_mismatch_rad_scaled_1e4: 40 + ((i % 10) as u32) * 2,
+        });
+        twpa_telemetry.push(TwpaTelemetryEntry {
+            mode_id: i as u32 + 1,
+            measured_gain_db_scaled_100: 2_000 + ((i % 15) as u32) * 20,
+            added_noise_quanta_milli: 500 + ((i % 20) as u32) * 10,
+            saturation_power_dbm_scaled_100: 9_500 + ((i % 10) as u32) * 15,
+        });
+    }
+    let (twpa_desc, twpa_wire) = twpa_engine
+        .execute_full_twpa_lifecycle(
+            PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
+            &twpa_calibrations,
+            &twpa_telemetry,
+            1,
+            &twpa_master,
+            &twpa_target,
+        )
+        .expect("Stage 229 TWPA lifecycle failure");
+    let twpa_wire_ok = twpa_wire.len() == TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN
+        && twpa_wire[0..4] == TWPA_PARAMETRIC_AMPLIFIER_MAGIC;
+    let mut twpa_tampered = twpa_wire;
+    twpa_tampered[16] ^= 0x01;
+    let twpa_tamper_ok = TwpaDescriptor::from_wire_bytes(&twpa_tampered, &twpa_auth).is_err();
+    let twpa_pass = twpa_wire_ok
+        && twpa_tamper_ok
+        && twpa_desc.epoch == 1
+        && twpa_desc.profile_id == PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA
+        && twpa_desc.evaluated_readout_modes_count == 16
+        && twpa_desc.mean_gain_db_scaled_100 >= 1
+        && twpa_desc.mean_added_noise_quanta_milli >= 1
+        && twpa_desc.mean_instantaneous_bandwidth_mhz >= 1
+        && twpa_desc.mean_saturation_power_dbm_scaled_100 >= 1
+        && twpa_desc.mean_phase_matching_efficiency_permille >= 1
+        && twpa_desc.mean_noise_temperature_mk >= 1
+        && twpa_desc.tx_master_hgei == twpa_master
+        && twpa_desc.rx_target_hgei == twpa_target
+        && twpa_desc.execution_latency_ns <= MAX_TWPA_LATENCY_NS;
+    record_check(
+        "CONF-211",
+        "Cryogenic Superconducting Kinetic Inductance Traveling-Wave Parametric Amplifier (TWPA) Quantum Readout Engine (ADR-001/004/011/302/304/338/381/460, Stage 229)",
+        twpa_pass,
+    );
+
+    // 212. CONF-212: Space-Ground Coherent Orbital Angular Momentum (OAM) Multiplexed Free-Space Optical Feeder Mesh Fabric (ADR-001/005/011/309/311/360/397/461, Stage 230)
+    let oamf_auth = [0x5Au8; 32];
+    let oamf_master = [0xF1u8; 32];
+    let oamf_target = [0xF2u8; 32];
+    let mut oamf_engine = OamfFeederFabricEngine::new(0).with_auth_key(oamf_auth);
+    let mut oamf_calibrations = Vec::with_capacity(16);
+    let mut oamf_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        oamf_calibrations.push(OamfVortexCalibrationEntry {
+            vortex_mode_id: i as u32 + 1,
+            topological_charge_encoded: (i as u32 % 8) + 1,
+            aperture_diameter_mm: 500 + (i as u32) * 10,
+            initial_phase_offset_mrad: 20 + ((i % 10) as u32) * 5,
+        });
+        oamf_telemetry.push(OamfTelemetryEntry {
+            beam_index: i as u32 + 1,
+            mode_purity_permille: 920 + ((i % 15) as u32) * 5,
+            inter_modal_crosstalk_db_scaled_100: 2_200 + ((i % 20) as u32) * 20,
+            received_optical_snr_cb: 300 + ((i % 10) as u32) * 10,
+        });
+    }
+    let (oamf_desc, oamf_wire) = oamf_engine
+        .execute_full_oamf_lifecycle(
+            PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED,
+            &oamf_calibrations,
+            &oamf_telemetry,
+            1,
+            &oamf_master,
+            &oamf_target,
+        )
+        .expect("Stage 230 OAMF lifecycle failure");
+    let oamf_wire_ok = oamf_wire.len() == OAMF_FEEDER_FABRIC_WIRE_LEN
+        && oamf_wire[0..4] == OAMF_FEEDER_FABRIC_MAGIC;
+    let mut oamf_tampered = oamf_wire;
+    oamf_tampered[16] ^= 0x01;
+    let oamf_tamper_ok = OamfDescriptor::from_wire_bytes(&oamf_tampered, &oamf_auth).is_err();
+    let oamf_pass = oamf_wire_ok
+        && oamf_tamper_ok
+        && oamf_desc.epoch == 1
+        && oamf_desc.profile_id == PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED
+        && oamf_desc.evaluated_vortex_modes_count == 16
+        && oamf_desc.aggregate_feeder_throughput_gbps >= 1
+        && oamf_desc.mean_mode_purity_permille >= 1
+        && oamf_desc.mean_inter_modal_crosstalk_db_scaled_100 >= 1
+        && oamf_desc.mean_spiral_wavefront_residual_mrad >= 1
+        && oamf_desc.mean_turbulence_scintillation_index_scaled_1e4 >= 1
+        && oamf_desc.mean_coupling_efficiency_permille >= 1
+        && oamf_desc.tx_master_hgei == oamf_master
+        && oamf_desc.rx_target_hgei == oamf_target
+        && oamf_desc.execution_latency_ns <= MAX_OAMF_LATENCY_NS;
+    record_check(
+        "CONF-212",
+        "Space-Ground Coherent Orbital Angular Momentum (OAM) Multiplexed Free-Space Optical Feeder Mesh Fabric (ADR-001/005/011/309/311/360/397/461, Stage 230)",
+        oamf_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12267,7 +12389,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 210 / 210 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 212 / 212 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -28202,6 +28324,281 @@ fn run_aqkd_decoy_state_qkd_stage228(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_twpa_parametric_amplifier_stage229(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 KINETIC INDUCTANCE TWPA PARAMETRIC AMPLIFIER ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing TWPA Parametric Amplifier Readout Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 229: Cryogenic Superconducting Kinetic Inductance Traveling-Wave Parametric Amplifier Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/460, Stage 229");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA;
+    let mut engine = TwpaParametricAmplifierEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(TwpaPumpCalibrationEntry {
+            channel_id: i as u32 + 1,
+            pump_frequency_mhz: 7_000 + (i as u32) * 50,
+            pump_power_dbm_scaled_100: 1_200 + (i as u32) * 10,
+            phase_mismatch_rad_scaled_1e4: 40 + ((i % 10) as u32) * 2,
+        });
+        telemetry.push(TwpaTelemetryEntry {
+            mode_id: i as u32 + 1,
+            measured_gain_db_scaled_100: 2_000 + ((i % 15) as u32) * 20,
+            added_noise_quanta_milli: 500 + ((i % 20) as u32) * 10,
+            saturation_power_dbm_scaled_100: 9_500 + ((i % 10) as u32) * 15,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_pump_calibration_and_dispersion(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 229 TWPA pump calibration initialization failure");
+
+    println!("[1/3] Step 1: Pump Tone Calibration & Dispersion Engineering:");
+    println!(
+        "  • Evaluated Readout Modes             : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : NbTiN Dispersion-Engineered TWPA (Profile 1)"
+    );
+    println!(
+        "  • Instantaneous Bandwidth             : {} MHz",
+        engine.mean_instantaneous_bandwidth_mhz
+    );
+    println!(
+        "  • Phase-Matching Efficiency           : {:.1}%",
+        engine.mean_phase_matching_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Pump Calibration Merkle Root        : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nTWPA pump calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_readout_and_noise_telemetry(&telemetry)
+        .expect("Stage 229 TWPA readout telemetry transduction failure");
+
+    println!("\n[2/3] Step 2: Readout Signal Amplification & Quantum-Limited Noise Resolution:");
+    println!(
+        "  • Mean Parametric Gain                : {:.2} dB",
+        engine.mean_gain_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Mean Added Noise Quanta             : {:.3} quanta (Quantum Limit: 0.500)",
+        engine.mean_added_noise_quanta_milli as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Effective Noise Temperature    : {} mK",
+        engine.mean_noise_temperature_mk
+    );
+    println!(
+        "  • Readout Telemetry Digest            : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "transduce" || action == "telemetry" {
+        println!("\nTWPA readout transduction phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 229 TWPA state latching failure");
+
+    let decoded = TwpaDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 229 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: TWPA Parametric Readout State Latching & Network Security:");
+    println!(
+        "  • TWPA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = TWPA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-TWPA-PARAMETRIC-AMPLIFIER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  KINETIC INDUCTANCE TWPA AMPLIFIER                   : CERTIFIED (Stage 229)");
+    println!(
+        "  Total Stage 229 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_oamf_feeder_fabric_stage230(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SPACE-GROUND OAM FEEDER FABRIC (OAMF) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing OAM Feeder Optical Transmission Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 230: Space-Ground Coherent Orbital Angular Momentum (OAM) Multiplexed Free-Space Optical Feeder Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/005/011/309/311/360/397/461, Stage 230");
+    println!("================================================================================\n");
+
+    let master_node = [0xF1u8; 32];
+    let target_node = [0xF2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_FEEDER_UPLINK_TURBULENCE_COMPENSATED;
+    let mut engine = OamfFeederFabricEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(OamfVortexCalibrationEntry {
+            vortex_mode_id: i as u32 + 1,
+            topological_charge_encoded: (i as u32 % 8) + 1,
+            aperture_diameter_mm: 500 + (i as u32) * 10,
+            initial_phase_offset_mrad: 20 + ((i % 10) as u32) * 5,
+        });
+        telemetry.push(OamfTelemetryEntry {
+            beam_index: i as u32 + 1,
+            mode_purity_permille: 920 + ((i % 15) as u32) * 5,
+            inter_modal_crosstalk_db_scaled_100: 2_200 + ((i % 20) as u32) * 20,
+            received_optical_snr_cb: 300 + ((i % 10) as u32) * 10,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_vortex_array_and_feeder(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 230 OAMF vortex calibration initialization failure");
+
+    println!("[1/3] Step 1: Vortex Array Calibration & Wavefront Shaping:");
+    println!(
+        "  • Evaluated Vortex Modes              : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO Feeder Uplink Turbulence-Compensated (Profile 1)"
+    );
+    println!(
+        "  • Mean Spiral Wavefront Residual      : {} mrad",
+        engine.mean_spiral_wavefront_residual_mrad
+    );
+    println!(
+        "  • Mean Scintillation Index            : {:.4}",
+        engine.mean_turbulence_scintillation_index_scaled_1e4 as f64 / 10000.0
+    );
+    println!(
+        "  • Vortex Array Merkle Root            : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nOAMF vortex array initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_feeder_telemetry_and_crosstalk(&telemetry)
+        .expect("Stage 230 OAMF feeder telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Feeder Modal Demultiplexing & Inter-Modal Crosstalk Resolution:");
+    println!(
+        "  • Aggregate Feeder Throughput         : {} Gbps",
+        engine.aggregate_feeder_throughput_gbps
+    );
+    println!(
+        "  • Mean Mode Purity                    : {:.1}%",
+        engine.mean_mode_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Inter-Modal Crosstalk          : -{:.2} dB",
+        engine.mean_inter_modal_crosstalk_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Mean Coupling Efficiency            : {:.1}%",
+        engine.mean_coupling_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Feeder Telemetry Digest             : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "feeder" {
+        println!("\nOAMF feeder telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 230 OAMF state latching failure");
+
+    let decoded = OamfDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 230 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: OAM Feeder State Latching & Network Security:");
+    println!(
+        "  • OAMF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = OAMF)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-OAMF-FEEDER-FABRIC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SPACE-GROUND OAM FEEDER FABRIC (OAMF)               : CERTIFIED (Stage 230)");
+    println!(
+        "  Total Stage 230 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -37359,6 +37756,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_aqkd_decoy_state_qkd_stage228(action);
         }
+        "twpa" | "kinetic-inductance-twpa" | "twpa-amp" | "qubit-readout" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_twpa_parametric_amplifier_stage229(action);
+        }
+        "oamf" | "oam-feeder" | "vortex-feeder" | "oamf-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_oamf_feeder_fabric_stage230(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -37990,7 +38395,13 @@ entity OrderGateway {
                 "  hyperii aqkd [init|qkd|latch]                 Execute Space-to-Ground Decoy-State QKD Engine (Stage 228)"
             );
             println!(
-                "  hyperii certify                               Run 210-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii twpa [init|transduce|latch]           Execute Kinetic Inductance TWPA Parametric Amplifier Engine (Stage 229)"
+            );
+            println!(
+                "  hyperii oamf [init|telemetry|latch]           Execute Space-Ground OAM Feeder Optical Fabric (Stage 230)"
+            );
+            println!(
+                "  hyperii certify                               Run 212-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }
