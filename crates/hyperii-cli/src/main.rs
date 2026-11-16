@@ -306,6 +306,11 @@ use hyperii_crypto::snspd_quantum_clock::{
     SnspdQuantumClockEngine, MAX_SNSPD_CLOCK_LATENCY_NS, PROFILE_CRYOGENIC_NBN_MEANDER,
     SNSPD_QUANTUM_CLOCK_MAGIC, SNSPD_QUANTUM_CLOCK_WIRE_LEN,
 };
+use hyperii_crypto::squid_quantum_metrology::{
+    SqmsJunctionCalibrationEntry, SqmsMetrologyTelemetryEntry, SqmsQuantumMetrologyDescriptor,
+    SqmsQuantumMetrologyEngine, MAX_SQMS_LATENCY_NS, PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+    SQMS_QUANTUM_METROLOGY_MAGIC, SQMS_QUANTUM_METROLOGY_WIRE_LEN,
+};
 use hyperii_crypto::threshold_fhe::{
     PartialDecryptionShareEntry, ParticipantKeyShareEntry, ThresholdFheDescriptor,
     ThresholdFheEngine, MAX_THRESHOLD_FHE_LATENCY_NS, SCHEME_THRESHOLD_BFV, THRESHOLD_FHE_MAGIC,
@@ -510,6 +515,11 @@ use hyperii_hds_hnr::{
 use hyperii_hes::{
     decode_hes_record, encode_hes_record, encode_hes_slice_ptr, HesArenaVerifier, HesField,
     HesStructView, HesValue,
+};
+use hyperii_hnx::atmospheric_density_tomography::{
+    PadtLayerCalibrationEntry, PadtTomographyTelemetryEntry, PadtTurbulenceTomographyDescriptor,
+    PadtTurbulenceTomographyEngine, MAX_PADT_LATENCY_NS, PADT_TURBULENCE_TOMOGRAPHY_MAGIC,
+    PADT_TURBULENCE_TOMOGRAPHY_WIRE_LEN, PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
 };
 use hyperii_hnx::bec_interferometer::{
     BecCondensateCalibrationEntry, BecInterferometerDescriptor, BecInterferometerEngine,
@@ -11396,6 +11406,120 @@ fn cmd_certify() {
         dqei_pass,
     );
 
+    // Stage 215: Superconducting SQUID-Based Quantum Metrology & Dual-Josephson Voltage Standard Engine (SQMS)
+    let sqms_master = [0xDFu8; 32];
+    let sqms_target = [0xE0u8; 32];
+    let sqms_auth = [0x5Au8; 32];
+    let mut sqms_engine = SqmsQuantumMetrologyEngine::new(0).with_auth_key(sqms_auth);
+    let mut sqms_cals = Vec::with_capacity(16);
+    let mut sqms_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        sqms_cals.push(SqmsJunctionCalibrationEntry {
+            junction_id: i as u32,
+            critical_current_nanoamp: 10_000 + ((i % 10) as u32) * 50,
+            normal_state_resistance_mohm: 1_000 + ((i % 8) as u32) * 20,
+            plasma_frequency_mhz: 5_000 + ((i % 12) as u32) * 10,
+        });
+        sqms_telemetry.push(SqmsMetrologyTelemetryEntry {
+            junction_id: i as u32,
+            measured_voltage_nv: 50_000 + ((i % 10) as u32) * 100,
+            shapiro_frequency_ghz_scaled: 75_000 + ((i % 15) as u32) * 200,
+            residual_flux_noise_permille: 10 + ((i % 8) as u32),
+        });
+    }
+    let (sqms_desc, sqms_wire) = sqms_engine
+        .execute_full_sqms_lifecycle(
+            PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+            &sqms_cals,
+            &sqms_telemetry,
+            1,
+            &sqms_master,
+            &sqms_target,
+        )
+        .expect("Stage 215 SQMS lifecycle failure");
+    let sqms_wire_ok = sqms_wire.len() == SQMS_QUANTUM_METROLOGY_WIRE_LEN
+        && sqms_wire[0..4] == SQMS_QUANTUM_METROLOGY_MAGIC;
+    let mut sqms_tampered = sqms_wire;
+    sqms_tampered[16] ^= 0x01;
+    let sqms_tamper_ok =
+        SqmsQuantumMetrologyDescriptor::from_wire_bytes(&sqms_tampered, &sqms_auth).is_err();
+    let sqms_pass = sqms_wire_ok
+        && sqms_tamper_ok
+        && sqms_desc.epoch == 1
+        && sqms_desc.profile_id == PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD
+        && sqms_desc.evaluated_junction_pair_count == 16
+        && sqms_desc.mean_josephson_voltage_nanovolt >= 1
+        && sqms_desc.mean_quantum_hall_resistance_milliohm >= 1
+        && sqms_desc.mean_shapiro_step_frequency_ghz_scaled >= 1
+        && sqms_desc.mean_magnetic_flux_quantum_fraction_permille >= 1
+        && sqms_desc.mean_cryogenic_thermal_drift_picokelvin >= 1
+        && sqms_desc.mean_metrological_uncertainty_parts_per_billion >= 1
+        && sqms_desc.tx_master_hgei == sqms_master
+        && sqms_desc.rx_target_hgei == sqms_target
+        && sqms_desc.execution_latency_ns <= MAX_SQMS_LATENCY_NS;
+    record_check(
+        "CONF-197",
+        "Superconducting SQUID Quantum Metrology & Josephson Voltage Standard Engine (ADR-001/004/011/302/304/338/381/446, Stage 215)",
+        sqms_pass,
+    );
+
+    // Stage 216: Planetary Atmospheric Density Profile & Trans-Ionospheric Optical Turbulence Tomography Mesh Engine (PADT)
+    let padt_master = [0xE1u8; 32];
+    let padt_target = [0xE2u8; 32];
+    let padt_auth = [0x5Au8; 32];
+    let mut padt_engine = PadtTurbulenceTomographyEngine::new(0).with_auth_key(padt_auth);
+    let mut padt_cals = Vec::with_capacity(16);
+    let mut padt_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        padt_cals.push(PadtLayerCalibrationEntry {
+            layer_id: i as u32,
+            altitude_meters: 1_000 + ((i % 10) as u32) * 1_000,
+            refractive_index_cn2_scaled: 500 + ((i % 12) as u32) * 50,
+            wind_velocity_cm_per_sec: 1_500 + ((i % 15) as u32) * 100,
+        });
+        padt_telemetry.push(PadtTomographyTelemetryEntry {
+            layer_id: i as u32,
+            fried_parameter_cm: 20 + ((i % 10) as u32) * 2,
+            greenwood_freq_hz: 120 + ((i % 15) as u32) * 5,
+            reconstruction_rmse_permille: 15 + ((i % 8) as u32),
+        });
+    }
+    let (padt_desc, padt_wire) = padt_engine
+        .execute_full_padt_lifecycle(
+            PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
+            &padt_cals,
+            &padt_telemetry,
+            1,
+            &padt_master,
+            &padt_target,
+        )
+        .expect("Stage 216 PADT lifecycle failure");
+    let padt_wire_ok = padt_wire.len() == PADT_TURBULENCE_TOMOGRAPHY_WIRE_LEN
+        && padt_wire[0..4] == PADT_TURBULENCE_TOMOGRAPHY_MAGIC;
+    let mut padt_tampered = padt_wire;
+    padt_tampered[16] ^= 0x01;
+    let padt_tamper_ok =
+        PadtTurbulenceTomographyDescriptor::from_wire_bytes(&padt_tampered, &padt_auth).is_err();
+    let padt_pass = padt_wire_ok
+        && padt_tamper_ok
+        && padt_desc.epoch == 1
+        && padt_desc.profile_id == PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY
+        && padt_desc.evaluated_atmospheric_layer_count == 16
+        && padt_desc.mean_refractive_index_structure_cn2_scaled >= 1
+        && padt_desc.mean_fried_parameter_r0_centimeters >= 1
+        && padt_desc.mean_isoplanatic_angle_microradians >= 1
+        && padt_desc.mean_greenwood_frequency_hertz >= 1
+        && padt_desc.mean_total_electron_content_tecu_scaled >= 1
+        && padt_desc.mean_tomographic_reconstruction_rmse_permille >= 1
+        && padt_desc.tx_master_hgei == padt_master
+        && padt_desc.rx_target_hgei == padt_target
+        && padt_desc.execution_latency_ns <= MAX_PADT_LATENCY_NS;
+    record_check(
+        "CONF-198",
+        "Planetary Atmospheric Density & Turbulence Tomography Mesh Engine (ADR-001/005/309/311/360/397/447, Stage 216)",
+        padt_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -11405,7 +11529,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 196 / 196 MANDATORY GATES PASSED (100% Century-Plus Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 198 / 198 MANDATORY GATES PASSED (100% Century-Plus Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -25457,6 +25581,266 @@ fn run_dqei_entanglement_interlink_stage214(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sqms_quantum_metrology_stage215(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SQUID QUANTUM METROLOGY & DUAL-JOSEPHSON STANDARD (SQMS) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SQMS Quantum Metrology Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 215: Superconducting SQUID-Based Quantum Metrology & Dual-Josephson Voltage Standard Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/446, Stage 215");
+    println!("================================================================================\n");
+
+    let master_node = [0xDFu8; 32];
+    let target_node = [0xE0u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD;
+    let mut engine = SqmsQuantumMetrologyEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(SqmsJunctionCalibrationEntry {
+            junction_id: i as u32,
+            critical_current_nanoamp: 10_000 + ((i % 10) as u32) * 50,
+            normal_state_resistance_mohm: 1_000 + ((i % 8) as u32) * 20,
+            plasma_frequency_mhz: 5_000 + ((i % 12) as u32) * 10,
+        });
+        telemetry.push(SqmsMetrologyTelemetryEntry {
+            junction_id: i as u32,
+            measured_voltage_nv: 50_000 + ((i % 10) as u32) * 100,
+            shapiro_frequency_ghz_scaled: 75_000 + ((i % 15) as u32) * 200,
+            residual_flux_noise_permille: 10 + ((i % 8) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_junction_array_and_biasing(profile, &cals, &master_node, &target_node)
+        .expect("Stage 215 SQMS junction array initialization failure");
+
+    println!("[1/3] Step 1: Junction Array Initialization & Metrological Biasing:");
+    println!("  • Evaluated Junction Pairs            : {}", cals.len());
+    println!(
+        "  • Profile                             : Josephson Voltage Metrology Standard (Profile 1)"
+    );
+    println!(
+        "  • Mean Normal State Resistance        : {:.3} Ohm",
+        engine.mean_resistance_mohm as f64 / 1000.0
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "bias" {
+        println!("\nSQMS junction array initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .demodulate_flux_metrology_telemetry(&telemetry)
+        .expect("Stage 215 SQMS flux metrology demodulation failure");
+
+    println!("\n[2/3] Step 2: Flux Metrology Demodulation & Uncertainty Analysis:");
+    println!(
+        "  • Mean Josephson Voltage              : {} nV",
+        engine.mean_voltage_nv
+    );
+    println!(
+        "  • Mean Shapiro Frequency              : {:.3} GHz",
+        engine.mean_shapiro_freq_ghz_scaled as f64 / 1000.0
+    );
+    println!(
+        "  • Metrological Uncertainty            : {} ppb",
+        engine.mean_uncertainty_ppb
+    );
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "demodulate" || action == "telemetry" {
+        println!(
+            "\nSQMS flux metrology demodulation and uncertainty analysis phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 215 SQMS state latching failure");
+
+    let decoded = SqmsQuantumMetrologyDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 215 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SQMS Metrology Standard State Latching & Network Security:");
+    println!(
+        "  • SQMS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SQMS)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SQMS-QUANTUM-METROLOGY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SQUID QUANTUM METROLOGY (SQMS)                      : CERTIFIED (Stage 215)");
+    println!(
+        "  Total Stage 215 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_padt_turbulence_tomography_stage216(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 PLANETARY ATMOSPHERIC DENSITY & TURBULENCE TOMOGRAPHY (PADT) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing PADT Turbulence Tomography Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 216: Planetary Atmospheric Density Profile & Trans-Ionospheric Optical Turbulence Tomography Mesh Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/397/447, Stage 216");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY;
+    let mut engine = PadtTurbulenceTomographyEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(PadtLayerCalibrationEntry {
+            layer_id: i as u32,
+            altitude_meters: 1_000 + ((i % 10) as u32) * 1_000,
+            refractive_index_cn2_scaled: 500 + ((i % 12) as u32) * 50,
+            wind_velocity_cm_per_sec: 1_500 + ((i % 15) as u32) * 100,
+        });
+        telemetry.push(PadtTomographyTelemetryEntry {
+            layer_id: i as u32,
+            fried_parameter_cm: 20 + ((i % 10) as u32) * 2,
+            greenwood_freq_hz: 120 + ((i % 15) as u32) * 5,
+            reconstruction_rmse_permille: 15 + ((i % 8) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_layer_sensors_and_calibration(profile, &cals, &master_node, &target_node)
+        .expect("Stage 216 PADT layer initialization failure");
+
+    println!("[1/3] Step 1: Atmospheric Layer Sensor Calibration & Ingress Alignment:");
+    println!("  • Evaluated Atmospheric Layers        : {}", cals.len());
+    println!(
+        "  • Profile                             : Trans-Ionospheric Turbulence Tomography (Profile 1)"
+    );
+    println!(
+        "  • Mean Cn2 Index Structure            : {} (x10^-18 m^-2/3)",
+        engine.mean_refractive_index_structure_cn2_scaled
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "sensors" {
+        println!("\nPADT layer sensor calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .reconstruct_tomography_and_profiles(&telemetry)
+        .expect("Stage 216 PADT tomography reconstruction failure");
+
+    println!("\n[2/3] Step 2: Tomographic Reconstruction & Optical Turbulence Profiling:");
+    println!(
+        "  • Mean Fried Parameter r0             : {} cm",
+        engine.mean_fried_parameter_r0_centimeters
+    );
+    println!(
+        "  • Mean Greenwood Frequency            : {} Hz",
+        engine.mean_greenwood_frequency_hertz
+    );
+    println!(
+        "  • Mean Isoplanatic Angle              : {} urad",
+        engine.mean_isoplanatic_angle_microradians
+    );
+    println!(
+        "  • Reconstruction RMSE                 : {} permille",
+        engine.mean_tomographic_reconstruction_rmse_permille
+    );
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "reconstruct" || action == "tomography" {
+        println!(
+            "\nPADT tomographic reconstruction and turbulence profiling phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 216 PADT state latching failure");
+
+    let decoded = PadtTurbulenceTomographyDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 216 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: PADT Mesh State Latching & Network Security:");
+    println!(
+        "  • PADT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = PADT)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-PADT-TURBULENCE-TOMOGRAPHY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  ATMOSPHERIC DENSITY TOMOGRAPHY (PADT)               : CERTIFIED (Stage 216)");
+    println!(
+        "  Total Stage 216 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -34558,6 +34942,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_dqei_entanglement_interlink_stage214(action);
         }
+        "sqms" | "squid-metrology" | "quantum-metrology" | "josephson-voltage" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sqms_quantum_metrology_stage215(action);
+        }
+        "padt" | "turbulence-tomography" | "atmospheric-tomography" | "density-tomography" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_padt_turbulence_tomography_stage216(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -35147,7 +35539,13 @@ entity OrderGateway {
                 "  hyperii dqei [calibrate|verify|latch]         Execute Deep-Space Quantum Entanglement Swarm Interlink Engine (Stage 214)"
             );
             println!(
-                "  hyperii certify                               Run 196-gate IETF normative conformance attestation (100% Century-Plus Complete)"
+                "  hyperii sqms [calibrate|demodulate|latch]     Execute Superconducting SQUID Quantum Metrology Engine (Stage 215)"
+            );
+            println!(
+                "  hyperii padt [calibrate|reconstruct|latch]    Execute Planetary Atmospheric Density & Tomography Engine (Stage 216)"
+            );
+            println!(
+                "  hyperii certify                               Run 198-gate IETF normative conformance attestation (100% Century-Plus Complete)"
             );
         }
     }

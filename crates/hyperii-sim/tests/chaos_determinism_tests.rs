@@ -21026,3 +21026,277 @@ fn integration_stage214_dqei_entanglement_interlink_chaos_invariants() {
         Err(DqeiEntanglementInterlinkError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage215_sqms_quantum_metrology_chaos_invariants() {
+    use hyperii_crypto::squid_quantum_metrology::{
+        make_test_sqms_node, SqmsJunctionCalibrationEntry, SqmsMetrologyTelemetryEntry,
+        SqmsQuantumMetrologyDescriptor, SqmsQuantumMetrologyEngine, SqmsQuantumMetrologyError,
+        FLAG_ALL_SQMS_STAGES, PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+        SQMS_QUANTUM_METROLOGY_MAGIC, SQMS_QUANTUM_METROLOGY_VERSION,
+        SQMS_QUANTUM_METROLOGY_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_sqms_node(0x19);
+    let dest = make_test_sqms_node(0x29);
+
+    let cal_entries: Vec<SqmsJunctionCalibrationEntry> = (0..16)
+        .map(|i| SqmsJunctionCalibrationEntry {
+            junction_id: i as u32,
+            critical_current_nanoamp: 10_000 + ((i % 10) as u32) * 50,
+            normal_state_resistance_mohm: 1_000 + ((i % 12) as u32) * 20,
+            plasma_frequency_mhz: 5_000 + ((i % 15) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SqmsMetrologyTelemetryEntry> = (0..16)
+        .map(|i| SqmsMetrologyTelemetryEntry {
+            junction_id: i as u32,
+            measured_voltage_nv: 50_000 + ((i % 10) as u32) * 100,
+            shapiro_frequency_ghz_scaled: 75_000 + ((i % 15) as u32) * 200,
+            residual_flux_noise_permille: 10 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SqmsQuantumMetrologyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SqmsQuantumMetrologyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sqms_lifecycle(
+            PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SQMS lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sqms_lifecycle(
+            PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SQMS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SQMS_QUANTUM_METROLOGY_MAGIC);
+    assert_eq!(desc2.magic, SQMS_QUANTUM_METROLOGY_MAGIC);
+    assert_eq!(desc1.version, SQMS_QUANTUM_METROLOGY_VERSION);
+    assert_eq!(desc2.version, SQMS_QUANTUM_METROLOGY_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SQMS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SQMS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_junction_pair_count,
+        desc2.evaluated_junction_pair_count
+    );
+    assert_eq!(
+        desc1.mean_josephson_voltage_nanovolt,
+        desc2.mean_josephson_voltage_nanovolt
+    );
+    assert_eq!(
+        desc1.mean_quantum_hall_resistance_milliohm,
+        desc2.mean_quantum_hall_resistance_milliohm
+    );
+    assert_eq!(
+        desc1.mean_shapiro_step_frequency_ghz_scaled,
+        desc2.mean_shapiro_step_frequency_ghz_scaled
+    );
+    assert_eq!(
+        desc1.mean_magnetic_flux_quantum_fraction_permille,
+        desc2.mean_magnetic_flux_quantum_fraction_permille
+    );
+    assert_eq!(
+        desc1.mean_cryogenic_thermal_drift_picokelvin,
+        desc2.mean_cryogenic_thermal_drift_picokelvin
+    );
+    assert_eq!(
+        desc1.mean_metrological_uncertainty_parts_per_billion,
+        desc2.mean_metrological_uncertainty_parts_per_billion
+    );
+    assert_eq!(
+        desc1.junction_calibration_merkle_root,
+        desc2.junction_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.metrology_telemetry_digest,
+        desc2.metrology_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SQMS_QUANTUM_METROLOGY_WIRE_LEN);
+    assert_eq!(wire2.len(), SQMS_QUANTUM_METROLOGY_WIRE_LEN);
+    assert!(SqmsQuantumMetrologyDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SqmsQuantumMetrologyDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SqmsQuantumMetrologyDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SqmsQuantumMetrologyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sqms_lifecycle(
+        PROFILE_JOSEPHSON_VOLTAGE_METROLOGY_STANDARD,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SqmsQuantumMetrologyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage216_padt_turbulence_tomography_chaos_invariants() {
+    use hyperii_hnx::atmospheric_density_tomography::{
+        make_test_padt_node, PadtLayerCalibrationEntry, PadtTomographyTelemetryEntry,
+        PadtTurbulenceTomographyDescriptor, PadtTurbulenceTomographyEngine,
+        PadtTurbulenceTomographyError, FLAG_ALL_PADT_STAGES, PADT_TURBULENCE_TOMOGRAPHY_MAGIC,
+        PADT_TURBULENCE_TOMOGRAPHY_VERSION, PADT_TURBULENCE_TOMOGRAPHY_WIRE_LEN,
+        PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_padt_node(0x1A);
+    let dest = make_test_padt_node(0x2A);
+
+    let cal_entries: Vec<PadtLayerCalibrationEntry> = (0..16)
+        .map(|i| PadtLayerCalibrationEntry {
+            layer_id: i as u32,
+            altitude_meters: 1_000 + ((i % 10) as u32) * 1_000,
+            refractive_index_cn2_scaled: 500 + ((i % 12) as u32) * 50,
+            wind_velocity_cm_per_sec: 1_500 + ((i % 15) as u32) * 100,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<PadtTomographyTelemetryEntry> = (0..16)
+        .map(|i| PadtTomographyTelemetryEntry {
+            layer_id: i as u32,
+            fried_parameter_cm: 20 + ((i % 10) as u32) * 2,
+            greenwood_freq_hz: 120 + ((i % 15) as u32) * 5,
+            reconstruction_rmse_permille: 15 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = PadtTurbulenceTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = PadtTurbulenceTomographyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_padt_lifecycle(
+            PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 PADT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_padt_lifecycle(
+            PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 PADT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, PADT_TURBULENCE_TOMOGRAPHY_MAGIC);
+    assert_eq!(desc2.magic, PADT_TURBULENCE_TOMOGRAPHY_MAGIC);
+    assert_eq!(desc1.version, PADT_TURBULENCE_TOMOGRAPHY_VERSION);
+    assert_eq!(desc2.version, PADT_TURBULENCE_TOMOGRAPHY_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_PADT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_PADT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_atmospheric_layer_count,
+        desc2.evaluated_atmospheric_layer_count
+    );
+    assert_eq!(
+        desc1.mean_refractive_index_structure_cn2_scaled,
+        desc2.mean_refractive_index_structure_cn2_scaled
+    );
+    assert_eq!(
+        desc1.mean_fried_parameter_r0_centimeters,
+        desc2.mean_fried_parameter_r0_centimeters
+    );
+    assert_eq!(
+        desc1.mean_isoplanatic_angle_microradians,
+        desc2.mean_isoplanatic_angle_microradians
+    );
+    assert_eq!(
+        desc1.mean_greenwood_frequency_hertz,
+        desc2.mean_greenwood_frequency_hertz
+    );
+    assert_eq!(
+        desc1.mean_total_electron_content_tecu_scaled,
+        desc2.mean_total_electron_content_tecu_scaled
+    );
+    assert_eq!(
+        desc1.mean_tomographic_reconstruction_rmse_permille,
+        desc2.mean_tomographic_reconstruction_rmse_permille
+    );
+    assert_eq!(
+        desc1.layer_calibration_merkle_root,
+        desc2.layer_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.tomography_telemetry_digest,
+        desc2.tomography_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), PADT_TURBULENCE_TOMOGRAPHY_WIRE_LEN);
+    assert_eq!(wire2.len(), PADT_TURBULENCE_TOMOGRAPHY_WIRE_LEN);
+    assert!(PadtTurbulenceTomographyDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(PadtTurbulenceTomographyDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = PadtTurbulenceTomographyDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = PadtTurbulenceTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_padt_lifecycle(
+        PROFILE_TRANS_IONOSPHERIC_OPTICAL_TURBULENCE_TOMOGRAPHY,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(PadtTurbulenceTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
