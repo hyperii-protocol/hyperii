@@ -68,6 +68,11 @@ use hyperii_crypto::cavity_optomechanics::{
     SidebandCoolingSampleEntry, CAVITY_OPTOMECHANICS_MAGIC, CAVITY_OPTOMECHANICS_WIRE_LEN,
     MAX_OPTOMECHANICS_LATENCY_NS, PROFILE_SILICON_PHONONIC_CRYSTAL,
 };
+use hyperii_crypto::cavity_phonon_polariton_converter::{
+    CpfcConverterCalibrationEntry, CpfcDescriptor, CpfcPolaritonConverterEngine,
+    CpfcPolaritonTelemetryEntry, CPFC_POLARITON_CONVERTER_MAGIC, CPFC_POLARITON_CONVERTER_WIRE_LEN,
+    MAX_CPFC_LATENCY_NS, PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+};
 use hyperii_crypto::cavity_polariton_condensate::{
     HcprCavityPumpingCalibrationEntry, HcprPolaritonCondensateDescriptor,
     HcprPolaritonCondensateEngine, HcprSolitonRoutingTelemetryEntry,
@@ -804,6 +809,11 @@ use hyperii_hnx::satellite_relativistic_quantum_time::{
     SrqtTimeTransferTelemetryEntry, MAX_SRQT_LATENCY_NS,
     PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH, SRQT_RELATIVISTIC_TIME_MAGIC,
     SRQT_RELATIVISTIC_TIME_WIRE_LEN,
+};
+use hyperii_hnx::space_ground_decoy_state_qkd::{
+    AqkdDecoyStateQkdEngine, AqkdDecoyTelemetryEntry, AqkdDescriptor,
+    AqkdTransceiverCalibrationEntry, AQKD_DECOY_STATE_QKD_MAGIC, AQKD_DECOY_STATE_QKD_WIRE_LEN,
+    MAX_AQKD_LATENCY_NS, PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
 };
 use hyperii_hnx::stratospheric_lidar_diversity::{
     HsldLidarTelemetryEntry, HsldStratosphericLidarDescriptor, HsldStratosphericLidarEngine,
@@ -12136,6 +12146,118 @@ fn cmd_certify() {
         fcdr_pass,
     );
 
+    // 209. CONF-209: Cavity Optomechanical Phonon-Polariton Frequency Converter Engine (ADR-001/004/011/302/304/338/381/458, Stage 227)
+    let cpfc_auth = [0x5Au8; 32];
+    let cpfc_master = [0xC1u8; 32];
+    let cpfc_target = [0xC2u8; 32];
+    let mut cpfc_engine = CpfcPolaritonConverterEngine::new(0).with_auth_key(cpfc_auth);
+    let mut cpfc_calibrations = Vec::with_capacity(16);
+    let mut cpfc_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        cpfc_calibrations.push(CpfcConverterCalibrationEntry {
+            channel_id: i as u32 + 1,
+            microwave_freq_mhz: 5_000 + (i as u32) * 100,
+            optical_wavelength_nm_scaled: 1_550_000 + (i as u32) * 50,
+            cooperativity_scaled: 150 + (i as u32) * 20,
+        });
+        cpfc_telemetry.push(CpfcPolaritonTelemetryEntry {
+            mode_id: i as u32 + 1,
+            conversion_efficiency_permille: 450 + ((i % 15) as u32) * 10,
+            added_noise_quanta_milli: 50 + ((i % 20) as u32) * 5,
+            quantum_state_fidelity_permille: 960 + ((i % 25) as u32),
+        });
+    }
+    let (cpfc_desc, cpfc_wire) = cpfc_engine
+        .execute_full_cpfc_lifecycle(
+            PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+            &cpfc_calibrations,
+            &cpfc_telemetry,
+            1,
+            &cpfc_master,
+            &cpfc_target,
+        )
+        .expect("Stage 227 CPFC lifecycle failure");
+    let cpfc_wire_ok = cpfc_wire.len() == CPFC_POLARITON_CONVERTER_WIRE_LEN
+        && cpfc_wire[0..4] == CPFC_POLARITON_CONVERTER_MAGIC;
+    let mut cpfc_tampered = cpfc_wire;
+    cpfc_tampered[16] ^= 0x01;
+    let cpfc_tamper_ok = CpfcDescriptor::from_wire_bytes(&cpfc_tampered, &cpfc_auth).is_err();
+    let cpfc_pass = cpfc_wire_ok
+        && cpfc_tamper_ok
+        && cpfc_desc.epoch == 1
+        && cpfc_desc.profile_id == PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR
+        && cpfc_desc.evaluated_converter_channels_count == 16
+        && cpfc_desc.mean_conversion_efficiency_permille >= 1
+        && cpfc_desc.mean_added_noise_quanta_milli >= 1
+        && cpfc_desc.mean_optomechanical_cooperativity_scaled >= 1
+        && cpfc_desc.mean_optomechanical_bandwidth_khz >= 1
+        && cpfc_desc.mean_polariton_lifetime_ns >= 1
+        && cpfc_desc.mean_quantum_state_fidelity_permille >= 1
+        && cpfc_desc.tx_master_hgei == cpfc_master
+        && cpfc_desc.rx_target_hgei == cpfc_target
+        && cpfc_desc.execution_latency_ns <= MAX_CPFC_LATENCY_NS;
+    record_check(
+        "CONF-209",
+        "Cavity Optomechanical Phonon-Polariton Frequency Converter Engine (ADR-001/004/011/302/304/338/381/458, Stage 227)",
+        cpfc_pass,
+    );
+
+    // 210. CONF-210: Trans-Atmospheric Coherent Space-to-Ground Quantum Key Distribution (QKD) Decoy-State Photon Mesh Fabric (ADR-001/005/011/309/311/360/397/459, Stage 228)
+    let aqkd_auth = [0x5Au8; 32];
+    let aqkd_master = [0xD1u8; 32];
+    let aqkd_target = [0xD2u8; 32];
+    let mut aqkd_engine = AqkdDecoyStateQkdEngine::new(0).with_auth_key(aqkd_auth);
+    let mut aqkd_calibrations = Vec::with_capacity(16);
+    let mut aqkd_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        aqkd_calibrations.push(AqkdTransceiverCalibrationEntry {
+            channel_id: i as u32 + 1,
+            mean_photon_number_signal_milli: 450 + (i as u32) * 10,
+            mean_photon_number_decoy_milli: 90 + (i as u32) * 5,
+            detector_dark_count_rate_hz: 20 + (i as u32) % 15,
+        });
+        aqkd_telemetry.push(AqkdDecoyTelemetryEntry {
+            epoch_bin_id: i as u32 + 1,
+            signal_gain_scaled_1e4: 800 + (i as u32) * 20,
+            decoy_gain_scaled_1e4: 200 + (i as u32) * 5,
+            quantum_bit_error_rate_ppb: 10_000 + ((i % 15) as u32) * 200,
+        });
+    }
+    let (aqkd_desc, aqkd_wire) = aqkd_engine
+        .execute_full_aqkd_lifecycle(
+            PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+            &aqkd_calibrations,
+            &aqkd_telemetry,
+            1,
+            &aqkd_master,
+            &aqkd_target,
+        )
+        .expect("Stage 228 AQKD lifecycle failure");
+    let aqkd_wire_ok = aqkd_wire.len() == AQKD_DECOY_STATE_QKD_WIRE_LEN
+        && aqkd_wire[0..4] == AQKD_DECOY_STATE_QKD_MAGIC;
+    let mut aqkd_tampered = aqkd_wire;
+    aqkd_tampered[16] ^= 0x01;
+    let aqkd_tamper_ok = AqkdDescriptor::from_wire_bytes(&aqkd_tampered, &aqkd_auth).is_err();
+    let aqkd_pass = aqkd_wire_ok
+        && aqkd_tamper_ok
+        && aqkd_desc.epoch == 1
+        && aqkd_desc.profile_id == PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84
+        && aqkd_desc.evaluated_optical_channels_count == 16
+        && aqkd_desc.asymptotic_secret_key_rate_kbps >= 1
+        && aqkd_desc.mean_quantum_bit_error_rate_ppb >= 1
+        && aqkd_desc.mean_vacuum_yield_scaled_1e6 >= 1
+        && aqkd_desc.mean_single_photon_yield_scaled_1e4 >= 1
+        && aqkd_desc.mean_polarization_extinction_db_scaled >= 1
+        && aqkd_desc.mean_transmittance_efficiency_permille >= 1
+        && aqkd_desc.tx_master_hgei == aqkd_master
+        && aqkd_desc.rx_target_hgei == aqkd_target
+        && aqkd_desc.execution_latency_ns <= MAX_AQKD_LATENCY_NS;
+    record_check(
+        "CONF-210",
+        "Trans-Atmospheric Coherent Space-to-Ground Quantum Key Distribution (QKD) Decoy-State Photon Mesh Fabric (ADR-001/005/011/309/311/360/397/459, Stage 228)",
+        aqkd_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12145,7 +12267,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 208 / 208 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 210 / 210 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -27802,6 +27924,284 @@ fn run_fcdr_doppler_ranging_stage226(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_cpfc_polariton_converter_stage227(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CAVITY PHONON-POLARITON CONVERTER (CPFC) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing CPFC Phonon-Polariton Frequency Converter Engine (Action: {})",
+        action
+    );
+    println!("Stage 227: Cavity Optomechanical Phonon-Polariton Frequency Converter Engine");
+    println!("Normative References: ADR-001/004/011/302/304/338/381/458, Stage 227");
+    println!("================================================================================\n");
+
+    let master_node = [0xC1u8; 32];
+    let target_node = [0xC2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR;
+    let mut engine = CpfcPolaritonConverterEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(CpfcConverterCalibrationEntry {
+            channel_id: i as u32 + 1,
+            microwave_freq_mhz: 5_000 + (i as u32) * 100,
+            optical_wavelength_nm_scaled: 1_550_000 + (i as u32) * 50,
+            cooperativity_scaled: 150 + (i as u32) * 20,
+        });
+        telemetry.push(CpfcPolaritonTelemetryEntry {
+            mode_id: i as u32 + 1,
+            conversion_efficiency_permille: 450 + ((i % 15) as u32) * 10,
+            added_noise_quanta_milli: 50 + ((i % 20) as u32) * 5,
+            quantum_state_fidelity_permille: 960 + ((i % 25) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_polariton_converter_and_cavities(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 227 CPFC converter array calibration initialization failure");
+
+    println!("[1/3] Step 1: Converter Array Calibration & Optomechanical Cooperativity:");
+    println!(
+        "  • Evaluated Channels                  : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : Microwave-to-Optical Translator (Profile 1)"
+    );
+    println!(
+        "  • Mean Optomechanical Cooperativity   : {:.2}",
+        engine.mean_optomechanical_cooperativity_scaled as f64 / 100.0
+    );
+    println!(
+        "  • Mean Optomechanical Bandwidth       : {} kHz",
+        engine.mean_optomechanical_bandwidth_khz
+    );
+    println!(
+        "  • Converter Array Merkle Root         : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nCPFC converter array initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_phonon_polariton_telemetry(&telemetry)
+        .expect("Stage 227 CPFC polariton telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Phonon-Polariton Frequency Conversion & State Fidelity:");
+    println!(
+        "  • Mean Conversion Efficiency          : {:.1}%",
+        engine.mean_conversion_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Added Noise Quanta             : {:.3} quanta",
+        engine.mean_added_noise_quanta_milli as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Polariton Lifetime             : {} ns",
+        engine.mean_polariton_lifetime_ns
+    );
+    println!(
+        "  • Mean Quantum State Fidelity         : {:.1}%",
+        engine.mean_quantum_state_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Polariton Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "convert" || action == "telemetry" {
+        println!("\nCPFC polariton conversion and telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 227 CPFC state latching failure");
+
+    let decoded = CpfcDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 227 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: CPFC Polariton Converter State Latching & Network Security:");
+    println!(
+        "  • CPFC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = CPFC)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-CPFC-POLARITON-CONVERTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CAVITY PHONON-POLARITON CONVERTER (CPFC)            : CERTIFIED (Stage 227)");
+    println!(
+        "  Total Stage 227 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_aqkd_decoy_state_qkd_stage228(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SPACE-TO-GROUND DECOY-STATE QKD (AQKD) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing AQKD Space-to-Ground Decoy-State QKD Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 228: Trans-Atmospheric Coherent Space-to-Ground Quantum Key Distribution (QKD) Decoy-State Photon Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/005/011/309/311/360/397/459, Stage 228");
+    println!("================================================================================\n");
+
+    let master_node = [0xD1u8; 32];
+    let target_node = [0xD2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84;
+    let mut engine = AqkdDecoyStateQkdEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(AqkdTransceiverCalibrationEntry {
+            channel_id: i as u32 + 1,
+            mean_photon_number_signal_milli: 450 + (i as u32) * 10,
+            mean_photon_number_decoy_milli: 90 + (i as u32) * 5,
+            detector_dark_count_rate_hz: 20 + (i as u32) % 15,
+        });
+        telemetry.push(AqkdDecoyTelemetryEntry {
+            epoch_bin_id: i as u32 + 1,
+            signal_gain_scaled_1e4: 800 + (i as u32) * 20,
+            decoy_gain_scaled_1e4: 200 + (i as u32) * 5,
+            quantum_bit_error_rate_ppb: 10_000 + ((i % 15) as u32) * 200,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_qkd_transceiver_and_ephemeris(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 228 AQKD transceiver calibration initialization failure");
+
+    println!("[1/3] Step 1: Transceiver Calibration & Quantum Channel Parameterization:");
+    println!(
+        "  • Evaluated Optical Channels          : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO-to-Ground Decoy-State BB84 (Profile 1)"
+    );
+    println!(
+        "  • Mean Vacuum Yield                   : {:.4e}",
+        engine.mean_vacuum_yield_scaled_1e6 as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Transceiver Calibration Merkle Root : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nAQKD transceiver initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .sift_and_estimate_quantum_bit_error(&telemetry)
+        .expect("Stage 228 AQKD decoy telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Decoy-State Key Sifting & Asymptotic Secret Key Rate Resolution:");
+    println!(
+        "  • Asymptotic Secret Key Rate          : {} kbps",
+        engine.asymptotic_secret_key_rate_kbps
+    );
+    println!(
+        "  • Mean Quantum Bit Error Rate (QBER)  : {:.3}% ({} ppb)",
+        engine.mean_quantum_bit_error_rate_ppb as f64 / 1_000_000.0,
+        engine.mean_quantum_bit_error_rate_ppb
+    );
+    println!(
+        "  • Mean Single-Photon Yield            : {:.2}%",
+        engine.mean_single_photon_yield_scaled_1e4 as f64 / 100.0
+    );
+    println!(
+        "  • Mean Polarization Extinction        : {:.1} dB",
+        engine.mean_polarization_extinction_db_scaled as f64 / 10.0
+    );
+    println!(
+        "  • Mean Transmittance Efficiency       : {:.1}%",
+        engine.mean_transmittance_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Decoy Telemetry Digest              : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "qkd" || action == "telemetry" {
+        println!("\nAQKD decoy-state resolution and key rate phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 228 AQKD state latching failure");
+
+    let decoded = AqkdDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 228 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: AQKD Space-Ground State Latching & Network Security:");
+    println!(
+        "  • AQKD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = AQKD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-AQKD-DECOY-STATE-QKD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SPACE-TO-GROUND DECOY-STATE QKD (AQKD)              : CERTIFIED (Stage 228)");
+    println!(
+        "  Total Stage 228 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -36951,6 +37351,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_fcdr_doppler_ranging_stage226(action);
         }
+        "cpfc" | "polariton-converter" | "phonon-polariton" | "quantum-translator" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_cpfc_polariton_converter_stage227(action);
+        }
+        "aqkd" | "decoy-state-qkd" | "space-ground-qkd" | "decoy-qkd" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_aqkd_decoy_state_qkd_stage228(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -37576,7 +37984,13 @@ entity OrderGateway {
                 "  hyperii fcdr [init|ranging|latch]             Execute Frequency Comb Phase-Locked Doppler Ranging Engine (Stage 226)"
             );
             println!(
-                "  hyperii certify                               Run 208-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii cpfc [init|convert|latch]             Execute Cavity Phonon-Polariton Frequency Converter Engine (Stage 227)"
+            );
+            println!(
+                "  hyperii aqkd [init|qkd|latch]                 Execute Space-to-Ground Decoy-State QKD Engine (Stage 228)"
+            );
+            println!(
+                "  hyperii certify                               Run 210-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

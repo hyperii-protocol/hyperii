@@ -22649,3 +22649,273 @@ fn integration_stage226_fcdr_doppler_ranging_chaos_invariants() {
         Err(FcdrDopplerRangingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage227_cpfc_polariton_converter_chaos_invariants() {
+    use hyperii_crypto::cavity_phonon_polariton_converter::{
+        make_test_cpfc_node, CpfcConverterCalibrationEntry, CpfcDescriptor,
+        CpfcPolaritonConverterEngine, CpfcPolaritonConverterError, CpfcPolaritonTelemetryEntry,
+        CPFC_POLARITON_CONVERTER_MAGIC, CPFC_POLARITON_CONVERTER_VERSION,
+        CPFC_POLARITON_CONVERTER_WIRE_LEN, FLAG_ALL_CPFC_STAGES,
+        PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_cpfc_node(0x01);
+    let dest = make_test_cpfc_node(0x02);
+
+    let calibration_entries: Vec<CpfcConverterCalibrationEntry> = (0..16)
+        .map(|i| CpfcConverterCalibrationEntry {
+            channel_id: i as u32 + 1,
+            microwave_freq_mhz: 5_000 + (i as u32) * 100,
+            optical_wavelength_nm_scaled: 1_550_000 + (i as u32) * 50,
+            cooperativity_scaled: 150 + (i as u32) * 20,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<CpfcPolaritonTelemetryEntry> = (0..16)
+        .map(|i| CpfcPolaritonTelemetryEntry {
+            mode_id: i as u32 + 1,
+            conversion_efficiency_permille: 450 + ((i % 15) as u32) * 10,
+            added_noise_quanta_milli: 50 + ((i % 20) as u32) * 5,
+            quantum_state_fidelity_permille: 960 + ((i % 25) as u32),
+        })
+        .collect();
+
+    let mut engine1 = CpfcPolaritonConverterEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = CpfcPolaritonConverterEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_cpfc_lifecycle(
+            PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 CPFC lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_cpfc_lifecycle(
+            PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 CPFC lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, CPFC_POLARITON_CONVERTER_MAGIC);
+    assert_eq!(desc2.magic, CPFC_POLARITON_CONVERTER_MAGIC);
+    assert_eq!(desc1.version, CPFC_POLARITON_CONVERTER_VERSION);
+    assert_eq!(desc2.version, CPFC_POLARITON_CONVERTER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_CPFC_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_CPFC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_converter_channels_count,
+        desc2.evaluated_converter_channels_count
+    );
+    assert_eq!(
+        desc1.mean_conversion_efficiency_permille,
+        desc2.mean_conversion_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_added_noise_quanta_milli,
+        desc2.mean_added_noise_quanta_milli
+    );
+    assert_eq!(
+        desc1.mean_optomechanical_cooperativity_scaled,
+        desc2.mean_optomechanical_cooperativity_scaled
+    );
+    assert_eq!(
+        desc1.mean_optomechanical_bandwidth_khz,
+        desc2.mean_optomechanical_bandwidth_khz
+    );
+    assert_eq!(
+        desc1.mean_polariton_lifetime_ns,
+        desc2.mean_polariton_lifetime_ns
+    );
+    assert_eq!(
+        desc1.mean_quantum_state_fidelity_permille,
+        desc2.mean_quantum_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.converter_array_merkle_root,
+        desc2.converter_array_merkle_root
+    );
+    assert_eq!(
+        desc1.polariton_telemetry_digest,
+        desc2.polariton_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), CPFC_POLARITON_CONVERTER_WIRE_LEN);
+    assert_eq!(wire2.len(), CPFC_POLARITON_CONVERTER_WIRE_LEN);
+    assert!(CpfcDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(CpfcDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = CpfcDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = CpfcPolaritonConverterEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_cpfc_lifecycle(
+        PROFILE_MICROWAVE_TO_OPTICAL_QUANTUM_TRANSLATOR,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(CpfcPolaritonConverterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage228_aqkd_decoy_state_qkd_chaos_invariants() {
+    use hyperii_hnx::space_ground_decoy_state_qkd::{
+        make_test_aqkd_node, AqkdDecoyStateQkdEngine, AqkdDecoyStateQkdError,
+        AqkdDecoyTelemetryEntry, AqkdDescriptor, AqkdTransceiverCalibrationEntry,
+        AQKD_DECOY_STATE_QKD_MAGIC, AQKD_DECOY_STATE_QKD_VERSION, AQKD_DECOY_STATE_QKD_WIRE_LEN,
+        FLAG_ALL_AQKD_STAGES, PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_aqkd_node(0x01);
+    let dest = make_test_aqkd_node(0x02);
+
+    let calibration_entries: Vec<AqkdTransceiverCalibrationEntry> = (0..16)
+        .map(|i| AqkdTransceiverCalibrationEntry {
+            channel_id: i as u32 + 1,
+            mean_photon_number_signal_milli: 450 + (i as u32) * 10,
+            mean_photon_number_decoy_milli: 90 + (i as u32) * 5,
+            detector_dark_count_rate_hz: 20 + (i as u32) % 15,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<AqkdDecoyTelemetryEntry> = (0..16)
+        .map(|i| AqkdDecoyTelemetryEntry {
+            epoch_bin_id: i as u32 + 1,
+            signal_gain_scaled_1e4: 800 + (i as u32) * 20,
+            decoy_gain_scaled_1e4: 200 + (i as u32) * 5,
+            quantum_bit_error_rate_ppb: 10_000 + ((i % 15) as u32) * 200,
+        })
+        .collect();
+
+    let mut engine1 = AqkdDecoyStateQkdEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = AqkdDecoyStateQkdEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_aqkd_lifecycle(
+            PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 AQKD lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_aqkd_lifecycle(
+            PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 AQKD lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, AQKD_DECOY_STATE_QKD_MAGIC);
+    assert_eq!(desc2.magic, AQKD_DECOY_STATE_QKD_MAGIC);
+    assert_eq!(desc1.version, AQKD_DECOY_STATE_QKD_VERSION);
+    assert_eq!(desc2.version, AQKD_DECOY_STATE_QKD_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_AQKD_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_AQKD_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_optical_channels_count,
+        desc2.evaluated_optical_channels_count
+    );
+    assert_eq!(
+        desc1.asymptotic_secret_key_rate_kbps,
+        desc2.asymptotic_secret_key_rate_kbps
+    );
+    assert_eq!(
+        desc1.mean_quantum_bit_error_rate_ppb,
+        desc2.mean_quantum_bit_error_rate_ppb
+    );
+    assert_eq!(
+        desc1.mean_vacuum_yield_scaled_1e6,
+        desc2.mean_vacuum_yield_scaled_1e6
+    );
+    assert_eq!(
+        desc1.mean_single_photon_yield_scaled_1e4,
+        desc2.mean_single_photon_yield_scaled_1e4
+    );
+    assert_eq!(
+        desc1.mean_polarization_extinction_db_scaled,
+        desc2.mean_polarization_extinction_db_scaled
+    );
+    assert_eq!(
+        desc1.mean_transmittance_efficiency_permille,
+        desc2.mean_transmittance_efficiency_permille
+    );
+    assert_eq!(
+        desc1.transceiver_calibration_merkle_root,
+        desc2.transceiver_calibration_merkle_root
+    );
+    assert_eq!(desc1.decoy_telemetry_digest, desc2.decoy_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), AQKD_DECOY_STATE_QKD_WIRE_LEN);
+    assert_eq!(wire2.len(), AQKD_DECOY_STATE_QKD_WIRE_LEN);
+    assert!(AqkdDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(AqkdDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = AqkdDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = AqkdDecoyStateQkdEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_aqkd_lifecycle(
+        PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(AqkdDecoyStateQkdError::NonMonotonicEpoch { .. })
+    ));
+}
