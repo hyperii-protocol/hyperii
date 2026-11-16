@@ -19412,3 +19412,268 @@ fn integration_stage202_hoft_dissemination_chaos_invariants() {
         Err(HoftDisseminationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage203_hdfg_fermi_gas_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hdfg_node, HdfgDegenerateFermiGasDescriptor, HdfgDegenerateFermiGasEngine,
+        HdfgDegenerateFermiGasError, HdfgFermiGasTelemetryEntry, HdfgTrapCalibrationEntry,
+        FLAG_ALL_HDFG_STAGES, HDFG_FERMI_GAS_MAGIC, HDFG_FERMI_GAS_VERSION,
+        HDFG_FERMI_GAS_WIRE_LEN, PROFILE_UNITARY_FERMI_GAS_SUPERFLUID,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hdfg_node(0x55);
+    let dest = make_test_hdfg_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HdfgTrapCalibrationEntry {
+            pulse_index: i as u32,
+            optical_trap_depth_microkelvin: 90 + ((i % 30) as u32) * 3,
+            feshbach_field_milligauss: 832_000 + ((i % 20) as u32) * 40,
+            axial_radial_trap_aspect_ratio_scaled: 9_000 + ((i % 15) as u32) * 80,
+        });
+        telemetry_entries.push(HdfgFermiGasTelemetryEntry {
+            pulse_index: i as u32,
+            fermi_temperature_fraction_permille: 40 + ((i % 25) as u32) * 2,
+            superfluid_pairing_gap_micro_ef: 390 + ((i % 20) as u32) * 8,
+            condensate_fraction_permille: 740 + ((i % 15) as u32) * 10,
+        });
+    }
+
+    let mut engine1 = HdfgDegenerateFermiGasEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hdfg_lifecycle(
+            PROFILE_UNITARY_FERMI_GAS_SUPERFLUID,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HDFG lifecycle execution failed");
+
+    let mut engine2 = HdfgDegenerateFermiGasEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hdfg_lifecycle(
+            PROFILE_UNITARY_FERMI_GAS_SUPERFLUID,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HDFG lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HDFG_FERMI_GAS_MAGIC);
+    assert_eq!(desc2.magic, HDFG_FERMI_GAS_MAGIC);
+    assert_eq!(desc1.version, HDFG_FERMI_GAS_VERSION);
+    assert_eq!(desc2.version, HDFG_FERMI_GAS_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HDFG_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HDFG_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_atom_pulse_count,
+        desc2.evaluated_atom_pulse_count
+    );
+    assert_eq!(
+        desc1.mean_fermi_temperature_fraction_permille,
+        desc2.mean_fermi_temperature_fraction_permille
+    );
+    assert_eq!(
+        desc1.mean_scattering_length_bohr_scaled,
+        desc2.mean_scattering_length_bohr_scaled
+    );
+    assert_eq!(
+        desc1.mean_superfluid_pairing_gap_micro_ef,
+        desc2.mean_superfluid_pairing_gap_micro_ef
+    );
+    assert_eq!(
+        desc1.mean_condensate_fraction_permille,
+        desc2.mean_condensate_fraction_permille
+    );
+    assert_eq!(
+        desc1.mean_vortex_lattice_density_cm2,
+        desc2.mean_vortex_lattice_density_cm2
+    );
+    assert_eq!(
+        desc1.mean_collective_mode_frequency_hz,
+        desc2.mean_collective_mode_frequency_hz
+    );
+    assert_eq!(
+        desc1.trap_calibration_merkle_root,
+        desc2.trap_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.fermi_gas_telemetry_digest,
+        desc2.fermi_gas_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HDFG_FERMI_GAS_WIRE_LEN);
+    assert_eq!(wire2.len(), HDFG_FERMI_GAS_WIRE_LEN);
+    assert!(HdfgDegenerateFermiGasDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HdfgDegenerateFermiGasDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HdfgDegenerateFermiGasDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HdfgDegenerateFermiGasEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hdfg_lifecycle(
+        PROFILE_UNITARY_FERMI_GAS_SUPERFLUID,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HdfgDegenerateFermiGasError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage204_hdss_shape_sensing_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hdss_node, HdssCoreCalibrationEntry, HdssShapeSensingDescriptor,
+        HdssShapeSensingEngine, HdssShapeSensingError, HdssShapeTelemetryEntry,
+        FLAG_ALL_HDSS_STAGES, HDSS_SHAPE_SENSING_MAGIC, HDSS_SHAPE_SENSING_VERSION,
+        HDSS_SHAPE_SENSING_WIRE_LEN, PROFILE_SEVEN_CORE_FIBER_ROBOTIC_CATHETER_SHAPE_SENSING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hdss_node(0x55);
+    let dest = make_test_hdss_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HdssCoreCalibrationEntry {
+            segment_index: i as u32,
+            core_spacing_microns: 35 + ((i % 8) as u32),
+            grating_central_wavelength_pm: 1_550_000 + ((i % 15) as u32) * 40,
+            photoelastic_coefficient_scaled: 215 + ((i % 10) as u32) * 2,
+        });
+        telemetry_entries.push(HdssShapeTelemetryEntry {
+            segment_index: i as u32,
+            curvature_millirad_per_meter: 85 + ((i % 25) as u32) * 4,
+            torsion_millirad_per_meter: 32 + ((i % 15) as u32) * 2,
+            local_bend_angle_millirad: 12 + ((i % 10) as u32) * 2,
+        });
+    }
+
+    let mut engine1 = HdssShapeSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hdss_lifecycle(
+            PROFILE_SEVEN_CORE_FIBER_ROBOTIC_CATHETER_SHAPE_SENSING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HDSS lifecycle execution failed");
+
+    let mut engine2 = HdssShapeSensingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hdss_lifecycle(
+            PROFILE_SEVEN_CORE_FIBER_ROBOTIC_CATHETER_SHAPE_SENSING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HDSS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HDSS_SHAPE_SENSING_MAGIC);
+    assert_eq!(desc2.magic, HDSS_SHAPE_SENSING_MAGIC);
+    assert_eq!(desc1.version, HDSS_SHAPE_SENSING_VERSION);
+    assert_eq!(desc2.version, HDSS_SHAPE_SENSING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HDSS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HDSS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fiber_segment_count,
+        desc2.evaluated_fiber_segment_count
+    );
+    assert_eq!(
+        desc1.mean_total_fiber_length_meters,
+        desc2.mean_total_fiber_length_meters
+    );
+    assert_eq!(
+        desc1.mean_curvature_resolution_millirad_per_meter,
+        desc2.mean_curvature_resolution_millirad_per_meter
+    );
+    assert_eq!(
+        desc1.mean_torsion_resolution_millirad_per_meter,
+        desc2.mean_torsion_resolution_millirad_per_meter
+    );
+    assert_eq!(
+        desc1.mean_spatial_sampling_pitch_millimeters,
+        desc2.mean_spatial_sampling_pitch_millimeters
+    );
+    assert_eq!(
+        desc1.mean_tip_position_accuracy_permille,
+        desc2.mean_tip_position_accuracy_permille
+    );
+    assert_eq!(
+        desc1.mean_reconstruction_update_rate_hz,
+        desc2.mean_reconstruction_update_rate_hz
+    );
+    assert_eq!(
+        desc1.core_calibration_merkle_root,
+        desc2.core_calibration_merkle_root
+    );
+    assert_eq!(desc1.shape_telemetry_digest, desc2.shape_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HDSS_SHAPE_SENSING_WIRE_LEN);
+    assert_eq!(wire2.len(), HDSS_SHAPE_SENSING_WIRE_LEN);
+    assert!(HdssShapeSensingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HdssShapeSensingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HdssShapeSensingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HdssShapeSensingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hdss_lifecycle(
+        PROFILE_SEVEN_CORE_FIBER_ROBOTIC_CATHETER_SHAPE_SENSING,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HdssShapeSensingError::NonMonotonicEpoch { .. })
+    ));
+}
