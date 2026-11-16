@@ -280,6 +280,11 @@ use hyperii_crypto::rydberg_ion_simulator::{
     HricTrapCalibrationEntry, HRIC_RYDBERG_ION_MAGIC, HRIC_RYDBERG_ION_WIRE_LEN,
     MAX_HRIC_LATENCY_NS, PROFILE_STRONTIUM_88_RYDBERG_ION_COULOMB_CRYSTAL,
 };
+use hyperii_crypto::rydberg_toric_braiding::{
+    RbtcBraidingTelemetryEntry, RbtcRydbergToricDescriptor, RbtcRydbergToricEngine,
+    RbtcTweezerGeometryEntry, MAX_RBTC_LATENCY_NS, PROFILE_TORIC_CODE_ANYONIC_BRAIDING,
+    RBTC_RYDBERG_TORIC_MAGIC, RBTC_RYDBERG_TORIC_WIRE_LEN,
+};
 use hyperii_crypto::secret_shuffle::{
     SecretShuffleDescriptor, SecretShuffleEngine, MAX_SHUFFLE_LATENCY_NS, SECRET_SHUFFLE_MAGIC,
     SECRET_SHUFFLE_WIRE_LEN,
@@ -730,6 +735,11 @@ use hyperii_hnx::optically_levitated_nanoparticle::{
     LevitatedNanoparticleDescriptor, LevitatedNanoparticleEngine, LevitatedTelemetryEntry,
     LevitatedTrapCalibrationEntry, LEVITATED_NANOPARTICLE_MAGIC, LEVITATED_NANOPARTICLE_WIRE_LEN,
     MAX_LEVITATED_LATENCY_NS, PROFILE_SILICA_NANOSPHERE_GROUND_STATE_FORCE_SENSOR,
+};
+use hyperii_hnx::optomechanical_squeezed_lidar::{
+    OsvlLidarTelemetryEntry, OsvlOptomechanicalLidarDescriptor, OsvlOptomechanicalLidarEngine,
+    OsvlResonatorCalibrationEntry, MAX_OSVL_LATENCY_NS, OSVL_OPTOMECHANICAL_LIDAR_MAGIC,
+    OSVL_OPTOMECHANICAL_LIDAR_WIRE_LEN, PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
 };
 use hyperii_hnx::phi_otdr_acoustic_emission::{
     HpoaAcousticEmissionDescriptor, HpoaAcousticEmissionEngine,
@@ -11644,6 +11654,120 @@ fn cmd_certify() {
         oamx_pass,
     );
 
+    // Stage 219: Quantum Many-Body Rydberg Atom Array Quantum Simulator & Toric Code Anyonic Topological Braiding Engine (RBTC)
+    let rbtc_master = [0xE7u8; 32];
+    let rbtc_target = [0xE8u8; 32];
+    let rbtc_auth = [0x5Au8; 32];
+    let mut rbtc_engine = RbtcRydbergToricEngine::new(0).with_auth_key(rbtc_auth);
+    let mut rbtc_cals = Vec::with_capacity(16);
+    let mut rbtc_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        rbtc_cals.push(RbtcTweezerGeometryEntry {
+            atom_id: i as u32,
+            position_x_nm: 10_000 + ((i % 10) as u32) * 500,
+            position_y_nm: 20_000 + ((i % 12) as u32) * 400,
+            detuning_khz: 100 + ((i % 8) as u32) * 10,
+        });
+        rbtc_telemetry.push(RbtcBraidingTelemetryEntry {
+            anyon_id: i as u32,
+            stabilizer_fidelity_permille: 990 + ((i % 10) as u32),
+            braiding_phase_error_ppb: 200 + ((i % 15) as u32) * 10,
+            state_purity_permille: 980 + ((i % 12) as u32),
+        });
+    }
+    let (rbtc_desc, rbtc_wire) = rbtc_engine
+        .execute_full_rbtc_lifecycle(
+            PROFILE_TORIC_CODE_ANYONIC_BRAIDING,
+            &rbtc_cals,
+            &rbtc_telemetry,
+            1,
+            &rbtc_master,
+            &rbtc_target,
+        )
+        .expect("Stage 219 RBTC lifecycle failure");
+    let rbtc_wire_ok = rbtc_wire.len() == RBTC_RYDBERG_TORIC_WIRE_LEN
+        && rbtc_wire[0..4] == RBTC_RYDBERG_TORIC_MAGIC;
+    let mut rbtc_tampered = rbtc_wire;
+    rbtc_tampered[16] ^= 0x01;
+    let rbtc_tamper_ok =
+        RbtcRydbergToricDescriptor::from_wire_bytes(&rbtc_tampered, &rbtc_auth).is_err();
+    let rbtc_pass = rbtc_wire_ok
+        && rbtc_tamper_ok
+        && rbtc_desc.epoch == 1
+        && rbtc_desc.profile_id == PROFILE_TORIC_CODE_ANYONIC_BRAIDING
+        && rbtc_desc.evaluated_rydberg_atom_count == 16
+        && rbtc_desc.mean_rydberg_blockade_radius_micrometers >= 1
+        && rbtc_desc.mean_rabi_coupling_frequency_mhz >= 1
+        && rbtc_desc.mean_anyonic_braiding_phase_error_ppb >= 1
+        && rbtc_desc.mean_toric_code_stabilizer_fidelity_permille >= 1
+        && rbtc_desc.mean_topological_degeneracy_protection_exponent_scaled >= 1
+        && rbtc_desc.mean_many_body_ground_state_purity_permille >= 1
+        && rbtc_desc.tx_master_hgei == rbtc_master
+        && rbtc_desc.rx_target_hgei == rbtc_target
+        && rbtc_desc.execution_latency_ns <= MAX_RBTC_LATENCY_NS;
+    record_check(
+        "CONF-201",
+        "Rydberg Atom Array & Toric Code Anyonic Topological Braiding Engine (ADR-001/004/011/302/304/338/381/450, Stage 219)",
+        rbtc_pass,
+    );
+
+    // Stage 220: Deep-Space Coherent Optomechanical Squeezed Vacuum Quantum Lidar & Gravitational Perturbation Tomography Mesh Engine (OSVL)
+    let osvl_master = [0xE9u8; 32];
+    let osvl_target = [0xEAu8; 32];
+    let osvl_auth = [0x5Au8; 32];
+    let mut osvl_engine = OsvlOptomechanicalLidarEngine::new(0).with_auth_key(osvl_auth);
+    let mut osvl_cals = Vec::with_capacity(16);
+    let mut osvl_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        osvl_cals.push(OsvlResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            mechanical_freq_khz: 1_200 + ((i % 10) as u32) * 50,
+            quality_factor_qm: 50_000 + ((i % 8) as u32) * 1_000,
+            cavity_detuning_mhz: 50 + ((i % 12) as u32) * 5,
+        });
+        osvl_telemetry.push(OsvlLidarTelemetryEntry {
+            beam_id: i as u32,
+            squeezing_factor_scaled: 10_000 + ((i % 10) as u32) * 200,
+            ranging_precision_pm: 500 + ((i % 15) as u32) * 20,
+            heterodyne_efficiency_permille: 960 + ((i % 10) as u32),
+        });
+    }
+    let (osvl_desc, osvl_wire) = osvl_engine
+        .execute_full_osvl_lifecycle(
+            PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
+            &osvl_cals,
+            &osvl_telemetry,
+            1,
+            &osvl_master,
+            &osvl_target,
+        )
+        .expect("Stage 220 OSVL lifecycle failure");
+    let osvl_wire_ok = osvl_wire.len() == OSVL_OPTOMECHANICAL_LIDAR_WIRE_LEN
+        && osvl_wire[0..4] == OSVL_OPTOMECHANICAL_LIDAR_MAGIC;
+    let mut osvl_tampered = osvl_wire;
+    osvl_tampered[16] ^= 0x01;
+    let osvl_tamper_ok =
+        OsvlOptomechanicalLidarDescriptor::from_wire_bytes(&osvl_tampered, &osvl_auth).is_err();
+    let osvl_pass = osvl_wire_ok
+        && osvl_tamper_ok
+        && osvl_desc.epoch == 1
+        && osvl_desc.profile_id == PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR
+        && osvl_desc.evaluated_lidar_beam_count == 16
+        && osvl_desc.mean_optical_squeezing_factor_decibels_scaled >= 1
+        && osvl_desc.mean_mechanical_resonator_frequency_khz >= 1
+        && osvl_desc.mean_quantum_backaction_evasion_ratio_permille >= 1
+        && osvl_desc.mean_gravitational_perturbation_sensitivity_micro_eotvos >= 1
+        && osvl_desc.mean_ranging_precision_picometers >= 1
+        && osvl_desc.mean_heterodyne_detection_efficiency_permille >= 1
+        && osvl_desc.tx_master_hgei == osvl_master
+        && osvl_desc.rx_target_hgei == osvl_target
+        && osvl_desc.execution_latency_ns <= MAX_OSVL_LATENCY_NS;
+    record_check(
+        "CONF-202",
+        "Optomechanical Squeezed Vacuum Lidar & Gravitational Tomography Mesh Engine (ADR-001/005/309/311/360/397/451, Stage 220)",
+        osvl_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -11653,7 +11777,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 200 / 200 MANDATORY GATES PASSED (100% Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 202 / 202 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -26222,6 +26346,263 @@ fn run_oamx_vortex_multiplexing_stage218(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_rbtc_rydberg_toric_stage219(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 RYDBERG ATOM ARRAY TORIC CODE ANYONIC BRAIDING (RBTC) ENGINE");
+    println!("================================================================================");
+    println!("Executing RBTC Rydberg Toric Engine (Action: {})", action);
+    println!(
+        "Stage 219: Quantum Many-Body Rydberg Atom Array Quantum Simulator & Toric Code Anyonic Topological Braiding Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/450, Stage 219");
+    println!("================================================================================\n");
+
+    let master_node = [0xE7u8; 32];
+    let target_node = [0xE8u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_TORIC_CODE_ANYONIC_BRAIDING;
+    let mut engine = RbtcRydbergToricEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(RbtcTweezerGeometryEntry {
+            atom_id: i as u32,
+            position_x_nm: 10_000 + ((i % 10) as u32) * 500,
+            position_y_nm: 20_000 + ((i % 12) as u32) * 400,
+            detuning_khz: 100 + ((i % 8) as u32) * 10,
+        });
+        telemetry.push(RbtcBraidingTelemetryEntry {
+            anyon_id: i as u32,
+            stabilizer_fidelity_permille: 990 + ((i % 10) as u32),
+            braiding_phase_error_ppb: 200 + ((i % 15) as u32) * 10,
+            state_purity_permille: 980 + ((i % 12) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_optical_tweezers_and_geometry(profile, &cals, &master_node, &target_node)
+        .expect("Stage 219 RBTC optical tweezers initialization failure");
+
+    println!("[1/3] Step 1: Optical Tweezers Array Initialization & Geometry Trapping:");
+    println!("  • Evaluated Rydberg Atoms             : {}", cals.len());
+    println!("  • Profile                             : Toric Code Anyonic Braiding (Profile 1)");
+    println!(
+        "  • Mean Rydberg Blockade Radius        : {} um",
+        engine.mean_blockade_radius_um
+    );
+    println!(
+        "  • Mean Rabi Coupling Frequency        : {} MHz",
+        engine.mean_rabi_freq_mhz
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "trap" || action == "tweezer" || action == "calibrate" {
+        println!("\nRBTC optical tweezers trapping phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_anyonic_braiding_telemetry(&telemetry)
+        .expect("Stage 219 RBTC anyonic braiding resolution failure");
+
+    println!("\n[2/3] Step 2: Anyonic Braiding Resolution & Degeneracy Verification:");
+    println!(
+        "  • Mean Stabilizer Fidelity            : {:.1}%",
+        engine.mean_stabilizer_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Braiding Phase Error           : {} ppb",
+        engine.mean_braiding_error_ppb
+    );
+    println!(
+        "  • Mean Ground State Purity            : {:.1}%",
+        engine.mean_state_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "braid" || action == "anyon" || action == "resolve" {
+        println!(
+            "\nRBTC anyonic braiding resolution and degeneracy verification phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 219 RBTC state latching failure");
+
+    let decoded = RbtcRydbergToricDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 219 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: RBTC Topological State Latching & Network Security:");
+    println!(
+        "  • RBTC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = RBTC)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-RBTC-RYDBERG-TORIC-BRAIDING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  RYDBERG ATOM ARRAY TORIC CODE (RBTC)                : CERTIFIED (Stage 219)");
+    println!(
+        "  Total Stage 219 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_osvl_optomechanical_lidar_stage220(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 OPTOMECHANICAL SQUEEZED VACUUM QUANTUM LIDAR (OSVL) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing OSVL Optomechanical Lidar Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 220: Deep-Space Coherent Optomechanical Squeezed Vacuum Quantum Lidar & Gravitational Perturbation Tomography Mesh Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/397/451, Stage 220");
+    println!("================================================================================\n");
+
+    let master_node = [0xE9u8; 32];
+    let target_node = [0xEAu8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR;
+    let mut engine = OsvlOptomechanicalLidarEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(OsvlResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            mechanical_freq_khz: 1_200 + ((i % 10) as u32) * 50,
+            quality_factor_qm: 50_000 + ((i % 8) as u32) * 1_000,
+            cavity_detuning_mhz: 50 + ((i % 12) as u32) * 5,
+        });
+        telemetry.push(OsvlLidarTelemetryEntry {
+            beam_id: i as u32,
+            squeezing_factor_scaled: 10_000 + ((i % 10) as u32) * 200,
+            ranging_precision_pm: 500 + ((i % 15) as u32) * 20,
+            heterodyne_efficiency_permille: 960 + ((i % 10) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_membrane_resonators(profile, &cals, &master_node, &target_node)
+        .expect("Stage 220 OSVL membrane resonator initialization failure");
+
+    println!("[1/3] Step 1: Membrane Resonator Initialization & Optomechanical Calibration:");
+    println!("  • Evaluated Lidar Beams               : {}", cals.len());
+    println!("  • Profile                             : Sub-Shot-Noise Quantum Lidar (Profile 1)");
+    println!(
+        "  • Mean Mechanical Resonator Frequency : {} kHz",
+        engine.mean_mechanical_freq_khz
+    );
+    println!(
+        "  • Mean Backaction Evasion Ratio       : {:.1}%",
+        engine.mean_backaction_evasion_permille as f64 / 10.0
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "resonator" {
+        println!("\nOSVL membrane resonator calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .tomograph_squeezed_vacuum_telemetry(&telemetry)
+        .expect("Stage 220 OSVL squeezed vacuum tomography failure");
+
+    println!("\n[2/3] Step 2: Squeezed Vacuum Tomography & Gravitational Sensitivity:");
+    println!(
+        "  • Mean Optical Squeezing Factor       : {:.2} dB",
+        engine.mean_squeezing_factor_scaled as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Ranging Precision              : {} pm",
+        engine.mean_ranging_precision_pm
+    );
+    println!(
+        "  • Mean Gravitational Sensitivity      : {} micro-Eotvos",
+        engine.mean_gravitational_sensitivity_micro_eotvos
+    );
+    println!(
+        "  • Telemetry Digest                    : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "tomograph" || action == "squeezed" || action == "lidar" {
+        println!(
+            "\nOSVL squeezed vacuum tomography and gravitational sensitivity phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 220 OSVL state latching failure");
+
+    let decoded = OsvlOptomechanicalLidarDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 220 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: OSVL Lidar State Latching & Network Security:");
+    println!(
+        "  • OSVL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = OSVL)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-OSVL-OPTOMECHANICAL-LIDAR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  OPTOMECHANICAL SQUEEZED VACUUM LIDAR (OSVL)         : CERTIFIED (Stage 220)");
+    println!(
+        "  Total Stage 220 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -35339,6 +35720,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_oamx_vortex_multiplexing_stage218(action);
         }
+        "rbtc" | "rydberg-toric" | "toric-code" | "anyonic-braiding" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_rbtc_rydberg_toric_stage219(action);
+        }
+        "osvl" | "squeezed-lidar" | "optomechanical-lidar" | "quantum-lidar" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_osvl_optomechanical_lidar_stage220(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -35940,7 +36329,13 @@ entity OrderGateway {
                 "  hyperii oamx [calibrate|demultiplex|latch]    Execute OAM Vortex Beam Trans-Planetary Multiplexing Engine (Stage 218)"
             );
             println!(
-                "  hyperii certify                               Run 200-gate IETF normative conformance attestation (100% Bicentennial Complete)"
+                "  hyperii rbtc [trap|braid|latch]               Execute Rydberg Toric Code Anyonic Braiding Engine (Stage 219)"
+            );
+            println!(
+                "  hyperii osvl [calibrate|squeezed|latch]       Execute Optomechanical Squeezed Lidar Engine (Stage 220)"
+            );
+            println!(
+                "  hyperii certify                               Run 202-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

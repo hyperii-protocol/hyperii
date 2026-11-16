@@ -21569,3 +21569,272 @@ fn integration_stage218_oamx_vortex_multiplexing_chaos_invariants() {
         Err(OamxVortexMultiplexingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage219_rbtc_rydberg_toric_chaos_invariants() {
+    use hyperii_crypto::rydberg_toric_braiding::{
+        make_test_rbtc_node, RbtcBraidingTelemetryEntry, RbtcRydbergToricDescriptor,
+        RbtcRydbergToricEngine, RbtcRydbergToricError, RbtcTweezerGeometryEntry,
+        FLAG_ALL_RBTC_STAGES, PROFILE_TORIC_CODE_ANYONIC_BRAIDING, RBTC_RYDBERG_TORIC_MAGIC,
+        RBTC_RYDBERG_TORIC_VERSION, RBTC_RYDBERG_TORIC_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_rbtc_node(0x01);
+    let dest = make_test_rbtc_node(0x02);
+
+    let geom_entries: Vec<RbtcTweezerGeometryEntry> = (0..16)
+        .map(|i| RbtcTweezerGeometryEntry {
+            atom_id: i as u32,
+            position_x_nm: 10_000 + ((i % 10) as u32) * 500,
+            position_y_nm: 20_000 + ((i % 12) as u32) * 400,
+            detuning_khz: 100 + ((i % 8) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<RbtcBraidingTelemetryEntry> = (0..16)
+        .map(|i| RbtcBraidingTelemetryEntry {
+            anyon_id: i as u32,
+            stabilizer_fidelity_permille: 990 + ((i % 10) as u32),
+            braiding_phase_error_ppb: 200 + ((i % 15) as u32) * 10,
+            state_purity_permille: 980 + ((i % 12) as u32),
+        })
+        .collect();
+
+    let mut engine1 = RbtcRydbergToricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = RbtcRydbergToricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_rbtc_lifecycle(
+            PROFILE_TORIC_CODE_ANYONIC_BRAIDING,
+            &geom_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 RBTC lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_rbtc_lifecycle(
+            PROFILE_TORIC_CODE_ANYONIC_BRAIDING,
+            &geom_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 RBTC lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, RBTC_RYDBERG_TORIC_MAGIC);
+    assert_eq!(desc2.magic, RBTC_RYDBERG_TORIC_MAGIC);
+    assert_eq!(desc1.version, RBTC_RYDBERG_TORIC_VERSION);
+    assert_eq!(desc2.version, RBTC_RYDBERG_TORIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_RBTC_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_RBTC_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_rydberg_atom_count,
+        desc2.evaluated_rydberg_atom_count
+    );
+    assert_eq!(
+        desc1.mean_rydberg_blockade_radius_micrometers,
+        desc2.mean_rydberg_blockade_radius_micrometers
+    );
+    assert_eq!(
+        desc1.mean_rabi_coupling_frequency_mhz,
+        desc2.mean_rabi_coupling_frequency_mhz
+    );
+    assert_eq!(
+        desc1.mean_anyonic_braiding_phase_error_ppb,
+        desc2.mean_anyonic_braiding_phase_error_ppb
+    );
+    assert_eq!(
+        desc1.mean_toric_code_stabilizer_fidelity_permille,
+        desc2.mean_toric_code_stabilizer_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_topological_degeneracy_protection_exponent_scaled,
+        desc2.mean_topological_degeneracy_protection_exponent_scaled
+    );
+    assert_eq!(
+        desc1.mean_many_body_ground_state_purity_permille,
+        desc2.mean_many_body_ground_state_purity_permille
+    );
+    assert_eq!(
+        desc1.tweezer_geometry_merkle_root,
+        desc2.tweezer_geometry_merkle_root
+    );
+    assert_eq!(
+        desc1.braiding_telemetry_digest,
+        desc2.braiding_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), RBTC_RYDBERG_TORIC_WIRE_LEN);
+    assert_eq!(wire2.len(), RBTC_RYDBERG_TORIC_WIRE_LEN);
+    assert!(RbtcRydbergToricDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(RbtcRydbergToricDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = RbtcRydbergToricDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = RbtcRydbergToricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_rbtc_lifecycle(
+        PROFILE_TORIC_CODE_ANYONIC_BRAIDING,
+        &geom_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(RbtcRydbergToricError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage220_osvl_optomechanical_lidar_chaos_invariants() {
+    use hyperii_hnx::optomechanical_squeezed_lidar::{
+        make_test_osvl_node, OsvlLidarTelemetryEntry, OsvlOptomechanicalLidarDescriptor,
+        OsvlOptomechanicalLidarEngine, OsvlOptomechanicalLidarError, OsvlResonatorCalibrationEntry,
+        FLAG_ALL_OSVL_STAGES, OSVL_OPTOMECHANICAL_LIDAR_MAGIC, OSVL_OPTOMECHANICAL_LIDAR_VERSION,
+        OSVL_OPTOMECHANICAL_LIDAR_WIRE_LEN, PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_osvl_node(0x01);
+    let dest = make_test_osvl_node(0x02);
+
+    let cal_entries: Vec<OsvlResonatorCalibrationEntry> = (0..16)
+        .map(|i| OsvlResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            mechanical_freq_khz: 1_200 + ((i % 10) as u32) * 50,
+            quality_factor_qm: 50_000 + ((i % 8) as u32) * 1_000,
+            cavity_detuning_mhz: 50 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<OsvlLidarTelemetryEntry> = (0..16)
+        .map(|i| OsvlLidarTelemetryEntry {
+            beam_id: i as u32,
+            squeezing_factor_scaled: 10_000 + ((i % 10) as u32) * 200,
+            ranging_precision_pm: 500 + ((i % 15) as u32) * 20,
+            heterodyne_efficiency_permille: 960 + ((i % 10) as u32),
+        })
+        .collect();
+
+    let mut engine1 = OsvlOptomechanicalLidarEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OsvlOptomechanicalLidarEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_osvl_lifecycle(
+            PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 OSVL lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_osvl_lifecycle(
+            PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 OSVL lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, OSVL_OPTOMECHANICAL_LIDAR_MAGIC);
+    assert_eq!(desc2.magic, OSVL_OPTOMECHANICAL_LIDAR_MAGIC);
+    assert_eq!(desc1.version, OSVL_OPTOMECHANICAL_LIDAR_VERSION);
+    assert_eq!(desc2.version, OSVL_OPTOMECHANICAL_LIDAR_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_OSVL_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_OSVL_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_lidar_beam_count,
+        desc2.evaluated_lidar_beam_count
+    );
+    assert_eq!(
+        desc1.mean_optical_squeezing_factor_decibels_scaled,
+        desc2.mean_optical_squeezing_factor_decibels_scaled
+    );
+    assert_eq!(
+        desc1.mean_mechanical_resonator_frequency_khz,
+        desc2.mean_mechanical_resonator_frequency_khz
+    );
+    assert_eq!(
+        desc1.mean_quantum_backaction_evasion_ratio_permille,
+        desc2.mean_quantum_backaction_evasion_ratio_permille
+    );
+    assert_eq!(
+        desc1.mean_gravitational_perturbation_sensitivity_micro_eotvos,
+        desc2.mean_gravitational_perturbation_sensitivity_micro_eotvos
+    );
+    assert_eq!(
+        desc1.mean_ranging_precision_picometers,
+        desc2.mean_ranging_precision_picometers
+    );
+    assert_eq!(
+        desc1.mean_heterodyne_detection_efficiency_permille,
+        desc2.mean_heterodyne_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.resonator_calibration_merkle_root,
+        desc2.resonator_calibration_merkle_root
+    );
+    assert_eq!(desc1.lidar_telemetry_digest, desc2.lidar_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OSVL_OPTOMECHANICAL_LIDAR_WIRE_LEN);
+    assert_eq!(wire2.len(), OSVL_OPTOMECHANICAL_LIDAR_WIRE_LEN);
+    assert!(OsvlOptomechanicalLidarDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(OsvlOptomechanicalLidarDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OsvlOptomechanicalLidarDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OsvlOptomechanicalLidarEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_osvl_lifecycle(
+        PROFILE_SUB_SHOT_NOISE_QUANTUM_LIDAR,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OsvlOptomechanicalLidarError::NonMonotonicEpoch { .. })
+    ));
+}
