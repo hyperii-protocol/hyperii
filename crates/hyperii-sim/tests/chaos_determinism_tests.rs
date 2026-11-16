@@ -19677,3 +19677,265 @@ fn integration_stage204_hdss_shape_sensing_chaos_invariants() {
         Err(HdssShapeSensingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage205_hbos_boson_sampling_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hbos_node, HbosBosonSamplingDescriptor, HbosBosonSamplingEngine,
+        HbosBosonSamplingError, HbosInterferometerCalibrationEntry, HbosSamplingTelemetryEntry,
+        FLAG_ALL_HBOS_STAGES, HBOS_BOSON_SAMPLING_MAGIC, HBOS_BOSON_SAMPLING_VERSION,
+        HBOS_BOSON_SAMPLING_WIRE_LEN, PROFILE_HAAR_RANDOM_UNITARY_BOSON_SAMPLER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hbos_node(0x55);
+    let dest = make_test_hbos_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HbosInterferometerCalibrationEntry {
+            stage_index: i as u32,
+            phase_shifter_bias_millirad: 1_200 + ((i % 10) as u32) * 50,
+            beam_splitter_coupling_permille: 500 + ((i % 8) as u32) * 10,
+            insertion_loss_millidb: 25 + ((i % 5) as u32) * 3,
+        });
+        telemetry_entries.push(HbosSamplingTelemetryEntry {
+            shot_index: i as u32,
+            output_coincidence_pattern_mask: 0x0000_1000 + (i as u32) * 4,
+            photon_bunching_g2_scaled: 10 + ((i % 10) as u32),
+            sampling_latency_nanoseconds: 120 + ((i % 25) as u32) * 2,
+        });
+    }
+
+    let mut engine1 = HbosBosonSamplingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hbos_lifecycle(
+            PROFILE_HAAR_RANDOM_UNITARY_BOSON_SAMPLER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HBOS lifecycle execution failed");
+
+    let mut engine2 = HbosBosonSamplingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hbos_lifecycle(
+            PROFILE_HAAR_RANDOM_UNITARY_BOSON_SAMPLER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HBOS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HBOS_BOSON_SAMPLING_MAGIC);
+    assert_eq!(desc2.magic, HBOS_BOSON_SAMPLING_MAGIC);
+    assert_eq!(desc1.version, HBOS_BOSON_SAMPLING_VERSION);
+    assert_eq!(desc2.version, HBOS_BOSON_SAMPLING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HBOS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HBOS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_sampling_shot_count,
+        desc2.evaluated_sampling_shot_count
+    );
+    assert_eq!(desc1.mean_spatial_mode_count, desc2.mean_spatial_mode_count);
+    assert_eq!(
+        desc1.mean_injected_photon_count,
+        desc2.mean_injected_photon_count
+    );
+    assert_eq!(
+        desc1.mean_quantum_interference_visibility_permille,
+        desc2.mean_quantum_interference_visibility_permille
+    );
+    assert_eq!(
+        desc1.mean_matrix_permanent_log2_scaled,
+        desc2.mean_matrix_permanent_log2_scaled
+    );
+    assert_eq!(
+        desc1.mean_total_interferometer_loss_cb,
+        desc2.mean_total_interferometer_loss_cb
+    );
+    assert_eq!(
+        desc1.mean_sampling_repetition_rate_khz,
+        desc2.mean_sampling_repetition_rate_khz
+    );
+    assert_eq!(
+        desc1.circuit_calibration_merkle_root,
+        desc2.circuit_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.sampling_telemetry_digest,
+        desc2.sampling_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HBOS_BOSON_SAMPLING_WIRE_LEN);
+    assert_eq!(wire2.len(), HBOS_BOSON_SAMPLING_WIRE_LEN);
+    assert!(HbosBosonSamplingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HbosBosonSamplingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HbosBosonSamplingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HbosBosonSamplingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hbos_lifecycle(
+        PROFILE_HAAR_RANDOM_UNITARY_BOSON_SAMPLER,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HbosBosonSamplingError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage206_hsld_stratospheric_lidar_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hsld_node, HsldLidarTelemetryEntry, HsldStratosphericLidarDescriptor,
+        HsldStratosphericLidarEngine, HsldStratosphericLidarError, HsldTransmitterCalibrationEntry,
+        FLAG_ALL_HSLD_STAGES, HSLD_STRATOSPHERIC_LIDAR_MAGIC, HSLD_STRATOSPHERIC_LIDAR_VERSION,
+        HSLD_STRATOSPHERIC_LIDAR_WIRE_LEN, PROFILE_GROUND_TO_LEO_OPTICAL_FEEDER_DIVERSITY_MESH,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hsld_node(0x55);
+    let dest = make_test_hsld_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HsldTransmitterCalibrationEntry {
+            channel_index: i as u32,
+            laser_wavelength_nm: 1064 + ((i % 8) as u32) * 60,
+            pulse_repetition_rate_khz: 100 + ((i % 10) as u32) * 10,
+            beam_divergence_microrad: 20 + ((i % 5) as u32) * 3,
+        });
+        telemetry_entries.push(HsldLidarTelemetryEntry {
+            channel_index: i as u32,
+            altitude_bin_meters: 12_000 + ((i % 20) as u32) * 1_000,
+            measured_fried_r0_mm: 140 + ((i % 15) as u32) * 10,
+            measured_rytov_variance_micro: 900 + ((i % 10) as u32) * 50,
+        });
+    }
+
+    let mut engine1 = HsldStratosphericLidarEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hsld_lifecycle(
+            PROFILE_GROUND_TO_LEO_OPTICAL_FEEDER_DIVERSITY_MESH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HSLD lifecycle execution failed");
+
+    let mut engine2 = HsldStratosphericLidarEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hsld_lifecycle(
+            PROFILE_GROUND_TO_LEO_OPTICAL_FEEDER_DIVERSITY_MESH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HSLD lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HSLD_STRATOSPHERIC_LIDAR_MAGIC);
+    assert_eq!(desc2.magic, HSLD_STRATOSPHERIC_LIDAR_MAGIC);
+    assert_eq!(desc1.version, HSLD_STRATOSPHERIC_LIDAR_VERSION);
+    assert_eq!(desc2.version, HSLD_STRATOSPHERIC_LIDAR_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HSLD_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HSLD_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_lidar_profile_count,
+        desc2.evaluated_lidar_profile_count
+    );
+    assert_eq!(
+        desc1.mean_sounding_altitude_reach_meters,
+        desc2.mean_sounding_altitude_reach_meters
+    );
+    assert_eq!(
+        desc1.mean_fried_parameter_r0_millimeters,
+        desc2.mean_fried_parameter_r0_millimeters
+    );
+    assert_eq!(
+        desc1.mean_rytov_variance_micro_scaled,
+        desc2.mean_rytov_variance_micro_scaled
+    );
+    assert_eq!(
+        desc1.mean_greenwood_frequency_hz,
+        desc2.mean_greenwood_frequency_hz
+    );
+    assert_eq!(
+        desc1.mean_cloud_extinction_coefficient_millidb_per_km,
+        desc2.mean_cloud_extinction_coefficient_millidb_per_km
+    );
+    assert_eq!(
+        desc1.mean_diversity_gain_centibels,
+        desc2.mean_diversity_gain_centibels
+    );
+    assert_eq!(
+        desc1.transmitter_calibration_merkle_root,
+        desc2.transmitter_calibration_merkle_root
+    );
+    assert_eq!(desc1.lidar_telemetry_digest, desc2.lidar_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HSLD_STRATOSPHERIC_LIDAR_WIRE_LEN);
+    assert_eq!(wire2.len(), HSLD_STRATOSPHERIC_LIDAR_WIRE_LEN);
+    assert!(HsldStratosphericLidarDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HsldStratosphericLidarDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HsldStratosphericLidarDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HsldStratosphericLidarEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hsld_lifecycle(
+        PROFILE_GROUND_TO_LEO_OPTICAL_FEEDER_DIVERSITY_MESH,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HsldStratosphericLidarError::NonMonotonicEpoch { .. })
+    ));
+}
