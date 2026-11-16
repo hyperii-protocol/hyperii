@@ -20752,3 +20752,277 @@ fn integration_stage212_macd_spatial_diversity_chaos_invariants() {
         Err(MacdSpatialDiversityError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage213_sfmd_fluxonium_readout_chaos_invariants() {
+    use hyperii_crypto::fluxonium_dispersive_readout::{
+        make_test_sfmd_node, SfmdCavityCalibrationEntry, SfmdFluxoniumReadoutDescriptor,
+        SfmdFluxoniumReadoutEngine, SfmdFluxoniumReadoutError, SfmdReadoutTelemetryEntry,
+        FLAG_ALL_SFMD_STAGES, PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT,
+        SFMD_FLUXONIUM_READOUT_MAGIC, SFMD_FLUXONIUM_READOUT_VERSION,
+        SFMD_FLUXONIUM_READOUT_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_sfmd_node(0x17);
+    let dest = make_test_sfmd_node(0x27);
+
+    let cal_entries: Vec<SfmdCavityCalibrationEntry> = (0..16)
+        .map(|i| SfmdCavityCalibrationEntry {
+            qubit_id: i as u32,
+            cavity_bare_freq_ghz_scaled: 10_000 + ((i % 10) as u32) * 50,
+            coupling_strength_g_mhz: 200 + ((i % 8) as u32) * 5,
+            cavity_linewidth_kappa_khz: 500 + ((i % 12) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SfmdReadoutTelemetryEntry> = (0..16)
+        .map(|i| SfmdReadoutTelemetryEntry {
+            qubit_id: i as u32,
+            measured_shift_mhz: 15 + ((i % 10) as u32),
+            snr_mdb: 18_000 + ((i % 15) as u32) * 40,
+            fidelity_permille: 990 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SfmdFluxoniumReadoutEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SfmdFluxoniumReadoutEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sfmd_lifecycle(
+            PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SFMD lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sfmd_lifecycle(
+            PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SFMD lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SFMD_FLUXONIUM_READOUT_MAGIC);
+    assert_eq!(desc2.magic, SFMD_FLUXONIUM_READOUT_MAGIC);
+    assert_eq!(desc1.version, SFMD_FLUXONIUM_READOUT_VERSION);
+    assert_eq!(desc2.version, SFMD_FLUXONIUM_READOUT_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SFMD_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SFMD_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fluxonium_qubit_count,
+        desc2.evaluated_fluxonium_qubit_count
+    );
+    assert_eq!(
+        desc1.mean_dispersive_shift_chi_megahertz,
+        desc2.mean_dispersive_shift_chi_megahertz
+    );
+    assert_eq!(
+        desc1.mean_readout_cavity_frequency_ghz_scaled,
+        desc2.mean_readout_cavity_frequency_ghz_scaled
+    );
+    assert_eq!(
+        desc1.mean_quasiparticle_parity_lifetime_microseconds,
+        desc2.mean_quasiparticle_parity_lifetime_microseconds
+    );
+    assert_eq!(
+        desc1.mean_readout_fidelity_permille,
+        desc2.mean_readout_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_demodulation_snr_millidb,
+        desc2.mean_demodulation_snr_millidb
+    );
+    assert_eq!(
+        desc1.mean_measurement_duration_nanoseconds,
+        desc2.mean_measurement_duration_nanoseconds
+    );
+    assert_eq!(
+        desc1.cavity_calibration_merkle_root,
+        desc2.cavity_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.readout_telemetry_digest,
+        desc2.readout_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SFMD_FLUXONIUM_READOUT_WIRE_LEN);
+    assert_eq!(wire2.len(), SFMD_FLUXONIUM_READOUT_WIRE_LEN);
+    assert!(SfmdFluxoniumReadoutDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SfmdFluxoniumReadoutDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SfmdFluxoniumReadoutDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SfmdFluxoniumReadoutEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sfmd_lifecycle(
+        PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SfmdFluxoniumReadoutError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage214_dqei_entanglement_interlink_chaos_invariants() {
+    use hyperii_hnx::quantum_entanglement_interlink::{
+        make_test_dqei_node, DqeiEntanglementInterlinkDescriptor, DqeiEntanglementInterlinkEngine,
+        DqeiEntanglementInterlinkError, DqeiEntanglementTelemetryEntry, DqeiSourceCalibrationEntry,
+        DQEI_ENTANGLEMENT_INTERLINK_MAGIC, DQEI_ENTANGLEMENT_INTERLINK_VERSION,
+        DQEI_ENTANGLEMENT_INTERLINK_WIRE_LEN, FLAG_ALL_DQEI_STAGES,
+        PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_dqei_node(0x18);
+    let dest = make_test_dqei_node(0x28);
+
+    let cal_entries: Vec<DqeiSourceCalibrationEntry> = (0..16)
+        .map(|i| DqeiSourceCalibrationEntry {
+            link_id: i as u32,
+            pump_wavelength_pm: 775_000 + ((i % 10) as u32) * 50,
+            generation_rate_khz: 50_000 + ((i % 12) as u32) * 500,
+            spectral_brightness_cps_mw_nm: 100_000 + ((i % 15) as u32) * 1_000,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<DqeiEntanglementTelemetryEntry> = (0..16)
+        .map(|i| DqeiEntanglementTelemetryEntry {
+            link_id: i as u32,
+            bell_state_fidelity_permille: 980 + ((i % 10) as u32),
+            chsh_s_value_scaled: 2_750 + ((i % 15) as u32) * 5,
+            coincidence_ps: 140 + ((i % 8) as u32) * 2,
+        })
+        .collect();
+
+    let mut engine1 = DqeiEntanglementInterlinkEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = DqeiEntanglementInterlinkEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_dqei_lifecycle(
+            PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 DQEI lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_dqei_lifecycle(
+            PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 DQEI lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, DQEI_ENTANGLEMENT_INTERLINK_MAGIC);
+    assert_eq!(desc2.magic, DQEI_ENTANGLEMENT_INTERLINK_MAGIC);
+    assert_eq!(desc1.version, DQEI_ENTANGLEMENT_INTERLINK_VERSION);
+    assert_eq!(desc2.version, DQEI_ENTANGLEMENT_INTERLINK_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_DQEI_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_DQEI_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_entanglement_link_count,
+        desc2.evaluated_entanglement_link_count
+    );
+    assert_eq!(
+        desc1.mean_bell_state_fidelity_permille,
+        desc2.mean_bell_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_chsh_inequality_value_scaled,
+        desc2.mean_chsh_inequality_value_scaled
+    );
+    assert_eq!(
+        desc1.mean_coincidence_window_picoseconds,
+        desc2.mean_coincidence_window_picoseconds
+    );
+    assert_eq!(
+        desc1.mean_entangled_pair_generation_rate_khz,
+        desc2.mean_entangled_pair_generation_rate_khz
+    );
+    assert_eq!(
+        desc1.mean_quantum_phase_coherence_permille,
+        desc2.mean_quantum_phase_coherence_permille
+    );
+    assert_eq!(
+        desc1.mean_swarm_baseline_distance_kilometers,
+        desc2.mean_swarm_baseline_distance_kilometers
+    );
+    assert_eq!(
+        desc1.source_calibration_merkle_root,
+        desc2.source_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.entanglement_telemetry_digest,
+        desc2.entanglement_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DQEI_ENTANGLEMENT_INTERLINK_WIRE_LEN);
+    assert_eq!(wire2.len(), DQEI_ENTANGLEMENT_INTERLINK_WIRE_LEN);
+    assert!(DqeiEntanglementInterlinkDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(DqeiEntanglementInterlinkDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DqeiEntanglementInterlinkDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DqeiEntanglementInterlinkEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_dqei_lifecycle(
+        PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DqeiEntanglementInterlinkError::NonMonotonicEpoch { .. })
+    ));
+}

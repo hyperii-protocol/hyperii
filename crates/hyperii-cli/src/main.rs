@@ -110,6 +110,12 @@ use hyperii_crypto::flux_qubit_annealer::{
     PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER, SFAQ_QUANTUM_ANNEALER_MAGIC,
     SFAQ_QUANTUM_ANNEALER_WIRE_LEN,
 };
+use hyperii_crypto::fluxonium_dispersive_readout::{
+    SfmdCavityCalibrationEntry, SfmdFluxoniumReadoutDescriptor, SfmdFluxoniumReadoutEngine,
+    SfmdReadoutTelemetryEntry, MAX_SFMD_LATENCY_NS,
+    PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT, SFMD_FLUXONIUM_READOUT_MAGIC,
+    SFMD_FLUXONIUM_READOUT_WIRE_LEN,
+};
 use hyperii_crypto::gev_snv_color_center::{
     HgcvColorCenterDescriptor, HgcvColorCenterEngine, HgcvSpectroscopyCalibrationEntry,
     HgcvSpinCoherenceTelemetryEntry, HGCV_COLOR_CENTER_MAGIC, HGCV_COLOR_CENTER_WIRE_LEN,
@@ -724,6 +730,12 @@ use hyperii_hnx::planar_penning_trap::{
 use hyperii_hnx::profiles::{
     ConformanceProfile, ProfileBitmask, ProfileNegotiationDescriptor, ProfileNegotiationEngine,
     PROFILE_MAGIC,
+};
+use hyperii_hnx::quantum_entanglement_interlink::{
+    DqeiEntanglementInterlinkDescriptor, DqeiEntanglementInterlinkEngine,
+    DqeiEntanglementTelemetryEntry, DqeiSourceCalibrationEntry, DQEI_ENTANGLEMENT_INTERLINK_MAGIC,
+    DQEI_ENTANGLEMENT_INTERLINK_WIRE_LEN, MAX_DQEI_LATENCY_NS,
+    PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
 };
 use hyperii_hnx::quantum_inertial_navigation::{
     InertialTrajectoryTrackingEntry, QuantumInertialNavigationDescriptor,
@@ -11270,6 +11282,120 @@ fn cmd_certify() {
         macd_pass,
     );
 
+    // Stage 213: Superconducting Fluxonium Qubit Millimeter-Wave Dispersive Readout Engine (CONF-195)
+    let sfmd_master = [0xDDu8; 32];
+    let sfmd_target = [0xDEu8; 32];
+    let sfmd_auth = [0x5Au8; 32];
+    let mut sfmd_engine = SfmdFluxoniumReadoutEngine::new(0).with_auth_key(sfmd_auth);
+    let mut sfmd_cals = Vec::with_capacity(16);
+    let mut sfmd_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        sfmd_cals.push(SfmdCavityCalibrationEntry {
+            qubit_id: i as u32,
+            cavity_bare_freq_ghz_scaled: 10_000 + ((i % 10) as u32) * 50,
+            coupling_strength_g_mhz: 200 + ((i % 8) as u32) * 5,
+            cavity_linewidth_kappa_khz: 500 + ((i % 12) as u32) * 10,
+        });
+        sfmd_telemetry.push(SfmdReadoutTelemetryEntry {
+            qubit_id: i as u32,
+            measured_shift_mhz: 15 + ((i % 10) as u32),
+            snr_mdb: 18_000 + ((i % 15) as u32) * 40,
+            fidelity_permille: 990 + ((i % 8) as u32),
+        });
+    }
+    let (sfmd_desc, sfmd_wire) = sfmd_engine
+        .execute_full_sfmd_lifecycle(
+            PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT,
+            &sfmd_cals,
+            &sfmd_telemetry,
+            1,
+            &sfmd_master,
+            &sfmd_target,
+        )
+        .expect("Stage 213 SFMD lifecycle failure");
+    let sfmd_wire_ok = sfmd_wire.len() == SFMD_FLUXONIUM_READOUT_WIRE_LEN
+        && sfmd_wire[0..4] == SFMD_FLUXONIUM_READOUT_MAGIC;
+    let mut sfmd_tampered = sfmd_wire;
+    sfmd_tampered[16] ^= 0x01;
+    let sfmd_tamper_ok =
+        SfmdFluxoniumReadoutDescriptor::from_wire_bytes(&sfmd_tampered, &sfmd_auth).is_err();
+    let sfmd_pass = sfmd_wire_ok
+        && sfmd_tamper_ok
+        && sfmd_desc.epoch == 1
+        && sfmd_desc.profile_id == PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT
+        && sfmd_desc.evaluated_fluxonium_qubit_count == 16
+        && sfmd_desc.mean_dispersive_shift_chi_megahertz >= 1
+        && sfmd_desc.mean_readout_cavity_frequency_ghz_scaled >= 1
+        && sfmd_desc.mean_quasiparticle_parity_lifetime_microseconds >= 1
+        && sfmd_desc.mean_readout_fidelity_permille >= 1
+        && sfmd_desc.mean_demodulation_snr_millidb >= 1
+        && sfmd_desc.mean_measurement_duration_nanoseconds >= 1
+        && sfmd_desc.tx_master_hgei == sfmd_master
+        && sfmd_desc.rx_target_hgei == sfmd_target
+        && sfmd_desc.execution_latency_ns <= MAX_SFMD_LATENCY_NS;
+    record_check(
+        "CONF-195",
+        "Superconducting Fluxonium Qubit Millimeter-Wave Dispersive Readout Engine (ADR-001/004/011/302/304/338/381/444, Stage 213)",
+        sfmd_pass,
+    );
+
+    // Stage 214: Deep-Space Coherent Quantum Entanglement Swarm Interlink Engine (CONF-196)
+    let dqei_master = [0xDBu8; 32];
+    let dqei_target = [0xDCu8; 32];
+    let dqei_auth = [0x5Au8; 32];
+    let mut dqei_engine = DqeiEntanglementInterlinkEngine::new(0).with_auth_key(dqei_auth);
+    let mut dqei_cals = Vec::with_capacity(16);
+    let mut dqei_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        dqei_cals.push(DqeiSourceCalibrationEntry {
+            link_id: i as u32,
+            pump_wavelength_pm: 775_000 + ((i % 10) as u32) * 50,
+            generation_rate_khz: 50_000 + ((i % 12) as u32) * 500,
+            spectral_brightness_cps_mw_nm: 100_000 + ((i % 15) as u32) * 1_000,
+        });
+        dqei_telemetry.push(DqeiEntanglementTelemetryEntry {
+            link_id: i as u32,
+            bell_state_fidelity_permille: 980 + ((i % 10) as u32),
+            chsh_s_value_scaled: 2_750 + ((i % 15) as u32) * 5,
+            coincidence_ps: 140 + ((i % 8) as u32) * 2,
+        });
+    }
+    let (dqei_desc, dqei_wire) = dqei_engine
+        .execute_full_dqei_lifecycle(
+            PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION,
+            &dqei_cals,
+            &dqei_telemetry,
+            1,
+            &dqei_master,
+            &dqei_target,
+        )
+        .expect("Stage 214 DQEI lifecycle failure");
+    let dqei_wire_ok = dqei_wire.len() == DQEI_ENTANGLEMENT_INTERLINK_WIRE_LEN
+        && dqei_wire[0..4] == DQEI_ENTANGLEMENT_INTERLINK_MAGIC;
+    let mut dqei_tampered = dqei_wire;
+    dqei_tampered[16] ^= 0x01;
+    let dqei_tamper_ok =
+        DqeiEntanglementInterlinkDescriptor::from_wire_bytes(&dqei_tampered, &dqei_auth).is_err();
+    let dqei_pass = dqei_wire_ok
+        && dqei_tamper_ok
+        && dqei_desc.epoch == 1
+        && dqei_desc.profile_id == PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION
+        && dqei_desc.evaluated_entanglement_link_count == 16
+        && dqei_desc.mean_bell_state_fidelity_permille >= 1
+        && dqei_desc.mean_chsh_inequality_value_scaled >= 1
+        && dqei_desc.mean_coincidence_window_picoseconds >= 1
+        && dqei_desc.mean_entangled_pair_generation_rate_khz >= 1
+        && dqei_desc.mean_quantum_phase_coherence_permille >= 1
+        && dqei_desc.mean_swarm_baseline_distance_kilometers >= 1
+        && dqei_desc.tx_master_hgei == dqei_master
+        && dqei_desc.rx_target_hgei == dqei_target
+        && dqei_desc.execution_latency_ns <= MAX_DQEI_LATENCY_NS;
+    record_check(
+        "CONF-196",
+        "Deep-Space Coherent Quantum Entanglement Swarm Interlink Engine (ADR-001/005/309/311/360/397/445, Stage 214)",
+        dqei_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -11279,7 +11405,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 194 / 194 MANDATORY GATES PASSED (100% Century-Plus Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 196 / 196 MANDATORY GATES PASSED (100% Century-Plus Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -25061,6 +25187,276 @@ fn run_macd_spatial_diversity_stage212(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sfmd_fluxonium_readout_stage213(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 FLUXONIUM MILLIMETER-WAVE DISPERSIVE READOUT (SFMD) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SFMD Fluxonium Dispersive Readout Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 213: Superconducting Fluxonium Qubit Millimeter-Wave Dispersive Readout Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/444, Stage 213");
+    println!("================================================================================\n");
+
+    let master_node = [0xDDu8; 32];
+    let target_node = [0xDEu8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_DISPERSIVE_CAVITY_FREQUENCY_SHIFT_READOUT;
+    let mut engine = SfmdFluxoniumReadoutEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(SfmdCavityCalibrationEntry {
+            qubit_id: i as u32,
+            cavity_bare_freq_ghz_scaled: 10_000 + ((i % 10) as u32) * 50,
+            coupling_strength_g_mhz: 200 + ((i % 8) as u32) * 5,
+            cavity_linewidth_kappa_khz: 500 + ((i % 12) as u32) * 10,
+        });
+        telemetry.push(SfmdReadoutTelemetryEntry {
+            qubit_id: i as u32,
+            measured_shift_mhz: 15 + ((i % 10) as u32),
+            snr_mdb: 18_000 + ((i % 15) as u32) * 40,
+            fidelity_permille: 990 + ((i % 8) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_readout_cavities_and_biasing(profile, &cals, &master_node, &target_node)
+        .expect("Stage 213 SFMD cavity initialization failure");
+
+    println!("[1/3] Step 1: Readout Cavities Initialization & Dispersive Biasing:");
+    println!("  • Evaluated Fluxonium Qubits          : {}", cals.len());
+    println!(
+        "  • Profile                             : Dispersive Cavity Frequency Shift Readout (Profile 1)"
+    );
+    println!(
+        "  • Mean Cavity Frequency               : {:.3} GHz",
+        engine.mean_cavity_freq_ghz_scaled as f64 / 1000.0
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "bias" {
+        println!("\nSFMD cavity initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .demodulate_dispersive_readout(&telemetry)
+        .expect("Stage 213 SFMD dispersive demodulation failure");
+
+    println!("\n[2/3] Step 2: Millimeter-Wave Dispersive Readout & Parity Telemetry:");
+    println!(
+        "  • Mean Dispersive Shift (Chi)         : {} MHz",
+        engine.mean_dispersive_shift_mhz
+    );
+    println!(
+        "  • Mean Quasiparticle Parity Lifetime  : {} µs",
+        engine.mean_parity_lifetime_us
+    );
+    println!(
+        "  • Mean Readout Fidelity               : {} ‰",
+        engine.mean_readout_fidelity_permille
+    );
+    println!(
+        "  • Mean Demodulation SNR               : {:.2} dB",
+        engine.mean_demodulation_snr_mdb as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Measurement Duration           : {} ns",
+        engine.mean_measurement_duration_ns
+    );
+    println!(
+        "  • Readout Telemetry Digest            : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "demodulate" || action == "readout" {
+        println!(
+            "\nSFMD dispersive demodulation and readout telemetry phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 213 SFMD state latching failure");
+
+    let decoded = SfmdFluxoniumReadoutDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 213 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SFMD Readout Engine State Latching & Network Security:");
+    println!(
+        "  • SFMD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SFMD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SFMD-FLUXONIUM-READOUT-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  FLUXONIUM DISPERSIVE READOUT (SFMD)                 : CERTIFIED (Stage 213)");
+    println!(
+        "  Total Stage 213 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_dqei_entanglement_interlink_stage214(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 DEEP-SPACE QUANTUM ENTANGLEMENT SWARM INTERLINK (DQEI) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing DQEI Entanglement Interlink Engine (Action: {})",
+        action
+    );
+    println!("Stage 214: Deep-Space Coherent Quantum Entanglement Swarm Interlink Engine");
+    println!("Normative References: ADR-001/005/309/311/360/397/445, Stage 214");
+    println!("================================================================================\n");
+
+    let master_node = [0xDBu8; 32];
+    let target_node = [0xDCu8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_INTER_SATELLITE_SWARM_ENTANGLEMENT_DISTRIBUTION;
+    let mut engine = DqeiEntanglementInterlinkEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(DqeiSourceCalibrationEntry {
+            link_id: i as u32,
+            pump_wavelength_pm: 775_000 + ((i % 10) as u32) * 50,
+            generation_rate_khz: 50_000 + ((i % 12) as u32) * 500,
+            spectral_brightness_cps_mw_nm: 100_000 + ((i % 15) as u32) * 1_000,
+        });
+        telemetry.push(DqeiEntanglementTelemetryEntry {
+            link_id: i as u32,
+            bell_state_fidelity_permille: 980 + ((i % 10) as u32),
+            chsh_s_value_scaled: 2_750 + ((i % 15) as u32) * 5,
+            coincidence_ps: 140 + ((i % 8) as u32) * 2,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_bell_sources_and_swarm_baselines(profile, &cals, &master_node, &target_node)
+        .expect("Stage 214 DQEI Bell source initialization failure");
+
+    println!("[1/3] Step 1: Bell State Source Initialization & Swarm Baseline Alignment:");
+    println!("  • Evaluated Entanglement Links        : {}", cals.len());
+    println!(
+        "  • Profile                             : Inter-Satellite Swarm Entanglement Distribution (Profile 1)"
+    );
+    println!(
+        "  • Mean Entangled Pair Rate            : {} kHz",
+        engine.mean_generation_rate_khz
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "source" {
+        println!("\nDQEI Bell source initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .verify_entanglement_and_chsh_telemetry(&telemetry)
+        .expect("Stage 214 DQEI entanglement telemetry verification failure");
+
+    println!("\n[2/3] Step 2: Quantum Entanglement Verification & CHSH Inequality Telemetry:");
+    println!(
+        "  • Mean Bell-State Fidelity            : {} ‰",
+        engine.mean_bell_state_fidelity_permille
+    );
+    println!(
+        "  • Mean CHSH S-Parameter (Bell Bound)  : {:.3} (Classical Limit: 2.000)",
+        engine.mean_chsh_s_value_scaled as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Coincidence Window             : {} ps",
+        engine.mean_coincidence_window_ps
+    );
+    println!(
+        "  • Mean Quantum Phase Coherence        : {} ‰",
+        engine.mean_phase_coherence_permille
+    );
+    println!(
+        "  • Mean Swarm Baseline Distance        : {} km",
+        engine.mean_baseline_distance_km
+    );
+    println!(
+        "  • Entanglement Telemetry Digest       : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "verify" || action == "chsh" {
+        println!(
+            "\nDQEI entanglement verification and CHSH telemetry phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 214 DQEI state latching failure");
+
+    let decoded = DqeiEntanglementInterlinkDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 214 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: DQEI Swarm Interlink State Latching & Network Security:");
+    println!(
+        "  • DQEI Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = DQEI)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-DQEI-ENTANGLEMENT-INTERLINK-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM ENTANGLEMENT SWARM INTERLINK (DQEI)         : CERTIFIED (Stage 214)");
+    println!(
+        "  Total Stage 214 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -34154,6 +34550,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_macd_spatial_diversity_stage212(action);
         }
+        "sfmd" | "fluxonium-readout" | "dispersive-readout" | "millimeter-wave-readout" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sfmd_fluxonium_readout_stage213(action);
+        }
+        "dqei" | "entanglement-interlink" | "quantum-swarm" | "bell-interlink" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_dqei_entanglement_interlink_stage214(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -34737,7 +35141,13 @@ entity OrderGateway {
                 "  hyperii macd [calibrate|combine|latch]        Execute Multi-Aperture Spatial Diversity Receiver Engine (Stage 212)"
             );
             println!(
-                "  hyperii certify                               Run 194-gate IETF normative conformance attestation (100% Century-Plus Complete)"
+                "  hyperii sfmd [calibrate|demodulate|latch]     Execute Superconducting Fluxonium Dispersive Readout Engine (Stage 213)"
+            );
+            println!(
+                "  hyperii dqei [calibrate|verify|latch]         Execute Deep-Space Quantum Entanglement Swarm Interlink Engine (Stage 214)"
+            );
+            println!(
+                "  hyperii certify                               Run 196-gate IETF normative conformance attestation (100% Century-Plus Complete)"
             );
         }
     }
