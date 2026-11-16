@@ -20480,3 +20480,275 @@ fn integration_stage210_dclr_laser_ranging_chaos_invariants() {
         Err(DclrLaserRangingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage211_sfaq_quantum_annealer_chaos_invariants() {
+    use hyperii_crypto::flux_qubit_annealer::{
+        make_test_sfaq_node, SfaqAnnealingTelemetryEntry, SfaqHamiltonianCalibrationEntry,
+        SfaqQuantumAnnealerDescriptor, SfaqQuantumAnnealerEngine, SfaqQuantumAnnealerError,
+        FLAG_ALL_SFAQ_STAGES, PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER,
+        SFAQ_QUANTUM_ANNEALER_MAGIC, SFAQ_QUANTUM_ANNEALER_VERSION, SFAQ_QUANTUM_ANNEALER_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_sfaq_node(0x15);
+    let dest = make_test_sfaq_node(0x25);
+
+    let cal_entries: Vec<SfaqHamiltonianCalibrationEntry> = (0..16)
+        .map(|i| SfaqHamiltonianCalibrationEntry {
+            qubit_id: i as u32,
+            bias_field_microtesla: 100 + ((i % 10) as u32) * 5,
+            tunneling_delta_mhz: 4_500 + ((i % 8) as u32) * 50,
+            coupling_j_strength_ratio_scaled: 450 + ((i % 12) as u32) * 15,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SfaqAnnealingTelemetryEntry> = (0..16)
+        .map(|i| SfaqAnnealingTelemetryEntry {
+            qubit_id: i as u32,
+            spin_polarization_permille: 920 + ((i % 15) as u32) * 4,
+            quench_rate_mhz_per_us: 9_000 + ((i % 10) as u32) * 100,
+            ground_state_fidelity_permille: 960 + ((i % 8) as u32) * 3,
+        })
+        .collect();
+
+    let mut engine1 = SfaqQuantumAnnealerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SfaqQuantumAnnealerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sfaq_lifecycle(
+            PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SFAQ lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sfaq_lifecycle(
+            PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SFAQ lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SFAQ_QUANTUM_ANNEALER_MAGIC);
+    assert_eq!(desc2.magic, SFAQ_QUANTUM_ANNEALER_MAGIC);
+    assert_eq!(desc1.version, SFAQ_QUANTUM_ANNEALER_VERSION);
+    assert_eq!(desc2.version, SFAQ_QUANTUM_ANNEALER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SFAQ_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SFAQ_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_flux_qubit_count,
+        desc2.evaluated_flux_qubit_count
+    );
+    assert_eq!(
+        desc1.mean_annealing_schedule_duration_nanoseconds,
+        desc2.mean_annealing_schedule_duration_nanoseconds
+    );
+    assert_eq!(
+        desc1.mean_ising_ground_state_energy_scaled,
+        desc2.mean_ising_ground_state_energy_scaled
+    );
+    assert_eq!(
+        desc1.mean_persistent_current_nanoampere,
+        desc2.mean_persistent_current_nanoampere
+    );
+    assert_eq!(
+        desc1.mean_tunneling_energy_delta_megahertz,
+        desc2.mean_tunneling_energy_delta_megahertz
+    );
+    assert_eq!(
+        desc1.mean_qubit_interconnect_coupling_ratio_permille,
+        desc2.mean_qubit_interconnect_coupling_ratio_permille
+    );
+    assert_eq!(
+        desc1.mean_success_probability_permille,
+        desc2.mean_success_probability_permille
+    );
+    assert_eq!(
+        desc1.hamiltonian_calibration_merkle_root,
+        desc2.hamiltonian_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.annealing_telemetry_digest,
+        desc2.annealing_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SFAQ_QUANTUM_ANNEALER_WIRE_LEN);
+    assert_eq!(wire2.len(), SFAQ_QUANTUM_ANNEALER_WIRE_LEN);
+    assert!(SfaqQuantumAnnealerDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SfaqQuantumAnnealerDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SfaqQuantumAnnealerDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SfaqQuantumAnnealerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sfaq_lifecycle(
+        PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SfaqQuantumAnnealerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage212_macd_spatial_diversity_chaos_invariants() {
+    use hyperii_hnx::multi_aperture_diversity::{
+        make_test_macd_node, MacdApertureCalibrationEntry, MacdDiversityTelemetryEntry,
+        MacdSpatialDiversityDescriptor, MacdSpatialDiversityEngine, MacdSpatialDiversityError,
+        FLAG_ALL_MACD_STAGES, MACD_SPATIAL_DIVERSITY_MAGIC, MACD_SPATIAL_DIVERSITY_VERSION,
+        MACD_SPATIAL_DIVERSITY_WIRE_LEN, PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_macd_node(0x16);
+    let dest = make_test_macd_node(0x26);
+
+    let cal_entries: Vec<MacdApertureCalibrationEntry> = (0..16)
+        .map(|i| MacdApertureCalibrationEntry {
+            aperture_id: i as u32,
+            effective_area_sq_cm: 180 + ((i % 10) as u32) * 5,
+            photodetector_responsivity_ma_w: 800 + ((i % 15) as u32) * 10,
+            local_oscillator_coupling_permille: 920 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<MacdDiversityTelemetryEntry> = (0..16)
+        .map(|i| MacdDiversityTelemetryEntry {
+            aperture_id: i as u32,
+            received_power_nanowatt: 450 + ((i % 20) as u32) * 4,
+            phase_error_microrad: 90 + ((i % 15) as u32) * 3,
+            snr_millidb: 14_500 + ((i % 10) as u32) * 40,
+        })
+        .collect();
+
+    let mut engine1 = MacdSpatialDiversityEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = MacdSpatialDiversityEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_macd_lifecycle(
+            PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 MACD lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_macd_lifecycle(
+            PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 MACD lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, MACD_SPATIAL_DIVERSITY_MAGIC);
+    assert_eq!(desc2.magic, MACD_SPATIAL_DIVERSITY_MAGIC);
+    assert_eq!(desc1.version, MACD_SPATIAL_DIVERSITY_VERSION);
+    assert_eq!(desc2.version, MACD_SPATIAL_DIVERSITY_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_MACD_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_MACD_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_aperture_collector_count,
+        desc2.evaluated_aperture_collector_count
+    );
+    assert_eq!(
+        desc1.mean_optical_snr_gain_millidb,
+        desc2.mean_optical_snr_gain_millidb
+    );
+    assert_eq!(
+        desc1.mean_scintillation_index_permille,
+        desc2.mean_scintillation_index_permille
+    );
+    assert_eq!(
+        desc1.mean_spatial_diversity_combining_efficiency_permille,
+        desc2.mean_spatial_diversity_combining_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_carrier_phase_jitter_milliradian,
+        desc2.mean_carrier_phase_jitter_milliradian
+    );
+    assert_eq!(
+        desc1.mean_fading_margin_db_scaled,
+        desc2.mean_fading_margin_db_scaled
+    );
+    assert_eq!(
+        desc1.mean_outage_probability_parts_per_million,
+        desc2.mean_outage_probability_parts_per_million
+    );
+    assert_eq!(
+        desc1.aperture_calibration_merkle_root,
+        desc2.aperture_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.diversity_telemetry_digest,
+        desc2.diversity_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), MACD_SPATIAL_DIVERSITY_WIRE_LEN);
+    assert_eq!(wire2.len(), MACD_SPATIAL_DIVERSITY_WIRE_LEN);
+    assert!(MacdSpatialDiversityDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(MacdSpatialDiversityDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = MacdSpatialDiversityDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = MacdSpatialDiversityEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_macd_lifecycle(
+        PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(MacdSpatialDiversityError::NonMonotonicEpoch { .. })
+    ));
+}

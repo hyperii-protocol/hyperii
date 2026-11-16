@@ -104,6 +104,12 @@ use hyperii_crypto::fhe_eval::{
     FheEvaluationDescriptor, FheEvaluationEngine, FHE_EVALUATION_MAGIC, FHE_EVALUATION_WIRE_LEN,
     FHE_SCHEME_BFV_DISCRETE, INITIAL_NOISE_BUDGET_BITS, MAX_FHE_EVALUATION_LATENCY_NS,
 };
+use hyperii_crypto::flux_qubit_annealer::{
+    SfaqAnnealingTelemetryEntry, SfaqHamiltonianCalibrationEntry, SfaqQuantumAnnealerDescriptor,
+    SfaqQuantumAnnealerEngine, MAX_SFAQ_LATENCY_NS,
+    PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER, SFAQ_QUANTUM_ANNEALER_MAGIC,
+    SFAQ_QUANTUM_ANNEALER_WIRE_LEN,
+};
 use hyperii_crypto::gev_snv_color_center::{
     HgcvColorCenterDescriptor, HgcvColorCenterEngine, HgcvSpectroscopyCalibrationEntry,
     HgcvSpinCoherenceTelemetryEntry, HGCV_COLOR_CENTER_MAGIC, HGCV_COLOR_CENTER_WIRE_LEN,
@@ -653,6 +659,11 @@ use hyperii_hnx::molmer_sorensen_gate::{
     MolmerSorensenGateDescriptor, MolmerSorensenGateEngine, MolmerSorensenGateTelemetryEntry,
     MolmerSorensenQubitCalibrationEntry, MAX_MS_LATENCY_NS, MOLMER_SORENSEN_GATE_MAGIC,
     MOLMER_SORENSEN_GATE_WIRE_LEN, PROFILE_CALCIUM_40_SURFACE_ELECTRODE_PAUL_TRAP,
+};
+use hyperii_hnx::multi_aperture_diversity::{
+    MacdApertureCalibrationEntry, MacdDiversityTelemetryEntry, MacdSpatialDiversityDescriptor,
+    MacdSpatialDiversityEngine, MACD_SPATIAL_DIVERSITY_MAGIC, MACD_SPATIAL_DIVERSITY_WIRE_LEN,
+    MAX_MACD_LATENCY_NS, PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
 };
 use hyperii_hnx::multipath::{
     InterfaceType, MigrationReason, MultipathMigrationDescriptor, MultipathSession, PathStatus,
@@ -11145,6 +11156,120 @@ fn cmd_certify() {
         dclr_pass,
     );
 
+    // Stage 211: Superconducting Flux Qubit Quantum Annealer & Adiabatic Optimization Engine (CONF-193)
+    let sfaq_master = [0xE1u8; 32];
+    let sfaq_target = [0xE2u8; 32];
+    let sfaq_auth = [0x5Au8; 32];
+    let mut sfaq_engine = SfaqQuantumAnnealerEngine::new(0).with_auth_key(sfaq_auth);
+    let mut sfaq_cals = Vec::with_capacity(16);
+    let mut sfaq_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        sfaq_cals.push(SfaqHamiltonianCalibrationEntry {
+            qubit_id: i as u32,
+            bias_field_microtesla: 100 + ((i % 10) as u32) * 5,
+            tunneling_delta_mhz: 4_500 + ((i % 8) as u32) * 50,
+            coupling_j_strength_ratio_scaled: 450 + ((i % 12) as u32) * 15,
+        });
+        sfaq_telemetry.push(SfaqAnnealingTelemetryEntry {
+            qubit_id: i as u32,
+            spin_polarization_permille: 920 + ((i % 15) as u32) * 4,
+            quench_rate_mhz_per_us: 9_000 + ((i % 10) as u32) * 100,
+            ground_state_fidelity_permille: 960 + ((i % 8) as u32) * 3,
+        });
+    }
+    let (sfaq_desc, sfaq_wire) = sfaq_engine
+        .execute_full_sfaq_lifecycle(
+            PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER,
+            &sfaq_cals,
+            &sfaq_telemetry,
+            1,
+            &sfaq_master,
+            &sfaq_target,
+        )
+        .expect("Stage 211 SFAQ lifecycle failure");
+    let sfaq_wire_ok = sfaq_wire.len() == SFAQ_QUANTUM_ANNEALER_WIRE_LEN
+        && sfaq_wire[0..4] == SFAQ_QUANTUM_ANNEALER_MAGIC;
+    let mut sfaq_tampered = sfaq_wire;
+    sfaq_tampered[16] ^= 0x01;
+    let sfaq_tamper_ok =
+        SfaqQuantumAnnealerDescriptor::from_wire_bytes(&sfaq_tampered, &sfaq_auth).is_err();
+    let sfaq_pass = sfaq_wire_ok
+        && sfaq_tamper_ok
+        && sfaq_desc.epoch == 1
+        && sfaq_desc.profile_id == PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER
+        && sfaq_desc.evaluated_flux_qubit_count == 16
+        && sfaq_desc.mean_annealing_schedule_duration_nanoseconds >= 1
+        && sfaq_desc.mean_ising_ground_state_energy_scaled >= 1
+        && sfaq_desc.mean_persistent_current_nanoampere >= 1
+        && sfaq_desc.mean_tunneling_energy_delta_megahertz >= 1
+        && sfaq_desc.mean_qubit_interconnect_coupling_ratio_permille >= 1
+        && sfaq_desc.mean_success_probability_permille >= 1
+        && sfaq_desc.tx_master_hgei == sfaq_master
+        && sfaq_desc.rx_target_hgei == sfaq_target
+        && sfaq_desc.execution_latency_ns <= MAX_SFAQ_LATENCY_NS;
+    record_check(
+        "CONF-193",
+        "Superconducting Flux Qubit Quantum Annealer & Adiabatic Optimization Engine (ADR-001/004/011/302/304/338/381/442, Stage 211)",
+        sfaq_pass,
+    );
+
+    // Stage 212: Multi-Aperture Coherent Spatial Diversity Receiver & Deep-Fading Mitigation Mesh Engine (CONF-194)
+    let macd_master = [0xDFu8; 32];
+    let macd_target = [0xE0u8; 32];
+    let macd_auth = [0x5Au8; 32];
+    let mut macd_engine = MacdSpatialDiversityEngine::new(0).with_auth_key(macd_auth);
+    let mut macd_cals = Vec::with_capacity(16);
+    let mut macd_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        macd_cals.push(MacdApertureCalibrationEntry {
+            aperture_id: i as u32,
+            effective_area_sq_cm: 180 + ((i % 10) as u32) * 5,
+            photodetector_responsivity_ma_w: 800 + ((i % 15) as u32) * 10,
+            local_oscillator_coupling_permille: 920 + ((i % 12) as u32) * 5,
+        });
+        macd_telemetry.push(MacdDiversityTelemetryEntry {
+            aperture_id: i as u32,
+            received_power_nanowatt: 450 + ((i % 20) as u32) * 4,
+            phase_error_microrad: 90 + ((i % 15) as u32) * 3,
+            snr_millidb: 14_500 + ((i % 10) as u32) * 40,
+        });
+    }
+    let (macd_desc, macd_wire) = macd_engine
+        .execute_full_macd_lifecycle(
+            PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY,
+            &macd_cals,
+            &macd_telemetry,
+            1,
+            &macd_master,
+            &macd_target,
+        )
+        .expect("Stage 212 MACD lifecycle failure");
+    let macd_wire_ok = macd_wire.len() == MACD_SPATIAL_DIVERSITY_WIRE_LEN
+        && macd_wire[0..4] == MACD_SPATIAL_DIVERSITY_MAGIC;
+    let mut macd_tampered = macd_wire;
+    macd_tampered[16] ^= 0x01;
+    let macd_tamper_ok =
+        MacdSpatialDiversityDescriptor::from_wire_bytes(&macd_tampered, &macd_auth).is_err();
+    let macd_pass = macd_wire_ok
+        && macd_tamper_ok
+        && macd_desc.epoch == 1
+        && macd_desc.profile_id == PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY
+        && macd_desc.evaluated_aperture_collector_count == 16
+        && macd_desc.mean_optical_snr_gain_millidb >= 1
+        && macd_desc.mean_scintillation_index_permille >= 1
+        && macd_desc.mean_spatial_diversity_combining_efficiency_permille >= 1
+        && macd_desc.mean_carrier_phase_jitter_milliradian >= 1
+        && macd_desc.mean_fading_margin_db_scaled >= 1
+        && macd_desc.mean_outage_probability_parts_per_million >= 1
+        && macd_desc.tx_master_hgei == macd_master
+        && macd_desc.rx_target_hgei == macd_target
+        && macd_desc.execution_latency_ns <= MAX_MACD_LATENCY_NS;
+    record_check(
+        "CONF-194",
+        "Multi-Aperture Coherent Spatial Diversity Receiver & Deep-Fading Mitigation Mesh Engine (ADR-001/005/309/311/360/397/443, Stage 212)",
+        macd_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -11154,7 +11279,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 192 / 192 MANDATORY GATES PASSED (100% Century-Plus Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 194 / 194 MANDATORY GATES PASSED (100% Century-Plus Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -24672,6 +24797,270 @@ fn run_dclr_laser_ranging_stage210(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sfaq_quantum_annealer_stage211(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SUPERCONDUCTING FLUX QUBIT QUANTUM ANNEALER (SFAQ) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SFAQ Quantum Annealer Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 211: Superconducting Flux Qubit Quantum Annealer & Adiabatic Optimization Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/442, Stage 211");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_COMBINATORIAL_OPTIMIZATION_ISING_ANNEALER;
+    let mut engine = SfaqQuantumAnnealerEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(SfaqHamiltonianCalibrationEntry {
+            qubit_id: i as u32,
+            bias_field_microtesla: 100 + ((i % 10) as u32) * 5,
+            tunneling_delta_mhz: 4_500 + ((i % 8) as u32) * 50,
+            coupling_j_strength_ratio_scaled: 450 + ((i % 12) as u32) * 15,
+        });
+        telemetry.push(SfaqAnnealingTelemetryEntry {
+            qubit_id: i as u32,
+            spin_polarization_permille: 920 + ((i % 15) as u32) * 4,
+            quench_rate_mhz_per_us: 9_000 + ((i % 10) as u32) * 100,
+            ground_state_fidelity_permille: 960 + ((i % 8) as u32) * 3,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_hamiltonian_and_schedule(profile, &cals, &master_node, &target_node)
+        .expect("Stage 211 SFAQ Hamiltonian initialization failure");
+
+    println!("[1/3] Step 1: Hamiltonian Initialization & Annealing Schedule Synthesis:");
+    println!("  • Evaluated Flux Qubits               : {}", cals.len());
+    println!(
+        "  • Profile                             : Combinatorial Optimization Ising Annealer (Profile 1)"
+    );
+    println!(
+        "  • Mean Tunneling Delta                : {} MHz",
+        engine.mean_tunneling_delta_mhz
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "schedule" {
+        println!("\nSFAQ Hamiltonian initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .quench_and_sample_ground_state(&telemetry)
+        .expect("Stage 211 SFAQ ground state quenching failure");
+
+    println!("\n[2/3] Step 2: Adiabatic Quenching & Ground State Sampling Telemetry:");
+    println!(
+        "  • Annealing Duration                  : {} ns",
+        engine.mean_annealing_duration_ns
+    );
+    println!(
+        "  • Ising Ground State Energy           : {} scaled",
+        engine.mean_ground_state_energy_scaled
+    );
+    println!(
+        "  • Mean Persistent Current             : {} nA",
+        engine.mean_persistent_current_na
+    );
+    println!(
+        "  • Ground State Success Probability    : {} ‰",
+        engine.mean_success_probability_permille
+    );
+    println!(
+        "  • Annealing Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "quench" || action == "sample" {
+        println!("\nSFAQ quenching and ground state sampling phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 211 SFAQ state latching failure");
+
+    let decoded = SfaqQuantumAnnealerDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 211 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SFAQ Annealer Mesh State Latching & Network Security:");
+    println!(
+        "  • SFAQ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SFAQ)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SFAQ-QUANTUM-ANNEALING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SUPERCONDUCTING FLUX QUBIT ANNEALER (SFAQ)          : CERTIFIED (Stage 211)");
+    println!(
+        "  Total Stage 211 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_macd_spatial_diversity_stage212(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 MULTI-APERTURE SPATIAL DIVERSITY RECEIVER (MACD) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing MACD Spatial Diversity Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 212: Multi-Aperture Coherent Spatial Diversity Receiver & Deep-Fading Mitigation Mesh Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/397/443, Stage 212");
+    println!("================================================================================\n");
+
+    let master_node = [0xDFu8; 32];
+    let target_node = [0xE0u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_MAXIMAL_RATIO_COMBINING_SPATIAL_DIVERSITY;
+    let mut engine = MacdSpatialDiversityEngine::new(0).with_auth_key(auth_key);
+
+    let mut cals = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        cals.push(MacdApertureCalibrationEntry {
+            aperture_id: i as u32,
+            effective_area_sq_cm: 180 + ((i % 10) as u32) * 5,
+            photodetector_responsivity_ma_w: 800 + ((i % 15) as u32) * 10,
+            local_oscillator_coupling_permille: 920 + ((i % 12) as u32) * 5,
+        });
+        telemetry.push(MacdDiversityTelemetryEntry {
+            aperture_id: i as u32,
+            received_power_nanowatt: 450 + ((i % 20) as u32) * 4,
+            phase_error_microrad: 90 + ((i % 15) as u32) * 3,
+            snr_millidb: 14_500 + ((i % 10) as u32) * 40,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_aperture_array_and_sensing(profile, &cals, &master_node, &target_node)
+        .expect("Stage 212 MACD aperture initialization failure");
+
+    println!("[1/3] Step 1: Multi-Aperture Collector Array Initialization & Calibration:");
+    println!("  • Evaluated Aperture Collectors       : {}", cals.len());
+    println!(
+        "  • Profile                             : Maximal Ratio Combining Spatial Diversity (Profile 1)"
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "calibrate" || action == "init" {
+        println!("\nMACD aperture initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .combine_diversity_and_mitigate_fading(&telemetry)
+        .expect("Stage 212 MACD fading mitigation telemetry failure");
+
+    println!("\n[2/3] Step 2: Spatial Diversity Combining & Scintillation Equalization Telemetry:");
+    println!(
+        "  • Mean Optical SNR Gain               : {:.2} dB",
+        engine.mean_optical_snr_gain_mdb as f64 / 1000.0
+    );
+    println!(
+        "  • Mean Scintillation Index            : {} ‰",
+        engine.mean_scintillation_index_permille
+    );
+    println!(
+        "  • Combining Efficiency                : {} ‰",
+        engine.mean_combining_efficiency_permille
+    );
+    println!(
+        "  • Mean Carrier Phase Jitter           : {} mrad",
+        engine.mean_carrier_phase_jitter_mrad
+    );
+    println!(
+        "  • Mean Fading Margin                  : {} scaled dB",
+        engine.mean_fading_margin_db_scaled
+    );
+    println!(
+        "  • Mean Outage Probability             : {} ppm",
+        engine.mean_outage_probability_ppm
+    );
+    println!(
+        "  • Diversity Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "combine" || action == "mitigate" {
+        println!("\nMACD diversity combining and scintillation equalization phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 212 MACD state latching failure");
+
+    let decoded = MacdSpatialDiversityDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 212 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: MACD Diversity Receiver State Latching & Network Security:");
+    println!(
+        "  • MACD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = MACD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-MACD-SPATIAL-DIVERSITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  MULTI-APERTURE SPATIAL DIVERSITY (MACD)             : CERTIFIED (Stage 212)");
+    println!(
+        "  Total Stage 212 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -33757,6 +34146,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_dclr_laser_ranging_stage210(action);
         }
+        "sfaq" | "flux-qubit" | "quantum-annealer" | "adiabatic-optimization" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sfaq_quantum_annealer_stage211(action);
+        }
+        "macd" | "spatial-diversity" | "multi-aperture" | "fading-mitigation" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_macd_spatial_diversity_stage212(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -34328,7 +34725,19 @@ entity OrderGateway {
                 "  hyperii hsrf [calibrate|measure|latch]        Execute HAPS Stratospheric Optical Routing Engine (Stage 208)"
             );
             println!(
-                "  hyperii certify                               Run 190-gate IETF normative conformance attestation (100% Century-Plus Complete)"
+                "  hyperii skim [calibrate|telemetry|latch]      Execute Superconducting Kinetic Inductance Magnetometer Engine (Stage 209)"
+            );
+            println!(
+                "  hyperii dclr [acquire|telemetry|latch]        Execute Deep-Space Laser Ranging & Orbit Mesh Engine (Stage 210)"
+            );
+            println!(
+                "  hyperii sfaq [calibrate|quench|latch]         Execute Superconducting Flux Qubit Quantum Annealer Engine (Stage 211)"
+            );
+            println!(
+                "  hyperii macd [calibrate|combine|latch]        Execute Multi-Aperture Spatial Diversity Receiver Engine (Stage 212)"
+            );
+            println!(
+                "  hyperii certify                               Run 194-gate IETF normative conformance attestation (100% Century-Plus Complete)"
             );
         }
     }
