@@ -21300,3 +21300,272 @@ fn integration_stage216_padt_turbulence_tomography_chaos_invariants() {
         Err(PadtTurbulenceTomographyError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage217_zpiq_zero_pi_qubit_chaos_invariants() {
+    use hyperii_crypto::zero_pi_qubit::{
+        make_test_zpiq_node, ZpiqHamiltonianCalibrationEntry, ZpiqParityTelemetryEntry,
+        ZpiqZeroPiQubitDescriptor, ZpiqZeroPiQubitEngine, ZpiqZeroPiQubitError,
+        FLAG_ALL_ZPIQ_STAGES, PROFILE_ZERO_PI_TOPOLOGICAL_PARITY_PROTECTION,
+        ZPIQ_ZERO_PI_QUBIT_MAGIC, ZPIQ_ZERO_PI_QUBIT_VERSION, ZPIQ_ZERO_PI_QUBIT_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_zpiq_node(0x1B);
+    let dest = make_test_zpiq_node(0x2B);
+
+    let cal_entries: Vec<ZpiqHamiltonianCalibrationEntry> = (0..16)
+        .map(|i| ZpiqHamiltonianCalibrationEntry {
+            qubit_id: i as u32,
+            superinductance_nh: 40_000 + ((i % 10) as u32) * 500,
+            josephson_energy_ej_mhz: 8_000 + ((i % 12) as u32) * 200,
+            charging_energy_ec_mhz: 400 + ((i % 15) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<ZpiqParityTelemetryEntry> = (0..16)
+        .map(|i| ZpiqParityTelemetryEntry {
+            qubit_id: i as u32,
+            parity_lifetime_us: 15_000 + ((i % 10) as u32) * 200,
+            dephasing_exponent_scaled: 30_000 + ((i % 15) as u32) * 500,
+            state_fidelity_permille: 995 + ((i % 5) as u32),
+        })
+        .collect();
+
+    let mut engine1 = ZpiqZeroPiQubitEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = ZpiqZeroPiQubitEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_zpiq_lifecycle(
+            PROFILE_ZERO_PI_TOPOLOGICAL_PARITY_PROTECTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 ZPIQ lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_zpiq_lifecycle(
+            PROFILE_ZERO_PI_TOPOLOGICAL_PARITY_PROTECTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 ZPIQ lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, ZPIQ_ZERO_PI_QUBIT_MAGIC);
+    assert_eq!(desc2.magic, ZPIQ_ZERO_PI_QUBIT_MAGIC);
+    assert_eq!(desc1.version, ZPIQ_ZERO_PI_QUBIT_VERSION);
+    assert_eq!(desc2.version, ZPIQ_ZERO_PI_QUBIT_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_ZPIQ_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_ZPIQ_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_zero_pi_qubit_count,
+        desc2.evaluated_zero_pi_qubit_count
+    );
+    assert_eq!(
+        desc1.mean_superinductance_nanohenry,
+        desc2.mean_superinductance_nanohenry
+    );
+    assert_eq!(
+        desc1.mean_josephson_coupling_ratio_ej_ec_scaled,
+        desc2.mean_josephson_coupling_ratio_ej_ec_scaled
+    );
+    assert_eq!(
+        desc1.mean_dephasing_protection_exponent_scaled,
+        desc2.mean_dephasing_protection_exponent_scaled
+    );
+    assert_eq!(
+        desc1.mean_parity_relaxation_lifetime_microseconds,
+        desc2.mean_parity_relaxation_lifetime_microseconds
+    );
+    assert_eq!(
+        desc1.mean_wavefunction_overlap_error_ppb,
+        desc2.mean_wavefunction_overlap_error_ppb
+    );
+    assert_eq!(
+        desc1.mean_quantum_state_fidelity_permille,
+        desc2.mean_quantum_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.hamiltonian_calibration_merkle_root,
+        desc2.hamiltonian_calibration_merkle_root
+    );
+    assert_eq!(desc1.parity_telemetry_digest, desc2.parity_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), ZPIQ_ZERO_PI_QUBIT_WIRE_LEN);
+    assert_eq!(wire2.len(), ZPIQ_ZERO_PI_QUBIT_WIRE_LEN);
+    assert!(ZpiqZeroPiQubitDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(ZpiqZeroPiQubitDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = ZpiqZeroPiQubitDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = ZpiqZeroPiQubitEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_zpiq_lifecycle(
+        PROFILE_ZERO_PI_TOPOLOGICAL_PARITY_PROTECTION,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(ZpiqZeroPiQubitError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage218_oamx_vortex_multiplexing_chaos_invariants() {
+    use hyperii_hnx::oam_vortex_multiplexing::{
+        make_test_oamx_node, OamxBeamCalibrationEntry, OamxVortexMultiplexingDescriptor,
+        OamxVortexMultiplexingEngine, OamxVortexMultiplexingError, OamxVorticityTelemetryEntry,
+        FLAG_ALL_OAMX_STAGES, OAMX_VORTEX_MULTIPLEXING_MAGIC, OAMX_VORTEX_MULTIPLEXING_VERSION,
+        OAMX_VORTEX_MULTIPLEXING_WIRE_LEN, PROFILE_LAGUERRE_GAUSSIAN_OAM_VORTEX_MULTIPLEXING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_oamx_node(0x1C);
+    let dest = make_test_oamx_node(0x2C);
+
+    let cal_entries: Vec<OamxBeamCalibrationEntry> = (0..16)
+        .map(|i| OamxBeamCalibrationEntry {
+            channel_id: i as u32,
+            topological_charge_l: 1 + ((i % 8) as u32),
+            wavelength_pm: 1_550_000 + ((i % 10) as u32) * 100,
+            beam_waist_radius_um: 40_000 + ((i % 12) as u32) * 1_000,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<OamxVorticityTelemetryEntry> = (0..16)
+        .map(|i| OamxVorticityTelemetryEntry {
+            channel_id: i as u32,
+            crosstalk_suppression_mdb: 30_000 + ((i % 15) as u32) * 500,
+            wavefront_coherence_permille: 980 + ((i % 10) as u32),
+            channel_ber_ppb: 15 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = OamxVortexMultiplexingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OamxVortexMultiplexingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_oamx_lifecycle(
+            PROFILE_LAGUERRE_GAUSSIAN_OAM_VORTEX_MULTIPLEXING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 OAMX lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_oamx_lifecycle(
+            PROFILE_LAGUERRE_GAUSSIAN_OAM_VORTEX_MULTIPLEXING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 OAMX lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, OAMX_VORTEX_MULTIPLEXING_MAGIC);
+    assert_eq!(desc2.magic, OAMX_VORTEX_MULTIPLEXING_MAGIC);
+    assert_eq!(desc1.version, OAMX_VORTEX_MULTIPLEXING_VERSION);
+    assert_eq!(desc2.version, OAMX_VORTEX_MULTIPLEXING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_OAMX_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_OAMX_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_oam_channel_count,
+        desc2.evaluated_oam_channel_count
+    );
+    assert_eq!(
+        desc1.mean_topological_charge_index_span,
+        desc2.mean_topological_charge_index_span
+    );
+    assert_eq!(
+        desc1.mean_modal_crosstalk_suppression_millidb,
+        desc2.mean_modal_crosstalk_suppression_millidb
+    );
+    assert_eq!(
+        desc1.mean_helical_wavefront_coherence_permille,
+        desc2.mean_helical_wavefront_coherence_permille
+    );
+    assert_eq!(
+        desc1.mean_slm_phase_resolution_bits,
+        desc2.mean_slm_phase_resolution_bits
+    );
+    assert_eq!(
+        desc1.mean_vortex_propagation_distance_kilometers,
+        desc2.mean_vortex_propagation_distance_kilometers
+    );
+    assert_eq!(
+        desc1.mean_vortex_channel_ber_ppb,
+        desc2.mean_vortex_channel_ber_ppb
+    );
+    assert_eq!(
+        desc1.beam_calibration_merkle_root,
+        desc2.beam_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.vorticity_telemetry_digest,
+        desc2.vorticity_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OAMX_VORTEX_MULTIPLEXING_WIRE_LEN);
+    assert_eq!(wire2.len(), OAMX_VORTEX_MULTIPLEXING_WIRE_LEN);
+    assert!(OamxVortexMultiplexingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(OamxVortexMultiplexingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OamxVortexMultiplexingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OamxVortexMultiplexingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_oamx_lifecycle(
+        PROFILE_LAGUERRE_GAUSSIAN_OAM_VORTEX_MULTIPLEXING,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OamxVortexMultiplexingError::NonMonotonicEpoch { .. })
+    ));
+}
