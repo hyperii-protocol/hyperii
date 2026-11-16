@@ -19939,3 +19939,275 @@ fn integration_stage206_hsld_stratospheric_lidar_chaos_invariants() {
         Err(HsldStratosphericLidarError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage207_hnst_quantum_state_tomography_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hnst_node, HnstDetectorCalibrationEntry, HnstQuantumStateTomographyDescriptor,
+        HnstQuantumStateTomographyEngine, HnstQuantumStateTomographyError,
+        HnstTomographyTelemetryEntry, FLAG_ALL_HNST_STAGES, HNST_QUANTUM_STATE_TOMOGRAPHY_MAGIC,
+        HNST_QUANTUM_STATE_TOMOGRAPHY_VERSION, HNST_QUANTUM_STATE_TOMOGRAPHY_WIRE_LEN,
+        PROFILE_CONTINUOUS_VARIABLE_WIGNER_FUNCTION_RECONSTRUCTION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hnst_node(0x55);
+    let dest = make_test_hnst_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HnstDetectorCalibrationEntry {
+            detector_index: i as u32,
+            quantum_efficiency_permille: 940 + ((i % 10) as u32) * 5,
+            dark_count_rate_cps: 4 + ((i % 5) as u32),
+            timing_jitter_fs: 14_000 + ((i % 12) as u32) * 200,
+        });
+        telemetry_entries.push(HnstTomographyTelemetryEntry {
+            frame_index: i as u32,
+            projection_basis_index: (i % 6) as u32,
+            coincidence_photon_count: 1_200 + ((i % 20) as u32) * 15,
+            reconstructed_state_purity_permille: 970 + ((i % 15) as u32),
+        });
+    }
+
+    let mut engine1 = HnstQuantumStateTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hnst_lifecycle(
+            PROFILE_CONTINUOUS_VARIABLE_WIGNER_FUNCTION_RECONSTRUCTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HNST lifecycle execution failed");
+
+    let mut engine2 = HnstQuantumStateTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hnst_lifecycle(
+            PROFILE_CONTINUOUS_VARIABLE_WIGNER_FUNCTION_RECONSTRUCTION,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HNST lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HNST_QUANTUM_STATE_TOMOGRAPHY_MAGIC);
+    assert_eq!(desc2.magic, HNST_QUANTUM_STATE_TOMOGRAPHY_MAGIC);
+    assert_eq!(desc1.version, HNST_QUANTUM_STATE_TOMOGRAPHY_VERSION);
+    assert_eq!(desc2.version, HNST_QUANTUM_STATE_TOMOGRAPHY_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HNST_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HNST_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_tomography_frame_count,
+        desc2.evaluated_tomography_frame_count
+    );
+    assert_eq!(
+        desc1.mean_quantum_state_fidelity_permille,
+        desc2.mean_quantum_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_state_purity_permille,
+        desc2.mean_quantum_state_purity_permille
+    );
+    assert_eq!(
+        desc1.mean_wigner_negativity_volume_scaled,
+        desc2.mean_wigner_negativity_volume_scaled
+    );
+    assert_eq!(
+        desc1.mean_snspd_detector_quantum_efficiency_permille,
+        desc2.mean_snspd_detector_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_timing_jitter_femtoseconds,
+        desc2.mean_timing_jitter_femtoseconds
+    );
+    assert_eq!(
+        desc1.mean_reconstruction_iteration_count,
+        desc2.mean_reconstruction_iteration_count
+    );
+    assert_eq!(
+        desc1.detector_calibration_merkle_root,
+        desc2.detector_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.tomography_telemetry_digest,
+        desc2.tomography_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HNST_QUANTUM_STATE_TOMOGRAPHY_WIRE_LEN);
+    assert_eq!(wire2.len(), HNST_QUANTUM_STATE_TOMOGRAPHY_WIRE_LEN);
+    assert!(
+        HnstQuantumStateTomographyDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok()
+    );
+    assert!(
+        HnstQuantumStateTomographyDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok()
+    );
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res =
+            HnstQuantumStateTomographyDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HnstQuantumStateTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hnst_lifecycle(
+        PROFILE_CONTINUOUS_VARIABLE_WIGNER_FUNCTION_RECONSTRUCTION,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HnstQuantumStateTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage208_haps_stratospheric_routing_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_haps_node, HapsGimbalCalibrationEntry, HapsLinkTelemetryEntry,
+        HapsStratosphericRoutingDescriptor, HapsStratosphericRoutingEngine,
+        HapsStratosphericRoutingError, FLAG_ALL_HAPS_STAGES, HAPS_STRATOSPHERIC_ROUTING_MAGIC,
+        HAPS_STRATOSPHERIC_ROUTING_VERSION, HAPS_STRATOSPHERIC_ROUTING_WIRE_LEN,
+        PROFILE_INTER_HAPS_INTER_PLATFORM_CROSS_LINK_MESH,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_haps_node(0x55);
+    let dest = make_test_haps_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HapsGimbalCalibrationEntry {
+            gimbal_index: i as u32,
+            coarse_azimuth_millirad: 1_200 + ((i % 15) as u32) * 60,
+            coarse_elevation_millirad: 400 + ((i % 10) as u32) * 30,
+            piezo_fine_steering_range_microrad: 120 + ((i % 8) as u32) * 10,
+        });
+        telemetry_entries.push(HapsLinkTelemetryEntry {
+            channel_index: i as u32,
+            link_distance_km: 120 + ((i % 20) as u32) * 8,
+            received_optical_power_nanowatts: 420 + ((i % 15) as u32) * 10,
+            bit_error_rate_log10_scaled: 8 + ((i % 4) as u32),
+        });
+    }
+
+    let mut engine1 = HapsStratosphericRoutingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_haps_lifecycle(
+            PROFILE_INTER_HAPS_INTER_PLATFORM_CROSS_LINK_MESH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAPS lifecycle execution failed");
+
+    let mut engine2 = HapsStratosphericRoutingEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_haps_lifecycle(
+            PROFILE_INTER_HAPS_INTER_PLATFORM_CROSS_LINK_MESH,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAPS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAPS_STRATOSPHERIC_ROUTING_MAGIC);
+    assert_eq!(desc2.magic, HAPS_STRATOSPHERIC_ROUTING_MAGIC);
+    assert_eq!(desc1.version, HAPS_STRATOSPHERIC_ROUTING_VERSION);
+    assert_eq!(desc2.version, HAPS_STRATOSPHERIC_ROUTING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAPS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAPS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_optical_link_count,
+        desc2.evaluated_optical_link_count
+    );
+    assert_eq!(
+        desc1.mean_inter_platform_distance_kilometers,
+        desc2.mean_inter_platform_distance_kilometers
+    );
+    assert_eq!(
+        desc1.mean_pointing_accuracy_microradians,
+        desc2.mean_pointing_accuracy_microradians
+    );
+    assert_eq!(
+        desc1.mean_link_margin_centibels,
+        desc2.mean_link_margin_centibels
+    );
+    assert_eq!(
+        desc1.mean_optical_throughput_gigabits_per_sec,
+        desc2.mean_optical_throughput_gigabits_per_sec
+    );
+    assert_eq!(
+        desc1.mean_packet_jitter_microseconds,
+        desc2.mean_packet_jitter_microseconds
+    );
+    assert_eq!(
+        desc1.mean_handover_latency_milliseconds,
+        desc2.mean_handover_latency_milliseconds
+    );
+    assert_eq!(
+        desc1.gimbal_calibration_merkle_root,
+        desc2.gimbal_calibration_merkle_root
+    );
+    assert_eq!(desc1.link_telemetry_digest, desc2.link_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAPS_STRATOSPHERIC_ROUTING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAPS_STRATOSPHERIC_ROUTING_WIRE_LEN);
+    assert!(HapsStratosphericRoutingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HapsStratosphericRoutingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HapsStratosphericRoutingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HapsStratosphericRoutingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haps_lifecycle(
+        PROFILE_INTER_HAPS_INTER_PLATFORM_CROSS_LINK_MESH,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HapsStratosphericRoutingError::NonMonotonicEpoch { .. })
+    ));
+}
