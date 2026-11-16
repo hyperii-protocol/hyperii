@@ -23186,3 +23186,264 @@ fn integration_stage230_oamf_feeder_fabric_chaos_invariants() {
         Err(OamfFeederFabricError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage231_snis_spectrometer_chaos_invariants() {
+    use hyperii_crypto::kinetic_inductance_nanowire_spectrometer::{
+        make_test_snis_node, SnisDescriptor, SnisPixelCalibrationEntry, SnisSpectrometerEngine,
+        SnisSpectrometerError, SnisTelemetryEntry, FLAG_ALL_SNIS_STAGES,
+        PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER, SNIS_SPECTROMETER_MAGIC,
+        SNIS_SPECTROMETER_VERSION, SNIS_SPECTROMETER_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snis_node(0x01);
+    let dest = make_test_snis_node(0x02);
+
+    let calibration_entries: Vec<SnisPixelCalibrationEntry> = (0..16)
+        .map(|i| SnisPixelCalibrationEntry {
+            pixel_id: i as u32 + 1,
+            resonance_frequency_mhz: 3_500 + (i as u32) * 25,
+            critical_current_microamp: 20 + ((i % 15) as u32),
+            energy_resolution_ev_scaled_1e4: 150 + ((i % 10) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnisTelemetryEntry> = (0..16)
+        .map(|i| SnisTelemetryEntry {
+            channel_id: i as u32 + 1,
+            photon_count_cps: 40_000 + ((i % 10) as u32) * 1_000,
+            dark_count_rate_cps: 5 + ((i % 5) as u32),
+            timing_jitter_ps: 12 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SnisSpectrometerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnisSpectrometerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snis_lifecycle(
+            PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNIS lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snis_lifecycle(
+            PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNIS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNIS_SPECTROMETER_MAGIC);
+    assert_eq!(desc2.magic, SNIS_SPECTROMETER_MAGIC);
+    assert_eq!(desc1.version, SNIS_SPECTROMETER_VERSION);
+    assert_eq!(desc2.version, SNIS_SPECTROMETER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNIS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNIS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_pixels_count, desc2.evaluated_pixels_count);
+    assert_eq!(
+        desc1.mean_detection_efficiency_permille,
+        desc2.mean_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_energy_resolving_power_scaled,
+        desc2.mean_energy_resolving_power_scaled
+    );
+    assert_eq!(desc1.mean_timing_jitter_ps, desc2.mean_timing_jitter_ps);
+    assert_eq!(
+        desc1.mean_dark_count_rate_cps,
+        desc2.mean_dark_count_rate_cps
+    );
+    assert_eq!(
+        desc1.mean_maximum_count_rate_mcps,
+        desc2.mean_maximum_count_rate_mcps
+    );
+    assert_eq!(
+        desc1.mean_kinetic_inductance_fraction_permille,
+        desc2.mean_kinetic_inductance_fraction_permille
+    );
+    assert_eq!(desc1.pixel_array_merkle_root, desc2.pixel_array_merkle_root);
+    assert_eq!(
+        desc1.spectrometer_telemetry_digest,
+        desc2.spectrometer_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNIS_SPECTROMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNIS_SPECTROMETER_WIRE_LEN);
+    assert!(SnisDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnisDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnisDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnisSpectrometerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snis_lifecycle(
+        PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnisSpectrometerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage232_absa_bell_state_analyzer_chaos_invariants() {
+    use hyperii_hnx::space_ground_bell_state_analyzer::{
+        make_test_absa_node, AbsaBellStateAnalyzerEngine, AbsaBellStateAnalyzerError,
+        AbsaDescriptor, AbsaPolarizationCalibrationEntry, AbsaTelemetryEntry,
+        ABSA_BELL_STATE_ANALYZER_MAGIC, ABSA_BELL_STATE_ANALYZER_VERSION,
+        ABSA_BELL_STATE_ANALYZER_WIRE_LEN, FLAG_ALL_ABSA_STAGES,
+        PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_absa_node(0x01);
+    let dest = make_test_absa_node(0x02);
+
+    let calibration_entries: Vec<AbsaPolarizationCalibrationEntry> = (0..16)
+        .map(|i| AbsaPolarizationCalibrationEntry {
+            coincidence_channel_id: i as u32 + 1,
+            polarization_basis_angle_mrad: 785 + (i as u32) * 20,
+            liquid_crystal_retardance_nm: 250 + ((i % 10) as u32) * 2,
+            fast_axis_orientation_mrad: 392 + ((i % 8) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<AbsaTelemetryEntry> = (0..16)
+        .map(|i| AbsaTelemetryEntry {
+            detector_pair_id: i as u32 + 1,
+            bell_fidelity_permille: 970 + ((i % 15) as u32) * 2,
+            polarization_contrast_db_scaled_100: 3200 + ((i % 20) as u32) * 20,
+            two_photon_visibility_permille: 950 + ((i % 10) as u32) * 4,
+        })
+        .collect();
+
+    let mut engine1 = AbsaBellStateAnalyzerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = AbsaBellStateAnalyzerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_absa_lifecycle(
+            PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 ABSA lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_absa_lifecycle(
+            PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 ABSA lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, ABSA_BELL_STATE_ANALYZER_MAGIC);
+    assert_eq!(desc2.magic, ABSA_BELL_STATE_ANALYZER_MAGIC);
+    assert_eq!(desc1.version, ABSA_BELL_STATE_ANALYZER_VERSION);
+    assert_eq!(desc2.version, ABSA_BELL_STATE_ANALYZER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_ABSA_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_ABSA_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_coincidence_channels_count,
+        desc2.evaluated_coincidence_channels_count
+    );
+    assert_eq!(
+        desc1.mean_bell_state_fidelity_permille,
+        desc2.mean_bell_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_polarization_contrast_db_scaled_100,
+        desc2.mean_polarization_contrast_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_coincidence_window_ps,
+        desc2.mean_coincidence_window_ps
+    );
+    assert_eq!(
+        desc1.mean_two_photon_interference_visibility_permille,
+        desc2.mean_two_photon_interference_visibility_permille
+    );
+    assert_eq!(
+        desc1.mean_entanglement_swap_rate_cps,
+        desc2.mean_entanglement_swap_rate_cps
+    );
+    assert_eq!(
+        desc1.mean_tracking_bandwidth_hz,
+        desc2.mean_tracking_bandwidth_hz
+    );
+    assert_eq!(
+        desc1.polarization_calibration_merkle_root,
+        desc2.polarization_calibration_merkle_root
+    );
+    assert_eq!(desc1.bell_telemetry_digest, desc2.bell_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), ABSA_BELL_STATE_ANALYZER_WIRE_LEN);
+    assert_eq!(wire2.len(), ABSA_BELL_STATE_ANALYZER_WIRE_LEN);
+    assert!(AbsaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(AbsaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = AbsaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = AbsaBellStateAnalyzerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_absa_lifecycle(
+        PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(AbsaBellStateAnalyzerError::NonMonotonicEpoch { .. })
+    ));
+}

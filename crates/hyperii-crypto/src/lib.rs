@@ -1117,6 +1117,22 @@ pub use kinetic_inductance_twpa_amplifier::{
     TWPA_PARAMETRIC_AMPLIFIER_WIRE_LEN,
 };
 
+pub mod kinetic_inductance_nanowire_spectrometer;
+pub use kinetic_inductance_nanowire_spectrometer::{
+    compute_snis_mac, compute_snis_merkle_root, make_test_snis_node, SnisDescriptor,
+    SnisPixelCalibrationEntry, SnisSpectrometerEngine, SnisSpectrometerError, SnisTelemetryEntry,
+    DOMAIN_SNIS_SPECTROMETER_STR, FLAG_ALL_SNIS_STAGES, FLAG_SNIS_DESCRIPTOR_SEALED,
+    FLAG_SNIS_PIXEL_ARRAY_INITIALIZED, FLAG_SNIS_SPECTROMETER_TELEMETRY_RESOLVED,
+    FLAG_SNIS_STATE_LATCHED, MAX_SNIS_EFFICIENCY_PERMILLE, MAX_SNIS_ENERGY_RESOLVING_POWER,
+    MAX_SNIS_LATENCY_NS, MAX_SNIS_PIXELS, MAX_SNIS_TIMING_JITTER_PS, MIN_SNIS_EFFICIENCY_PERMILLE,
+    MIN_SNIS_ENERGY_RESOLVING_POWER, MIN_SNIS_PIXELS, MIN_SNIS_TIMING_JITTER_PS,
+    PROFILE_DEEP_SPACE_INFRARED_EXOPLANET_SPECTROSCOPY,
+    PROFILE_DISORDERED_GRANULAR_ALUMINUM_ENERGY_RESOLVING_ARRAY,
+    PROFILE_SUB_KELVIN_MULTICOLOR_QUANTUM_NETWORK_RECEIVER,
+    PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER, SNIS_SPECTROMETER_MAGIC,
+    SNIS_SPECTROMETER_VERSION, SNIS_SPECTROMETER_WIRE_LEN,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

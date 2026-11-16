@@ -158,6 +158,11 @@ use hyperii_crypto::kinetic_inductance_magnetometer::{
     PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER, SKIM_MAGNETOMETER_MAGIC,
     SKIM_MAGNETOMETER_WIRE_LEN,
 };
+use hyperii_crypto::kinetic_inductance_nanowire_spectrometer::{
+    SnisDescriptor, SnisPixelCalibrationEntry, SnisSpectrometerEngine, SnisTelemetryEntry,
+    MAX_SNIS_LATENCY_NS, PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER,
+    SNIS_SPECTROMETER_MAGIC, SNIS_SPECTROMETER_WIRE_LEN,
+};
 use hyperii_crypto::kinetic_inductance_twpa_amplifier::{
     TwpaDescriptor, TwpaParametricAmplifierEngine, TwpaPumpCalibrationEntry, TwpaTelemetryEntry,
     MAX_TWPA_LATENCY_NS, PROFILE_NBTI_N_DISPERSION_ENGINEERED_TWPA,
@@ -814,6 +819,11 @@ use hyperii_hnx::satellite_relativistic_quantum_time::{
     SrqtTimeTransferTelemetryEntry, MAX_SRQT_LATENCY_NS,
     PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH, SRQT_RELATIVISTIC_TIME_MAGIC,
     SRQT_RELATIVISTIC_TIME_WIRE_LEN,
+};
+use hyperii_hnx::space_ground_bell_state_analyzer::{
+    AbsaBellStateAnalyzerEngine, AbsaDescriptor, AbsaPolarizationCalibrationEntry,
+    AbsaTelemetryEntry, ABSA_BELL_STATE_ANALYZER_MAGIC, ABSA_BELL_STATE_ANALYZER_WIRE_LEN,
+    MAX_ABSA_LATENCY_NS, PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
 };
 use hyperii_hnx::space_ground_decoy_state_qkd::{
     AqkdDecoyStateQkdEngine, AqkdDecoyTelemetryEntry, AqkdDescriptor,
@@ -12380,6 +12390,114 @@ fn cmd_certify() {
         oamf_pass,
     );
 
+    // 213. CONF-213: Cryogenic Superconducting Nanowire Kinetic Inductance Single-Photon Spectrometer Engine (ADR-001/004/011/302/304/338/381/462, Stage 231)
+    let snis_auth = [0x5Au8; 32];
+    let snis_master = [0xF1u8; 32];
+    let snis_target = [0xF2u8; 32];
+    let mut snis_engine = SnisSpectrometerEngine::new(0).with_auth_key(snis_auth);
+    let mut snis_calibrations = Vec::with_capacity(16);
+    let mut snis_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        snis_calibrations.push(SnisPixelCalibrationEntry {
+            pixel_id: i as u32 + 1,
+            resonance_frequency_mhz: 3_500 + (i as u32) * 25,
+            critical_current_microamp: 20 + ((i % 15) as u32),
+            energy_resolution_ev_scaled_1e4: 150 + ((i % 10) as u32) * 5,
+        });
+        snis_telemetry.push(SnisTelemetryEntry {
+            channel_id: i as u32 + 1,
+            photon_count_cps: 40_000 + ((i % 10) as u32) * 1_000,
+            dark_count_rate_cps: 5 + ((i % 5) as u32),
+            timing_jitter_ps: 12 + ((i % 8) as u32),
+        });
+    }
+    let (snis_desc, snis_wire) = snis_engine
+        .execute_full_snis_lifecycle(
+            PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER,
+            &snis_calibrations,
+            &snis_telemetry,
+            1,
+            &snis_master,
+            &snis_target,
+        )
+        .expect("Stage 231 SNIS lifecycle failure");
+    let snis_wire_ok =
+        snis_wire.len() == SNIS_SPECTROMETER_WIRE_LEN && snis_wire[0..4] == SNIS_SPECTROMETER_MAGIC;
+    let mut snis_tampered = snis_wire;
+    snis_tampered[16] ^= 0x01;
+    let snis_tamper_ok = SnisDescriptor::from_wire_bytes(&snis_tampered, &snis_auth).is_err();
+    let snis_pass = snis_wire_ok
+        && snis_tamper_ok
+        && snis_desc.epoch == 1
+        && snis_desc.profile_id == PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER
+        && snis_desc.evaluated_pixels_count == 16
+        && snis_desc.mean_detection_efficiency_permille >= 1
+        && snis_desc.mean_energy_resolving_power_scaled >= 1
+        && snis_desc.mean_timing_jitter_ps >= 1
+        && snis_desc.mean_kinetic_inductance_fraction_permille >= 1
+        && snis_desc.tx_master_hgei == snis_master
+        && snis_desc.rx_target_hgei == snis_target
+        && snis_desc.execution_latency_ns <= MAX_SNIS_LATENCY_NS;
+    record_check(
+        "CONF-213",
+        "Cryogenic Superconducting Nanowire Kinetic Inductance Single-Photon Spectrometer Engine (ADR-001/004/011/302/304/338/381/462, Stage 231)",
+        snis_pass,
+    );
+
+    // 214. CONF-214: Trans-Atmospheric Coherent Space-to-Ground Entangled Photon Bell-State Analyzer & Polarization Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/463, Stage 232)
+    let absa_auth = [0x5Au8; 32];
+    let absa_master = [0xA1u8; 32];
+    let absa_target = [0xA2u8; 32];
+    let mut absa_engine = AbsaBellStateAnalyzerEngine::new(0).with_auth_key(absa_auth);
+    let mut absa_calibrations = Vec::with_capacity(16);
+    let mut absa_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        absa_calibrations.push(AbsaPolarizationCalibrationEntry {
+            coincidence_channel_id: i as u32 + 1,
+            polarization_basis_angle_mrad: 785 + (i as u32) * 20,
+            liquid_crystal_retardance_nm: 250 + ((i % 10) as u32) * 2,
+            fast_axis_orientation_mrad: 392 + ((i % 8) as u32) * 5,
+        });
+        absa_telemetry.push(AbsaTelemetryEntry {
+            detector_pair_id: i as u32 + 1,
+            bell_fidelity_permille: 970 + ((i % 15) as u32) * 2,
+            polarization_contrast_db_scaled_100: 3200 + ((i % 20) as u32) * 20,
+            two_photon_visibility_permille: 950 + ((i % 10) as u32) * 4,
+        });
+    }
+    let (absa_desc, absa_wire) = absa_engine
+        .execute_full_absa_lifecycle(
+            PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+            &absa_calibrations,
+            &absa_telemetry,
+            1,
+            &absa_master,
+            &absa_target,
+        )
+        .expect("Stage 232 ABSA lifecycle failure");
+    let absa_wire_ok = absa_wire.len() == ABSA_BELL_STATE_ANALYZER_WIRE_LEN
+        && absa_wire[0..4] == ABSA_BELL_STATE_ANALYZER_MAGIC;
+    let mut absa_tampered = absa_wire;
+    absa_tampered[16] ^= 0x01;
+    let absa_tamper_ok = AbsaDescriptor::from_wire_bytes(&absa_tampered, &absa_auth).is_err();
+    let absa_pass = absa_wire_ok
+        && absa_tamper_ok
+        && absa_desc.epoch == 1
+        && absa_desc.profile_id == PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER
+        && absa_desc.evaluated_coincidence_channels_count == 16
+        && absa_desc.mean_bell_state_fidelity_permille >= 1
+        && absa_desc.mean_polarization_contrast_db_scaled_100 >= 1
+        && absa_desc.mean_two_photon_interference_visibility_permille >= 1
+        && absa_desc.mean_tracking_bandwidth_hz >= 1
+        && absa_desc.tx_master_hgei == absa_master
+        && absa_desc.rx_target_hgei == absa_target
+        && absa_desc.execution_latency_ns <= MAX_ABSA_LATENCY_NS;
+    record_check(
+        "CONF-214",
+        "Trans-Atmospheric Coherent Space-to-Ground Entangled Photon Bell-State Analyzer & Polarization Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/463, Stage 232)",
+        absa_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12389,7 +12507,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 212 / 212 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 214 / 214 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -28599,6 +28717,290 @@ fn run_oamf_feeder_fabric_stage230(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snis_spectrometer_stage231(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CRYOGENIC SUPERCONDUCTING NANOWIRE KINETIC INDUCTANCE SPECTROMETER (SNIS) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNIS Single-Photon Spectrometer Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 231: Cryogenic Superconducting Nanowire Kinetic Inductance Single-Photon Spectrometer Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/462, Stage 231");
+    println!("================================================================================\n");
+
+    let master_node = [0xF1u8; 32];
+    let target_node = [0xF2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_TIN_NBTI_N_NANOWIRE_KINETIC_INDUCTANCE_SPECTROMETER;
+    let mut engine = SnisSpectrometerEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnisPixelCalibrationEntry {
+            pixel_id: i as u32 + 1,
+            resonance_frequency_mhz: 3_500 + (i as u32) * 25,
+            critical_current_microamp: 20 + ((i % 15) as u32),
+            energy_resolution_ev_scaled_1e4: 150 + ((i % 10) as u32) * 5,
+        });
+        telemetry.push(SnisTelemetryEntry {
+            channel_id: i as u32 + 1,
+            photon_count_cps: 40_000 + ((i % 10) as u32) * 1_000,
+            dark_count_rate_cps: 5 + ((i % 5) as u32),
+            timing_jitter_ps: 12 + ((i % 8) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_pixel_array_and_energy_calibration(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 231 SNIS pixel array calibration initialization failure");
+
+    println!("[1/3] Step 1: Pixel Array Calibration & Energy Resolving Resolution:");
+    println!(
+        "  • Evaluated Pixels                    : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : TiN/NbTiN Nanowire Spectrometer (Profile 1)"
+    );
+    println!(
+        "  • Mean Energy Resolving Power (R)     : {:.1}",
+        engine.mean_energy_resolving_power_scaled as f64 / 10.0
+    );
+    println!(
+        "  • Kinetic Inductance Fraction         : {:.1}%",
+        engine.mean_kinetic_inductance_fraction_permille as f64 / 10.0
+    );
+    println!(
+        "  • Pixel Array Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNIS pixel array calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_single_photon_telemetry(&telemetry)
+        .expect("Stage 231 SNIS telemetry transduction failure");
+
+    println!("\n[2/3] Step 2: Single-Photon Telemetry Transduction & Jitter Resolution:");
+    println!(
+        "  • System Detection Efficiency (SDE)   : {:.1}%",
+        engine.mean_detection_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Single-Photon Timing Jitter    : {} ps",
+        engine.mean_timing_jitter_ps
+    );
+    println!(
+        "  • Mean Dark Count Rate                : {} cps",
+        engine.mean_dark_count_rate_cps
+    );
+    println!(
+        "  • Maximum Count Rate                  : {} Mcps",
+        engine.mean_maximum_count_rate_mcps
+    );
+    println!(
+        "  • Spectrometer Telemetry Digest       : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNIS single-photon telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 231 SNIS state latching failure");
+
+    let decoded = SnisDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 231 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNIS Spectrometer State Latching & Network Security:");
+    println!(
+        "  • SNIS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNIS)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNIS-SPECTROMETER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CRYOGENIC SUPERCONDUCTING NANOWIRE SPECTROMETER (SNIS) : CERTIFIED (Stage 231)");
+    println!(
+        "  Total Stage 231 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_absa_bell_state_analyzer_stage232(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 TRANS-ATMOSPHERIC BELL-STATE ANALYZER & POLARIZATION COMPENSATOR (ABSA) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing Space-to-Ground ABSA Bell-State Analyzer (Action: {})",
+        action
+    );
+    println!(
+        "Stage 232: Trans-Atmospheric Coherent Space-to-Ground Entangled Photon Bell-State Analyzer & Polarization Compensation Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/463, Stage 232");
+    println!("================================================================================\n");
+
+    let master_node = [0xA1u8; 32];
+    let target_node = [0xA2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER;
+    let mut engine = AbsaBellStateAnalyzerEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(AbsaPolarizationCalibrationEntry {
+            coincidence_channel_id: i as u32 + 1,
+            polarization_basis_angle_mrad: 785 + (i as u32) * 20,
+            liquid_crystal_retardance_nm: 250 + ((i % 10) as u32) * 2,
+            fast_axis_orientation_mrad: 392 + ((i % 8) as u32) * 5,
+        });
+        telemetry.push(AbsaTelemetryEntry {
+            detector_pair_id: i as u32 + 1,
+            bell_fidelity_permille: 970 + ((i % 15) as u32) * 2,
+            polarization_contrast_db_scaled_100: 3200 + ((i % 20) as u32) * 20,
+            two_photon_visibility_permille: 950 + ((i % 10) as u32) * 4,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_polarization_calibration_and_mesh(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 232 ABSA polarization calibration initialization failure");
+
+    println!("[1/3] Step 1: Polarization Calibration & Mesh Alignment:");
+    println!(
+        "  • Evaluated Coincidence Channels      : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO Downlink Bell-State Analyzer (Profile 1)"
+    );
+    println!(
+        "  • Mean Tracking Bandwidth             : {} Hz",
+        engine.mean_tracking_bandwidth_hz
+    );
+    println!(
+        "  • Mean Coincidence Window             : {} ps",
+        engine.mean_coincidence_window_ps
+    );
+    println!(
+        "  • Entanglement Swap Rate              : {} cps",
+        engine.mean_entanglement_swap_rate_cps
+    );
+    println!(
+        "  • Polarization Calibration Root       : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nABSA polarization calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_bell_state_telemetry(&telemetry)
+        .expect("Stage 232 ABSA telemetry transduction failure");
+
+    println!("\n[2/3] Step 2: Coincidence Telemetry & Bell State Analysis:");
+    println!(
+        "  • Mean Bell-State Fidelity            : {:.1}%",
+        engine.mean_bell_state_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Polarization Contrast          : {:.2} dB",
+        engine.mean_polarization_contrast_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Two-Photon Interference Visibility  : {:.1}%",
+        engine.mean_two_photon_interference_visibility_permille as f64 / 10.0
+    );
+    println!(
+        "  • Bell State Telemetry Digest         : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nABSA coincidence telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 232 ABSA state latching failure");
+
+    let decoded = AbsaDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 232 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: ABSA Bell State Latching & Network Security:");
+    println!(
+        "  • ABSA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = ABSA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-ABSA-BELL-STATE-ANALYZER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SPACE-GROUND BELL-STATE ANALYZER (ABSA)              : CERTIFIED (Stage 232)");
+    println!(
+        "  Total Stage 232 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -37764,6 +38166,17 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_oamf_feeder_fabric_stage230(action);
         }
+        "snis" | "nanowire-spectrometer" | "single-photon-spectrometer" | "photon-spectrometer" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snis_spectrometer_stage231(action);
+        }
+        "absa"
+        | "bell-state-analyzer"
+        | "entangled-bell-analyzer"
+        | "polarization-compensation" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_absa_bell_state_analyzer_stage232(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -38401,7 +38814,13 @@ entity OrderGateway {
                 "  hyperii oamf [init|telemetry|latch]           Execute Space-Ground OAM Feeder Optical Fabric (Stage 230)"
             );
             println!(
-                "  hyperii certify                               Run 212-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snis [init|transduce|latch]           Execute Cryogenic Superconducting Nanowire Spectrometer Engine (Stage 231)"
+            );
+            println!(
+                "  hyperii absa [init|telemetry|latch]           Execute Space-Ground Bell-State Analyzer & Polarization Fabric (Stage 232)"
+            );
+            println!(
+                "  hyperii certify                               Run 214-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }
