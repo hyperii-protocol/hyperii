@@ -21838,3 +21838,277 @@ fn integration_stage220_osvl_optomechanical_lidar_chaos_invariants() {
         Err(OsvlOptomechanicalLidarError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage221_qasw_phonon_transduction_chaos_invariants() {
+    use hyperii_crypto::quantum_acoustic_saw_transduction::{
+        make_test_qasw_node, QaswDescriptor, QaswPhononModeTelemetryEntry,
+        QaswPhononTransductionEngine, QaswPhononTransductionError, QaswTransducerFingerEntry,
+        FLAG_ALL_QASW_STAGES, PROFILE_LITHIUM_NIOBATE_SAW_TRANSDUCTION,
+        QASW_PHONON_TRANSDUCTION_MAGIC, QASW_PHONON_TRANSDUCTION_VERSION,
+        QASW_PHONON_TRANSDUCTION_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_qasw_node(0x01);
+    let dest = make_test_qasw_node(0x02);
+
+    let finger_entries: Vec<QaswTransducerFingerEntry> = (0..16)
+        .map(|i| QaswTransducerFingerEntry {
+            finger_id: i as u32,
+            electrode_pitch_nm: 500 + ((i % 10) as u32) * 20,
+            aperture_length_um: 80 + ((i % 12) as u32) * 5,
+            acoustic_velocity_mps: 3_900 + ((i % 8) as u32) * 25,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<QaswPhononModeTelemetryEntry> = (0..16)
+        .map(|i| QaswPhononModeTelemetryEntry {
+            mode_id: i as u32,
+            coupling_efficiency_permille: 980 + ((i % 10) as u32),
+            transduction_loss_millidb: 250 + ((i % 15) as u32) * 10,
+            polariton_coherence_us: 1_200 + ((i % 12) as u32) * 50,
+        })
+        .collect();
+
+    let mut engine1 = QaswPhononTransductionEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = QaswPhononTransductionEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_qasw_lifecycle(
+            PROFILE_LITHIUM_NIOBATE_SAW_TRANSDUCTION,
+            &finger_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 QASW lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_qasw_lifecycle(
+            PROFILE_LITHIUM_NIOBATE_SAW_TRANSDUCTION,
+            &finger_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 QASW lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, QASW_PHONON_TRANSDUCTION_MAGIC);
+    assert_eq!(desc2.magic, QASW_PHONON_TRANSDUCTION_MAGIC);
+    assert_eq!(desc1.version, QASW_PHONON_TRANSDUCTION_VERSION);
+    assert_eq!(desc2.version, QASW_PHONON_TRANSDUCTION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_QASW_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_QASW_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_phonon_modes_count,
+        desc2.evaluated_phonon_modes_count
+    );
+    assert_eq!(
+        desc1.mean_acoustic_resonance_frequency_mhz,
+        desc2.mean_acoustic_resonance_frequency_mhz
+    );
+    assert_eq!(
+        desc1.mean_electromechanical_coupling_efficiency_permille,
+        desc2.mean_electromechanical_coupling_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_piezoelectric_transduction_loss_millidb,
+        desc2.mean_piezoelectric_transduction_loss_millidb
+    );
+    assert_eq!(
+        desc1.mean_phonon_polariton_coherence_time_microseconds,
+        desc2.mean_phonon_polariton_coherence_time_microseconds
+    );
+    assert_eq!(
+        desc1.mean_quantum_transduction_fidelity_permille,
+        desc2.mean_quantum_transduction_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_surface_acoustic_phase_jitter_femtoseconds,
+        desc2.mean_surface_acoustic_phase_jitter_femtoseconds
+    );
+    assert_eq!(
+        desc1.resonator_geometry_merkle_root,
+        desc2.resonator_geometry_merkle_root
+    );
+    assert_eq!(
+        desc1.transduction_telemetry_digest,
+        desc2.transduction_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), QASW_PHONON_TRANSDUCTION_WIRE_LEN);
+    assert_eq!(wire2.len(), QASW_PHONON_TRANSDUCTION_WIRE_LEN);
+    assert!(QaswDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(QaswDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = QaswDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = QaswPhononTransductionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_qasw_lifecycle(
+        PROFILE_LITHIUM_NIOBATE_SAW_TRANSDUCTION,
+        &finger_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(QaswPhononTransductionError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage222_srqt_relativistic_time_chaos_invariants() {
+    use hyperii_hnx::satellite_relativistic_quantum_time::{
+        make_test_srqt_node, SrqtDescriptor, SrqtEphemerisCalibrationEntry,
+        SrqtRelativisticTimeEngine, SrqtRelativisticTimeError, SrqtTimeTransferTelemetryEntry,
+        FLAG_ALL_SRQT_STAGES, PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH,
+        SRQT_RELATIVISTIC_TIME_MAGIC, SRQT_RELATIVISTIC_TIME_VERSION,
+        SRQT_RELATIVISTIC_TIME_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_srqt_node(0x01);
+    let dest = make_test_srqt_node(0x02);
+
+    let ephemeris_entries: Vec<SrqtEphemerisCalibrationEntry> = (0..16)
+        .map(|i| SrqtEphemerisCalibrationEntry {
+            satellite_id: i as u32,
+            semi_major_axis_km: 7_000 + ((i % 10) as u32) * 50,
+            orbital_velocity_mps: 7_500 + ((i % 12) as u32) * 20,
+            gravitational_potential_micro_c2: 100 + ((i % 8) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SrqtTimeTransferTelemetryEntry> = (0..16)
+        .map(|i| SrqtTimeTransferTelemetryEntry {
+            link_id: i as u32,
+            comb_stability_e18: 25 + ((i % 10) as u32),
+            transfer_jitter_fs: 80 + ((i % 15) as u32) * 5,
+            link_coherence_permille: 985 + ((i % 12) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SrqtRelativisticTimeEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SrqtRelativisticTimeEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_srqt_lifecycle(
+            PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH,
+            &ephemeris_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SRQT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_srqt_lifecycle(
+            PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH,
+            &ephemeris_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SRQT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SRQT_RELATIVISTIC_TIME_MAGIC);
+    assert_eq!(desc2.magic, SRQT_RELATIVISTIC_TIME_MAGIC);
+    assert_eq!(desc1.version, SRQT_RELATIVISTIC_TIME_VERSION);
+    assert_eq!(desc2.version, SRQT_RELATIVISTIC_TIME_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SRQT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SRQT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_satellite_clocks_count,
+        desc2.evaluated_satellite_clocks_count
+    );
+    assert_eq!(
+        desc1.mean_gravitational_redshift_correction_picoseconds,
+        desc2.mean_gravitational_redshift_correction_picoseconds
+    );
+    assert_eq!(
+        desc1.mean_sagnac_effect_compensation_femtoseconds,
+        desc2.mean_sagnac_effect_compensation_femtoseconds
+    );
+    assert_eq!(
+        desc1.mean_optical_frequency_comb_stability_e18,
+        desc2.mean_optical_frequency_comb_stability_e18
+    );
+    assert_eq!(
+        desc1.mean_two_way_quantum_time_transfer_jitter_femtoseconds,
+        desc2.mean_two_way_quantum_time_transfer_jitter_femtoseconds
+    );
+    assert_eq!(
+        desc1.mean_inter_satellite_link_coherence_permille,
+        desc2.mean_inter_satellite_link_coherence_permille
+    );
+    assert_eq!(
+        desc1.mean_mesh_synchronization_accuracy_attoseconds,
+        desc2.mean_mesh_synchronization_accuracy_attoseconds
+    );
+    assert_eq!(
+        desc1.ephemeris_calibration_merkle_root,
+        desc2.ephemeris_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.synchronization_telemetry_digest,
+        desc2.synchronization_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SRQT_RELATIVISTIC_TIME_WIRE_LEN);
+    assert_eq!(wire2.len(), SRQT_RELATIVISTIC_TIME_WIRE_LEN);
+    assert!(SrqtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SrqtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SrqtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SrqtRelativisticTimeEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_srqt_lifecycle(
+        PROFILE_LEO_INTER_SATELLITE_OPTICAL_CLOCK_MESH,
+        &ephemeris_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SrqtRelativisticTimeError::NonMonotonicEpoch { .. })
+    ));
+}
