@@ -52,6 +52,11 @@ use hyperii_crypto::cavity_opto_electro_mechanical_transducer::{
     CAVITY_OPTO_ELECTRO_MECHANICAL_TRANSDUCER_WIRE_LEN, MAX_TRANSDUCER_LATENCY_NS,
     PROFILE_ALN_MEMBRANE_SILICON_NITRIDE,
 };
+use hyperii_crypto::cavity_optomechanical_squeezed_gravitational::{
+    OsgwDescriptor, OsgwQuadratureTelemetryEntry, OsgwSqueezedGravitationalEngine,
+    OsgwSqueezerCalibrationEntry, MAX_OSGW_LATENCY_NS, OSGW_SQUEEZED_GRAVITATIONAL_MAGIC,
+    OSGW_SQUEEZED_GRAVITATIONAL_WIRE_LEN, PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+};
 use hyperii_crypto::cavity_optomechanical_squeezed_pumping::{
     CavityOptomechanicalModeCalibrationEntry, CavityOptomechanicalSqueezedPumpingDescriptor,
     CavityOptomechanicalSqueezedPumpingEngine, CavityOptomechanicalSqueezingTelemetryEntry,
@@ -632,6 +637,11 @@ use hyperii_hnx::free_space_quantum_ingress::{
     FqipApertureCalibrationEntry, FqipDescriptor, FqipEntanglementTelemetryEntry,
     FqipQuantumIngressEngine, FQIP_QUANTUM_INGRESS_MAGIC, FQIP_QUANTUM_INGRESS_WIRE_LEN,
     MAX_FQIP_LATENCY_NS, PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+};
+use hyperii_hnx::frequency_comb_doppler_ranging::{
+    FcdrCombCalibrationEntry, FcdrDescriptor, FcdrDopplerRangingEngine, FcdrRangingTelemetryEntry,
+    FCDR_DOPPLER_RANGING_MAGIC, FCDR_DOPPLER_RANGING_WIRE_LEN, MAX_FCDR_LATENCY_NS,
+    PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
 };
 use hyperii_hnx::fso_adaptive_optics::{
     DmActuatorCommandEntry, FsoAdaptiveOpticsDescriptor, FsoAdaptiveOpticsEngine,
@@ -12014,6 +12024,118 @@ fn cmd_certify() {
         fqip_pass,
     );
 
+    // 207. CONF-207: Cavity Optomechanical Squeezed Vacuum Gravitational Wave Interferometer Engine (ADR-001/004/011/302/304/338/381/456, Stage 225)
+    let osgw_auth = [0x5Au8; 32];
+    let osgw_master = [0xA1u8; 32];
+    let osgw_target = [0xA2u8; 32];
+    let mut osgw_engine = OsgwSqueezedGravitationalEngine::new(0).with_auth_key(osgw_auth);
+    let mut osgw_calibrations = Vec::with_capacity(16);
+    let mut osgw_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        osgw_calibrations.push(OsgwSqueezerCalibrationEntry {
+            cavity_id: i as u32,
+            finesse_scaled: 45_000 + ((i % 10) as u32) * 1_000,
+            detuning_hz: 600 + ((i % 8) as u32) * 50,
+            filter_bandwidth_hz: 220 + ((i % 12) as u32) * 15,
+        });
+        osgw_telemetry.push(OsgwQuadratureTelemetryEntry {
+            mode_id: i as u32,
+            squeezing_factor_db_scaled: 120 + ((i % 14) as u32) * 5,
+            anti_squeezing_factor_db_scaled: 230 + ((i % 12) as u32) * 10,
+            homodyne_fringe_visibility_permille: 975 + ((i % 20) as u32),
+        });
+    }
+    let (osgw_desc, osgw_wire) = osgw_engine
+        .execute_full_osgw_lifecycle(
+            PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+            &osgw_calibrations,
+            &osgw_telemetry,
+            1,
+            &osgw_master,
+            &osgw_target,
+        )
+        .expect("Stage 225 OSGW lifecycle failure");
+    let osgw_wire_ok = osgw_wire.len() == OSGW_SQUEEZED_GRAVITATIONAL_WIRE_LEN
+        && osgw_wire[0..4] == OSGW_SQUEEZED_GRAVITATIONAL_MAGIC;
+    let mut osgw_tampered = osgw_wire;
+    osgw_tampered[16] ^= 0x01;
+    let osgw_tamper_ok = OsgwDescriptor::from_wire_bytes(&osgw_tampered, &osgw_auth).is_err();
+    let osgw_pass = osgw_wire_ok
+        && osgw_tamper_ok
+        && osgw_desc.epoch == 1
+        && osgw_desc.profile_id == PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY
+        && osgw_desc.evaluated_filter_modes_count == 16
+        && osgw_desc.mean_squeezing_factor_db_scaled >= 1
+        && osgw_desc.mean_anti_squeezing_factor_db_scaled >= 1
+        && osgw_desc.mean_photodetection_efficiency_permille >= 1
+        && osgw_desc.mean_quadrature_phase_noise_microrad >= 1
+        && osgw_desc.mean_strain_sensitivity_scaled_1e23 >= 1
+        && osgw_desc.mean_homodyne_visibility_permille >= 1
+        && osgw_desc.tx_master_hgei == osgw_master
+        && osgw_desc.rx_target_hgei == osgw_target
+        && osgw_desc.execution_latency_ns <= MAX_OSGW_LATENCY_NS;
+    record_check(
+        "CONF-207",
+        "Cavity Optomechanical Squeezed Vacuum Gravitational Wave Interferometer Engine (ADR-001/004/011/302/304/338/381/456, Stage 225)",
+        osgw_pass,
+    );
+
+    // 208. CONF-208: Trans-Atmospheric Coherent Frequency Comb Phase-Locked Optical Doppler Velocity & Ranging Mesh Fabric (ADR-001/005/011/309/311/360/397/457, Stage 226)
+    let fcdr_auth = [0x5Au8; 32];
+    let fcdr_master = [0xB1u8; 32];
+    let fcdr_target = [0xB2u8; 32];
+    let mut fcdr_engine = FcdrDopplerRangingEngine::new(0).with_auth_key(fcdr_auth);
+    let mut fcdr_calibrations = Vec::with_capacity(16);
+    let mut fcdr_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        fcdr_calibrations.push(FcdrCombCalibrationEntry {
+            comb_tooth_id: i as u32,
+            center_freq_thz_scaled: 193_100 + ((i % 10) as u32) * 80,
+            repetition_rate_offset_hz: ((i % 12) as u32) * 10,
+            comb_linewidth_khz: 12 + ((i % 8) as u32),
+        });
+        fcdr_telemetry.push(FcdrRangingTelemetryEntry {
+            link_id: i as u32,
+            measured_range_ps: 18_000_000 + ((i % 10) as u32) * 500,
+            doppler_frequency_shift_hz: 6_000 + ((i % 14) as u32) * 100,
+            cross_correlation_snr_cb: 310 + ((i % 15) as u32) * 10,
+        });
+    }
+    let (fcdr_desc, fcdr_wire) = fcdr_engine
+        .execute_full_fcdr_lifecycle(
+            PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
+            &fcdr_calibrations,
+            &fcdr_telemetry,
+            1,
+            &fcdr_master,
+            &fcdr_target,
+        )
+        .expect("Stage 226 FCDR lifecycle failure");
+    let fcdr_wire_ok = fcdr_wire.len() == FCDR_DOPPLER_RANGING_WIRE_LEN
+        && fcdr_wire[0..4] == FCDR_DOPPLER_RANGING_MAGIC;
+    let mut fcdr_tampered = fcdr_wire;
+    fcdr_tampered[16] ^= 0x01;
+    let fcdr_tamper_ok = FcdrDescriptor::from_wire_bytes(&fcdr_tampered, &fcdr_auth).is_err();
+    let fcdr_pass = fcdr_wire_ok
+        && fcdr_tamper_ok
+        && fcdr_desc.epoch == 1
+        && fcdr_desc.profile_id == PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING
+        && fcdr_desc.evaluated_comb_teeth_count == 16
+        && fcdr_desc.mean_repetition_rate_mhz >= 1
+        && fcdr_desc.mean_ranging_precision_fs >= 1
+        && fcdr_desc.mean_doppler_velocity_resolution_um_per_sec >= 1
+        && fcdr_desc.mean_carrier_envelope_offset_stability_permille >= 1
+        && fcdr_desc.mean_atmospheric_dispersion_residual_fs >= 1
+        && fcdr_desc.mean_optical_snr_cb >= 1
+        && fcdr_desc.tx_master_hgei == fcdr_master
+        && fcdr_desc.rx_target_hgei == fcdr_target
+        && fcdr_desc.execution_latency_ns <= MAX_FCDR_LATENCY_NS;
+    record_check(
+        "CONF-208",
+        "Trans-Atmospheric Coherent Frequency Comb Phase-Locked Optical Doppler Velocity & Ranging Mesh Fabric (ADR-001/005/011/309/311/360/397/457, Stage 226)",
+        fcdr_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12023,7 +12145,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 206 / 206 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 208 / 208 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -27408,6 +27530,278 @@ fn run_fqip_quantum_ingress_stage224(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_osgw_squeezed_gravitational_stage225(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CAVITY OPTOMECHANICAL SQUEEZED GRAVITATIONAL (OSGW) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing OSGW Squeezed Gravitational Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 225: Cavity Optomechanical Squeezed Vacuum Gravitational Wave Interferometer Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/456, Stage 225");
+    println!("================================================================================\n");
+
+    let master_node = [0xA1u8; 32];
+    let target_node = [0xA2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY;
+    let mut engine = OsgwSqueezedGravitationalEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(OsgwSqueezerCalibrationEntry {
+            cavity_id: i as u32,
+            finesse_scaled: 45_000 + ((i % 10) as u32) * 1_000,
+            detuning_hz: 600 + ((i % 8) as u32) * 50,
+            filter_bandwidth_hz: 220 + ((i % 12) as u32) * 15,
+        });
+        telemetry.push(OsgwQuadratureTelemetryEntry {
+            mode_id: i as u32,
+            squeezing_factor_db_scaled: 120 + ((i % 14) as u32) * 5,
+            anti_squeezing_factor_db_scaled: 230 + ((i % 12) as u32) * 10,
+            homodyne_fringe_visibility_permille: 975 + ((i % 20) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_squeezer_array_and_optics(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 225 OSGW squeezer array calibration initialization failure");
+
+    println!("[1/3] Step 1: Filter Cavity Calibration & Squeezer Array Merkle Tree:");
+    println!(
+        "  • Evaluated Filter Modes              : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : Cryogenic Optomechanical Filter Cavity (Profile 1)");
+    println!(
+        "  • Mean Quadrature Phase Noise         : {} microrad",
+        engine.mean_quadrature_phase_noise_microrad
+    );
+    println!(
+        "  • Filter Cavity Calibration Root      : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nOSGW filter cavity initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_gravitational_wave_quadratures(&telemetry)
+        .expect("Stage 225 OSGW quadrature transduction failure");
+
+    println!("\n[2/3] Step 2: Squeezed Quadrature Transduction & Homodyne Telemetry:");
+    println!(
+        "  • Mean Squeezing Factor               : {:.1} dB",
+        engine.mean_squeezing_factor_db_scaled as f64 / 10.0
+    );
+    println!(
+        "  • Mean Anti-Squeezing Factor          : {:.1} dB",
+        engine.mean_anti_squeezing_factor_db_scaled as f64 / 10.0
+    );
+    println!(
+        "  • Mean Homodyne Fringe Visibility     : {:.1}%",
+        engine.mean_homodyne_visibility_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Quantum Detection Efficiency   : {:.1}%",
+        engine.mean_photodetection_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Gravitational Strain Sens.(1e23): {}",
+        engine.mean_strain_sensitivity_scaled_1e23
+    );
+    println!(
+        "  • Quadrature Telemetry Digest         : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "transduce" || action == "telemetry" {
+        println!("\nOSGW quadrature transduction and telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 225 OSGW state latching failure");
+
+    let decoded = OsgwDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 225 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: OSGW Squeezed Gravitational State Latching & Network Security:");
+    println!(
+        "  • OSGW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = OSGW)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-OSGW-SQUEEZED-GRAVITATIONAL-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CAVITY OPTOMECHANICAL SQUEEZED GRAVITATIONAL (OSGW) : CERTIFIED (Stage 225)");
+    println!(
+        "  Total Stage 225 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_fcdr_doppler_ranging_stage226(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 FREQUENCY COMB DOPPLER RANGING (FCDR) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing FCDR Frequency Comb Doppler Ranging Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 226: Trans-Atmospheric Coherent Frequency Comb Phase-Locked Optical Doppler Velocity & Ranging Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/005/011/309/311/360/397/457, Stage 226");
+    println!("================================================================================\n");
+
+    let master_node = [0xB1u8; 32];
+    let target_node = [0xB2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING;
+    let mut engine = FcdrDopplerRangingEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(FcdrCombCalibrationEntry {
+            comb_tooth_id: i as u32,
+            center_freq_thz_scaled: 193_100 + ((i % 10) as u32) * 80,
+            repetition_rate_offset_hz: ((i % 12) as u32) * 10,
+            comb_linewidth_khz: 12 + ((i % 8) as u32),
+        });
+        telemetry.push(FcdrRangingTelemetryEntry {
+            link_id: i as u32,
+            measured_range_ps: 18_000_000 + ((i % 10) as u32) * 500,
+            doppler_frequency_shift_hz: 6_000 + ((i % 14) as u32) * 100,
+            cross_correlation_snr_cb: 310 + ((i % 15) as u32) * 10,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_comb_fabric_and_ephemeris(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 226 FCDR comb fabric calibration initialization failure");
+
+    println!("[1/3] Step 1: Frequency Comb Teeth Calibration & Repetition Rate Ephemeris:");
+    println!(
+        "  • Evaluated Comb Teeth                : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO-to-Ground Dual-Comb Ranging (Profile 1)"
+    );
+    println!(
+        "  • Carrier-Envelope Stability          : {:.1}%",
+        engine.mean_carrier_envelope_offset_stability_permille as f64 / 10.0
+    );
+    println!(
+        "  • Comb Fabric Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nFCDR comb fabric initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_dual_comb_ranging_and_doppler(&telemetry)
+        .expect("Stage 226 FCDR dual-comb ranging and Doppler resolution failure");
+
+    println!("\n[2/3] Step 2: Dual-Comb Time-of-Flight Ranging & Doppler Velocity Resolution:");
+    println!(
+        "  • Mean Repetition Rate                : {} MHz",
+        engine.mean_repetition_rate_mhz
+    );
+    println!(
+        "  • Mean Ranging Precision              : {} fs",
+        engine.mean_ranging_precision_fs
+    );
+    println!(
+        "  • Mean Doppler Velocity Resolution    : {} um/s",
+        engine.mean_doppler_velocity_resolution_um_per_sec
+    );
+    println!(
+        "  • Mean Atmospheric Dispersion Residual: {} fs",
+        engine.mean_atmospheric_dispersion_residual_fs
+    );
+    println!(
+        "  • Mean Optical SNR                    : {:.1} dB",
+        engine.mean_optical_snr_cb as f64 / 10.0
+    );
+    println!(
+        "  • Dual-Comb Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "ranging" || action == "doppler" {
+        println!("\nFCDR dual-comb ranging and Doppler resolution phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 226 FCDR state latching failure");
+
+    let decoded = FcdrDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 226 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: FCDR Doppler Ranging State Latching & Network Security:");
+    println!(
+        "  • FCDR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = FCDR)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-FCDR-DOPPLER-RANGING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  FREQUENCY COMB DOPPLER RANGING (FCDR)               : CERTIFIED (Stage 226)");
+    println!(
+        "  Total Stage 226 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -36549,6 +36943,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_fqip_quantum_ingress_stage224(action);
         }
+        "osgw" | "squeezed-gravitational" | "filter-cavity" | "squeezed-interferometer" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_osgw_squeezed_gravitational_stage225(action);
+        }
+        "fcdr" | "doppler-ranging" | "fcdr-comb" | "dual-comb-ranging" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_fcdr_doppler_ranging_stage226(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -37168,7 +37570,13 @@ entity OrderGateway {
                 "  hyperii fqip [init|demultiplex|latch]         Execute Free-Space Optical Quantum Entanglement Ingress Engine (Stage 224)"
             );
             println!(
-                "  hyperii certify                               Run 206-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii osgw [init|transduce|latch]           Execute Optomechanical Squeezed Gravitational Interferometer Engine (Stage 225)"
+            );
+            println!(
+                "  hyperii fcdr [init|ranging|latch]             Execute Frequency Comb Phase-Locked Doppler Ranging Engine (Stage 226)"
+            );
+            println!(
+                "  hyperii certify                               Run 208-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

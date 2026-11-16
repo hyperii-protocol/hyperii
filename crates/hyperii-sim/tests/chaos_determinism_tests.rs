@@ -22382,3 +22382,270 @@ fn integration_stage224_fqip_quantum_ingress_chaos_invariants() {
         Err(FqipQuantumIngressError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage225_osgw_squeezed_gravitational_chaos_invariants() {
+    use hyperii_crypto::cavity_optomechanical_squeezed_gravitational::{
+        make_test_osgw_node, OsgwDescriptor, OsgwQuadratureTelemetryEntry,
+        OsgwSqueezedGravitationalEngine, OsgwSqueezedGravitationalError,
+        OsgwSqueezerCalibrationEntry, FLAG_ALL_OSGW_STAGES, OSGW_SQUEEZED_GRAVITATIONAL_MAGIC,
+        OSGW_SQUEEZED_GRAVITATIONAL_VERSION, OSGW_SQUEEZED_GRAVITATIONAL_WIRE_LEN,
+        PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_osgw_node(0x01);
+    let dest = make_test_osgw_node(0x02);
+
+    let calibration_entries: Vec<OsgwSqueezerCalibrationEntry> = (0..16)
+        .map(|i| OsgwSqueezerCalibrationEntry {
+            cavity_id: i as u32,
+            finesse_scaled: 45_000 + ((i % 10) as u32) * 1_000,
+            detuning_hz: 600 + ((i % 8) as u32) * 50,
+            filter_bandwidth_hz: 220 + ((i % 12) as u32) * 15,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<OsgwQuadratureTelemetryEntry> = (0..16)
+        .map(|i| OsgwQuadratureTelemetryEntry {
+            mode_id: i as u32,
+            squeezing_factor_db_scaled: 110 + ((i % 14) as u32) * 5,
+            anti_squeezing_factor_db_scaled: 220 + ((i % 12) as u32) * 10,
+            homodyne_fringe_visibility_permille: 975 + ((i % 20) as u32),
+        })
+        .collect();
+
+    let mut engine1 = OsgwSqueezedGravitationalEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OsgwSqueezedGravitationalEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_osgw_lifecycle(
+            PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 OSGW lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_osgw_lifecycle(
+            PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 OSGW lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, OSGW_SQUEEZED_GRAVITATIONAL_MAGIC);
+    assert_eq!(desc2.magic, OSGW_SQUEEZED_GRAVITATIONAL_MAGIC);
+    assert_eq!(desc1.version, OSGW_SQUEEZED_GRAVITATIONAL_VERSION);
+    assert_eq!(desc2.version, OSGW_SQUEEZED_GRAVITATIONAL_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_OSGW_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_OSGW_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_filter_modes_count,
+        desc2.evaluated_filter_modes_count
+    );
+    assert_eq!(
+        desc1.mean_squeezing_factor_db_scaled,
+        desc2.mean_squeezing_factor_db_scaled
+    );
+    assert_eq!(
+        desc1.mean_anti_squeezing_factor_db_scaled,
+        desc2.mean_anti_squeezing_factor_db_scaled
+    );
+    assert_eq!(
+        desc1.mean_photodetection_efficiency_permille,
+        desc2.mean_photodetection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_quadrature_phase_noise_microrad,
+        desc2.mean_quadrature_phase_noise_microrad
+    );
+    assert_eq!(
+        desc1.mean_strain_sensitivity_scaled_1e23,
+        desc2.mean_strain_sensitivity_scaled_1e23
+    );
+    assert_eq!(
+        desc1.mean_homodyne_visibility_permille,
+        desc2.mean_homodyne_visibility_permille
+    );
+    assert_eq!(
+        desc1.filter_cavity_merkle_root,
+        desc2.filter_cavity_merkle_root
+    );
+    assert_eq!(
+        desc1.quadrature_telemetry_digest,
+        desc2.quadrature_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OSGW_SQUEEZED_GRAVITATIONAL_WIRE_LEN);
+    assert_eq!(wire2.len(), OSGW_SQUEEZED_GRAVITATIONAL_WIRE_LEN);
+    assert!(OsgwDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(OsgwDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OsgwDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OsgwSqueezedGravitationalEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_osgw_lifecycle(
+        PROFILE_CRYOGENIC_OPTOMECHANICAL_FILTER_CAVITY,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OsgwSqueezedGravitationalError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage226_fcdr_doppler_ranging_chaos_invariants() {
+    use hyperii_hnx::frequency_comb_doppler_ranging::{
+        make_test_fcdr_node, FcdrCombCalibrationEntry, FcdrDescriptor, FcdrDopplerRangingEngine,
+        FcdrDopplerRangingError, FcdrRangingTelemetryEntry, FCDR_DOPPLER_RANGING_MAGIC,
+        FCDR_DOPPLER_RANGING_VERSION, FCDR_DOPPLER_RANGING_WIRE_LEN, FLAG_ALL_FCDR_STAGES,
+        PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_fcdr_node(0x01);
+    let dest = make_test_fcdr_node(0x02);
+
+    let calibration_entries: Vec<FcdrCombCalibrationEntry> = (0..16)
+        .map(|i| FcdrCombCalibrationEntry {
+            comb_tooth_id: i as u32,
+            center_freq_thz_scaled: 193_100 + ((i % 10) as u32) * 80,
+            repetition_rate_offset_hz: ((i % 12) as u32) * 10,
+            comb_linewidth_khz: 12 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<FcdrRangingTelemetryEntry> = (0..16)
+        .map(|i| FcdrRangingTelemetryEntry {
+            link_id: i as u32,
+            measured_range_ps: 18_000_000 + ((i % 10) as u32) * 500,
+            doppler_frequency_shift_hz: 6_000 + ((i % 14) as u32) * 100,
+            cross_correlation_snr_cb: 310 + ((i % 15) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = FcdrDopplerRangingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = FcdrDopplerRangingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_fcdr_lifecycle(
+            PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 FCDR lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_fcdr_lifecycle(
+            PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 FCDR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, FCDR_DOPPLER_RANGING_MAGIC);
+    assert_eq!(desc2.magic, FCDR_DOPPLER_RANGING_MAGIC);
+    assert_eq!(desc1.version, FCDR_DOPPLER_RANGING_VERSION);
+    assert_eq!(desc2.version, FCDR_DOPPLER_RANGING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_FCDR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_FCDR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_comb_teeth_count,
+        desc2.evaluated_comb_teeth_count
+    );
+    assert_eq!(
+        desc1.mean_repetition_rate_mhz,
+        desc2.mean_repetition_rate_mhz
+    );
+    assert_eq!(
+        desc1.mean_ranging_precision_fs,
+        desc2.mean_ranging_precision_fs
+    );
+    assert_eq!(
+        desc1.mean_doppler_velocity_resolution_um_per_sec,
+        desc2.mean_doppler_velocity_resolution_um_per_sec
+    );
+    assert_eq!(
+        desc1.mean_carrier_envelope_offset_stability_permille,
+        desc2.mean_carrier_envelope_offset_stability_permille
+    );
+    assert_eq!(
+        desc1.mean_atmospheric_dispersion_residual_fs,
+        desc2.mean_atmospheric_dispersion_residual_fs
+    );
+    assert_eq!(desc1.mean_optical_snr_cb, desc2.mean_optical_snr_cb);
+    assert_eq!(desc1.comb_fabric_merkle_root, desc2.comb_fabric_merkle_root);
+    assert_eq!(
+        desc1.ranging_telemetry_digest,
+        desc2.ranging_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), FCDR_DOPPLER_RANGING_WIRE_LEN);
+    assert_eq!(wire2.len(), FCDR_DOPPLER_RANGING_WIRE_LEN);
+    assert!(FcdrDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(FcdrDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = FcdrDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = FcdrDopplerRangingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_fcdr_lifecycle(
+        PROFILE_LEO_TO_GROUND_DUAL_COMB_RANGING,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(FcdrDopplerRangingError::NonMonotonicEpoch { .. })
+    ));
+}
