@@ -121,6 +121,12 @@ use hyperii_crypto::gev_snv_color_center::{
     HgcvSpinCoherenceTelemetryEntry, HGCV_COLOR_CENTER_MAGIC, HGCV_COLOR_CENTER_WIRE_LEN,
     MAX_HGCV_LATENCY_NS, PROFILE_GERMANIUM_VACANCY_OPTICAL_TRANSITION_COHERENCE,
 };
+use hyperii_crypto::gravitational_dark_matter_phonon::{
+    GrdwDescriptor, GrdwGravitationalDarkMatterEngine, GrdwPhononTelemetryEntry,
+    GrdwResonatorCalibrationEntry, GRDW_GRAVITATIONAL_DARK_MATTER_MAGIC,
+    GRDW_GRAVITATIONAL_DARK_MATTER_WIRE_LEN, MAX_GRDW_LATENCY_NS,
+    PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+};
 use hyperii_crypto::hagr_quantum_rotation::{
     HagrPumpingCalibrationEntry, HagrQuantumRotationDescriptor, HagrQuantumRotationEngine,
     HagrRotationTelemetryEntry, HAGR_QUANTUM_ROTATION_MAGIC, HAGR_QUANTUM_ROTATION_WIRE_LEN,
@@ -621,6 +627,11 @@ use hyperii_hnx::ferromagnetic_magnon_interface::{
 use hyperii_hnx::fountain_fec::{
     FountainErasureDescriptor, FountainFecEngine, FOUNTAIN_FEC_MAGIC, FOUNTAIN_FEC_WIRE_LEN,
     MAX_FOUNTAIN_LATENCY_NS,
+};
+use hyperii_hnx::free_space_quantum_ingress::{
+    FqipApertureCalibrationEntry, FqipDescriptor, FqipEntanglementTelemetryEntry,
+    FqipQuantumIngressEngine, FQIP_QUANTUM_INGRESS_MAGIC, FQIP_QUANTUM_INGRESS_WIRE_LEN,
+    MAX_FQIP_LATENCY_NS, PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
 };
 use hyperii_hnx::fso_adaptive_optics::{
     DmActuatorCommandEntry, FsoAdaptiveOpticsDescriptor, FsoAdaptiveOpticsEngine,
@@ -11891,6 +11902,118 @@ fn cmd_certify() {
         srqt_pass,
     );
 
+    // Stage 223: Ultra-High-Q Mechanical Resonator Gravitational Wave & Dark Matter Phonon Sensor Engine (GRDW)
+    let grdw_master = [0xEFu8; 32];
+    let grdw_target = [0xF0u8; 32];
+    let grdw_auth = [0x5Au8; 32];
+    let mut grdw_engine = GrdwGravitationalDarkMatterEngine::new(0).with_auth_key(grdw_auth);
+    let mut grdw_cals = Vec::with_capacity(16);
+    let mut grdw_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        grdw_cals.push(GrdwResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            resonance_freq_hz: 5_000 + ((i % 10) as u32) * 200,
+            quality_factor_million: 1_000 + ((i % 12) as u32) * 100,
+            effective_mass_picograms: 50 + ((i % 8) as u32) * 5,
+        });
+        grdw_telemetry.push(GrdwPhononTelemetryEntry {
+            mode_id: i as u32,
+            strain_spectral_density_scaled: 100 + ((i % 10) as u32) * 10,
+            dark_matter_scattering_rate_scaled: 50 + ((i % 15) as u32) * 5,
+            phonon_coherence_permille: 980 + ((i % 12) as u32),
+        });
+    }
+    let (grdw_desc, grdw_wire) = grdw_engine
+        .execute_full_grdw_lifecycle(
+            PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+            &grdw_cals,
+            &grdw_telemetry,
+            1,
+            &grdw_master,
+            &grdw_target,
+        )
+        .expect("Stage 223 GRDW lifecycle failure");
+    let grdw_wire_ok = grdw_wire.len() == GRDW_GRAVITATIONAL_DARK_MATTER_WIRE_LEN
+        && grdw_wire[0..4] == GRDW_GRAVITATIONAL_DARK_MATTER_MAGIC;
+    let mut grdw_tampered = grdw_wire;
+    grdw_tampered[16] ^= 0x01;
+    let grdw_tamper_ok = GrdwDescriptor::from_wire_bytes(&grdw_tampered, &grdw_auth).is_err();
+    let grdw_pass = grdw_wire_ok
+        && grdw_tamper_ok
+        && grdw_desc.epoch == 1
+        && grdw_desc.profile_id == PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR
+        && grdw_desc.evaluated_resonator_modes_count == 16
+        && grdw_desc.mean_mechanical_quality_factor_qm_million >= 1
+        && grdw_desc.mean_gravitational_wave_strain_sensitivity_scaled_1e22 >= 1
+        && grdw_desc.mean_dark_matter_phonon_cross_section_scaled_1e40 >= 1
+        && grdw_desc.mean_thermal_decoherence_rate_hz >= 1
+        && grdw_desc.mean_optomechanical_quantum_efficiency_permille >= 1
+        && grdw_desc.mean_phonon_quadrature_uncertainty_permille >= 1
+        && grdw_desc.tx_master_hgei == grdw_master
+        && grdw_desc.rx_target_hgei == grdw_target
+        && grdw_desc.execution_latency_ns <= MAX_GRDW_LATENCY_NS;
+    record_check(
+        "CONF-205",
+        "Mechanical Resonator Gravitational Wave & Dark Matter Phonon Sensor Engine (ADR-001/004/011/302/304/338/381/454, Stage 223)",
+        grdw_pass,
+    );
+
+    // Stage 224: Deep-Space Coherent Free-Space Optical Quantum Entanglement Ingress & Trans-Planetary Adaptive Polarization Demultiplexing Engine (FQIP)
+    let fqip_master = [0xF1u8; 32];
+    let fqip_target = [0xF2u8; 32];
+    let fqip_auth = [0x5Au8; 32];
+    let mut fqip_engine = FqipQuantumIngressEngine::new(0).with_auth_key(fqip_auth);
+    let mut fqip_apertures = Vec::with_capacity(16);
+    let mut fqip_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        fqip_apertures.push(FqipApertureCalibrationEntry {
+            aperture_id: i as u32,
+            subaperture_count: 64 + ((i % 8) as u32) * 8,
+            actuator_stroke_nm: 1_500 + ((i % 10) as u32) * 50,
+            correction_bandwidth_hz: 2_000 + ((i % 12) as u32) * 100,
+        });
+        fqip_telemetry.push(FqipEntanglementTelemetryEntry {
+            channel_id: i as u32,
+            strehl_ratio_permille: 920 + ((i % 10) as u32) * 5,
+            polarization_extinction_db_scaled: 30_000 + ((i % 15) as u32) * 500,
+            coincidence_fidelity_permille: 980 + ((i % 12) as u32),
+        });
+    }
+    let (fqip_desc, fqip_wire) = fqip_engine
+        .execute_full_fqip_lifecycle(
+            PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+            &fqip_apertures,
+            &fqip_telemetry,
+            1,
+            &fqip_master,
+            &fqip_target,
+        )
+        .expect("Stage 224 FQIP lifecycle failure");
+    let fqip_wire_ok = fqip_wire.len() == FQIP_QUANTUM_INGRESS_WIRE_LEN
+        && fqip_wire[0..4] == FQIP_QUANTUM_INGRESS_MAGIC;
+    let mut fqip_tampered = fqip_wire;
+    fqip_tampered[16] ^= 0x01;
+    let fqip_tamper_ok = FqipDescriptor::from_wire_bytes(&fqip_tampered, &fqip_auth).is_err();
+    let fqip_pass = fqip_wire_ok
+        && fqip_tamper_ok
+        && fqip_desc.epoch == 1
+        && fqip_desc.profile_id == PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS
+        && fqip_desc.evaluated_optical_channels_count == 16
+        && fqip_desc.mean_adaptive_optics_strehl_ratio_permille >= 1
+        && fqip_desc.mean_polarization_extinction_ratio_db_scaled >= 1
+        && fqip_desc.mean_entanglement_fidelity_permille >= 1
+        && fqip_desc.mean_atmospheric_scintillation_index_permille >= 1
+        && fqip_desc.mean_quantum_bit_error_rate_ppb >= 1
+        && fqip_desc.mean_ingress_photon_collection_efficiency_permille >= 1
+        && fqip_desc.tx_master_hgei == fqip_master
+        && fqip_desc.rx_target_hgei == fqip_target
+        && fqip_desc.execution_latency_ns <= MAX_FQIP_LATENCY_NS;
+    record_check(
+        "CONF-206",
+        "Free-Space Optical Quantum Entanglement Ingress & Adaptive Polarization Engine (ADR-001/005/309/311/360/397/455, Stage 224)",
+        fqip_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -11900,7 +12023,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 204 / 204 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 206 / 206 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -27004,6 +27127,287 @@ fn run_srqt_relativistic_time_stage222(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_grdw_gravitational_dark_matter_stage223(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 GRAVITATIONAL DARK MATTER PHONON SENSOR (GRDW) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing GRDW Gravitational Dark Matter Phonon Sensor Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 223: Ultra-High-Q Mechanical Resonator Gravitational Wave & Dark Matter Phonon Sensor Engine"
+    );
+    println!("Normative References: ADR-001/005/011/309/311/360/397/454, Stage 223");
+    println!("================================================================================\n");
+
+    let master_node = [0xFAu8; 32];
+    let target_node = [0xFBu8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR;
+    let mut engine = GrdwGravitationalDarkMatterEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(GrdwResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            resonance_freq_hz: 5_000_000 + ((i % 10) as u32) * 100_000,
+            quality_factor_million: 1_200 + ((i % 15) as u32) * 50,
+            effective_mass_picograms: 800 + ((i % 12) as u32) * 20,
+        });
+        telemetry.push(GrdwPhononTelemetryEntry {
+            mode_id: i as u32,
+            strain_spectral_density_scaled: 120 + ((i % 8) as u32) * 5,
+            dark_matter_scattering_rate_scaled: 250 + ((i % 14) as u32) * 10,
+            phonon_coherence_permille: 960 + ((i % 10) as u32) * 2,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_resonator_array_and_calibration(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 223 GRDW resonator array calibration initialization failure");
+
+    println!("[1/3] Step 1: Resonator Array Calibration & Mode Merkle Tree Construction:");
+    println!(
+        "  • Evaluated Resonator Modes           : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : Cryogenic Silicon Bulk Acoustic Resonator (Profile 1)");
+    println!(
+        "  • Mean Mechanical Quality Factor (Qm) : {} Million",
+        engine.mean_qm_million
+    );
+    println!(
+        "  • Resonator Calibration Merkle Root   : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nGRDW resonator array initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_strain_and_dark_matter_telemetry(&telemetry)
+        .expect("Stage 223 GRDW strain and dark matter phonon telemetry failure");
+
+    println!("\n[2/3] Step 2: Strain Transduction & Dark Matter Phonon Telemetry Evaluation:");
+    println!(
+        "  • Mean Strain Sensitivity (1e-22)     : {}",
+        engine.mean_strain_sensitivity_scaled
+    );
+    println!(
+        "  • Mean DM Phonon Cross Section(1e-40) : {}",
+        engine.mean_dark_matter_cross_section_scaled
+    );
+    println!(
+        "  • Mean Thermal Decoherence Rate       : {} Hz",
+        engine.mean_thermal_decoherence_hz
+    );
+    println!(
+        "  • Mean Quantum Optomechanical Effic.  : {:.1}%",
+        engine.mean_quantum_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Phonon Quadrature Uncertainty  : {:.1}%",
+        engine.mean_phonon_uncertainty_permille as f64 / 10.0
+    );
+    println!(
+        "  • Strain & DM Phonon Telemetry Digest : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "transduce" || action == "telemetry" {
+        println!("\nGRDW strain transduction and phonon telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 223 GRDW state latching failure");
+
+    let decoded = GrdwDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 223 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: GRDW Phonon Sensor State Latching & Network Security:");
+    println!(
+        "  • GRDW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = GRDW)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-GRDW-GRAVITATIONAL-DARK-MATTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  GRAVITATIONAL DARK MATTER PHONON SENSOR (GRDW)      : CERTIFIED (Stage 223)");
+    println!(
+        "  Total Stage 223 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_fqip_quantum_ingress_stage224(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 FREE-SPACE QUANTUM OPTICAL INGRESS (FQIP) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing FQIP Free-Space Quantum Optical Ingress Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 224: Deep-Space Coherent Free-Space Optical Quantum Entanglement Ingress & Trans-Planetary Adaptive Polarization Demultiplexing Engine"
+    );
+    println!("Normative References: ADR-001/005/309/311/360/397/455, Stage 224");
+    println!("================================================================================\n");
+
+    let master_node = [0xFCu8; 32];
+    let target_node = [0xFDu8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS;
+    let mut engine = FqipQuantumIngressEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(FqipApertureCalibrationEntry {
+            aperture_id: i as u32,
+            subaperture_count: 64 + ((i % 8) as u32) * 8,
+            actuator_stroke_nm: 3_500 + ((i % 10) as u32) * 100,
+            correction_bandwidth_hz: 2_000 + ((i % 6) as u32) * 100,
+        });
+        telemetry.push(FqipEntanglementTelemetryEntry {
+            channel_id: i as u32,
+            strehl_ratio_permille: 880 + ((i % 10) as u32) * 5,
+            polarization_extinction_db_scaled: 320 + ((i % 8) as u32) * 10,
+            coincidence_fidelity_permille: 975 + ((i % 12) as u32) * 2,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_aperture_array_and_optics(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 224 FQIP aperture array calibration initialization failure");
+
+    println!("[1/3] Step 1: Aperture Array & Adaptive Optics Calibration Merkle Tree:");
+    println!(
+        "  • Evaluated Optical Channels          : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : Deep-Space Downlink Adaptive Optics (Profile 1)"
+    );
+    println!(
+        "  • Mean Atmospheric Scintillation Idx  : {:.1}%",
+        engine.mean_scintillation_index_permille as f64 / 10.0
+    );
+    println!(
+        "  • Aperture Calibration Merkle Root    : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nFQIP aperture array initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .demultiplex_and_verify_entangled_ingress(&telemetry)
+        .expect("Stage 224 FQIP entangled ingress demultiplexing and verification failure");
+
+    println!(
+        "\n[2/3] Step 2: Free-Space Entangled Ingress Demultiplexing & Polarization Verification:"
+    );
+    println!(
+        "  • Mean Adaptive Optics Strehl Ratio   : {:.1}%",
+        engine.mean_strehl_ratio_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Polarization Extinction Ratio  : {:.1} dB",
+        engine.mean_polarization_extinction_scaled as f64 / 10.0
+    );
+    println!(
+        "  • Mean Entanglement Fidelity          : {:.1}%",
+        engine.mean_entanglement_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Quantum Bit Error Rate (QBER)  : {} ppb",
+        engine.mean_qber_ppb
+    );
+    println!(
+        "  • Mean Photon Collection Efficiency   : {:.1}%",
+        engine.mean_collection_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Entanglement Telemetry Digest       : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "demultiplex" || action == "verify" {
+        println!(
+            "\nFQIP entanglement demultiplexing and verification phase completed successfully."
+        );
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 224 FQIP state latching failure");
+
+    let decoded = FqipDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 224 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: FQIP Quantum Ingress State Latching & Network Security:");
+    println!(
+        "  • FQIP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = FQIP)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-FQIP-QUANTUM-INGRESS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  FREE-SPACE QUANTUM OPTICAL INGRESS (FQIP)           : CERTIFIED (Stage 224)");
+    println!(
+        "  Total Stage 224 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -36137,6 +36541,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_srqt_relativistic_time_stage222(action);
         }
+        "grdw" | "gravitational-wave" | "dark-matter-phonon" | "phonon-sensor" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_grdw_gravitational_dark_matter_stage223(action);
+        }
+        "fqip" | "quantum-ingress" | "free-space-quantum" | "entanglement-ingress" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_fqip_quantum_ingress_stage224(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -36750,7 +37162,13 @@ entity OrderGateway {
                 "  hyperii srqt [init|transfer|latch]            Execute Inter-Satellite Relativistic Time Engine (Stage 222)"
             );
             println!(
-                "  hyperii certify                               Run 204-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii grdw [init|transduce|latch]           Execute Gravitational Wave & Dark Matter Phonon Sensor Engine (Stage 223)"
+            );
+            println!(
+                "  hyperii fqip [init|demultiplex|latch]         Execute Free-Space Optical Quantum Entanglement Ingress Engine (Stage 224)"
+            );
+            println!(
+                "  hyperii certify                               Run 206-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

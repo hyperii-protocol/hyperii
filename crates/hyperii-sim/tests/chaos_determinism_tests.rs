@@ -22112,3 +22112,273 @@ fn integration_stage222_srqt_relativistic_time_chaos_invariants() {
         Err(SrqtRelativisticTimeError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage223_grdw_gravitational_dark_matter_chaos_invariants() {
+    use hyperii_crypto::gravitational_dark_matter_phonon::{
+        make_test_grdw_node, GrdwDescriptor, GrdwGravitationalDarkMatterEngine,
+        GrdwGravitationalDarkMatterError, GrdwPhononTelemetryEntry, GrdwResonatorCalibrationEntry,
+        FLAG_ALL_GRDW_STAGES, GRDW_GRAVITATIONAL_DARK_MATTER_MAGIC,
+        GRDW_GRAVITATIONAL_DARK_MATTER_VERSION, GRDW_GRAVITATIONAL_DARK_MATTER_WIRE_LEN,
+        PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_grdw_node(0x01);
+    let dest = make_test_grdw_node(0x02);
+
+    let calibration_entries: Vec<GrdwResonatorCalibrationEntry> = (0..16)
+        .map(|i| GrdwResonatorCalibrationEntry {
+            resonator_id: i as u32,
+            resonance_freq_hz: 5_000 + ((i % 10) as u32) * 200,
+            quality_factor_million: 1_000 + ((i % 12) as u32) * 100,
+            effective_mass_picograms: 50 + ((i % 8) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<GrdwPhononTelemetryEntry> = (0..16)
+        .map(|i| GrdwPhononTelemetryEntry {
+            mode_id: i as u32,
+            strain_spectral_density_scaled: 100 + ((i % 10) as u32) * 10,
+            dark_matter_scattering_rate_scaled: 50 + ((i % 15) as u32) * 5,
+            phonon_coherence_permille: 980 + ((i % 12) as u32),
+        })
+        .collect();
+
+    let mut engine1 = GrdwGravitationalDarkMatterEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = GrdwGravitationalDarkMatterEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_grdw_lifecycle(
+            PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 GRDW lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_grdw_lifecycle(
+            PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 GRDW lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, GRDW_GRAVITATIONAL_DARK_MATTER_MAGIC);
+    assert_eq!(desc2.magic, GRDW_GRAVITATIONAL_DARK_MATTER_MAGIC);
+    assert_eq!(desc1.version, GRDW_GRAVITATIONAL_DARK_MATTER_VERSION);
+    assert_eq!(desc2.version, GRDW_GRAVITATIONAL_DARK_MATTER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_GRDW_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_GRDW_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_resonator_modes_count,
+        desc2.evaluated_resonator_modes_count
+    );
+    assert_eq!(
+        desc1.mean_mechanical_quality_factor_qm_million,
+        desc2.mean_mechanical_quality_factor_qm_million
+    );
+    assert_eq!(
+        desc1.mean_gravitational_wave_strain_sensitivity_scaled_1e22,
+        desc2.mean_gravitational_wave_strain_sensitivity_scaled_1e22
+    );
+    assert_eq!(
+        desc1.mean_dark_matter_phonon_cross_section_scaled_1e40,
+        desc2.mean_dark_matter_phonon_cross_section_scaled_1e40
+    );
+    assert_eq!(
+        desc1.mean_thermal_decoherence_rate_hz,
+        desc2.mean_thermal_decoherence_rate_hz
+    );
+    assert_eq!(
+        desc1.mean_optomechanical_quantum_efficiency_permille,
+        desc2.mean_optomechanical_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_phonon_quadrature_uncertainty_permille,
+        desc2.mean_phonon_quadrature_uncertainty_permille
+    );
+    assert_eq!(
+        desc1.resonator_array_merkle_root,
+        desc2.resonator_array_merkle_root
+    );
+    assert_eq!(desc1.strain_telemetry_digest, desc2.strain_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), GRDW_GRAVITATIONAL_DARK_MATTER_WIRE_LEN);
+    assert_eq!(wire2.len(), GRDW_GRAVITATIONAL_DARK_MATTER_WIRE_LEN);
+    assert!(GrdwDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(GrdwDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = GrdwDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = GrdwGravitationalDarkMatterEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_grdw_lifecycle(
+        PROFILE_CRYOGENIC_SILICON_BULK_ACOUSTIC_RESONATOR,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(GrdwGravitationalDarkMatterError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage224_fqip_quantum_ingress_chaos_invariants() {
+    use hyperii_hnx::free_space_quantum_ingress::{
+        make_test_fqip_node, FqipApertureCalibrationEntry, FqipDescriptor,
+        FqipEntanglementTelemetryEntry, FqipQuantumIngressEngine, FqipQuantumIngressError,
+        FLAG_ALL_FQIP_STAGES, FQIP_QUANTUM_INGRESS_MAGIC, FQIP_QUANTUM_INGRESS_VERSION,
+        FQIP_QUANTUM_INGRESS_WIRE_LEN, PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_fqip_node(0x01);
+    let dest = make_test_fqip_node(0x02);
+
+    let aperture_entries: Vec<FqipApertureCalibrationEntry> = (0..16)
+        .map(|i| FqipApertureCalibrationEntry {
+            aperture_id: i as u32,
+            subaperture_count: 64 + ((i % 8) as u32) * 8,
+            actuator_stroke_nm: 1_500 + ((i % 10) as u32) * 50,
+            correction_bandwidth_hz: 2_000 + ((i % 12) as u32) * 100,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<FqipEntanglementTelemetryEntry> = (0..16)
+        .map(|i| FqipEntanglementTelemetryEntry {
+            channel_id: i as u32,
+            strehl_ratio_permille: 920 + ((i % 10) as u32) * 5,
+            polarization_extinction_db_scaled: 30_000 + ((i % 15) as u32) * 500,
+            coincidence_fidelity_permille: 980 + ((i % 12) as u32),
+        })
+        .collect();
+
+    let mut engine1 = FqipQuantumIngressEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = FqipQuantumIngressEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_fqip_lifecycle(
+            PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+            &aperture_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 FQIP lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_fqip_lifecycle(
+            PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+            &aperture_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 FQIP lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, FQIP_QUANTUM_INGRESS_MAGIC);
+    assert_eq!(desc2.magic, FQIP_QUANTUM_INGRESS_MAGIC);
+    assert_eq!(desc1.version, FQIP_QUANTUM_INGRESS_VERSION);
+    assert_eq!(desc2.version, FQIP_QUANTUM_INGRESS_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_FQIP_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_FQIP_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_optical_channels_count,
+        desc2.evaluated_optical_channels_count
+    );
+    assert_eq!(
+        desc1.mean_adaptive_optics_strehl_ratio_permille,
+        desc2.mean_adaptive_optics_strehl_ratio_permille
+    );
+    assert_eq!(
+        desc1.mean_polarization_extinction_ratio_db_scaled,
+        desc2.mean_polarization_extinction_ratio_db_scaled
+    );
+    assert_eq!(
+        desc1.mean_entanglement_fidelity_permille,
+        desc2.mean_entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_atmospheric_scintillation_index_permille,
+        desc2.mean_atmospheric_scintillation_index_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_bit_error_rate_ppb,
+        desc2.mean_quantum_bit_error_rate_ppb
+    );
+    assert_eq!(
+        desc1.mean_ingress_photon_collection_efficiency_permille,
+        desc2.mean_ingress_photon_collection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.aperture_calibration_merkle_root,
+        desc2.aperture_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.entanglement_telemetry_digest,
+        desc2.entanglement_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), FQIP_QUANTUM_INGRESS_WIRE_LEN);
+    assert_eq!(wire2.len(), FQIP_QUANTUM_INGRESS_WIRE_LEN);
+    assert!(FqipDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(FqipDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = FqipDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = FqipQuantumIngressEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_fqip_lifecycle(
+        PROFILE_DEEP_SPACE_DOWNLINK_ADAPTIVE_OPTICS,
+        &aperture_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(FqipQuantumIngressError::NonMonotonicEpoch { .. })
+    ));
+}
