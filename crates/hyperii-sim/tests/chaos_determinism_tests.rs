@@ -19145,3 +19145,270 @@ fn integration_stage200_hgeo_geodynamic_chaos_invariants() {
         Err(HgeoGeodynamicError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage201_hcvq_qkd_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_hcvq_node, HcvqChannelCalibrationEntry, HcvqQkdDescriptor, HcvqQkdEngine,
+        HcvqQkdError, HcvqQuadratureTelemetryEntry, FLAG_ALL_HCVQ_STAGES, HCVQ_QKD_MAGIC,
+        HCVQ_QKD_VERSION, HCVQ_QKD_WIRE_LEN, PROFILE_GAUSSIAN_MODULATED_COHERENT_STATE_METRO_QKD,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hcvq_node(0x55);
+    let dest = make_test_hcvq_node(0x66);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HcvqChannelCalibrationEntry {
+            pulse_index: i as u32,
+            modulation_variance_snu: 500 + ((i % 30) as u32) * 50,
+            channel_transmittance_permille: 300 + ((i % 25) as u32) * 20,
+            excess_noise_micro_snu: 1_000 + ((i % 20) as u32) * 200,
+        });
+        telemetry_entries.push(HcvqQuadratureTelemetryEntry {
+            pulse_index: i as u32,
+            homodyne_quantum_efficiency_permille: 750 + ((i % 20) as u32) * 10,
+            reverse_reconciliation_efficiency_permille: 880 + ((i % 10) as u32) * 8,
+            asymptotic_secret_key_rate_bps: 50_000 + ((i % 30) as u32) * 10_000,
+        });
+    }
+
+    let mut engine1 = HcvqQkdEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hcvq_lifecycle(
+            PROFILE_GAUSSIAN_MODULATED_COHERENT_STATE_METRO_QKD,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HCVQ lifecycle execution failed");
+
+    let mut engine2 = HcvqQkdEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hcvq_lifecycle(
+            PROFILE_GAUSSIAN_MODULATED_COHERENT_STATE_METRO_QKD,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HCVQ lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HCVQ_QKD_MAGIC);
+    assert_eq!(desc2.magic, HCVQ_QKD_MAGIC);
+    assert_eq!(desc1.version, HCVQ_QKD_VERSION);
+    assert_eq!(desc2.version, HCVQ_QKD_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HCVQ_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HCVQ_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_symbol_pulse_count,
+        desc2.evaluated_symbol_pulse_count
+    );
+    assert_eq!(
+        desc1.mean_modulation_variance_snu,
+        desc2.mean_modulation_variance_snu
+    );
+    assert_eq!(
+        desc1.mean_channel_transmittance_permille,
+        desc2.mean_channel_transmittance_permille
+    );
+    assert_eq!(
+        desc1.mean_excess_noise_micro_snu,
+        desc2.mean_excess_noise_micro_snu
+    );
+    assert_eq!(
+        desc1.mean_homodyne_quantum_efficiency_permille,
+        desc2.mean_homodyne_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_reverse_reconciliation_efficiency_permille,
+        desc2.mean_reverse_reconciliation_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_asymptotic_secret_key_rate_bps,
+        desc2.mean_asymptotic_secret_key_rate_bps
+    );
+    assert_eq!(
+        desc1.channel_calibration_merkle_root,
+        desc2.channel_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.quadrature_telemetry_digest,
+        desc2.quadrature_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HCVQ_QKD_WIRE_LEN);
+    assert_eq!(wire2.len(), HCVQ_QKD_WIRE_LEN);
+    assert!(HcvqQkdDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HcvqQkdDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HcvqQkdDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HcvqQkdEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hcvq_lifecycle(
+        PROFILE_GAUSSIAN_MODULATED_COHERENT_STATE_METRO_QKD,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HcvqQkdError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage202_hoft_dissemination_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hoft_node, HoftDisseminationDescriptor, HoftDisseminationEngine,
+        HoftDisseminationError, HoftDisseminationTelemetryEntry, HoftFiberSpanCalibrationEntry,
+        FLAG_ALL_HOFT_STAGES, HOFT_DISSEMINATION_MAGIC, HOFT_DISSEMINATION_VERSION,
+        HOFT_DISSEMINATION_WIRE_LEN, PROFILE_CONTINENTAL_DARK_FIBER_PHASE_NOISE_CANCELLED_LINK,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hoft_node(0x77);
+    let dest = make_test_hoft_node(0x88);
+
+    let mut cal_entries = Vec::with_capacity(16);
+    let mut telemetry_entries = Vec::with_capacity(16);
+    for i in 0..16 {
+        cal_entries.push(HoftFiberSpanCalibrationEntry {
+            span_index: i as u32,
+            fiber_reach_km: 80 + ((i % 40) as u32) * 15,
+            phase_noise_rejection_cb: 3_500 + ((i % 25) as u32) * 120,
+            fractional_frequency_stability_exponent: 16 + ((i % 5) as u32),
+        });
+        telemetry_entries.push(HoftDisseminationTelemetryEntry {
+            span_index: i as u32,
+            two_way_timing_jitter_femtoseconds: 50 + ((i % 20) as u32) * 25,
+            doppler_cancellation_bandwidth_hz: 500 + ((i % 30) as u32) * 100,
+            optical_carrier_frequency_thz_scaled: 193_400 + ((i % 10) as u32) * 50,
+        });
+    }
+
+    let mut engine1 = HoftDisseminationEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc1, wire1) = engine1
+        .execute_full_hoft_lifecycle(
+            PROFILE_CONTINENTAL_DARK_FIBER_PHASE_NOISE_CANCELLED_LINK,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HOFT lifecycle execution failed");
+
+    let mut engine2 = HoftDisseminationEngine::new(0).with_auth_key(shared_auth_key);
+    let (desc2, wire2) = engine2
+        .execute_full_hoft_lifecycle(
+            PROFILE_CONTINENTAL_DARK_FIBER_PHASE_NOISE_CANCELLED_LINK,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HOFT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HOFT_DISSEMINATION_MAGIC);
+    assert_eq!(desc2.magic, HOFT_DISSEMINATION_MAGIC);
+    assert_eq!(desc1.version, HOFT_DISSEMINATION_VERSION);
+    assert_eq!(desc2.version, HOFT_DISSEMINATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HOFT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HOFT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fiber_span_count,
+        desc2.evaluated_fiber_span_count
+    );
+    assert_eq!(
+        desc1.mean_total_fiber_reach_km,
+        desc2.mean_total_fiber_reach_km
+    );
+    assert_eq!(
+        desc1.mean_phase_noise_rejection_cb,
+        desc2.mean_phase_noise_rejection_cb
+    );
+    assert_eq!(
+        desc1.mean_fractional_frequency_stability_exponent,
+        desc2.mean_fractional_frequency_stability_exponent
+    );
+    assert_eq!(
+        desc1.mean_two_way_timing_jitter_femtoseconds,
+        desc2.mean_two_way_timing_jitter_femtoseconds
+    );
+    assert_eq!(
+        desc1.mean_doppler_cancellation_bandwidth_hz,
+        desc2.mean_doppler_cancellation_bandwidth_hz
+    );
+    assert_eq!(
+        desc1.mean_optical_carrier_frequency_thz_scaled,
+        desc2.mean_optical_carrier_frequency_thz_scaled
+    );
+    assert_eq!(
+        desc1.span_calibration_merkle_root,
+        desc2.span_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.dissemination_telemetry_digest,
+        desc2.dissemination_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HOFT_DISSEMINATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HOFT_DISSEMINATION_WIRE_LEN);
+    assert!(HoftDisseminationDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HoftDisseminationDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HoftDisseminationDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HoftDisseminationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hoft_lifecycle(
+        PROFILE_CONTINENTAL_DARK_FIBER_PHASE_NOISE_CANCELLED_LINK,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HoftDisseminationError::NonMonotonicEpoch { .. })
+    ));
+}
