@@ -20211,3 +20211,272 @@ fn integration_stage208_haps_stratospheric_routing_chaos_invariants() {
         Err(HapsStratosphericRoutingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage209_skim_magnetometer_chaos_invariants() {
+    use hyperii_crypto::kinetic_inductance_magnetometer::{
+        make_test_skim_node, SkimFluxTelemetryEntry, SkimMagnetometerDescriptor,
+        SkimMagnetometerEngine, SkimMagnetometerError, SkimResonatorCalibrationEntry,
+        FLAG_ALL_SKIM_STAGES, PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER,
+        SKIM_MAGNETOMETER_MAGIC, SKIM_MAGNETOMETER_VERSION, SKIM_MAGNETOMETER_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_skim_node(0x01);
+    let dest = make_test_skim_node(0x02);
+
+    let cal_entries = (0..16)
+        .map(|i| SkimResonatorCalibrationEntry {
+            sensor_id: i as u32,
+            resonance_freq_mhz: 4_500 + (i as u32) * 50,
+            kinetic_inductance_fraction_permille: 850 + (i as u32) * 5,
+            quality_factor_qi: 150_000 + (i as u32) * 2_000,
+        })
+        .collect::<Vec<_>>();
+
+    let telemetry_entries = (0..16)
+        .map(|i| SkimFluxTelemetryEntry {
+            sensor_id: i as u32,
+            measured_flux_nano_phi0: 100 + (i as u32) * 2,
+            phase_shift_urad: 400 + (i as u32) * 5,
+            noise_density_nano_phi0: 5 + (i as u32 % 5),
+        })
+        .collect::<Vec<_>>();
+
+    let mut engine1 = SkimMagnetometerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SkimMagnetometerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_skim_lifecycle(
+            PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SKIM lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_skim_lifecycle(
+            PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SKIM lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SKIM_MAGNETOMETER_MAGIC);
+    assert_eq!(desc2.magic, SKIM_MAGNETOMETER_MAGIC);
+    assert_eq!(desc1.version, SKIM_MAGNETOMETER_VERSION);
+    assert_eq!(desc2.version, SKIM_MAGNETOMETER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SKIM_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SKIM_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_magnetometer_sensor_count,
+        desc2.evaluated_magnetometer_sensor_count
+    );
+    assert_eq!(
+        desc1.mean_magnetic_field_sensitivity_femtotesla,
+        desc2.mean_magnetic_field_sensitivity_femtotesla
+    );
+    assert_eq!(
+        desc1.mean_flux_noise_spectral_density_nano_phi0,
+        desc2.mean_flux_noise_spectral_density_nano_phi0
+    );
+    assert_eq!(
+        desc1.mean_kinetic_inductance_fraction_permille,
+        desc2.mean_kinetic_inductance_fraction_permille
+    );
+    assert_eq!(
+        desc1.mean_cryogenic_operating_temperature_millikelvin,
+        desc2.mean_cryogenic_operating_temperature_millikelvin
+    );
+    assert_eq!(
+        desc1.mean_flux_locked_loop_bandwidth_khz,
+        desc2.mean_flux_locked_loop_bandwidth_khz
+    );
+    assert_eq!(
+        desc1.mean_superconducting_phase_coherence_permille,
+        desc2.mean_superconducting_phase_coherence_permille
+    );
+    assert_eq!(
+        desc1.resonator_calibration_merkle_root,
+        desc2.resonator_calibration_merkle_root
+    );
+    assert_eq!(desc1.flux_telemetry_digest, desc2.flux_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SKIM_MAGNETOMETER_WIRE_LEN);
+    assert_eq!(wire2.len(), SKIM_MAGNETOMETER_WIRE_LEN);
+    assert!(SkimMagnetometerDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SkimMagnetometerDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SkimMagnetometerDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SkimMagnetometerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_skim_lifecycle(
+        PROFILE_SUB_KELVIN_HIGH_SENSITIVITY_FEMTOTESLA_MAGNETOMETER,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SkimMagnetometerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage210_dclr_laser_ranging_chaos_invariants() {
+    use hyperii_hnx::deep_space_laser_ranging::{
+        make_test_dclr_node, DclrLaserRangingDescriptor, DclrLaserRangingEngine,
+        DclrLaserRangingError, DclrRangingTelemetryEntry, DclrTransponderCalibrationEntry,
+        DCLR_LASER_RANGING_MAGIC, DCLR_LASER_RANGING_VERSION, DCLR_LASER_RANGING_WIRE_LEN,
+        FLAG_ALL_DCLR_STAGES, PROFILE_INTERPLANETARY_DEEP_SPACE_PROBE_COHERENT_RANGING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_dclr_node(0x01);
+    let dest = make_test_dclr_node(0x02);
+
+    let cal_entries = (0..16)
+        .map(|i| DclrTransponderCalibrationEntry {
+            transponder_id: i as u32,
+            laser_wavelength_pm: 1_064_000 + (i as u32) * 100,
+            internal_delay_calibration_ps: 200 + (i as u32) * 10,
+            optical_frequency_comb_stability_scaled: 1_000 + (i as u32) * 20,
+        })
+        .collect::<Vec<_>>();
+
+    let telemetry_entries = (0..16)
+        .map(|i| DclrRangingTelemetryEntry {
+            arc_id: i as u32,
+            two_way_tof_ns: 1_000_000 + (i as u32) * 1_000,
+            doppler_shift_hz: 40_000 + (i as u32) * 500,
+            shapiro_delay_ps: 10_000 + (i as u32) * 200,
+        })
+        .collect::<Vec<_>>();
+
+    let mut engine1 = DclrLaserRangingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = DclrLaserRangingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_dclr_lifecycle(
+            PROFILE_INTERPLANETARY_DEEP_SPACE_PROBE_COHERENT_RANGING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 DCLR lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_dclr_lifecycle(
+            PROFILE_INTERPLANETARY_DEEP_SPACE_PROBE_COHERENT_RANGING,
+            &cal_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 DCLR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, DCLR_LASER_RANGING_MAGIC);
+    assert_eq!(desc2.magic, DCLR_LASER_RANGING_MAGIC);
+    assert_eq!(desc1.version, DCLR_LASER_RANGING_VERSION);
+    assert_eq!(desc2.version, DCLR_LASER_RANGING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_DCLR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_DCLR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_deep_space_ranging_arc_count,
+        desc2.evaluated_deep_space_ranging_arc_count
+    );
+    assert_eq!(
+        desc1.mean_interplanetary_ranging_distance_au_scaled,
+        desc2.mean_interplanetary_ranging_distance_au_scaled
+    );
+    assert_eq!(
+        desc1.mean_two_way_ranging_precision_millimeter,
+        desc2.mean_two_way_ranging_precision_millimeter
+    );
+    assert_eq!(
+        desc1.mean_carrier_doppler_frequency_shift_hz,
+        desc2.mean_carrier_doppler_frequency_shift_hz
+    );
+    assert_eq!(
+        desc1.mean_relativistic_shapiro_delay_picoseconds,
+        desc2.mean_relativistic_shapiro_delay_picoseconds
+    );
+    assert_eq!(
+        desc1.mean_autonomous_ephemeris_uncertainty_centimeters,
+        desc2.mean_autonomous_ephemeris_uncertainty_centimeters
+    );
+    assert_eq!(
+        desc1.mean_link_acquisition_time_seconds,
+        desc2.mean_link_acquisition_time_seconds
+    );
+    assert_eq!(
+        desc1.transponder_calibration_merkle_root,
+        desc2.transponder_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.ranging_telemetry_digest,
+        desc2.ranging_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), DCLR_LASER_RANGING_WIRE_LEN);
+    assert_eq!(wire2.len(), DCLR_LASER_RANGING_WIRE_LEN);
+    assert!(DclrLaserRangingDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(DclrLaserRangingDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = DclrLaserRangingDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = DclrLaserRangingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_dclr_lifecycle(
+        PROFILE_INTERPLANETARY_DEEP_SPACE_PROBE_COHERENT_RANGING,
+        &cal_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(DclrLaserRangingError::NonMonotonicEpoch { .. })
+    ));
+}
