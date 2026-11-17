@@ -178,6 +178,11 @@ use hyperii_crypto::naming::{
     compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, PetnameRegistry,
     TrustLevel, NAMING_MAGIC,
 };
+use hyperii_crypto::nanowire_pnr_state_analyzer::{
+    SnpnDescriptor, SnpnElementCalibrationEntry, SnpnStateAnalyzerEngine, SnpnTelemetryEntry,
+    MAX_SNPN_LATENCY_NS, PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY, SNPN_PNR_ANALYZER_MAGIC,
+    SNPN_PNR_ANALYZER_WIRE_LEN,
+};
 use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
@@ -766,6 +771,11 @@ use hyperii_hnx::oblivious_relay::{
     DEFAULT_DRR_QUANTUM_BYTES, FLAG_EGRESS_ROUTED, FLAG_INGRESS_AUTHENTICATED,
     FLAG_PREEMPTION_ACTIVE, FLAG_UNLINKABILITY_PRESERVED, OBLIVIOUS_RELAY_MAGIC,
     RELAY_MODE_TCP_DRR_PREEMPTIVE, WIRE_LEN as OBLIVIOUS_RELAY_WIRE_LEN,
+};
+use hyperii_hnx::optical_frequency_bin_routing::{
+    OfbeBinCalibrationEntry, OfbeDescriptor, OfbeRoutingFabricEngine, OfbeTelemetryEntry,
+    MAX_OFBE_LATENCY_NS, OFBE_ROUTING_FABRIC_MAGIC, OFBE_ROUTING_FABRIC_WIRE_LEN,
+    PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
 };
 use hyperii_hnx::optical_frequency_dissemination::{
     HoftDisseminationDescriptor, HoftDisseminationEngine, HoftDisseminationTelemetryEntry,
@@ -12498,6 +12508,116 @@ fn cmd_certify() {
         absa_pass,
     );
 
+    // 215. CONF-215: Cryogenic Multi-Element Superconducting Nanowire Multiplexed Photon-Number-Resolving (PNR) Quantum State Analyzer (ADR-001/004/011/302/304/338/381/464, Stage 233)
+    let snpn_auth = [0x5Au8; 32];
+    let snpn_master = [0xB1u8; 32];
+    let snpn_target = [0xB2u8; 32];
+    let mut snpn_engine = SnpnStateAnalyzerEngine::new(0).with_auth_key(snpn_auth);
+    let mut snpn_calibrations = Vec::with_capacity(16);
+    let mut snpn_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        snpn_calibrations.push(SnpnElementCalibrationEntry {
+            element_id: i as u32 + 1,
+            bias_current_microamp: 20 + ((i % 15) as u32),
+            switch_inductance_ph: 140 + (i as u32) * 5,
+            reset_time_ps: 280 + ((i % 10) as u32) * 10,
+        });
+        snpn_telemetry.push(SnpnTelemetryEntry {
+            channel_id: i as u32 + 1,
+            fock_state_fidelity_permille: 975 + ((i % 12) as u32) * 2,
+            dark_count_cps: 3 + ((i % 5) as u32),
+            jitter_ps: 11 + ((i % 8) as u32),
+        });
+    }
+    let (snpn_desc, snpn_wire) = snpn_engine
+        .execute_full_snpn_lifecycle(
+            PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY,
+            &snpn_calibrations,
+            &snpn_telemetry,
+            1,
+            &snpn_master,
+            &snpn_target,
+        )
+        .expect("Stage 233 SNPN lifecycle failure");
+    let snpn_wire_ok =
+        snpn_wire.len() == SNPN_PNR_ANALYZER_WIRE_LEN && snpn_wire[0..4] == SNPN_PNR_ANALYZER_MAGIC;
+    let mut snpn_tampered = snpn_wire;
+    snpn_tampered[16] ^= 0x01;
+    let snpn_tamper_ok = SnpnDescriptor::from_wire_bytes(&snpn_tampered, &snpn_auth).is_err();
+    let snpn_pass = snpn_wire_ok
+        && snpn_tamper_ok
+        && snpn_desc.epoch == 1
+        && snpn_desc.profile_id == PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY
+        && snpn_desc.evaluated_elements_count == 16
+        && snpn_desc.mean_pnr_fidelity_permille >= 1
+        && snpn_desc.max_resolvable_photon_number >= 1
+        && snpn_desc.mean_timing_jitter_ps >= 1
+        && snpn_desc.mean_dynamic_range_db_scaled_100 >= 1
+        && snpn_desc.mean_quantum_efficiency_permille >= 1
+        && snpn_desc.tx_master_hgei == snpn_master
+        && snpn_desc.rx_target_hgei == snpn_target
+        && snpn_desc.execution_latency_ns <= MAX_SNPN_LATENCY_NS;
+    record_check(
+        "CONF-215",
+        "Cryogenic Multi-Element Superconducting Nanowire Multiplexed Photon-Number-Resolving (PNR) Quantum State Analyzer (ADR-001/004/011/302/304/338/381/464, Stage 233)",
+        snpn_pass,
+    );
+
+    // 216. CONF-216: Trans-Atmospheric Coherent Optical Frequency-Bin Entanglement Routing & Quantum Pulse Gate Fabric (ADR-001/004/005/011/302/304/309/360/397/465, Stage 234)
+    let ofbe_auth = [0x5Au8; 32];
+    let ofbe_master = [0xC1u8; 32];
+    let ofbe_target = [0xC2u8; 32];
+    let mut ofbe_engine = OfbeRoutingFabricEngine::new(0).with_auth_key(ofbe_auth);
+    let mut ofbe_calibrations = Vec::with_capacity(16);
+    let mut ofbe_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        ofbe_calibrations.push(OfbeBinCalibrationEntry {
+            bin_index: i as u32 + 1,
+            center_frequency_thz_scaled_100: 193_400 + (i as u32) * 50,
+            bin_bandwidth_ghz: 40 + ((i % 10) as u32) * 2,
+            pump_pulse_width_fs: 200 + ((i % 8) as u32) * 15,
+        });
+        ofbe_telemetry.push(OfbeTelemetryEntry {
+            channel_id: i as u32 + 1,
+            two_photon_visibility_permille: 970 + ((i % 15) as u32) * 2,
+            qpg_conversion_efficiency_permille: 840 + ((i % 10) as u32) * 15,
+            inter_bin_crosstalk_db_scaled_100: 3100 + ((i % 20) as u32) * 25,
+        });
+    }
+    let (ofbe_desc, ofbe_wire) = ofbe_engine
+        .execute_full_ofbe_lifecycle(
+            PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
+            &ofbe_calibrations,
+            &ofbe_telemetry,
+            1,
+            &ofbe_master,
+            &ofbe_target,
+        )
+        .expect("Stage 234 OFBE lifecycle failure");
+    let ofbe_wire_ok = ofbe_wire.len() == OFBE_ROUTING_FABRIC_WIRE_LEN
+        && ofbe_wire[0..4] == OFBE_ROUTING_FABRIC_MAGIC;
+    let mut ofbe_tampered = ofbe_wire;
+    ofbe_tampered[16] ^= 0x01;
+    let ofbe_tamper_ok = OfbeDescriptor::from_wire_bytes(&ofbe_tampered, &ofbe_auth).is_err();
+    let ofbe_pass = ofbe_wire_ok
+        && ofbe_tamper_ok
+        && ofbe_desc.epoch == 1
+        && ofbe_desc.profile_id == PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER
+        && ofbe_desc.evaluated_frequency_bins_count == 16
+        && ofbe_desc.mean_two_photon_visibility_permille >= 1
+        && ofbe_desc.mean_qpg_conversion_efficiency_permille >= 1
+        && ofbe_desc.mean_inter_bin_crosstalk_db_scaled_100 >= 1
+        && ofbe_desc.mean_channel_spacing_ghz >= 1
+        && ofbe_desc.mean_entanglement_dimension >= 1
+        && ofbe_desc.tx_master_hgei == ofbe_master
+        && ofbe_desc.rx_target_hgei == ofbe_target
+        && ofbe_desc.execution_latency_ns <= MAX_OFBE_LATENCY_NS;
+    record_check(
+        "CONF-216",
+        "Trans-Atmospheric Coherent Optical Frequency-Bin Entanglement Routing & Quantum Pulse Gate Fabric (ADR-001/004/005/011/302/304/309/360/397/465, Stage 234)",
+        ofbe_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12507,7 +12627,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 214 / 214 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 216 / 216 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -29001,6 +29121,290 @@ fn run_absa_bell_state_analyzer_stage232(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snpn_pnr_analyzer_stage233(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CRYOGENIC SUPERCONDUCTING NANOWIRE PNR STATE ANALYZER (SNPN) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNPN Photon-Number-Resolving Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 233: Cryogenic Multi-Element Superconducting Nanowire Multiplexed Photon-Number-Resolving (PNR) Quantum State Analyzer"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/464, Stage 233");
+    println!("================================================================================\n");
+
+    let master_node = [0xB1u8; 32];
+    let target_node = [0xB2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY;
+    let mut engine = SnpnStateAnalyzerEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnpnElementCalibrationEntry {
+            element_id: i as u32 + 1,
+            bias_current_microamp: 20 + ((i % 15) as u32),
+            switch_inductance_ph: 140 + (i as u32) * 5,
+            reset_time_ps: 280 + ((i % 10) as u32) * 10,
+        });
+        telemetry.push(SnpnTelemetryEntry {
+            channel_id: i as u32 + 1,
+            fock_state_fidelity_permille: 975 + ((i % 12) as u32) * 2,
+            dark_count_cps: 3 + ((i % 5) as u32),
+            jitter_ps: 11 + ((i % 8) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_element_array_and_pnr_calibration(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 233 SNPN element array calibration initialization failure");
+
+    println!("[1/3] Step 1: Element Array Calibration & Dynamic Range Resolution:");
+    println!(
+        "  • Evaluated Detector Elements         : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : TiN/NbTiN Multi-Element PNR Array (Profile 1)"
+    );
+    println!(
+        "  • Max Resolvable Photon Number        : {} Photons",
+        engine.max_resolvable_photon_number
+    );
+    println!(
+        "  • Mean Dynamic Range                  : {:.2} dB",
+        engine.mean_dynamic_range_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Quantum Efficiency                  : {:.1}%",
+        engine.mean_quantum_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Element Array Merkle Root           : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNPN element array calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .transduce_pnr_state_telemetry(&telemetry)
+        .expect("Stage 233 SNPN PNR telemetry transduction failure");
+
+    println!("\n[2/3] Step 2: Fock-State Fidelity & Timing Jitter Transduction:");
+    println!(
+        "  • Mean PNR Fidelity                   : {:.1}%",
+        engine.mean_pnr_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Single-Photon Timing Jitter    : {} ps",
+        engine.mean_timing_jitter_ps
+    );
+    println!(
+        "  • Mean Dark Count Rate                : {} cps",
+        engine.mean_dark_count_rate_cps
+    );
+    println!(
+        "  • PNR Telemetry Digest                : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNPN PNR telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 233 SNPN state latching failure");
+
+    let decoded = SnpnDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 233 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNPN PNR State Latching & Network Security:");
+    println!(
+        "  • SNPN Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNPN)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNPN-PNR-ANALYZER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CRYOGENIC NANOWIRE PNR QUANTUM ANALYZER (SNPN)      : CERTIFIED (Stage 233)");
+    println!(
+        "  Total Stage 233 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_ofbe_routing_fabric_stage234(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 OPTICAL FREQUENCY-BIN ENTANGLEMENT ROUTING (OFBE) FABRIC ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing OFBE Frequency-Bin Routing Fabric (Action: {})",
+        action
+    );
+    println!(
+        "Stage 234: Trans-Atmospheric Coherent Optical Frequency-Bin Entanglement Routing & Quantum Pulse Gate Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/465, Stage 234");
+    println!("================================================================================\n");
+
+    let master_node = [0xC1u8; 32];
+    let target_node = [0xC2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER;
+    let mut engine = OfbeRoutingFabricEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(OfbeBinCalibrationEntry {
+            bin_index: i as u32 + 1,
+            center_frequency_thz_scaled_100: 193_400 + (i as u32) * 50,
+            bin_bandwidth_ghz: 40 + ((i % 10) as u32) * 2,
+            pump_pulse_width_fs: 200 + ((i % 8) as u32) * 15,
+        });
+        telemetry.push(OfbeTelemetryEntry {
+            channel_id: i as u32 + 1,
+            two_photon_visibility_permille: 970 + ((i % 15) as u32) * 2,
+            qpg_conversion_efficiency_permille: 840 + ((i % 10) as u32) * 15,
+            inter_bin_crosstalk_db_scaled_100: 3100 + ((i % 20) as u32) * 25,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_frequency_grid_and_pulse_gates(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 234 OFBE frequency grid initialization failure");
+
+    println!("[1/3] Step 1: Frequency Grid Calibration & Channel Routing Setup:");
+    println!(
+        "  • Evaluated Frequency Bins            : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO-Ground Frequency-Bin Entanglement Router (Profile 1)"
+    );
+    println!(
+        "  • Mean Channel Spacing                : {} GHz",
+        engine.mean_channel_spacing_ghz
+    );
+    println!(
+        "  • Entanglement Dimension (d)          : {}",
+        engine.mean_entanglement_dimension
+    );
+    println!(
+        "  • Routing Throughput                  : {} Mbps",
+        engine.mean_routing_throughput_mbps
+    );
+    println!(
+        "  • Frequency Grid Merkle Root          : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nOFBE frequency grid initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_pulse_gate_telemetry_and_visibility(&telemetry)
+        .expect("Stage 234 OFBE pulse gate telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Pulse Gate Conversion & Two-Photon Visibility Transduction:");
+    println!(
+        "  • Mean Two-Photon Visibility          : {:.1}%",
+        engine.mean_two_photon_visibility_permille as f64 / 10.0
+    );
+    println!(
+        "  • QPG Conversion Efficiency           : {:.1}%",
+        engine.mean_qpg_conversion_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Inter-Bin Crosstalk            : -{:.2} dB",
+        engine.mean_inter_bin_crosstalk_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Pulse Gate Telemetry Digest         : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nOFBE pulse gate telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 234 OFBE state latching failure");
+
+    let decoded = OfbeDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 234 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: OFBE Routing Fabric State Latching & Network Security:");
+    println!(
+        "  • OFBE Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = OFBE)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-OFBE-ROUTING-FABRIC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  OPTICAL FREQUENCY-BIN ROUTING FABRIC (OFBE)         : CERTIFIED (Stage 234)");
+    println!(
+        "  Total Stage 234 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -38177,6 +38581,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_absa_bell_state_analyzer_stage232(action);
         }
+        "snpn" | "pnr-analyzer" | "photon-number-resolving" | "fock-state-analyzer" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snpn_pnr_analyzer_stage233(action);
+        }
+        "ofbe" | "frequency-bin-routing" | "optical-frequency-bin" | "pulse-gate-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_ofbe_routing_fabric_stage234(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -38820,7 +39232,13 @@ entity OrderGateway {
                 "  hyperii absa [init|telemetry|latch]           Execute Space-Ground Bell-State Analyzer & Polarization Fabric (Stage 232)"
             );
             println!(
-                "  hyperii certify                               Run 214-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snpn [init|transduce|latch]           Execute Cryogenic Nanowire PNR Quantum Analyzer (Stage 233)"
+            );
+            println!(
+                "  hyperii ofbe [init|telemetry|latch]           Execute Optical Frequency-Bin Routing Fabric (Stage 234)"
+            );
+            println!(
+                "  hyperii certify                               Run 216-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

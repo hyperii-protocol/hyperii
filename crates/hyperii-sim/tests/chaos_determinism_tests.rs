@@ -23447,3 +23447,269 @@ fn integration_stage232_absa_bell_state_analyzer_chaos_invariants() {
         Err(AbsaBellStateAnalyzerError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage233_snpn_pnr_analyzer_chaos_invariants() {
+    use hyperii_crypto::nanowire_pnr_state_analyzer::{
+        make_test_snpn_node, SnpnDescriptor, SnpnElementCalibrationEntry, SnpnStateAnalyzerEngine,
+        SnpnStateAnalyzerError, SnpnTelemetryEntry, FLAG_ALL_SNPN_STAGES,
+        PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY, SNPN_PNR_ANALYZER_MAGIC,
+        SNPN_PNR_ANALYZER_VERSION, SNPN_PNR_ANALYZER_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snpn_node(0x01);
+    let dest = make_test_snpn_node(0x02);
+
+    let calibration_entries: Vec<SnpnElementCalibrationEntry> = (0..16)
+        .map(|i| SnpnElementCalibrationEntry {
+            element_id: i as u32 + 1,
+            bias_current_microamp: 20 + ((i % 15) as u32),
+            switch_inductance_ph: 140 + (i as u32) * 5,
+            reset_time_ps: 280 + ((i % 10) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnpnTelemetryEntry> = (0..16)
+        .map(|i| SnpnTelemetryEntry {
+            channel_id: i as u32 + 1,
+            fock_state_fidelity_permille: 975 + ((i % 12) as u32) * 2,
+            dark_count_cps: 3 + ((i % 5) as u32),
+            jitter_ps: 11 + ((i % 8) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SnpnStateAnalyzerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnpnStateAnalyzerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snpn_lifecycle(
+            PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNPN lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snpn_lifecycle(
+            PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNPN lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNPN_PNR_ANALYZER_MAGIC);
+    assert_eq!(desc2.magic, SNPN_PNR_ANALYZER_MAGIC);
+    assert_eq!(desc1.version, SNPN_PNR_ANALYZER_VERSION);
+    assert_eq!(desc2.version, SNPN_PNR_ANALYZER_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNPN_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNPN_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_elements_count,
+        desc2.evaluated_elements_count
+    );
+    assert_eq!(
+        desc1.mean_pnr_fidelity_permille,
+        desc2.mean_pnr_fidelity_permille
+    );
+    assert_eq!(
+        desc1.max_resolvable_photon_number,
+        desc2.max_resolvable_photon_number
+    );
+    assert_eq!(desc1.mean_timing_jitter_ps, desc2.mean_timing_jitter_ps);
+    assert_eq!(
+        desc1.mean_dynamic_range_db_scaled_100,
+        desc2.mean_dynamic_range_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_dark_count_rate_cps,
+        desc2.mean_dark_count_rate_cps
+    );
+    assert_eq!(
+        desc1.mean_quantum_efficiency_permille,
+        desc2.mean_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.element_array_merkle_root,
+        desc2.element_array_merkle_root
+    );
+    assert_eq!(desc1.pnr_telemetry_digest, desc2.pnr_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNPN_PNR_ANALYZER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNPN_PNR_ANALYZER_WIRE_LEN);
+    assert!(SnpnDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnpnDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnpnDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnpnStateAnalyzerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snpn_lifecycle(
+        PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnpnStateAnalyzerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage234_ofbe_routing_fabric_chaos_invariants() {
+    use hyperii_hnx::optical_frequency_bin_routing::{
+        make_test_ofbe_node, OfbeBinCalibrationEntry, OfbeDescriptor, OfbeRoutingFabricEngine,
+        OfbeRoutingFabricError, OfbeTelemetryEntry, FLAG_ALL_OFBE_STAGES,
+        OFBE_ROUTING_FABRIC_MAGIC, OFBE_ROUTING_FABRIC_VERSION, OFBE_ROUTING_FABRIC_WIRE_LEN,
+        PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_ofbe_node(0x01);
+    let dest = make_test_ofbe_node(0x02);
+
+    let calibration_entries: Vec<OfbeBinCalibrationEntry> = (0..16)
+        .map(|i| OfbeBinCalibrationEntry {
+            bin_index: i as u32 + 1,
+            center_frequency_thz_scaled_100: 193_400 + (i as u32) * 50,
+            bin_bandwidth_ghz: 40 + ((i % 10) as u32) * 2,
+            pump_pulse_width_fs: 200 + ((i % 8) as u32) * 15,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<OfbeTelemetryEntry> = (0..16)
+        .map(|i| OfbeTelemetryEntry {
+            channel_id: i as u32 + 1,
+            two_photon_visibility_permille: 970 + ((i % 15) as u32) * 2,
+            qpg_conversion_efficiency_permille: 840 + ((i % 10) as u32) * 15,
+            inter_bin_crosstalk_db_scaled_100: 3100 + ((i % 20) as u32) * 25,
+        })
+        .collect();
+
+    let mut engine1 = OfbeRoutingFabricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = OfbeRoutingFabricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_ofbe_lifecycle(
+            PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 OFBE lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_ofbe_lifecycle(
+            PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 OFBE lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, OFBE_ROUTING_FABRIC_MAGIC);
+    assert_eq!(desc2.magic, OFBE_ROUTING_FABRIC_MAGIC);
+    assert_eq!(desc1.version, OFBE_ROUTING_FABRIC_VERSION);
+    assert_eq!(desc2.version, OFBE_ROUTING_FABRIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_OFBE_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_OFBE_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_frequency_bins_count,
+        desc2.evaluated_frequency_bins_count
+    );
+    assert_eq!(
+        desc1.mean_two_photon_visibility_permille,
+        desc2.mean_two_photon_visibility_permille
+    );
+    assert_eq!(
+        desc1.mean_qpg_conversion_efficiency_permille,
+        desc2.mean_qpg_conversion_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_inter_bin_crosstalk_db_scaled_100,
+        desc2.mean_inter_bin_crosstalk_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_channel_spacing_ghz,
+        desc2.mean_channel_spacing_ghz
+    );
+    assert_eq!(
+        desc1.mean_entanglement_dimension,
+        desc2.mean_entanglement_dimension
+    );
+    assert_eq!(
+        desc1.mean_routing_throughput_mbps,
+        desc2.mean_routing_throughput_mbps
+    );
+    assert_eq!(
+        desc1.frequency_grid_merkle_root,
+        desc2.frequency_grid_merkle_root
+    );
+    assert_eq!(
+        desc1.pulse_gate_telemetry_digest,
+        desc2.pulse_gate_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), OFBE_ROUTING_FABRIC_WIRE_LEN);
+    assert_eq!(wire2.len(), OFBE_ROUTING_FABRIC_WIRE_LEN);
+    assert!(OfbeDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(OfbeDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = OfbeDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = OfbeRoutingFabricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_ofbe_lifecycle(
+        PROFILE_LEO_GROUND_FREQUENCY_BIN_ENTANGLEMENT_ROUTER,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(OfbeRoutingFabricError::NonMonotonicEpoch { .. })
+    ));
+}
