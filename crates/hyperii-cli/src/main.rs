@@ -142,6 +142,11 @@ use hyperii_crypto::hagr_quantum_rotation::{
     HagrRotationTelemetryEntry, HAGR_QUANTUM_ROTATION_MAGIC, HAGR_QUANTUM_ROTATION_WIRE_LEN,
     MAX_HAGR_LATENCY_NS, PROFILE_RUBIDIUM_87_VAPOR_CELL_MAGNETO_OPTICAL_ROTATION,
 };
+use hyperii_crypto::hyper_entanglement_tomography::{
+    SnhtBasisCalibrationEntry, SnhtCoincidenceTelemetryEntry, SnhtDescriptor, SnhtTomographyEngine,
+    MAX_SNHT_LATENCY_NS, PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT,
+    SNHT_TOMOGRAPHY_ENGINE_MAGIC, SNHT_TOMOGRAPHY_ENGINE_WIRE_LEN,
+};
 use hyperii_crypto::identity_bridge::{
     IdentityBridgeDescriptor, IdentityBridgeEngine, IDENTITY_BRIDGE_MAGIC,
     MAX_IDENTITY_BRIDGE_LATENCY_NS, WIRE_LEN as IDENTITY_BRIDGE_WIRE_LEN,
@@ -839,6 +844,11 @@ use hyperii_hnx::space_ground_decoy_state_qkd::{
     AqkdDecoyStateQkdEngine, AqkdDecoyTelemetryEntry, AqkdDescriptor,
     AqkdTransceiverCalibrationEntry, AQKD_DECOY_STATE_QKD_MAGIC, AQKD_DECOY_STATE_QKD_WIRE_LEN,
     MAX_AQKD_LATENCY_NS, PROFILE_LEO_TO_GROUND_DECOY_STATE_BB84,
+};
+use hyperii_hnx::space_ground_hyper_entangled_routing::{
+    HahrChannelCalibrationEntry, HahrDescriptor, HahrHyperTelemetryEntry, HahrRoutingFabricEngine,
+    HAHR_ROUTING_FABRIC_MAGIC, HAHR_ROUTING_FABRIC_WIRE_LEN, MAX_HAHR_LATENCY_NS,
+    PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
 };
 use hyperii_hnx::space_ground_oam_feeder_fabric::{
     OamfDescriptor, OamfFeederFabricEngine, OamfTelemetryEntry, OamfVortexCalibrationEntry,
@@ -12618,6 +12628,117 @@ fn cmd_certify() {
         ofbe_pass,
     );
 
+    // 217. CONF-217: Cryogenic Superconducting Nanowire Multiplexed Polarization-Entangled Hyper-Entanglement Tomography Engine (ADR-001/004/011/302/304/338/381/466, Stage 235)
+    let snht_auth = [0x5Au8; 32];
+    let snht_master = [0xD1u8; 32];
+    let snht_target = [0xD2u8; 32];
+    let mut snht_engine = SnhtTomographyEngine::new(0).with_auth_key(snht_auth);
+    let mut snht_calibrations = Vec::with_capacity(16);
+    let mut snht_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        snht_calibrations.push(SnhtBasisCalibrationEntry {
+            setting_id: i as u32 + 1,
+            polarization_angle_mrad: 785 + ((i % 16) as u32) * 45,
+            phase_shifter_setting_mrad: 1570 + ((i % 8) as u32) * 90,
+            interferometer_delay_ps: 200 + ((i % 12) as u32) * 5,
+        });
+        snht_telemetry.push(SnhtCoincidenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            coincidence_counts_cps: 50_000 + ((i % 10) as u32) * 500,
+            accidental_counts_cps: 240 + ((i % 8) as u32) * 5,
+            jitter_ps: 14 + ((i % 6) as u32),
+        });
+    }
+    let (snht_desc, snht_wire) = snht_engine
+        .execute_full_snht_lifecycle(
+            PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT,
+            &snht_calibrations,
+            &snht_telemetry,
+            1,
+            &snht_master,
+            &snht_target,
+        )
+        .expect("Stage 235 SNHT lifecycle failure");
+    let snht_wire_ok = snht_wire.len() == SNHT_TOMOGRAPHY_ENGINE_WIRE_LEN
+        && snht_wire[0..4] == SNHT_TOMOGRAPHY_ENGINE_MAGIC;
+    let mut snht_tampered = snht_wire;
+    snht_tampered[16] ^= 0x01;
+    let snht_tamper_ok = SnhtDescriptor::from_wire_bytes(&snht_tampered, &snht_auth).is_err();
+    let snht_pass = snht_wire_ok
+        && snht_tamper_ok
+        && snht_desc.epoch == 1
+        && snht_desc.profile_id == PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT
+        && snht_desc.evaluated_basis_settings_count == 16
+        && snht_desc.mean_hyper_entanglement_fidelity_permille >= 1
+        && snht_desc.mean_state_purity_permille >= 1
+        && snht_desc.mean_concurrence_permille >= 1
+        && snht_desc.mean_timing_jitter_ps >= 1
+        && snht_desc.mean_car_ratio_scaled_100 >= 1
+        && snht_desc.mean_quantum_efficiency_permille >= 1
+        && snht_desc.tx_master_hgei == snht_master
+        && snht_desc.rx_target_hgei == snht_target
+        && snht_desc.execution_latency_ns <= MAX_SNHT_LATENCY_NS;
+    record_check(
+        "CONF-217",
+        "Cryogenic Superconducting Nanowire Multiplexed Polarization-Entangled Hyper-Entanglement Tomography Engine (ADR-001/004/011/302/304/338/381/466, Stage 235)",
+        snht_pass,
+    );
+
+    // 218. CONF-218: Trans-Atmospheric Coherent Space-to-Ground Hyper-Entangled High-Capacity Routing Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/467, Stage 236)
+    let hahr_auth = [0x5Au8; 32];
+    let hahr_master = [0xE1u8; 32];
+    let hahr_target = [0xE2u8; 32];
+    let mut hahr_engine = HahrRoutingFabricEngine::new(0).with_auth_key(hahr_auth);
+    let mut hahr_calibrations = Vec::with_capacity(16);
+    let mut hahr_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        hahr_calibrations.push(HahrChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            time_bin_spacing_ps: 200 + ((i % 8) as u32) * 10,
+            oam_topological_charge: (i % 4) as u32 + 1,
+        });
+        hahr_telemetry.push(HahrHyperTelemetryEntry {
+            channel_id: i as u32 + 1,
+            chsh_parameter_scaled_100: 270 + ((i % 8) as u32),
+            hyper_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            qber_permille: 15 + ((i % 10) as u32),
+        });
+    }
+    let (hahr_desc, hahr_wire) = hahr_engine
+        .execute_full_hahr_lifecycle(
+            PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+            &hahr_calibrations,
+            &hahr_telemetry,
+            1,
+            &hahr_master,
+            &hahr_target,
+        )
+        .expect("Stage 236 HAHR lifecycle failure");
+    let hahr_wire_ok = hahr_wire.len() == HAHR_ROUTING_FABRIC_WIRE_LEN
+        && hahr_wire[0..4] == HAHR_ROUTING_FABRIC_MAGIC;
+    let mut hahr_tampered = hahr_wire;
+    hahr_tampered[16] ^= 0x01;
+    let hahr_tamper_ok = HahrDescriptor::from_wire_bytes(&hahr_tampered, &hahr_auth).is_err();
+    let hahr_pass = hahr_wire_ok
+        && hahr_tamper_ok
+        && hahr_desc.epoch == 1
+        && hahr_desc.profile_id == PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING
+        && hahr_desc.evaluated_channels_count == 16
+        && hahr_desc.mean_chsh_parameter_scaled_100 >= 1
+        && hahr_desc.mean_hyper_fidelity_permille >= 1
+        && hahr_desc.mean_qber_permille <= 110
+        && hahr_desc.mean_secret_key_rate_kbps >= 1
+        && hahr_desc.mean_entanglement_degrees_of_freedom >= 1
+        && hahr_desc.tx_master_hgei == hahr_master
+        && hahr_desc.rx_target_hgei == hahr_target
+        && hahr_desc.execution_latency_ns <= MAX_HAHR_LATENCY_NS;
+    record_check(
+        "CONF-218",
+        "Trans-Atmospheric Coherent Space-to-Ground Hyper-Entangled High-Capacity Routing Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/467, Stage 236)",
+        hahr_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12627,7 +12748,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 216 / 216 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 218 / 218 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -29405,6 +29526,284 @@ fn run_ofbe_routing_fabric_stage234(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snht_tomography_engine_stage235(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 HYPER-ENTANGLEMENT TOMOGRAPHY (SNHT) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNHT Hyper-Entanglement Tomography Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 235: Cryogenic Superconducting Nanowire Multiplexed Polarization-Entangled Hyper-Entanglement Tomography Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/466, Stage 235");
+    println!("================================================================================\n");
+
+    let master_node = [0xD1u8; 32];
+    let target_node = [0xD2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT;
+    let mut engine = SnhtTomographyEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnhtBasisCalibrationEntry {
+            setting_id: i as u32 + 1,
+            polarization_angle_mrad: 785 + ((i % 16) as u32) * 45,
+            phase_shifter_setting_mrad: 1570 + ((i % 8) as u32) * 90,
+            interferometer_delay_ps: 200 + ((i % 12) as u32) * 5,
+        });
+        telemetry.push(SnhtCoincidenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            coincidence_counts_cps: 50_000 + ((i % 10) as u32) * 500,
+            accidental_counts_cps: 240 + ((i % 8) as u32) * 5,
+            jitter_ps: 14 + ((i % 6) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_basis_array_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 235 SNHT basis array calibration initialization failure");
+
+    println!("[1/3] Step 1: Basis Array Calibration & Projector Setup:");
+    println!(
+        "  • Evaluated Basis Settings            : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : Polarization & Time-Bin Hyper-Entanglement Tomography (Profile 1)"
+    );
+    println!(
+        "  • Mean Quantum Efficiency             : {:.1}%",
+        engine.mean_quantum_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Base State Purity                   : {:.1}%",
+        engine.mean_state_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Basis Array Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNHT basis array calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_coincidence_telemetry_and_tomography(&telemetry)
+        .expect("Stage 235 SNHT coincidence telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Coincidence Telemetry & Tomographic Reconstruction:");
+    println!(
+        "  • Hyper-Entanglement Fidelity         : {:.1}%",
+        engine.mean_hyper_entanglement_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • State Purity                        : {:.1}%",
+        engine.mean_state_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Concurrence                         : {:.1}%",
+        engine.mean_concurrence_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Timing Jitter                  : {} ps",
+        engine.mean_timing_jitter_ps
+    );
+    println!(
+        "  • Coincidence-to-Accidental Ratio(CAR): {:.2}",
+        engine.mean_car_ratio_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Coincidence Telemetry Digest        : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNHT coincidence telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 235 SNHT state latching failure");
+
+    let decoded = SnhtDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 235 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNHT State Latching & Network Security:");
+    println!(
+        "  • SNHT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNHT)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNHT-TOMOGRAPHY-ENGINE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  HYPER-ENTANGLEMENT TOMOGRAPHY ENGINE (SNHT)         : CERTIFIED (Stage 235)");
+    println!(
+        "  Total Stage 235 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hahr_routing_fabric_stage236(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SPACE-GROUND HYPER-ENTANGLED ROUTING (HAHR) FABRIC ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing HAHR Hyper-Entangled Routing Fabric (Action: {})",
+        action
+    );
+    println!(
+        "Stage 236: Trans-Atmospheric Coherent Space-to-Ground Hyper-Entangled High-Capacity Routing Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/467, Stage 236");
+    println!("================================================================================\n");
+
+    let master_node = [0xE1u8; 32];
+    let target_node = [0xE2u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING;
+    let mut engine = HahrRoutingFabricEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HahrChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            time_bin_spacing_ps: 200 + ((i % 8) as u32) * 10,
+            oam_topological_charge: (i % 4) as u32 + 1,
+        });
+        telemetry.push(HahrHyperTelemetryEntry {
+            channel_id: i as u32 + 1,
+            chsh_parameter_scaled_100: 270 + ((i % 8) as u32),
+            hyper_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            qber_permille: 15 + ((i % 10) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_channel_fabric(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 236 HAHR channel fabric initialization failure");
+
+    println!("[1/3] Step 1: Channel Fabric Calibration & DoF Routing Setup:");
+    println!(
+        "  • Evaluated Channels                  : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO-Ground Polarization & Time-Bin Hyper-Routing (Profile 1)"
+    );
+    println!(
+        "  • Degrees of Freedom (DoF)            : {}",
+        engine.mean_entanglement_degrees_of_freedom
+    );
+    println!(
+        "  • Routing Throughput                  : {} Mbps",
+        engine.mean_routing_throughput_mbps
+    );
+    println!(
+        "  • Secret Key Rate Baseline            : {} kbps",
+        engine.mean_secret_key_rate_kbps
+    );
+    println!(
+        "  • Channel Fabric Merkle Root          : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHAHR channel fabric initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_hyper_telemetry_and_routing(&telemetry)
+        .expect("Stage 236 HAHR hyper telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Hyper-Entanglement Telemetry & Bell Inequality Transduction:");
+    println!(
+        "  • CHSH Parameter                      : {:.2} (Tsirelson Bound: 2.83)",
+        engine.mean_chsh_parameter_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Hyper-Entanglement Fidelity         : {:.1}%",
+        engine.mean_hyper_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Quantum Bit Error Rate (QBER)       : {:.2}%",
+        engine.mean_qber_permille as f64 / 10.0
+    );
+    println!(
+        "  • Hyper Telemetry Digest              : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAHR hyper telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 236 HAHR state latching failure");
+
+    let decoded = HahrDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 236 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAHR Routing Fabric State Latching & Network Security:");
+    println!(
+        "  • HAHR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAHR)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAHR-ROUTING-FABRIC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SPACE-GROUND HYPER-ENTANGLED ROUTING (HAHR)         : CERTIFIED (Stage 236)");
+    println!(
+        "  Total Stage 236 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -38589,6 +38988,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_ofbe_routing_fabric_stage234(action);
         }
+        "snht" | "hyper-entanglement" | "tomography-engine" | "hyper-tomography" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snht_tomography_engine_stage235(action);
+        }
+        "hahr" | "hyper-routing" | "space-ground-routing" | "hyper-entangled-routing" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hahr_routing_fabric_stage236(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -39238,7 +39645,13 @@ entity OrderGateway {
                 "  hyperii ofbe [init|telemetry|latch]           Execute Optical Frequency-Bin Routing Fabric (Stage 234)"
             );
             println!(
-                "  hyperii certify                               Run 216-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snht [init|transduce|latch]           Execute Cryogenic Nanowire Hyper-Entanglement Tomography (Stage 235)"
+            );
+            println!(
+                "  hyperii hahr [init|telemetry|latch]           Execute Space-Ground Hyper-Entangled Routing Fabric (Stage 236)"
+            );
+            println!(
+                "  hyperii certify                               Run 218-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

@@ -23713,3 +23713,263 @@ fn integration_stage234_ofbe_routing_fabric_chaos_invariants() {
         Err(OfbeRoutingFabricError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage235_snht_tomography_engine_chaos_invariants() {
+    use hyperii_crypto::hyper_entanglement_tomography::{
+        make_test_snht_node, SnhtBasisCalibrationEntry, SnhtCoincidenceTelemetryEntry,
+        SnhtDescriptor, SnhtTomographyEngine, SnhtTomographyError, FLAG_ALL_SNHT_STAGES,
+        PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT, SNHT_TOMOGRAPHY_ENGINE_MAGIC,
+        SNHT_TOMOGRAPHY_ENGINE_VERSION, SNHT_TOMOGRAPHY_ENGINE_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snht_node(0x01);
+    let dest = make_test_snht_node(0x02);
+
+    let calibration_entries: Vec<SnhtBasisCalibrationEntry> = (0..16)
+        .map(|i| SnhtBasisCalibrationEntry {
+            setting_id: i as u32 + 1,
+            polarization_angle_mrad: 785 + ((i % 16) as u32) * 45,
+            phase_shifter_setting_mrad: 1570 + ((i % 8) as u32) * 90,
+            interferometer_delay_ps: 200 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnhtCoincidenceTelemetryEntry> = (0..16)
+        .map(|i| SnhtCoincidenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            coincidence_counts_cps: 50_000 + ((i % 10) as u32) * 500,
+            accidental_counts_cps: 240 + ((i % 8) as u32) * 5,
+            jitter_ps: 14 + ((i % 6) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SnhtTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnhtTomographyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snht_lifecycle(
+            PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNHT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snht_lifecycle(
+            PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNHT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNHT_TOMOGRAPHY_ENGINE_MAGIC);
+    assert_eq!(desc2.magic, SNHT_TOMOGRAPHY_ENGINE_MAGIC);
+    assert_eq!(desc1.version, SNHT_TOMOGRAPHY_ENGINE_VERSION);
+    assert_eq!(desc2.version, SNHT_TOMOGRAPHY_ENGINE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNHT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNHT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_basis_settings_count,
+        desc2.evaluated_basis_settings_count
+    );
+    assert_eq!(
+        desc1.mean_hyper_entanglement_fidelity_permille,
+        desc2.mean_hyper_entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_state_purity_permille,
+        desc2.mean_state_purity_permille
+    );
+    assert_eq!(
+        desc1.mean_concurrence_permille,
+        desc2.mean_concurrence_permille
+    );
+    assert_eq!(desc1.mean_timing_jitter_ps, desc2.mean_timing_jitter_ps);
+    assert_eq!(
+        desc1.mean_car_ratio_scaled_100,
+        desc2.mean_car_ratio_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_quantum_efficiency_permille,
+        desc2.mean_quantum_efficiency_permille
+    );
+    assert_eq!(desc1.basis_array_merkle_root, desc2.basis_array_merkle_root);
+    assert_eq!(
+        desc1.coincidence_telemetry_digest,
+        desc2.coincidence_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNHT_TOMOGRAPHY_ENGINE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNHT_TOMOGRAPHY_ENGINE_WIRE_LEN);
+    assert!(SnhtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnhtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnhtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnhtTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snht_lifecycle(
+        PROFILE_POLARIZATION_TIME_BIN_HYPER_ENTANGLEMENT,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnhtTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage236_hahr_routing_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_hyper_entangled_routing::{
+        make_test_hahr_node, HahrChannelCalibrationEntry, HahrDescriptor, HahrHyperTelemetryEntry,
+        HahrRoutingError, HahrRoutingFabricEngine, FLAG_ALL_HAHR_STAGES, HAHR_ROUTING_FABRIC_MAGIC,
+        HAHR_ROUTING_FABRIC_VERSION, HAHR_ROUTING_FABRIC_WIRE_LEN,
+        PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hahr_node(0x01);
+    let dest = make_test_hahr_node(0x02);
+
+    let calibration_entries: Vec<HahrChannelCalibrationEntry> = (0..16)
+        .map(|i| HahrChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            time_bin_spacing_ps: 200 + ((i % 8) as u32) * 10,
+            oam_topological_charge: (i % 4) as u32 + 1,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HahrHyperTelemetryEntry> = (0..16)
+        .map(|i| HahrHyperTelemetryEntry {
+            channel_id: i as u32 + 1,
+            chsh_parameter_scaled_100: 270 + ((i % 8) as u32),
+            hyper_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            qber_permille: 15 + ((i % 10) as u32),
+        })
+        .collect();
+
+    let mut engine1 = HahrRoutingFabricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HahrRoutingFabricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hahr_lifecycle(
+            PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAHR lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hahr_lifecycle(
+            PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAHR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAHR_ROUTING_FABRIC_MAGIC);
+    assert_eq!(desc2.magic, HAHR_ROUTING_FABRIC_MAGIC);
+    assert_eq!(desc1.version, HAHR_ROUTING_FABRIC_VERSION);
+    assert_eq!(desc2.version, HAHR_ROUTING_FABRIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAHR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAHR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_channels_count,
+        desc2.evaluated_channels_count
+    );
+    assert_eq!(
+        desc1.mean_chsh_parameter_scaled_100,
+        desc2.mean_chsh_parameter_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_hyper_fidelity_permille,
+        desc2.mean_hyper_fidelity_permille
+    );
+    assert_eq!(desc1.mean_qber_permille, desc2.mean_qber_permille);
+    assert_eq!(
+        desc1.mean_secret_key_rate_kbps,
+        desc2.mean_secret_key_rate_kbps
+    );
+    assert_eq!(
+        desc1.mean_entanglement_degrees_of_freedom,
+        desc2.mean_entanglement_degrees_of_freedom
+    );
+    assert_eq!(
+        desc1.mean_routing_throughput_mbps,
+        desc2.mean_routing_throughput_mbps
+    );
+    assert_eq!(
+        desc1.channel_fabric_merkle_root,
+        desc2.channel_fabric_merkle_root
+    );
+    assert_eq!(desc1.hyper_telemetry_digest, desc2.hyper_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAHR_ROUTING_FABRIC_WIRE_LEN);
+    assert_eq!(wire2.len(), HAHR_ROUTING_FABRIC_WIRE_LEN);
+    assert!(HahrDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HahrDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HahrDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HahrRoutingFabricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hahr_lifecycle(
+        PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HahrRoutingError::NonMonotonicEpoch { .. })
+    ));
+}
