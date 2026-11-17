@@ -183,6 +183,11 @@ use hyperii_crypto::naming::{
     compute_sas_numeric, compute_sas_words, ClaimType, EntityClaimDescriptor, PetnameRegistry,
     TrustLevel, NAMING_MAGIC,
 };
+use hyperii_crypto::nanowire_coherence_dephasing_tomography::{
+    SndtChannelCalibrationEntry, SndtCoherenceTelemetryEntry, SndtDescriptor, SndtTomographyEngine,
+    MAX_SNDT_LATENCY_NS, PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+    SNDT_COHERENCE_ENGINE_MAGIC, SNDT_COHERENCE_ENGINE_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_pnr_state_analyzer::{
     SnpnDescriptor, SnpnElementCalibrationEntry, SnpnStateAnalyzerEngine, SnpnTelemetryEntry,
     MAX_SNPN_LATENCY_NS, PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY, SNPN_PNR_ANALYZER_MAGIC,
@@ -849,6 +854,11 @@ use hyperii_hnx::space_ground_hyper_entangled_routing::{
     HahrChannelCalibrationEntry, HahrDescriptor, HahrHyperTelemetryEntry, HahrRoutingFabricEngine,
     HAHR_ROUTING_FABRIC_MAGIC, HAHR_ROUTING_FABRIC_WIRE_LEN, MAX_HAHR_LATENCY_NS,
     PROFILE_LEO_GROUND_POLARIZATION_TIME_BIN_HYPER_ROUTING,
+};
+use hyperii_hnx::space_ground_hyper_repeater_node::{
+    HaqrDescriptor, HaqrNodeCalibrationEntry, HaqrPurificationTelemetryEntry,
+    HaqrRepeaterNodeFabricEngine, HAQR_REPEATER_FABRIC_MAGIC, HAQR_REPEATER_FABRIC_WIRE_LEN,
+    MAX_HAQR_LATENCY_NS, PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
 };
 use hyperii_hnx::space_ground_oam_feeder_fabric::{
     OamfDescriptor, OamfFeederFabricEngine, OamfTelemetryEntry, OamfVortexCalibrationEntry,
@@ -12739,6 +12749,117 @@ fn cmd_certify() {
         hahr_pass,
     );
 
+    // 219. CONF-219: Cryogenic Multi-Channel Superconducting Nanowire Qubit Coherence & Dephasing Tomography Engine (ADR-001/004/011/302/304/338/381/468, Stage 237)
+    let sndt_auth = [0x5Au8; 32];
+    let sndt_master = [0xE3u8; 32];
+    let sndt_target = [0xE4u8; 32];
+    let mut sndt_engine = SndtTomographyEngine::new(0).with_auth_key(sndt_auth);
+    let mut sndt_calibrations = Vec::with_capacity(16);
+    let mut sndt_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        sndt_calibrations.push(SndtChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            qubit_resonance_frequency_mhz: 5000 + ((i % 16) as u32) * 100,
+            cavity_dispersive_shift_khz: 1200 + ((i % 8) as u32) * 50,
+            readout_pulse_duration_ns: 100 + ((i % 12) as u32) * 5,
+        });
+        sndt_telemetry.push(SndtCoherenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            t1_relaxation_us: 150 + ((i % 10) as u32) * 10,
+            t2_dephasing_us: 200 + ((i % 8) as u32) * 15,
+            readout_fidelity_permille: 990 + ((i % 6) as u32),
+        });
+    }
+    let (sndt_desc, sndt_wire) = sndt_engine
+        .execute_full_sndt_lifecycle(
+            PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+            &sndt_calibrations,
+            &sndt_telemetry,
+            1,
+            &sndt_master,
+            &sndt_target,
+        )
+        .expect("Stage 237 SNDT lifecycle failure");
+    let sndt_wire_ok = sndt_wire.len() == SNDT_COHERENCE_ENGINE_WIRE_LEN
+        && sndt_wire[0..4] == SNDT_COHERENCE_ENGINE_MAGIC;
+    let mut sndt_tampered = sndt_wire;
+    sndt_tampered[16] ^= 0x01;
+    let sndt_tamper_ok = SndtDescriptor::from_wire_bytes(&sndt_tampered, &sndt_auth).is_err();
+    let sndt_pass = sndt_wire_ok
+        && sndt_tamper_ok
+        && sndt_desc.epoch == 1
+        && sndt_desc.profile_id == PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING
+        && sndt_desc.evaluated_channels_count == 16
+        && sndt_desc.mean_t1_relaxation_us >= 1
+        && sndt_desc.mean_t2_dephasing_us >= 1
+        && sndt_desc.mean_coherence_fidelity_permille >= 1
+        && sndt_desc.mean_state_purity_permille >= 1
+        && sndt_desc.mean_readout_fidelity_permille >= 1
+        && sndt_desc.mean_quantum_efficiency_permille >= 1
+        && sndt_desc.tx_master_hgei == sndt_master
+        && sndt_desc.rx_target_hgei == sndt_target
+        && sndt_desc.execution_latency_ns <= MAX_SNDT_LATENCY_NS;
+    record_check(
+        "CONF-219",
+        "Cryogenic Multi-Channel Superconducting Nanowire Qubit Coherence & Dephasing Tomography Engine (ADR-001/004/011/302/304/338/381/468, Stage 237)",
+        sndt_pass,
+    );
+
+    // 220. CONF-220: Trans-Atmospheric Coherent Space-to-Ground High-Dimensional Hyper-Entangled Quantum Repeater Node Fabric (ADR-001/004/005/011/302/304/309/360/397/469, Stage 238)
+    let haqr_auth = [0x5Au8; 32];
+    let haqr_master = [0xF3u8; 32];
+    let haqr_target = [0xF4u8; 32];
+    let mut haqr_engine = HaqrRepeaterNodeFabricEngine::new(0).with_auth_key(haqr_auth);
+    let mut haqr_calibrations = Vec::with_capacity(16);
+    let mut haqr_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        haqr_calibrations.push(HaqrNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            memory_storage_time_us: 1000 + ((i % 8) as u32) * 200,
+            purification_rounds: (i % 4) as u32 + 2,
+        });
+        haqr_telemetry.push(HaqrPurificationTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_swap_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            purification_gain_scaled_100: 230 + ((i % 8) as u32) * 10,
+            quantum_memory_coherence_us: 50_000 + ((i % 12) as u32) * 1000,
+        });
+    }
+    let (haqr_desc, haqr_wire) = haqr_engine
+        .execute_full_haqr_lifecycle(
+            PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
+            &haqr_calibrations,
+            &haqr_telemetry,
+            1,
+            &haqr_master,
+            &haqr_target,
+        )
+        .expect("Stage 238 HAQR lifecycle failure");
+    let haqr_wire_ok = haqr_wire.len() == HAQR_REPEATER_FABRIC_WIRE_LEN
+        && haqr_wire[0..4] == HAQR_REPEATER_FABRIC_MAGIC;
+    let mut haqr_tampered = haqr_wire;
+    haqr_tampered[16] ^= 0x01;
+    let haqr_tamper_ok = HaqrDescriptor::from_wire_bytes(&haqr_tampered, &haqr_auth).is_err();
+    let haqr_pass = haqr_wire_ok
+        && haqr_tamper_ok
+        && haqr_desc.epoch == 1
+        && haqr_desc.profile_id == PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER
+        && haqr_desc.evaluated_nodes_count == 16
+        && haqr_desc.mean_swap_fidelity_permille >= 1
+        && haqr_desc.mean_purification_gain_scaled_100 >= 1
+        && haqr_desc.mean_memory_coherence_time_us >= 1
+        && haqr_desc.mean_secret_key_rate_kbps >= 1
+        && haqr_desc.mean_entanglement_degrees_of_freedom >= 1
+        && haqr_desc.tx_master_hgei == haqr_master
+        && haqr_desc.rx_target_hgei == haqr_target
+        && haqr_desc.execution_latency_ns <= MAX_HAQR_LATENCY_NS;
+    record_check(
+        "CONF-220",
+        "Trans-Atmospheric Coherent Space-to-Ground High-Dimensional Hyper-Entangled Quantum Repeater Node Fabric (ADR-001/004/005/011/302/304/309/360/397/469, Stage 238)",
+        haqr_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12748,7 +12869,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 218 / 218 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 220 / 220 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -29804,6 +29925,278 @@ fn run_hahr_routing_fabric_stage236(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sndt_tomography_engine_stage237(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 QUBIT COHERENCE & DEPHASING TOMOGRAPHY (SNDT) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNDT Coherence & Dephasing Tomography Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 237: Cryogenic Multi-Channel Superconducting Nanowire Qubit Coherence & Dephasing Tomography Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/468, Stage 237");
+    println!("================================================================================\n");
+
+    let master_node = [0xE3u8; 32];
+    let target_node = [0xE4u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING;
+    let mut engine = SndtTomographyEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SndtChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            qubit_resonance_frequency_mhz: 5000 + ((i % 16) as u32) * 100,
+            cavity_dispersive_shift_khz: 1200 + ((i % 8) as u32) * 50,
+            readout_pulse_duration_ns: 100 + ((i % 12) as u32) * 5,
+        });
+        telemetry.push(SndtCoherenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            t1_relaxation_us: 150 + ((i % 10) as u32) * 10,
+            t2_dephasing_us: 200 + ((i % 8) as u32) * 15,
+            readout_fidelity_permille: 990 + ((i % 6) as u32),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_channel_array_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 237 SNDT channel array calibration initialization failure");
+
+    println!("[1/3] Step 1: Channel Array Calibration & Dispersive Shift Setup:");
+    println!(
+        "  • Evaluated Channels                  : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : Transmon Dispersive Dephasing (Profile 1)");
+    println!(
+        "  • Mean Quantum Efficiency             : {:.1}%",
+        engine.mean_quantum_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Base State Purity                   : {:.1}%",
+        engine.mean_state_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Channel Array Merkle Root           : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNDT channel array calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_coherence_telemetry_and_tomography(&telemetry)
+        .expect("Stage 237 SNDT coherence telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Coherence Telemetry & T1/T2 Tomographic Reconstruction:");
+    println!(
+        "  • Mean T1 Relaxation Time             : {} us",
+        engine.mean_t1_relaxation_us
+    );
+    println!(
+        "  • Mean T2 Dephasing Time              : {} us",
+        engine.mean_t2_dephasing_us
+    );
+    println!(
+        "  • Coherence Fidelity                  : {:.1}%",
+        engine.mean_coherence_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Single-Shot Readout Fidelity        : {:.1}%",
+        engine.mean_readout_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Coherence Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNDT coherence telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 237 SNDT state latching failure");
+
+    let decoded = SndtDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 237 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNDT State Latching & Network Security:");
+    println!(
+        "  • SNDT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNDT)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNDT-COHERENCE-TOMOGRAPHY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUBIT COHERENCE & DEPHASING TOMOGRAPHY (SNDT)       : CERTIFIED (Stage 237)");
+    println!(
+        "  Total Stage 237 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haqr_repeater_fabric_stage238(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 QUANTUM REPEATER NODE (HAQR) FABRIC ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing HAQR Quantum Repeater Node Fabric (Action: {})",
+        action
+    );
+    println!(
+        "Stage 238: Trans-Atmospheric Coherent Space-to-Ground High-Dimensional Hyper-Entangled Quantum Repeater Node Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/469, Stage 238");
+    println!("================================================================================\n");
+
+    let master_node = [0xF3u8; 32];
+    let target_node = [0xF4u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER;
+    let mut engine = HaqrRepeaterNodeFabricEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HaqrNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            memory_storage_time_us: 1000 + ((i % 8) as u32) * 200,
+            purification_rounds: (i % 4) as u32 + 2,
+        });
+        telemetry.push(HaqrPurificationTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_swap_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            purification_gain_scaled_100: 230 + ((i % 8) as u32) * 10,
+            quantum_memory_coherence_us: 50_000 + ((i % 12) as u32) * 1000,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_repeater_topology(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 238 HAQR repeater topology initialization failure");
+
+    println!("[1/3] Step 1: Repeater Topology Calibration & Memory Storage Setup:");
+    println!(
+        "  • Evaluated Repeater Nodes            : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : LEO-Ground Entanglement Purification Repeater (Profile 1)"
+    );
+    println!(
+        "  • Degrees of Freedom (DoF)            : {}",
+        engine.mean_entanglement_degrees_of_freedom
+    );
+    println!(
+        "  • Repeater Network Throughput         : {} Mbps",
+        engine.mean_repeater_throughput_mbps
+    );
+    println!(
+        "  • Secret Key Rate Baseline            : {} kbps",
+        engine.mean_secret_key_rate_kbps
+    );
+    println!(
+        "  • Repeater Topology Merkle Root       : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHAQR repeater topology initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_purification_telemetry(&telemetry)
+        .expect("Stage 238 HAQR purification telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Entanglement Purification & Memory Coherence Transduction:");
+    println!(
+        "  • Entanglement Swapping Fidelity      : {:.1}%",
+        engine.mean_swap_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Purification Gain Factor            : {:.2}x",
+        engine.mean_purification_gain_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Quantum Memory Coherence Time       : {} us",
+        engine.mean_memory_coherence_time_us
+    );
+    println!(
+        "  • Purification Telemetry Digest       : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAQR purification telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 238 HAQR state latching failure");
+
+    let decoded = HaqrDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 238 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAQR Repeater Fabric State Latching & Network Security:");
+    println!(
+        "  • HAQR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAQR)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAQR-REPEATER-FABRIC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM REPEATER NODE FABRIC (HAQR)                 : CERTIFIED (Stage 238)");
+    println!(
+        "  Total Stage 238 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -38996,6 +39389,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hahr_routing_fabric_stage236(action);
         }
+        "sndt" | "qubit-coherence" | "dephasing-tomography" | "coherence-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sndt_tomography_engine_stage237(action);
+        }
+        "haqr" | "quantum-repeater" | "repeater-fabric" | "hyper-repeater" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haqr_repeater_fabric_stage238(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -39651,7 +40052,13 @@ entity OrderGateway {
                 "  hyperii hahr [init|telemetry|latch]           Execute Space-Ground Hyper-Entangled Routing Fabric (Stage 236)"
             );
             println!(
-                "  hyperii certify                               Run 218-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii sndt [init|transduce|latch]           Execute Cryogenic Nanowire Qubit Coherence Tomography (Stage 237)"
+            );
+            println!(
+                "  hyperii haqr [init|telemetry|latch]           Execute Space-Ground Hyper-Entangled Repeater Fabric (Stage 238)"
+            );
+            println!(
+                "  hyperii certify                               Run 220-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }

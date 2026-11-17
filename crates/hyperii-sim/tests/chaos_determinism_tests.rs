@@ -23973,3 +23973,266 @@ fn integration_stage236_hahr_routing_fabric_chaos_invariants() {
         Err(HahrRoutingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage237_sndt_tomography_engine_chaos_invariants() {
+    use hyperii_crypto::nanowire_coherence_dephasing_tomography::{
+        make_test_sndt_node, SndtChannelCalibrationEntry, SndtCoherenceTelemetryEntry,
+        SndtDescriptor, SndtTomographyEngine, SndtTomographyError, FLAG_ALL_SNDT_STAGES,
+        PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+        SNDT_COHERENCE_ENGINE_MAGIC, SNDT_COHERENCE_ENGINE_VERSION, SNDT_COHERENCE_ENGINE_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_sndt_node(0x01);
+    let dest = make_test_sndt_node(0x02);
+
+    let calibration_entries: Vec<SndtChannelCalibrationEntry> = (0..16)
+        .map(|i| SndtChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            qubit_resonance_frequency_mhz: 5000 + ((i % 16) as u32) * 100,
+            cavity_dispersive_shift_khz: 1200 + ((i % 8) as u32) * 50,
+            readout_pulse_duration_ns: 100 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SndtCoherenceTelemetryEntry> = (0..16)
+        .map(|i| SndtCoherenceTelemetryEntry {
+            channel_id: i as u32 + 1,
+            t1_relaxation_us: 150 + ((i % 10) as u32) * 10,
+            t2_dephasing_us: 200 + ((i % 8) as u32) * 15,
+            readout_fidelity_permille: 990 + ((i % 6) as u32),
+        })
+        .collect();
+
+    let mut engine1 = SndtTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SndtTomographyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sndt_lifecycle(
+            PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNDT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sndt_lifecycle(
+            PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNDT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNDT_COHERENCE_ENGINE_MAGIC);
+    assert_eq!(desc2.magic, SNDT_COHERENCE_ENGINE_MAGIC);
+    assert_eq!(desc1.version, SNDT_COHERENCE_ENGINE_VERSION);
+    assert_eq!(desc2.version, SNDT_COHERENCE_ENGINE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNDT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNDT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_channels_count,
+        desc2.evaluated_channels_count
+    );
+    assert_eq!(desc1.mean_t1_relaxation_us, desc2.mean_t1_relaxation_us);
+    assert_eq!(desc1.mean_t2_dephasing_us, desc2.mean_t2_dephasing_us);
+    assert_eq!(
+        desc1.mean_coherence_fidelity_permille,
+        desc2.mean_coherence_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_state_purity_permille,
+        desc2.mean_state_purity_permille
+    );
+    assert_eq!(
+        desc1.mean_readout_fidelity_permille,
+        desc2.mean_readout_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_efficiency_permille,
+        desc2.mean_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.channel_array_merkle_root,
+        desc2.channel_array_merkle_root
+    );
+    assert_eq!(
+        desc1.coherence_telemetry_digest,
+        desc2.coherence_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNDT_COHERENCE_ENGINE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNDT_COHERENCE_ENGINE_WIRE_LEN);
+    assert!(SndtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SndtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SndtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SndtTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sndt_lifecycle(
+        PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SndtTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage238_haqr_repeater_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_hyper_repeater_node::{
+        make_test_haqr_node, HaqrDescriptor, HaqrNodeCalibrationEntry,
+        HaqrPurificationTelemetryEntry, HaqrRepeaterError, HaqrRepeaterNodeFabricEngine,
+        FLAG_ALL_HAQR_STAGES, HAQR_REPEATER_FABRIC_MAGIC, HAQR_REPEATER_FABRIC_VERSION,
+        HAQR_REPEATER_FABRIC_WIRE_LEN, PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_haqr_node(0x01);
+    let dest = make_test_haqr_node(0x02);
+
+    let calibration_entries: Vec<HaqrNodeCalibrationEntry> = (0..16)
+        .map(|i| HaqrNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            memory_storage_time_us: 1000 + ((i % 8) as u32) * 200,
+            purification_rounds: (i % 4) as u32 + 2,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HaqrPurificationTelemetryEntry> = (0..16)
+        .map(|i| HaqrPurificationTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_swap_fidelity_permille: 980 + ((i % 10) as u32) * 2,
+            purification_gain_scaled_100: 230 + ((i % 8) as u32) * 10,
+            quantum_memory_coherence_us: 50_000 + ((i % 12) as u32) * 1000,
+        })
+        .collect();
+
+    let mut engine1 = HaqrRepeaterNodeFabricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HaqrRepeaterNodeFabricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_haqr_lifecycle(
+            PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAQR lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haqr_lifecycle(
+            PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAQR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAQR_REPEATER_FABRIC_MAGIC);
+    assert_eq!(desc2.magic, HAQR_REPEATER_FABRIC_MAGIC);
+    assert_eq!(desc1.version, HAQR_REPEATER_FABRIC_VERSION);
+    assert_eq!(desc2.version, HAQR_REPEATER_FABRIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAQR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAQR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_nodes_count, desc2.evaluated_nodes_count);
+    assert_eq!(
+        desc1.mean_swap_fidelity_permille,
+        desc2.mean_swap_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_purification_gain_scaled_100,
+        desc2.mean_purification_gain_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_memory_coherence_time_us,
+        desc2.mean_memory_coherence_time_us
+    );
+    assert_eq!(
+        desc1.mean_secret_key_rate_kbps,
+        desc2.mean_secret_key_rate_kbps
+    );
+    assert_eq!(
+        desc1.mean_entanglement_degrees_of_freedom,
+        desc2.mean_entanglement_degrees_of_freedom
+    );
+    assert_eq!(
+        desc1.mean_repeater_throughput_mbps,
+        desc2.mean_repeater_throughput_mbps
+    );
+    assert_eq!(
+        desc1.repeater_topology_merkle_root,
+        desc2.repeater_topology_merkle_root
+    );
+    assert_eq!(
+        desc1.purification_telemetry_digest,
+        desc2.purification_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAQR_REPEATER_FABRIC_WIRE_LEN);
+    assert_eq!(wire2.len(), HAQR_REPEATER_FABRIC_WIRE_LEN);
+    assert!(HaqrDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HaqrDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HaqrDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HaqrRepeaterNodeFabricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haqr_lifecycle(
+        PROFILE_LEO_GROUND_ENTANGLEMENT_PURIFICATION_REPEATER,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HaqrRepeaterError::NonMonotonicEpoch { .. })
+    ));
+}
