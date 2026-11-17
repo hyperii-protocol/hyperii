@@ -24236,3 +24236,266 @@ fn integration_stage238_haqr_repeater_fabric_chaos_invariants() {
         Err(HaqrRepeaterError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage239_snst_tomography_engine_chaos_invariants() {
+    use hyperii_crypto::nanowire_squeezed_light_tomography::{
+        make_test_snst_node, SnstDescriptor, SnstModeCalibrationEntry, SnstSqueezingTelemetryEntry,
+        SnstTomographyEngine, SnstTomographyError, FLAG_ALL_SNST_STAGES,
+        PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY, SNST_SQUEEZED_ENGINE_MAGIC,
+        SNST_SQUEEZED_ENGINE_VERSION, SNST_SQUEEZED_ENGINE_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snst_node(0x01);
+    let dest = make_test_snst_node(0x02);
+
+    let calibration_entries: Vec<SnstModeCalibrationEntry> = (0..16)
+        .map(|i| SnstModeCalibrationEntry {
+            mode_id: i as u32 + 1,
+            optical_frequency_thz: 190 + ((i % 16) as u32),
+            local_oscillator_power_uw: 5000 + ((i % 8) as u32) * 50,
+            homodyne_clearance_scaled_100: 1500 + ((i % 12) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnstSqueezingTelemetryEntry> = (0..16)
+        .map(|i| SnstSqueezingTelemetryEntry {
+            mode_id: i as u32 + 1,
+            squeezing_factor_scaled_100: 1200 + ((i % 10) as u32) * 15,
+            anti_squeezing_factor_scaled_100: 1800 + ((i % 8) as u32) * 20,
+            wigner_negativity_volume_permille: 400 + ((i % 6) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = SnstTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnstTomographyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snst_lifecycle(
+            PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNST lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snst_lifecycle(
+            PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNST lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNST_SQUEEZED_ENGINE_MAGIC);
+    assert_eq!(desc2.magic, SNST_SQUEEZED_ENGINE_MAGIC);
+    assert_eq!(desc1.version, SNST_SQUEEZED_ENGINE_VERSION);
+    assert_eq!(desc2.version, SNST_SQUEEZED_ENGINE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNST_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNST_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_modes_count, desc2.evaluated_modes_count);
+    assert_eq!(
+        desc1.mean_squeezing_factor_scaled_100,
+        desc2.mean_squeezing_factor_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_anti_squeezing_factor_scaled_100,
+        desc2.mean_anti_squeezing_factor_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_wigner_negativity_volume_permille,
+        desc2.mean_wigner_negativity_volume_permille
+    );
+    assert_eq!(
+        desc1.mean_quadrature_variance_permille,
+        desc2.mean_quadrature_variance_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_efficiency_permille,
+        desc2.mean_quantum_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_reconstruction_fidelity_permille,
+        desc2.mean_reconstruction_fidelity_permille
+    );
+    assert_eq!(desc1.mode_array_merkle_root, desc2.mode_array_merkle_root);
+    assert_eq!(
+        desc1.squeezing_telemetry_digest,
+        desc2.squeezing_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNST_SQUEEZED_ENGINE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNST_SQUEEZED_ENGINE_WIRE_LEN);
+    assert!(SnstDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnstDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnstDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnstTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snst_lifecycle(
+        PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnstTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage240_hacv_mesh_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_qkd_mesh_fabric::{
+        make_test_hacv_node, HacvCvQkdMeshError, HacvCvQkdMeshFabricEngine, HacvDescriptor,
+        HacvLinkCalibrationEntry, HacvReconciliationTelemetryEntry, FLAG_ALL_HACV_STAGES,
+        HACV_CVQKD_MESH_MAGIC, HACV_CVQKD_MESH_VERSION, HACV_CVQKD_MESH_WIRE_LEN,
+        PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hacv_node(0x01);
+    let dest = make_test_hacv_node(0x02);
+
+    let calibration_entries: Vec<HacvLinkCalibrationEntry> = (0..16)
+        .map(|i| HacvLinkCalibrationEntry {
+            link_id: i as u32 + 1,
+            carrier_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            modulation_variance_sn_ratio: 4 + ((i % 8) as u32),
+            pilot_tone_frequency_khz: 100 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HacvReconciliationTelemetryEntry> = (0..16)
+        .map(|i| HacvReconciliationTelemetryEntry {
+            link_id: i as u32 + 1,
+            asymptotic_secret_key_rate_kbps: 4500 + ((i % 10) as u32) * 100,
+            excess_noise_sub_shot_noise_permille: 10 + ((i % 8) as u32) * 2,
+            channel_transmittance_permille: 350 + ((i % 12) as u32) * 15,
+        })
+        .collect();
+
+    let mut engine1 = HacvCvQkdMeshFabricEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HacvCvQkdMeshFabricEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hacv_lifecycle(
+            PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HACV lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hacv_lifecycle(
+            PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HACV lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HACV_CVQKD_MESH_MAGIC);
+    assert_eq!(desc2.magic, HACV_CVQKD_MESH_MAGIC);
+    assert_eq!(desc1.version, HACV_CVQKD_MESH_VERSION);
+    assert_eq!(desc2.version, HACV_CVQKD_MESH_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HACV_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HACV_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_links_count, desc2.evaluated_links_count);
+    assert_eq!(
+        desc1.mean_asymptotic_secret_key_rate_kbps,
+        desc2.mean_asymptotic_secret_key_rate_kbps
+    );
+    assert_eq!(
+        desc1.mean_excess_noise_sub_shot_noise_permille,
+        desc2.mean_excess_noise_sub_shot_noise_permille
+    );
+    assert_eq!(
+        desc1.mean_channel_transmittance_permille,
+        desc2.mean_channel_transmittance_permille
+    );
+    assert_eq!(
+        desc1.mean_reconciliation_efficiency_permille,
+        desc2.mean_reconciliation_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_scintillation_mitigation_ratio_scaled_100,
+        desc2.mean_scintillation_mitigation_ratio_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_mesh_availability_permille,
+        desc2.mean_mesh_availability_permille
+    );
+    assert_eq!(
+        desc1.mesh_topology_merkle_root,
+        desc2.mesh_topology_merkle_root
+    );
+    assert_eq!(
+        desc1.reconciliation_telemetry_digest,
+        desc2.reconciliation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HACV_CVQKD_MESH_WIRE_LEN);
+    assert_eq!(wire2.len(), HACV_CVQKD_MESH_WIRE_LEN);
+    assert!(HacvDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HacvDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HacvDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HacvCvQkdMeshFabricEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hacv_lifecycle(
+        PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HacvCvQkdMeshError::NonMonotonicEpoch { .. })
+    ));
+}

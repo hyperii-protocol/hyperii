@@ -193,6 +193,11 @@ use hyperii_crypto::nanowire_pnr_state_analyzer::{
     MAX_SNPN_LATENCY_NS, PROFILE_TIN_NBTI_N_MULTI_ELEMENT_PNR_ARRAY, SNPN_PNR_ANALYZER_MAGIC,
     SNPN_PNR_ANALYZER_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_squeezed_light_tomography::{
+    SnstDescriptor, SnstModeCalibrationEntry, SnstSqueezingTelemetryEntry, SnstTomographyEngine,
+    MAX_SNST_LATENCY_NS, PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
+    SNST_SQUEEZED_ENGINE_MAGIC, SNST_SQUEEZED_ENGINE_WIRE_LEN,
+};
 use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
@@ -844,6 +849,11 @@ use hyperii_hnx::space_ground_bell_state_analyzer::{
     AbsaBellStateAnalyzerEngine, AbsaDescriptor, AbsaPolarizationCalibrationEntry,
     AbsaTelemetryEntry, ABSA_BELL_STATE_ANALYZER_MAGIC, ABSA_BELL_STATE_ANALYZER_WIRE_LEN,
     MAX_ABSA_LATENCY_NS, PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+};
+use hyperii_hnx::space_ground_cv_qkd_mesh_fabric::{
+    HacvCvQkdMeshFabricEngine, HacvDescriptor, HacvLinkCalibrationEntry,
+    HacvReconciliationTelemetryEntry, HACV_CVQKD_MESH_MAGIC, HACV_CVQKD_MESH_WIRE_LEN,
+    MAX_HACV_LATENCY_NS, PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
 };
 use hyperii_hnx::space_ground_decoy_state_qkd::{
     AqkdDecoyStateQkdEngine, AqkdDecoyTelemetryEntry, AqkdDescriptor,
@@ -12860,6 +12870,118 @@ fn cmd_certify() {
         haqr_pass,
     );
 
+    // 221. CONF-221: Superconducting Nanowire Multi-Mode Squeezed Light Tomography Engine (ADR-001/004/011/302/304/338/381/470, Stage 239)
+    let snst_auth = [0x5Au8; 32];
+    let snst_master = [0xE5u8; 32];
+    let snst_target = [0xE6u8; 32];
+    let mut snst_engine = SnstTomographyEngine::new(0).with_auth_key(snst_auth);
+    let mut snst_calibrations = Vec::with_capacity(16);
+    let mut snst_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        snst_calibrations.push(SnstModeCalibrationEntry {
+            mode_id: i as u32 + 1,
+            optical_frequency_thz: 190 + ((i % 16) as u32),
+            local_oscillator_power_uw: 5000 + ((i % 8) as u32) * 50,
+            homodyne_clearance_scaled_100: 1500 + ((i % 12) as u32) * 10,
+        });
+        snst_telemetry.push(SnstSqueezingTelemetryEntry {
+            mode_id: i as u32 + 1,
+            squeezing_factor_scaled_100: 1200 + ((i % 10) as u32) * 15,
+            anti_squeezing_factor_scaled_100: 1800 + ((i % 8) as u32) * 20,
+            wigner_negativity_volume_permille: 400 + ((i % 6) as u32) * 10,
+        });
+    }
+    let (snst_desc, snst_wire) = snst_engine
+        .execute_full_snst_lifecycle(
+            PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
+            &snst_calibrations,
+            &snst_telemetry,
+            1,
+            &snst_master,
+            &snst_target,
+        )
+        .expect("Stage 239 SNST lifecycle failure");
+    let snst_wire_ok = snst_wire.len() == SNST_SQUEEZED_ENGINE_WIRE_LEN
+        && snst_wire[0..4] == SNST_SQUEEZED_ENGINE_MAGIC;
+    let mut snst_tampered = snst_wire;
+    snst_tampered[16] ^= 0x01;
+    let snst_tamper_ok = SnstDescriptor::from_wire_bytes(&snst_tampered, &snst_auth).is_err();
+    let snst_pass = snst_wire_ok
+        && snst_tamper_ok
+        && snst_desc.epoch == 1
+        && snst_desc.profile_id == PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY
+        && snst_desc.evaluated_modes_count == 16
+        && snst_desc.mean_squeezing_factor_scaled_100 >= 1
+        && snst_desc.mean_anti_squeezing_factor_scaled_100 >= 1
+        && snst_desc.mean_wigner_negativity_volume_permille >= 1
+        && snst_desc.mean_quadrature_variance_permille >= 1
+        && snst_desc.mean_quantum_efficiency_permille >= 1
+        && snst_desc.mean_reconstruction_fidelity_permille >= 1
+        && snst_desc.tx_master_hgei == snst_master
+        && snst_desc.rx_target_hgei == snst_target
+        && snst_desc.execution_latency_ns <= MAX_SNST_LATENCY_NS;
+    record_check(
+        "CONF-221",
+        "Superconducting Nanowire Multi-Mode Squeezed Light Tomography Engine (ADR-001/004/011/302/304/338/381/470, Stage 239)",
+        snst_pass,
+    );
+
+    // 222. CONF-222: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Quantum Key Distribution (CV-QKD) Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/471, Stage 240)
+    let hacv_auth = [0x5Au8; 32];
+    let hacv_master = [0xF5u8; 32];
+    let hacv_target = [0xF6u8; 32];
+    let mut hacv_engine = HacvCvQkdMeshFabricEngine::new(0).with_auth_key(hacv_auth);
+    let mut hacv_calibrations = Vec::with_capacity(16);
+    let mut hacv_telemetry = Vec::with_capacity(16);
+    for i in 0..16 {
+        hacv_calibrations.push(HacvLinkCalibrationEntry {
+            link_id: i as u32 + 1,
+            carrier_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            modulation_variance_sn_ratio: 4 + ((i % 8) as u32),
+            pilot_tone_frequency_khz: 100 + ((i % 12) as u32) * 5,
+        });
+        hacv_telemetry.push(HacvReconciliationTelemetryEntry {
+            link_id: i as u32 + 1,
+            asymptotic_secret_key_rate_kbps: 4500 + ((i % 10) as u32) * 100,
+            excess_noise_sub_shot_noise_permille: 10 + ((i % 8) as u32) * 2,
+            channel_transmittance_permille: 350 + ((i % 12) as u32) * 15,
+        });
+    }
+    let (hacv_desc, hacv_wire) = hacv_engine
+        .execute_full_hacv_lifecycle(
+            PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD,
+            &hacv_calibrations,
+            &hacv_telemetry,
+            1,
+            &hacv_master,
+            &hacv_target,
+        )
+        .expect("Stage 240 HACV lifecycle failure");
+    let hacv_wire_ok =
+        hacv_wire.len() == HACV_CVQKD_MESH_WIRE_LEN && hacv_wire[0..4] == HACV_CVQKD_MESH_MAGIC;
+    let mut hacv_tampered = hacv_wire;
+    hacv_tampered[16] ^= 0x01;
+    let hacv_tamper_ok = HacvDescriptor::from_wire_bytes(&hacv_tampered, &hacv_auth).is_err();
+    let hacv_pass = hacv_wire_ok
+        && hacv_tamper_ok
+        && hacv_desc.epoch == 1
+        && hacv_desc.profile_id == PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD
+        && hacv_desc.evaluated_links_count == 16
+        && hacv_desc.mean_asymptotic_secret_key_rate_kbps >= 1
+        && hacv_desc.mean_excess_noise_sub_shot_noise_permille >= 1
+        && hacv_desc.mean_channel_transmittance_permille >= 1
+        && hacv_desc.mean_reconciliation_efficiency_permille >= 1
+        && hacv_desc.mean_scintillation_mitigation_ratio_scaled_100 >= 1
+        && hacv_desc.mean_mesh_availability_permille >= 1
+        && hacv_desc.tx_master_hgei == hacv_master
+        && hacv_desc.rx_target_hgei == hacv_target
+        && hacv_desc.execution_latency_ns <= MAX_HACV_LATENCY_NS;
+    record_check(
+        "CONF-222",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Quantum Key Distribution (CV-QKD) Mesh Fabric (ADR-001/004/005/011/302/304/309/360/397/471, Stage 240)",
+        hacv_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -12869,7 +12991,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 220 / 220 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 222 / 222 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -30197,6 +30319,271 @@ fn run_haqr_repeater_fabric_stage238(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snst_tomography_engine_stage239(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SQUEEZED LIGHT TOMOGRAPHY (SNST) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNST Squeezed Light Tomography Engine (Action: {})",
+        action
+    );
+    println!("Stage 239: Superconducting Nanowire Multi-Mode Squeezed Light Tomography Engine");
+    println!("Normative References: ADR-001/004/011/302/304/338/381/470, Stage 239");
+    println!("================================================================================\n");
+
+    let master_node = [0xE5u8; 32];
+    let target_node = [0xE6u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY;
+    let mut engine = SnstTomographyEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnstModeCalibrationEntry {
+            mode_id: i as u32 + 1,
+            optical_frequency_thz: 190 + ((i % 16) as u32),
+            local_oscillator_power_uw: 5000 + ((i % 8) as u32) * 50,
+            homodyne_clearance_scaled_100: 1500 + ((i % 12) as u32) * 10,
+        });
+        telemetry.push(SnstSqueezingTelemetryEntry {
+            mode_id: i as u32 + 1,
+            squeezing_factor_scaled_100: 1200 + ((i % 10) as u32) * 15,
+            anti_squeezing_factor_scaled_100: 1800 + ((i % 8) as u32) * 20,
+            wigner_negativity_volume_permille: 400 + ((i % 6) as u32) * 10,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_mode_array_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 239 SNST mode array calibration initialization failure");
+
+    println!("[1/3] Step 1: Mode Array Calibration & Homodyne Clearance Setup:");
+    println!(
+        "  • Evaluated Optical Modes             : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : Single-Mode Vacuum Squeezing (Profile 1)");
+    println!(
+        "  • Mean Quantum Efficiency             : {:.1}%",
+        engine.mean_quantum_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Baseline Quadrature Variance        : {:.1}%",
+        engine.mean_quadrature_variance_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mode Array Merkle Root              : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNST mode array calibration phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_squeezing_telemetry_and_tomography(&telemetry)
+        .expect("Stage 239 SNST squeezing telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Squeezing Telemetry & Wigner State Tomographic Reconstruction:");
+    println!(
+        "  • Mean Squeezing Factor               : {:.2} dB",
+        engine.mean_squeezing_factor_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Mean Anti-Squeezing Factor          : {:.2} dB",
+        engine.mean_anti_squeezing_factor_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Wigner Negativity Volume            : {:.1}%",
+        engine.mean_wigner_negativity_volume_permille as f64 / 10.0
+    );
+    println!(
+        "  • Reconstruction Fidelity             : {:.1}%",
+        engine.mean_reconstruction_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Squeezing Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNST squeezing telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 239 SNST state latching failure");
+
+    let decoded = SnstDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 239 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNST State Latching & Network Security:");
+    println!(
+        "  • SNST Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNST)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNST-SQUEEZED-LIGHT-TOMOGRAPHY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  SQUEEZED LIGHT TOMOGRAPHY (SNST)                    : CERTIFIED (Stage 239)");
+    println!(
+        "  Total Stage 239 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hacv_mesh_fabric_stage240(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CV-QKD MESH FABRIC (HACV) ENGINE");
+    println!("================================================================================");
+    println!("Executing HACV CV-QKD Mesh Fabric (Action: {})", action);
+    println!(
+        "Stage 240: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Quantum Key Distribution Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/471, Stage 240");
+    println!("================================================================================\n");
+
+    let master_node = [0xF5u8; 32];
+    let target_node = [0xF6u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_LEO_DIRECT_DOWNLINK_GAUSSIAN_MODULATED_CVQKD;
+    let mut engine = HacvCvQkdMeshFabricEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HacvLinkCalibrationEntry {
+            link_id: i as u32 + 1,
+            carrier_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            modulation_variance_sn_ratio: 4 + ((i % 8) as u32),
+            pilot_tone_frequency_khz: 100 + ((i % 12) as u32) * 5,
+        });
+        telemetry.push(HacvReconciliationTelemetryEntry {
+            link_id: i as u32 + 1,
+            asymptotic_secret_key_rate_kbps: 4500 + ((i % 10) as u32) * 100,
+            excess_noise_sub_shot_noise_permille: 10 + ((i % 8) as u32) * 2,
+            channel_transmittance_permille: 350 + ((i % 12) as u32) * 15,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_mesh_topology_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 240 HACV mesh topology initialization failure");
+
+    println!("[1/3] Step 1: Mesh Topology Calibration & Optical Link Setup:");
+    println!(
+        "  • Evaluated Optical Links             : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : LEO Gaussian-Modulated CV-QKD (Profile 1)");
+    println!(
+        "  • Reconciliation Efficiency           : {:.1}%",
+        engine.mean_reconciliation_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Scintillation Mitigation Ratio      : {:.2}x",
+        engine.mean_scintillation_mitigation_ratio_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Mesh Availability                   : {:.1}%",
+        engine.mean_mesh_availability_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mesh Topology Merkle Root           : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHACV mesh topology initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_reconciliation_telemetry(&telemetry)
+        .expect("Stage 240 HACV reconciliation telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Reconciliation Telemetry & Key Rate Transduction:");
+    println!(
+        "  • Asymptotic Secret Key Rate          : {} kbps",
+        engine.mean_asymptotic_secret_key_rate_kbps
+    );
+    println!(
+        "  • Excess Noise Sub-Shot-Noise         : {:.3} SNU",
+        engine.mean_excess_noise_sub_shot_noise_permille as f64 / 1000.0
+    );
+    println!(
+        "  • Channel Transmittance               : {:.1}%",
+        engine.mean_channel_transmittance_permille as f64 / 10.0
+    );
+    println!(
+        "  • Reconciliation Telemetry Digest     : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHACV reconciliation telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 240 HACV state latching failure");
+
+    let decoded = HacvDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 240 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HACV Mesh Fabric State Latching & Network Security:");
+    println!(
+        "  • HACV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HACV)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HACV-CVQKD-MESH-FABRIC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  CV-QKD MESH FABRIC (HACV)                           : CERTIFIED (Stage 240)");
+    println!(
+        "  Total Stage 240 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -39397,6 +39784,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haqr_repeater_fabric_stage238(action);
         }
+        "snst" | "squeezed-light" | "squeezed-tomography" | "snst-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snst_tomography_engine_stage239(action);
+        }
+        "hacv" | "cvqkd-mesh" | "coherent-cvqkd" | "space-cvqkd" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hacv_mesh_fabric_stage240(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -40058,7 +40453,13 @@ entity OrderGateway {
                 "  hyperii haqr [init|telemetry|latch]           Execute Space-Ground Hyper-Entangled Repeater Fabric (Stage 238)"
             );
             println!(
-                "  hyperii certify                               Run 220-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snst [init|telemetry|latch]           Execute Superconducting Squeezed Light Tomography (Stage 239)"
+            );
+            println!(
+                "  hyperii hacv [init|telemetry|latch]           Execute Space-Ground Coherent CV-QKD Mesh Fabric (Stage 240)"
+            );
+            println!(
+                "  hyperii certify                               Run 222-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }
