@@ -24769,3 +24769,272 @@ fn integration_stage242_haco_mesh_engine_chaos_invariants() {
         Err(HacoCvOpaMeshError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage243_snmb_cluster_mbqc_chaos_invariants() {
+    use hyperii_crypto::nanowire_cluster_state_mbqc::{
+        make_test_snmb_node, SnmbClusterMbqcEngine, SnmbClusterMbqcError,
+        SnmbClusterNodeCalibrationEntry, SnmbDescriptor, SnmbHomodyneMeasurementTelemetryEntry,
+        FLAG_ALL_SNMB_STAGES, PROFILE_CONTINUOUS_VARIABLE_GRID_CLUSTER_STATE_MBQC,
+        SNMB_CLUSTER_MBQC_MAGIC, SNMB_CLUSTER_MBQC_VERSION, SNMB_CLUSTER_MBQC_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snmb_node(0x01);
+    let dest = make_test_snmb_node(0x02);
+
+    let calibration_entries: Vec<SnmbClusterNodeCalibrationEntry> = (0..16)
+        .map(|i| SnmbClusterNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            squeezing_parameter_scaled_100: 1200 + ((i % 16) as u32) * 10,
+            carrier_frequency_ghz: 190 + ((i % 8) as u32),
+            optical_phase_offset_mrad: 25 + ((i % 12) as u32) * 5,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnmbHomodyneMeasurementTelemetryEntry> = (0..16)
+        .map(|i| SnmbHomodyneMeasurementTelemetryEntry {
+            node_id: i as u32 + 1,
+            nullifier_variance_sub_shot_noise_permille: 100 + ((i % 10) as u32) * 5,
+            homodyne_detection_efficiency_permille: 950 + ((i % 8) as u32) * 4,
+            gkp_error_syndrome_permille: 200 + ((i % 6) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = SnmbClusterMbqcEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmbClusterMbqcEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmb_lifecycle(
+            PROFILE_CONTINUOUS_VARIABLE_GRID_CLUSTER_STATE_MBQC,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNMB lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmb_lifecycle(
+            PROFILE_CONTINUOUS_VARIABLE_GRID_CLUSTER_STATE_MBQC,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNMB lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNMB_CLUSTER_MBQC_MAGIC);
+    assert_eq!(desc2.magic, SNMB_CLUSTER_MBQC_MAGIC);
+    assert_eq!(desc1.version, SNMB_CLUSTER_MBQC_VERSION);
+    assert_eq!(desc2.version, SNMB_CLUSTER_MBQC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMB_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNMB_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_cluster_nodes_count,
+        desc2.evaluated_cluster_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_nullifier_variance_sub_shot_noise_permille,
+        desc2.mean_nullifier_variance_sub_shot_noise_permille
+    );
+    assert_eq!(
+        desc1.mean_homodyne_detection_efficiency_permille,
+        desc2.mean_homodyne_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_gkp_error_syndrome_threshold_permille,
+        desc2.mean_gkp_error_syndrome_threshold_permille
+    );
+    assert_eq!(
+        desc1.mean_logical_bell_fidelity_permille,
+        desc2.mean_logical_bell_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_mbqc_clock_rate_mhz,
+        desc2.mean_mbqc_clock_rate_mhz
+    );
+    assert_eq!(
+        desc1.mean_topological_correction_margin_permille,
+        desc2.mean_topological_correction_margin_permille
+    );
+    assert_eq!(
+        desc1.cluster_graph_merkle_root,
+        desc2.cluster_graph_merkle_root
+    );
+    assert_eq!(
+        desc1.homodyne_telemetry_digest,
+        desc2.homodyne_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNMB_CLUSTER_MBQC_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMB_CLUSTER_MBQC_WIRE_LEN);
+    assert!(SnmbDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmbDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmbDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmbClusterMbqcEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmb_lifecycle(
+        PROFILE_CONTINUOUS_VARIABLE_GRID_CLUSTER_STATE_MBQC,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmbClusterMbqcError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage244_hahs_hybrid_slicing_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_hybrid_slicing_fabric::{
+        make_test_hahs_node, HahsCrosstalkTelemetryEntry, HahsCvHybridSlicingEngine,
+        HahsCvHybridSlicingError, HahsDescriptor, HahsSliceCalibrationEntry, FLAG_ALL_HAHS_STAGES,
+        HAHS_HYBRID_SLICING_MAGIC, HAHS_HYBRID_SLICING_VERSION, HAHS_HYBRID_SLICING_WIRE_LEN,
+        PROFILE_LEO_GROUND_COEXISTING_CVQKD_CLASSICAL_DWDM_SLICING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_hahs_node(0x01);
+    let dest = make_test_hahs_node(0x02);
+
+    let calibration_entries: Vec<HahsSliceCalibrationEntry> = (0..16)
+        .map(|i| HahsSliceCalibrationEntry {
+            slice_id: i as u32 + 1,
+            optical_center_frequency_thz: 190 + ((i % 16) as u32),
+            guard_band_width_ghz: 50 + ((i % 8) as u32) * 10,
+            allocated_launch_power_dbm_scaled_100: 100 + (i % 10) * 20,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HahsCrosstalkTelemetryEntry> = (0..16)
+        .map(|i| HahsCrosstalkTelemetryEntry {
+            slice_id: i as u32 + 1,
+            raman_scattering_suppression_db_scaled_100: 4500 + ((i % 12) as u32) * 100,
+            classical_coexistence_isolation_db_scaled_100: 6000 + ((i % 10) as u32) * 150,
+            quantum_channel_excess_noise_permille: 10 + ((i % 8) as u32) * 3,
+        })
+        .collect();
+
+    let mut engine1 = HahsCvHybridSlicingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HahsCvHybridSlicingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hahs_lifecycle(
+            PROFILE_LEO_GROUND_COEXISTING_CVQKD_CLASSICAL_DWDM_SLICING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAHS lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hahs_lifecycle(
+            PROFILE_LEO_GROUND_COEXISTING_CVQKD_CLASSICAL_DWDM_SLICING,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAHS lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAHS_HYBRID_SLICING_MAGIC);
+    assert_eq!(desc2.magic, HAHS_HYBRID_SLICING_MAGIC);
+    assert_eq!(desc1.version, HAHS_HYBRID_SLICING_VERSION);
+    assert_eq!(desc2.version, HAHS_HYBRID_SLICING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAHS_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAHS_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(desc1.evaluated_slices_count, desc2.evaluated_slices_count);
+    assert_eq!(
+        desc1.mean_raman_scattering_suppression_db_scaled_100,
+        desc2.mean_raman_scattering_suppression_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_classical_coexistence_isolation_db_scaled_100,
+        desc2.mean_classical_coexistence_isolation_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_quantum_channel_excess_noise_permille,
+        desc2.mean_quantum_channel_excess_noise_permille
+    );
+    assert_eq!(
+        desc1.mean_classical_data_throughput_gbps,
+        desc2.mean_classical_data_throughput_gbps
+    );
+    assert_eq!(
+        desc1.mean_dynamic_slicing_reconfiguration_us,
+        desc2.mean_dynamic_slicing_reconfiguration_us
+    );
+    assert_eq!(
+        desc1.mean_hybrid_availability_permille,
+        desc2.mean_hybrid_availability_permille
+    );
+    assert_eq!(
+        desc1.slice_allocation_merkle_root,
+        desc2.slice_allocation_merkle_root
+    );
+    assert_eq!(
+        desc1.crosstalk_telemetry_digest,
+        desc2.crosstalk_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAHS_HYBRID_SLICING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAHS_HYBRID_SLICING_WIRE_LEN);
+    assert!(HahsDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HahsDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HahsDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HahsCvHybridSlicingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hahs_lifecycle(
+        PROFILE_LEO_GROUND_COEXISTING_CVQKD_CLASSICAL_DWDM_SLICING,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HahsCvHybridSlicingError::NonMonotonicEpoch { .. })
+    ));
+}
