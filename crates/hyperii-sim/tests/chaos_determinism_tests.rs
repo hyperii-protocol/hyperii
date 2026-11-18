@@ -24499,3 +24499,273 @@ fn integration_stage240_hacv_mesh_fabric_chaos_invariants() {
         Err(HacvCvQkdMeshError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage241_snmt_transduction_engine_chaos_invariants() {
+    use hyperii_crypto::nanowire_memory_holographic_transduction::{
+        make_test_snmt_node, SnmtDescriptor, SnmtHolographicTelemetryEntry,
+        SnmtMemoryModeCalibrationEntry, SnmtTransductionEngine, SnmtTransductionError,
+        FLAG_ALL_SNMT_STAGES, PROFILE_RARE_EARTH_CRYSTAL_SPIN_WAVE_TRANSDUCTION,
+        SNMT_HOLOGRAPHIC_ENGINE_MAGIC, SNMT_HOLOGRAPHIC_ENGINE_VERSION,
+        SNMT_HOLOGRAPHIC_ENGINE_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_snmt_node(0x01);
+    let dest = make_test_snmt_node(0x02);
+
+    let calibration_entries: Vec<SnmtMemoryModeCalibrationEntry> = (0..16)
+        .map(|i| SnmtMemoryModeCalibrationEntry {
+            mode_id: i as u32 + 1,
+            optical_wavelength_nm: 1550 + ((i % 16) as u32) * 2,
+            control_beam_rabi_freq_mhz: 50 + ((i % 8) as u32) * 5,
+            spatial_grating_pitch_nm: 500 + ((i % 12) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnmtHolographicTelemetryEntry> = (0..16)
+        .map(|i| SnmtHolographicTelemetryEntry {
+            mode_id: i as u32 + 1,
+            storage_fidelity_permille: 960 + ((i % 10) as u32) * 3,
+            diffraction_efficiency_permille: 750 + ((i % 8) as u32) * 5,
+            spin_wave_coherence_us: 120 + ((i % 6) as u32) * 10,
+        })
+        .collect();
+
+    let mut engine1 = SnmtTransductionEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmtTransductionEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmt_lifecycle(
+            PROFILE_RARE_EARTH_CRYSTAL_SPIN_WAVE_TRANSDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNMT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmt_lifecycle(
+            PROFILE_RARE_EARTH_CRYSTAL_SPIN_WAVE_TRANSDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNMT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNMT_HOLOGRAPHIC_ENGINE_MAGIC);
+    assert_eq!(desc2.magic, SNMT_HOLOGRAPHIC_ENGINE_MAGIC);
+    assert_eq!(desc1.version, SNMT_HOLOGRAPHIC_ENGINE_VERSION);
+    assert_eq!(desc2.version, SNMT_HOLOGRAPHIC_ENGINE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNMT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_memory_modes_count,
+        desc2.evaluated_memory_modes_count
+    );
+    assert_eq!(
+        desc1.mean_storage_fidelity_permille,
+        desc2.mean_storage_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_holographic_diffraction_efficiency_permille,
+        desc2.mean_holographic_diffraction_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_spin_wave_coherence_us,
+        desc2.mean_spin_wave_coherence_us
+    );
+    assert_eq!(desc1.mean_spatial_comb_modes, desc2.mean_spatial_comb_modes);
+    assert_eq!(
+        desc1.mean_transduction_bandwidth_mhz,
+        desc2.mean_transduction_bandwidth_mhz
+    );
+    assert_eq!(
+        desc1.mean_readout_contrast_permille,
+        desc2.mean_readout_contrast_permille
+    );
+    assert_eq!(
+        desc1.memory_array_merkle_root,
+        desc2.memory_array_merkle_root
+    );
+    assert_eq!(
+        desc1.holographic_telemetry_digest,
+        desc2.holographic_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNMT_HOLOGRAPHIC_ENGINE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMT_HOLOGRAPHIC_ENGINE_WIRE_LEN);
+    assert!(SnmtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmtTransductionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmt_lifecycle(
+        PROFILE_RARE_EARTH_CRYSTAL_SPIN_WAVE_TRANSDUCTION,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmtTransductionError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage242_haco_mesh_engine_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_opa_mesh_fabric::{
+        make_test_haco_node, HacoCvOpaMeshEngine, HacoCvOpaMeshError, HacoDescriptor,
+        HacoEmitterCalibrationEntry, HacoPhaseCalibrationTelemetryEntry, FLAG_ALL_HACO_STAGES,
+        HACO_CV_OPA_MESH_MAGIC, HACO_CV_OPA_MESH_VERSION, HACO_CV_OPA_MESH_WIRE_LEN,
+        PROFILE_LEO_SYNTHETIC_APERTURE_OPA_DOWNLINK,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = make_test_haco_node(0x01);
+    let dest = make_test_haco_node(0x02);
+
+    let calibration_entries: Vec<HacoEmitterCalibrationEntry> = (0..16)
+        .map(|i| HacoEmitterCalibrationEntry {
+            emitter_id: i as u32 + 1,
+            optical_phase_offset_mrad: 100 + ((i % 16) as u32) * 5,
+            emission_wavelength_nm: 1550 + ((i % 8) as u32) * 2,
+            thermal_phase_drift_mrad: 10 + ((i % 10) as u32),
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HacoPhaseCalibrationTelemetryEntry> = (0..16)
+        .map(|i| HacoPhaseCalibrationTelemetryEntry {
+            emitter_id: i as u32 + 1,
+            beam_steering_accuracy_urad: 15 + ((i % 12) as u32) * 2,
+            phase_coherence_permille: 950 + ((i % 10) as u32) * 4,
+            wavefront_piston_error_nm: 25 + ((i % 8) as u32) * 3,
+        })
+        .collect();
+
+    let mut engine1 = HacoCvOpaMeshEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HacoCvOpaMeshEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_haco_lifecycle(
+            PROFILE_LEO_SYNTHETIC_APERTURE_OPA_DOWNLINK,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HACO lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haco_lifecycle(
+            PROFILE_LEO_SYNTHETIC_APERTURE_OPA_DOWNLINK,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HACO lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HACO_CV_OPA_MESH_MAGIC);
+    assert_eq!(desc2.magic, HACO_CV_OPA_MESH_MAGIC);
+    assert_eq!(desc1.version, HACO_CV_OPA_MESH_VERSION);
+    assert_eq!(desc2.version, HACO_CV_OPA_MESH_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HACO_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HACO_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_emitters_count,
+        desc2.evaluated_emitters_count
+    );
+    assert_eq!(
+        desc1.mean_beam_steering_accuracy_urad,
+        desc2.mean_beam_steering_accuracy_urad
+    );
+    assert_eq!(
+        desc1.mean_phase_coherence_permille,
+        desc2.mean_phase_coherence_permille
+    );
+    assert_eq!(
+        desc1.mean_sidelobe_suppression_db_scaled_100,
+        desc2.mean_sidelobe_suppression_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_wavefront_piston_error_nm,
+        desc2.mean_wavefront_piston_error_nm
+    );
+    assert_eq!(
+        desc1.mean_synthetic_aperture_gain_scaled_100,
+        desc2.mean_synthetic_aperture_gain_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_mesh_tracking_availability_permille,
+        desc2.mean_mesh_tracking_availability_permille
+    );
+    assert_eq!(
+        desc1.emitter_array_merkle_root,
+        desc2.emitter_array_merkle_root
+    );
+    assert_eq!(
+        desc1.phase_calibration_digest,
+        desc2.phase_calibration_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HACO_CV_OPA_MESH_WIRE_LEN);
+    assert_eq!(wire2.len(), HACO_CV_OPA_MESH_WIRE_LEN);
+    assert!(HacoDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HacoDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HacoDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HacoCvOpaMeshEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haco_lifecycle(
+        PROFILE_LEO_SYNTHETIC_APERTURE_OPA_DOWNLINK,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HacoCvOpaMeshError::NonMonotonicEpoch { .. })
+    ));
+}
