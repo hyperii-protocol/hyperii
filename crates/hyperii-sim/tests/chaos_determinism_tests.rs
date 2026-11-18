@@ -25038,3 +25038,272 @@ fn integration_stage244_hahs_hybrid_slicing_chaos_invariants() {
         Err(HahsCvHybridSlicingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage245_snhg_hyper_graph_chaos_invariants() {
+    use hyperii_crypto::nanowire_hyper_entangled_graph::{
+        SnhgDescriptor, SnhgHyperGraphEngine, SnhgHyperGraphError, SnhgHyperNodeCalibrationEntry,
+        SnhgTransductionTelemetryEntry, FLAG_ALL_SNHG_STAGES,
+        PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH, SNHG_HYPER_GRAPH_MAGIC,
+        SNHG_HYPER_GRAPH_VERSION, SNHG_HYPER_GRAPH_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries: Vec<SnhgHyperNodeCalibrationEntry> = (0..16)
+        .map(|i| SnhgHyperNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            time_bin_delay_ps: 100 + ((i % 16) as u32) * 10,
+            frequency_comb_channel_ghz: 193_100 + ((i % 8) as u32) * 50,
+            squeezing_basis_mrad: 1570 + ((i % 12) as u32) * 20,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SnhgTransductionTelemetryEntry> = (0..16)
+        .map(|i| SnhgTransductionTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_visibility_permille: 950 + ((i % 10) as u32) * 4,
+            time_frequency_purity_permille: 960 + ((i % 8) as u32) * 4,
+            qber_permille: 15 + ((i % 6) as u32) * 3,
+        })
+        .collect();
+
+    let mut engine1 = SnhgHyperGraphEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnhgHyperGraphEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snhg_lifecycle(
+            PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNHG lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snhg_lifecycle(
+            PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNHG lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNHG_HYPER_GRAPH_MAGIC);
+    assert_eq!(desc2.magic, SNHG_HYPER_GRAPH_MAGIC);
+    assert_eq!(desc1.version, SNHG_HYPER_GRAPH_VERSION);
+    assert_eq!(desc2.version, SNHG_HYPER_GRAPH_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNHG_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNHG_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_hyper_nodes_count,
+        desc2.evaluated_hyper_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_hyper_entanglement_visibility_permille,
+        desc2.mean_hyper_entanglement_visibility_permille
+    );
+    assert_eq!(
+        desc1.mean_time_frequency_purity_permille,
+        desc2.mean_time_frequency_purity_permille
+    );
+    assert_eq!(
+        desc1.mean_secret_sharing_threshold_permille,
+        desc2.mean_secret_sharing_threshold_permille
+    );
+    assert_eq!(
+        desc1.mean_coincidence_resolving_time_ps,
+        desc2.mean_coincidence_resolving_time_ps
+    );
+    assert_eq!(
+        desc1.mean_quantum_bit_error_rate_permille,
+        desc2.mean_quantum_bit_error_rate_permille
+    );
+    assert_eq!(
+        desc1.mean_multi_party_quorum_margin_permille,
+        desc2.mean_multi_party_quorum_margin_permille
+    );
+    assert_eq!(desc1.hyper_graph_merkle_root, desc2.hyper_graph_merkle_root);
+    assert_eq!(
+        desc1.transduction_telemetry_digest,
+        desc2.transduction_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNHG_HYPER_GRAPH_WIRE_LEN);
+    assert_eq!(wire2.len(), SNHG_HYPER_GRAPH_WIRE_LEN);
+    assert!(SnhgDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnhgDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnhgDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnhgHyperGraphEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snhg_lifecycle(
+        PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnhgHyperGraphError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage246_haqt_quantum_teleportation_chaos_invariants() {
+    use hyperii_hnx::deep_space_quantum_memory_teleportation::{
+        HaqtCvTeleportationEngine, HaqtCvTeleportationError, HaqtDescriptor,
+        HaqtMemoryChannelCalibrationEntry, HaqtTeleportationTelemetryEntry, FLAG_ALL_HAQT_STAGES,
+        HAQT_QUANTUM_TELEPORTATION_MAGIC, HAQT_QUANTUM_TELEPORTATION_VERSION,
+        HAQT_QUANTUM_TELEPORTATION_WIRE_LEN, PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x33u8; 32];
+    let dest = [0x44u8; 32];
+
+    let calibration_entries: Vec<HaqtMemoryChannelCalibrationEntry> = (0..16)
+        .map(|i| HaqtMemoryChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            storage_cell_index: (i as u32 + 1) * 2,
+            storage_wavelength_nm_scaled_10: 15500 + ((i % 16) as u32) * 8,
+            write_laser_power_mw_scaled_100: 2500 + ((i % 10) as u32) * 50,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HaqtTeleportationTelemetryEntry> = (0..16)
+        .map(|i| HaqtTeleportationTelemetryEntry {
+            channel_id: i as u32 + 1,
+            teleportation_fidelity_permille: 950 + ((i % 10) as u32) * 4,
+            quantum_memory_coherence_time_ms: 1200 + ((i % 8) as u32) * 50,
+            cv_squeezing_db_scaled_100: 1000 + ((i % 6) as u32) * 50,
+        })
+        .collect();
+
+    let mut engine1 = HaqtCvTeleportationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HaqtCvTeleportationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_haqt_lifecycle(
+            PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAQT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haqt_lifecycle(
+            PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAQT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAQT_QUANTUM_TELEPORTATION_MAGIC);
+    assert_eq!(desc2.magic, HAQT_QUANTUM_TELEPORTATION_MAGIC);
+    assert_eq!(desc1.version, HAQT_QUANTUM_TELEPORTATION_VERSION);
+    assert_eq!(desc2.version, HAQT_QUANTUM_TELEPORTATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAQT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAQT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_memory_channels_count,
+        desc2.evaluated_memory_channels_count
+    );
+    assert_eq!(
+        desc1.mean_teleportation_fidelity_permille,
+        desc2.mean_teleportation_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_memory_coherence_time_ms,
+        desc2.mean_quantum_memory_coherence_time_ms
+    );
+    assert_eq!(
+        desc1.mean_continuous_variable_squeezing_db_scaled_100,
+        desc2.mean_continuous_variable_squeezing_db_scaled_100
+    );
+    assert_eq!(
+        desc1.mean_classical_feedforward_latency_ns,
+        desc2.mean_classical_feedforward_latency_ns
+    );
+    assert_eq!(
+        desc1.mean_dynamic_routing_throughput_mpps,
+        desc2.mean_dynamic_routing_throughput_mpps
+    );
+    assert_eq!(
+        desc1.mean_orbital_link_availability_permille,
+        desc2.mean_orbital_link_availability_permille
+    );
+    assert_eq!(
+        desc1.memory_relay_merkle_root,
+        desc2.memory_relay_merkle_root
+    );
+    assert_eq!(
+        desc1.teleportation_telemetry_digest,
+        desc2.teleportation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAQT_QUANTUM_TELEPORTATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAQT_QUANTUM_TELEPORTATION_WIRE_LEN);
+    assert!(HaqtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HaqtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HaqtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HaqtCvTeleportationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haqt_lifecycle(
+        PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HaqtCvTeleportationError::NonMonotonicEpoch { .. })
+    ));
+}

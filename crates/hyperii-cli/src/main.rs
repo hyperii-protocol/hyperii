@@ -194,6 +194,12 @@ use hyperii_crypto::nanowire_coherence_dephasing_tomography::{
     MAX_SNDT_LATENCY_NS, PROFILE_TRANSMON_SUPERCONDUCTING_NANOWIRE_DISPERSIVE_DEPHASING,
     SNDT_COHERENCE_ENGINE_MAGIC, SNDT_COHERENCE_ENGINE_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_hyper_entangled_graph::{
+    SnhgDescriptor, SnhgHyperGraphEngine, SnhgHyperNodeCalibrationEntry,
+    SnhgTransductionTelemetryEntry, MAX_SNHG_LATENCY_NS,
+    PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH, SNHG_HYPER_GRAPH_MAGIC,
+    SNHG_HYPER_GRAPH_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_memory_holographic_transduction::{
     SnmtDescriptor, SnmtHolographicTelemetryEntry, SnmtMemoryModeCalibrationEntry,
     SnmtTransductionEngine, MAX_SNMT_LATENCY_NS, PROFILE_RARE_EARTH_CRYSTAL_SPIN_WAVE_TRANSDUCTION,
@@ -641,6 +647,12 @@ use hyperii_hnx::deep_space_laser_ranging::{
     DclrLaserRangingDescriptor, DclrLaserRangingEngine, DclrRangingTelemetryEntry,
     DclrTransponderCalibrationEntry, DCLR_LASER_RANGING_MAGIC, DCLR_LASER_RANGING_WIRE_LEN,
     MAX_DCLR_LATENCY_NS, PROFILE_INTERPLANETARY_DEEP_SPACE_PROBE_COHERENT_RANGING,
+};
+use hyperii_hnx::deep_space_quantum_memory_teleportation::{
+    HaqtCvTeleportationEngine, HaqtDescriptor, HaqtMemoryChannelCalibrationEntry,
+    HaqtTeleportationTelemetryEntry, HAQT_QUANTUM_TELEPORTATION_MAGIC,
+    HAQT_QUANTUM_TELEPORTATION_WIRE_LEN, MAX_HAQT_LATENCY_NS,
+    PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
 };
 use hyperii_hnx::distributed_acoustic_sensing::{
     DasCoherentOtdrDescriptor, DasFiberSegmentCalibrationEntry,
@@ -13227,6 +13239,118 @@ fn cmd_certify() {
         hahs_pass,
     );
 
+    // 227. CONF-227: Cryogenic Superconducting Nanowire High-Dimensional Time-Frequency Hyper-Entangled Graph State Generation & Multi-Party Secret Sharing Engine (ADR-001/004/011/302/304/338/381/476, Stage 245)
+    let snhg_auth = [0x5Au8; 32];
+    let snhg_master = [0x11u8; 32];
+    let snhg_target = [0x22u8; 32];
+    let mut snhg_engine = SnhgHyperGraphEngine::new(0).with_auth_key(snhg_auth);
+    let mut snhg_calibrations = Vec::with_capacity(16);
+    let mut snhg_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        snhg_calibrations.push(SnhgHyperNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            time_bin_delay_ps: 100 + ((i % 16) as u32) * 10,
+            frequency_comb_channel_ghz: 193_100 + ((i % 8) as u32) * 50,
+            squeezing_basis_mrad: 1570 + ((i % 12) as u32) * 20,
+        });
+        snhg_telemetries.push(SnhgTransductionTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_visibility_permille: 950 + ((i % 10) as u32) * 4,
+            time_frequency_purity_permille: 960 + ((i % 8) as u32) * 4,
+            qber_permille: 15 + ((i % 6) as u32) * 3,
+        });
+    }
+    let (snhg_desc, snhg_wire) = snhg_engine
+        .execute_full_snhg_lifecycle(
+            PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH,
+            &snhg_calibrations,
+            &snhg_telemetries,
+            1,
+            &snhg_master,
+            &snhg_target,
+        )
+        .expect("Stage 245 SNHG lifecycle failure");
+    let snhg_wire_ok =
+        snhg_wire.len() == SNHG_HYPER_GRAPH_WIRE_LEN && snhg_wire[0..4] == SNHG_HYPER_GRAPH_MAGIC;
+    let mut snhg_tampered = snhg_wire;
+    snhg_tampered[16] ^= 0x01;
+    let snhg_tamper_ok = SnhgDescriptor::from_wire_bytes(&snhg_tampered, &snhg_auth).is_err();
+    let snhg_pass = snhg_wire_ok
+        && snhg_tamper_ok
+        && snhg_desc.epoch == 1
+        && snhg_desc.profile_id == PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH
+        && snhg_desc.evaluated_hyper_nodes_count == 16
+        && snhg_desc.mean_hyper_entanglement_visibility_permille >= 1
+        && snhg_desc.mean_time_frequency_purity_permille >= 1
+        && snhg_desc.mean_secret_sharing_threshold_permille >= 1
+        && snhg_desc.mean_coincidence_resolving_time_ps >= 1
+        && snhg_desc.mean_quantum_bit_error_rate_permille >= 1
+        && snhg_desc.mean_multi_party_quorum_margin_permille >= 1
+        && snhg_desc.tx_master_hgei == snhg_master
+        && snhg_desc.rx_target_hgei == snhg_target
+        && snhg_desc.execution_latency_ns <= MAX_SNHG_LATENCY_NS;
+    record_check(
+        "CONF-227",
+        "Superconducting Nanowire Time-Frequency Hyper-Entangled Graph State Multi-Party Secret Sharing Engine (ADR-001/004/011/302/304/338/381/476, Stage 245)",
+        snhg_pass,
+    );
+
+    // 228. CONF-228: Deep-Space Orbital High-Capacity Quantum Memory Relayed Continuous-Variable Continuous-Time Teleportation & Dynamic Routing Fabric (ADR-001/004/005/011/302/304/309/360/397/477, Stage 246)
+    let haqt_auth = [0x5Au8; 32];
+    let haqt_master = [0x33u8; 32];
+    let haqt_target = [0x44u8; 32];
+    let mut haqt_engine = HaqtCvTeleportationEngine::new(0).with_auth_key(haqt_auth);
+    let mut haqt_calibrations = Vec::with_capacity(16);
+    let mut haqt_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        haqt_calibrations.push(HaqtMemoryChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            storage_cell_index: (i as u32 + 1) * 2,
+            storage_wavelength_nm_scaled_10: 15500 + ((i % 16) as u32) * 8,
+            write_laser_power_mw_scaled_100: 2500 + ((i % 10) as u32) * 50,
+        });
+        haqt_telemetries.push(HaqtTeleportationTelemetryEntry {
+            channel_id: i as u32 + 1,
+            teleportation_fidelity_permille: 950 + ((i % 10) as u32) * 4,
+            quantum_memory_coherence_time_ms: 1200 + ((i % 8) as u32) * 50,
+            cv_squeezing_db_scaled_100: 1000 + ((i % 6) as u32) * 50,
+        });
+    }
+    let (haqt_desc, haqt_wire) = haqt_engine
+        .execute_full_haqt_lifecycle(
+            PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY,
+            &haqt_calibrations,
+            &haqt_telemetries,
+            1,
+            &haqt_master,
+            &haqt_target,
+        )
+        .expect("Stage 246 HAQT lifecycle failure");
+    let haqt_wire_ok = haqt_wire.len() == HAQT_QUANTUM_TELEPORTATION_WIRE_LEN
+        && haqt_wire[0..4] == HAQT_QUANTUM_TELEPORTATION_MAGIC;
+    let mut haqt_tampered = haqt_wire;
+    haqt_tampered[16] ^= 0x01;
+    let haqt_tamper_ok = HaqtDescriptor::from_wire_bytes(&haqt_tampered, &haqt_auth).is_err();
+    let haqt_pass = haqt_wire_ok
+        && haqt_tamper_ok
+        && haqt_desc.epoch == 1
+        && haqt_desc.profile_id == PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY
+        && haqt_desc.evaluated_memory_channels_count == 16
+        && haqt_desc.mean_teleportation_fidelity_permille >= 1
+        && haqt_desc.mean_quantum_memory_coherence_time_ms >= 1
+        && haqt_desc.mean_continuous_variable_squeezing_db_scaled_100 >= 1
+        && haqt_desc.mean_classical_feedforward_latency_ns >= 1
+        && haqt_desc.mean_dynamic_routing_throughput_mpps >= 1
+        && haqt_desc.mean_orbital_link_availability_permille >= 1
+        && haqt_desc.tx_master_hgei == haqt_master
+        && haqt_desc.rx_target_hgei == haqt_target
+        && haqt_desc.execution_latency_ns <= MAX_HAQT_LATENCY_NS;
+    record_check(
+        "CONF-228",
+        "Deep-Space Orbital High-Capacity Quantum Memory Relayed Continuous-Variable Continuous-Time Teleportation & Dynamic Routing Fabric (ADR-001/004/005/011/302/304/309/360/397/477, Stage 246)",
+        haqt_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -13236,7 +13360,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 226 / 226 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 228 / 228 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -31370,6 +31494,276 @@ fn run_hahs_hybrid_slicing_stage244(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snhg_hyper_graph_stage245(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 HYPER-ENTANGLED GRAPH (SNHG) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNHG Hyper-Entangled Graph Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 245: Cryogenic Superconducting Nanowire High-Dimensional Time-Frequency Hyper-Entangled Graph State Generation & Multi-Party Secret Sharing Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/476, Stage 245");
+    println!("================================================================================\n");
+
+    let master_node = [0x11u8; 32];
+    let target_node = [0x22u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_HIGH_DIMENSIONAL_TIME_FREQUENCY_HYPER_ENTANGLED_GRAPH;
+    let mut engine = SnhgHyperGraphEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnhgHyperNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            time_bin_delay_ps: 100 + ((i % 16) as u32) * 10,
+            frequency_comb_channel_ghz: 193_100 + ((i % 8) as u32) * 50,
+            squeezing_basis_mrad: 1570 + ((i % 12) as u32) * 20,
+        });
+        telemetry.push(SnhgTransductionTelemetryEntry {
+            node_id: i as u32 + 1,
+            entanglement_visibility_permille: 950 + ((i % 10) as u32) * 4,
+            time_frequency_purity_permille: 960 + ((i % 8) as u32) * 4,
+            qber_permille: 15 + ((i % 6) as u32) * 3,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_hyper_graph_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 245 SNHG hyper graph initialization failure");
+
+    println!("[1/3] Step 1: Hyper-Entangled Graph Calibration & Squeezing Setup:");
+    println!(
+        "  • Evaluated Hyper Nodes               : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : High-Dimensional Time-Frequency Hyper-Entangled Graph (Profile 1)");
+    println!(
+        "  • Secret Sharing Threshold            : {:.1}%",
+        engine.mean_secret_sharing_threshold_permille as f64 / 10.0
+    );
+    println!(
+        "  • Coincidence Resolving Time          : {} ps",
+        engine.mean_coincidence_resolving_time_ps
+    );
+    println!(
+        "  • Multi-Party Quorum Margin           : {:.1}%",
+        engine.mean_multi_party_quorum_margin_permille as f64 / 10.0
+    );
+    println!(
+        "  • Hyper Graph Merkle Root             : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNHG hyper graph initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_transduction_telemetry_and_secret_sharing(&telemetry)
+        .expect("Stage 245 SNHG telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Transduction Telemetry & Entanglement Visibility:");
+    println!(
+        "  • Hyper-Entanglement Visibility       : {:.1}%",
+        engine.mean_hyper_entanglement_visibility_permille as f64 / 10.0
+    );
+    println!(
+        "  • Time-Frequency Purity               : {:.1}%",
+        engine.mean_time_frequency_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Quantum Bit Error Rate (QBER)       : {:.2}%",
+        engine.mean_quantum_bit_error_rate_permille as f64 / 10.0
+    );
+    println!(
+        "  • Transduction Telemetry Digest       : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNHG transduction telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 245 SNHG state latching failure");
+
+    let decoded = SnhgDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 245 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNHG Hyper Graph State Latching & Network Security:");
+    println!(
+        "  • SNHG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNHG)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNHG-HYPER-GRAPH-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  HYPER-ENTANGLED GRAPH (SNHG)                        : CERTIFIED (Stage 245)");
+    println!(
+        "  Total Stage 245 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haqt_quantum_teleportation_stage246(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 QUANTUM TELEPORTATION (HAQT) FABRIC");
+    println!("================================================================================");
+    println!(
+        "Executing HAQT Quantum Teleportation Fabric (Action: {})",
+        action
+    );
+    println!(
+        "Stage 246: Deep-Space Orbital High-Capacity Quantum Memory Relayed Continuous-Variable Continuous-Time Teleportation & Dynamic Routing Fabric"
+    );
+    println!("Normative References: ADR-001/004/005/011/302/304/309/360/397/477, Stage 246");
+    println!("================================================================================\n");
+
+    let master_node = [0x33u8; 32];
+    let target_node = [0x44u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_DEEP_SPACE_ORBITAL_CV_QUANTUM_MEMORY_RELAY;
+    let mut engine = HaqtCvTeleportationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HaqtMemoryChannelCalibrationEntry {
+            channel_id: i as u32 + 1,
+            storage_cell_index: (i as u32 + 1) * 2,
+            storage_wavelength_nm_scaled_10: 15500 + ((i % 16) as u32) * 8,
+            write_laser_power_mw_scaled_100: 2500 + ((i % 10) as u32) * 50,
+        });
+        telemetry.push(HaqtTeleportationTelemetryEntry {
+            channel_id: i as u32 + 1,
+            teleportation_fidelity_permille: 950 + ((i % 10) as u32) * 4,
+            quantum_memory_coherence_time_ms: 1200 + ((i % 8) as u32) * 50,
+            cv_squeezing_db_scaled_100: 1000 + ((i % 6) as u32) * 50,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_memory_relay_and_calibration(profile, &calibration, &master_node, &target_node)
+        .expect("Stage 246 HAQT memory relay initialization failure");
+
+    println!("[1/3] Step 1: Quantum Memory Relay Calibration & Channel Allocation:");
+    println!(
+        "  • Evaluated Memory Channels           : {}",
+        calibration.len()
+    );
+    println!("  • Profile                             : Deep-Space Orbital CV Quantum Memory Relay (Profile 1)");
+    println!(
+        "  • Classical Feedforward Latency       : {} ns",
+        engine.mean_classical_feedforward_latency_ns
+    );
+    println!(
+        "  • Dynamic Routing Throughput          : {} Mpps",
+        engine.mean_dynamic_routing_throughput_mpps
+    );
+    println!(
+        "  • Orbital Link Availability           : {:.1}%",
+        engine.mean_orbital_link_availability_permille as f64 / 10.0
+    );
+    println!(
+        "  • Memory Relay Merkle Root            : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHAQT memory relay initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_teleportation_telemetry_and_routing(&telemetry)
+        .expect("Stage 246 HAQT teleportation telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Teleportation Telemetry & Memory Coherence:");
+    println!(
+        "  • Teleportation Fidelity              : {:.1}%",
+        engine.mean_teleportation_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Quantum Memory Coherence Time       : {} ms",
+        engine.mean_quantum_memory_coherence_time_ms
+    );
+    println!(
+        "  • Continuous-Variable Squeezing       : {:.2} dB",
+        engine.mean_continuous_variable_squeezing_db_scaled_100 as f64 / 100.0
+    );
+    println!(
+        "  • Teleportation Telemetry Digest      : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAQT teleportation telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 246 HAQT state latching failure");
+
+    let decoded = HaqtDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 246 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAQT Teleportation Fabric State Latching & Network Security:");
+    println!(
+        "  • HAQT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAQT)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAQT-QUANTUM-TELEPORTATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  QUANTUM TELEPORTATION (HAQT)                        : CERTIFIED (Stage 246)");
+    println!(
+        "  Total Stage 246 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -40594,6 +40988,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hahs_hybrid_slicing_stage244(action);
         }
+        "snhg" | "hyper-graph" | "time-frequency-graph" | "snhg-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snhg_hyper_graph_stage245(action);
+        }
+        "haqt" | "quantum-teleportation" | "cv-teleportation" | "haqt-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haqt_quantum_teleportation_stage246(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -41273,7 +41675,13 @@ entity OrderGateway {
                 "  hyperii hahs [init|telemetry|latch]           Execute Space-Ground Quantum-Classical Hybrid Slicing (Stage 244)"
             );
             println!(
-                "  hyperii certify                               Run 226-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snhg [init|transduce|latch]           Execute Cryogenic Nanowire Hyper-Entangled Graph Engine (Stage 245)"
+            );
+            println!(
+                "  hyperii haqt [init|telemetry|latch]           Execute Deep-Space Quantum Memory Teleportation Fabric (Stage 246)"
+            );
+            println!(
+                "  hyperii certify                               Run 228-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }
