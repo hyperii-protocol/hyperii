@@ -26090,3 +26090,256 @@ fn integration_stage252_haat_anyonic_teleportation_chaos_invariants() {
         Err(HaatCvAnyonicTeleportationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage253_snaf_anyonic_fusion_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_fusion_lattice::{
+        make_test_snaf_node, SnafAnyonicFusionError, SnafAnyonicFusionLatticeEngine,
+        SnafDescriptor, SnafFusionTelemetryEntry, FLAG_ALL_SNAF_STAGES,
+        PROFILE_FIBONACCI_ANYON_NON_ABELIAN_FUSION, SNAF_ANYONIC_FUSION_MAGIC,
+        SNAF_ANYONIC_FUSION_VERSION, SNAF_ANYONIC_FUSION_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let mut engine1 = SnafAnyonicFusionLatticeEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnafAnyonicFusionLatticeEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_snaf_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| SnafFusionTelemetryEntry {
+            node_id: i,
+            anyon_fusion_rule_fidelity_permille: 965 + (i % 5) * 4,
+            lattice_syndrome_detection_efficiency_permille: 935 + (i % 6) * 5,
+            qubit_dephasing_mitigation_permille: 915 + (i % 4) * 8,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_snaf_lifecycle(
+            PROFILE_FIBONACCI_ANYON_NON_ABELIAN_FUSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 SNAF lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snaf_lifecycle(
+            PROFILE_FIBONACCI_ANYON_NON_ABELIAN_FUSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 SNAF lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNAF_ANYONIC_FUSION_MAGIC);
+    assert_eq!(desc2.magic, SNAF_ANYONIC_FUSION_MAGIC);
+    assert_eq!(desc1.version, SNAF_ANYONIC_FUSION_VERSION);
+    assert_eq!(desc2.version, SNAF_ANYONIC_FUSION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAF_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNAF_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_fusion_nodes_count,
+        desc2.evaluated_fusion_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_anyon_fusion_rule_fidelity_permille,
+        desc2.mean_anyon_fusion_rule_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_lattice_syndrome_detection_efficiency_permille,
+        desc2.mean_lattice_syndrome_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_topological_charge_readout_fidelity_permille,
+        desc2.mean_topological_charge_readout_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_sfq_pulse_flux_quanta_micro_phi0,
+        desc2.mean_sfq_pulse_flux_quanta_micro_phi0
+    );
+    assert_eq!(
+        desc1.mean_fault_tolerant_threshold_margin_permille,
+        desc2.mean_fault_tolerant_threshold_margin_permille
+    );
+    assert_eq!(
+        desc1.mean_magic_state_distillation_purity_permille,
+        desc2.mean_magic_state_distillation_purity_permille
+    );
+    assert_eq!(
+        desc1.anyonic_fusion_lattice_merkle_root,
+        desc2.anyonic_fusion_lattice_merkle_root
+    );
+    assert_eq!(desc1.fusion_telemetry_digest, desc2.fusion_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNAF_ANYONIC_FUSION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAF_ANYONIC_FUSION_WIRE_LEN);
+    assert!(SnafDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnafDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnafDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnafAnyonicFusionLatticeEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snaf_lifecycle(
+        PROFILE_FIBONACCI_ANYON_NON_ABELIAN_FUSION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnafAnyonicFusionError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage254_haar_anyonic_routing_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_routing_fabric::{
+        make_test_haar_node, HaarCvAnyonicRoutingEngine, HaarCvAnyonicRoutingError, HaarDescriptor,
+        HaarRoutingTelemetryEntry, FLAG_ALL_HAAR_STAGES, HAAR_ANYONIC_ROUTING_MAGIC,
+        HAAR_ANYONIC_ROUTING_VERSION, HAAR_ANYONIC_ROUTING_WIRE_LEN,
+        PROFILE_SPACE_GROUND_ANYONIC_REPEATER_RELAY_ROUTING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let mut engine1 = HaarCvAnyonicRoutingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HaarCvAnyonicRoutingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_haar_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| HaarRoutingTelemetryEntry {
+            node_id: i,
+            teleported_state_fidelity_permille: 965 + (i % 6) * 4,
+            anyonic_routing_overhead_ns: 75 + (i % 8) * 6,
+            topological_packet_loss_permille: 3 + (i % 5) * 2,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_haar_lifecycle(
+            PROFILE_SPACE_GROUND_ANYONIC_REPEATER_RELAY_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 HAAR lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haar_lifecycle(
+            PROFILE_SPACE_GROUND_ANYONIC_REPEATER_RELAY_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 HAAR lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAAR_ANYONIC_ROUTING_MAGIC);
+    assert_eq!(desc2.magic, HAAR_ANYONIC_ROUTING_MAGIC);
+    assert_eq!(desc1.version, HAAR_ANYONIC_ROUTING_VERSION);
+    assert_eq!(desc2.version, HAAR_ANYONIC_ROUTING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAAR_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAAR_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_routing_nodes_count,
+        desc2.evaluated_routing_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_teleported_state_fidelity_permille,
+        desc2.mean_teleported_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_repeater_buffer_fidelity_permille,
+        desc2.mean_repeater_buffer_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_channel_transmissivity_permille,
+        desc2.mean_channel_transmissivity_permille
+    );
+    assert_eq!(
+        desc1.mean_anyonic_routing_overhead_ns,
+        desc2.mean_anyonic_routing_overhead_ns
+    );
+    assert_eq!(
+        desc1.mean_topological_routing_throughput_kpps,
+        desc2.mean_topological_routing_throughput_kpps
+    );
+    assert_eq!(
+        desc1.mean_mesh_availability_permille,
+        desc2.mean_mesh_availability_permille
+    );
+    assert_eq!(
+        desc1.anyonic_routing_merkle_root,
+        desc2.anyonic_routing_merkle_root
+    );
+    assert_eq!(
+        desc1.routing_telemetry_digest,
+        desc2.routing_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAAR_ANYONIC_ROUTING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAAR_ANYONIC_ROUTING_WIRE_LEN);
+    assert!(HaarDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HaarDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HaarDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HaarCvAnyonicRoutingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haar_lifecycle(
+        PROFILE_SPACE_GROUND_ANYONIC_REPEATER_RELAY_ROUTING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HaarCvAnyonicRoutingError::NonMonotonicEpoch { .. })
+    ));
+}
