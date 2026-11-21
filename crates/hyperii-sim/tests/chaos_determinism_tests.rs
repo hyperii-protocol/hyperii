@@ -25833,3 +25833,260 @@ fn integration_stage250_hatp_teleportation_fabric_chaos_invariants() {
         Err(HatpCvTeleportationPurificationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage251_snab_anyonic_braiding_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_braiding_memory::{
+        make_test_snab_node, SnabAnyonicBraidingEngine, SnabAnyonicBraidingError,
+        SnabBraidingTelemetryEntry, SnabDescriptor, FLAG_ALL_SNAB_STAGES,
+        PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING, SNAB_ANYONIC_BRAIDING_MAGIC,
+        SNAB_ANYONIC_BRAIDING_VERSION, SNAB_ANYONIC_BRAIDING_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let mut engine1 = SnabAnyonicBraidingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnabAnyonicBraidingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_snab_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| SnabBraidingTelemetryEntry {
+            node_id: i,
+            majorana_fidelity_permille: 975 + (i % 5) * 4,
+            braiding_phase_error_permille: 10 + (i % 6) * 2,
+            fusion_detection_efficiency_permille: 960 + (i % 4) * 8,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_snab_lifecycle(
+            PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 SNAB lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snab_lifecycle(
+            PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 SNAB lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNAB_ANYONIC_BRAIDING_MAGIC);
+    assert_eq!(desc2.magic, SNAB_ANYONIC_BRAIDING_MAGIC);
+    assert_eq!(desc1.version, SNAB_ANYONIC_BRAIDING_VERSION);
+    assert_eq!(desc2.version, SNAB_ANYONIC_BRAIDING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAB_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNAB_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_braiding_nodes_count,
+        desc2.evaluated_braiding_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_majorana_zero_mode_fidelity_permille,
+        desc2.mean_majorana_zero_mode_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_anyonic_braiding_phase_error_permille,
+        desc2.mean_anyonic_braiding_phase_error_permille
+    );
+    assert_eq!(
+        desc1.mean_topological_gap_energy_microev,
+        desc2.mean_topological_gap_energy_microev
+    );
+    assert_eq!(
+        desc1.mean_qubit_coherence_time_ms,
+        desc2.mean_qubit_coherence_time_ms
+    );
+    assert_eq!(
+        desc1.mean_fusion_rule_detection_efficiency_permille,
+        desc2.mean_fusion_rule_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_clifford_t_gate_fidelity_permille,
+        desc2.mean_clifford_t_gate_fidelity_permille
+    );
+    assert_eq!(
+        desc1.anyonic_braiding_topology_merkle_root,
+        desc2.anyonic_braiding_topology_merkle_root
+    );
+    assert_eq!(
+        desc1.braiding_telemetry_digest,
+        desc2.braiding_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNAB_ANYONIC_BRAIDING_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAB_ANYONIC_BRAIDING_WIRE_LEN);
+    assert!(SnabDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnabDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnabDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnabAnyonicBraidingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snab_lifecycle(
+        PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnabAnyonicBraidingError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage252_haat_anyonic_teleportation_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_teleportation_fabric::{
+        make_test_haat_channel, HaatCvAnyonicTeleportationEngine, HaatCvAnyonicTeleportationError,
+        HaatDescriptor, HaatTeleportationTelemetryEntry, FLAG_ALL_HAAT_STAGES,
+        HAAT_ANYONIC_TELEPORTATION_MAGIC, HAAT_ANYONIC_TELEPORTATION_VERSION,
+        HAAT_ANYONIC_TELEPORTATION_WIRE_LEN,
+        PROFILE_SPACE_GROUND_ANYONIC_STATE_TELEPORTATION_RELAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let mut engine1 = HaatCvAnyonicTeleportationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HaatCvAnyonicTeleportationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_haat_channel).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| HaatTeleportationTelemetryEntry {
+            channel_id: i,
+            teleported_anyonic_fidelity_permille: 965 + (i % 6) * 4,
+            braiding_preservation_permille: 950 + (i % 8) * 5,
+            swapping_gain_permille: 600 + (i % 10) * 20,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_haat_lifecycle(
+            PROFILE_SPACE_GROUND_ANYONIC_STATE_TELEPORTATION_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 HAAT lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haat_lifecycle(
+            PROFILE_SPACE_GROUND_ANYONIC_STATE_TELEPORTATION_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 HAAT lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAAT_ANYONIC_TELEPORTATION_MAGIC);
+    assert_eq!(desc2.magic, HAAT_ANYONIC_TELEPORTATION_MAGIC);
+    assert_eq!(desc1.version, HAAT_ANYONIC_TELEPORTATION_VERSION);
+    assert_eq!(desc2.version, HAAT_ANYONIC_TELEPORTATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAAT_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAAT_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_anyonic_channels_count,
+        desc2.evaluated_anyonic_channels_count
+    );
+    assert_eq!(
+        desc1.mean_teleported_anyonic_state_fidelity_permille,
+        desc2.mean_teleported_anyonic_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_topological_braiding_preservation_permille,
+        desc2.mean_topological_braiding_preservation_permille
+    );
+    assert_eq!(
+        desc1.mean_cv_entanglement_swapping_gain_permille,
+        desc2.mean_cv_entanglement_swapping_gain_permille
+    );
+    assert_eq!(
+        desc1.mean_quantum_memory_feedforward_ns,
+        desc2.mean_quantum_memory_feedforward_ns
+    );
+    assert_eq!(
+        desc1.mean_anyonic_routing_throughput_kpps,
+        desc2.mean_anyonic_routing_throughput_kpps
+    );
+    assert_eq!(
+        desc1.mean_mesh_topological_availability_permille,
+        desc2.mean_mesh_topological_availability_permille
+    );
+    assert_eq!(
+        desc1.anyonic_channel_merkle_root,
+        desc2.anyonic_channel_merkle_root
+    );
+    assert_eq!(
+        desc1.anyonic_telemetry_digest,
+        desc2.anyonic_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAAT_ANYONIC_TELEPORTATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAAT_ANYONIC_TELEPORTATION_WIRE_LEN);
+    assert!(HaatDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HaatDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HaatDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HaatCvAnyonicTeleportationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haat_lifecycle(
+        PROFILE_SPACE_GROUND_ANYONIC_STATE_TELEPORTATION_RELAY,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HaatCvAnyonicTeleportationError::NonMonotonicEpoch { .. })
+    ));
+}
