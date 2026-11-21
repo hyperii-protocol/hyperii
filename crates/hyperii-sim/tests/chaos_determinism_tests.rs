@@ -25307,3 +25307,272 @@ fn integration_stage246_haqt_quantum_teleportation_chaos_invariants() {
         Err(HaqtCvTeleportationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage247_sntp_purification_chaos_invariants() {
+    use hyperii_crypto::nanowire_entanglement_distillation_purification::{
+        SntpDescriptor, SntpDistillationPairCalibrationEntry, SntpPurificationEngine,
+        SntpPurificationError, SntpPurificationTelemetryEntry, FLAG_ALL_SNTP_STAGES,
+        PROFILE_TOPOLOGICAL_SURFACE_CODE_SYNDROME_PURIFICATION, SNTP_PURIFICATION_MAGIC,
+        SNTP_PURIFICATION_VERSION, SNTP_PURIFICATION_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x12u8; 32];
+    let dest = [0x34u8; 32];
+
+    let calibration_entries: Vec<SntpDistillationPairCalibrationEntry> = (0..16)
+        .map(|i| SntpDistillationPairCalibrationEntry {
+            pair_id: i as u32 + 1,
+            initial_bell_state_fidelity_permille: 820 + ((i % 15) as u32) * 5,
+            pump_repetition_rate_mhz: 80 + ((i % 8) as u32) * 10,
+            bilateral_cnot_coupling_mrad: 1570 + ((i % 10) as u32) * 10,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<SntpPurificationTelemetryEntry> = (0..16)
+        .map(|i| SntpPurificationTelemetryEntry {
+            pair_id: i as u32 + 1,
+            purified_bell_fidelity_permille: 950 + ((i % 10) as u32) * 4,
+            distillation_success_probability_permille: 550 + ((i % 8) as u32) * 20,
+            residual_logical_error_rate_permille: 10 + ((i % 6) as u32) * 5,
+        })
+        .collect();
+
+    let mut engine1 = SntpPurificationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SntpPurificationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_sntp_lifecycle(
+            PROFILE_TOPOLOGICAL_SURFACE_CODE_SYNDROME_PURIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 SNTP lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sntp_lifecycle(
+            PROFILE_TOPOLOGICAL_SURFACE_CODE_SYNDROME_PURIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 SNTP lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNTP_PURIFICATION_MAGIC);
+    assert_eq!(desc2.magic, SNTP_PURIFICATION_MAGIC);
+    assert_eq!(desc1.version, SNTP_PURIFICATION_VERSION);
+    assert_eq!(desc2.version, SNTP_PURIFICATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNTP_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNTP_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_distillation_pairs_count,
+        desc2.evaluated_distillation_pairs_count
+    );
+    assert_eq!(
+        desc1.mean_purified_bell_fidelity_permille,
+        desc2.mean_purified_bell_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_distillation_success_probability_permille,
+        desc2.mean_distillation_success_probability_permille
+    );
+    assert_eq!(
+        desc1.mean_parity_syndrome_detection_efficiency_permille,
+        desc2.mean_parity_syndrome_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_yield_rate_permille,
+        desc2.mean_yield_rate_permille
+    );
+    assert_eq!(
+        desc1.mean_residual_logical_error_rate_permille,
+        desc2.mean_residual_logical_error_rate_permille
+    );
+    assert_eq!(
+        desc1.mean_topological_distance_code_scale,
+        desc2.mean_topological_distance_code_scale
+    );
+    assert_eq!(
+        desc1.distillation_graph_merkle_root,
+        desc2.distillation_graph_merkle_root
+    );
+    assert_eq!(
+        desc1.purification_telemetry_digest,
+        desc2.purification_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNTP_PURIFICATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNTP_PURIFICATION_WIRE_LEN);
+    assert!(SntpDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SntpDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SntpDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SntpPurificationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sntp_lifecycle(
+        PROFILE_TOPOLOGICAL_SURFACE_CODE_SYNDROME_PURIFICATION,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SntpPurificationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage248_haes_swapping_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_entanglement_swapping_fabric::{
+        HaesCvEntanglementSwappingEngine, HaesCvEntanglementSwappingError, HaesDescriptor,
+        HaesSwappingNodeCalibrationEntry, HaesSwappingTelemetryEntry, FLAG_ALL_HAES_STAGES,
+        HAES_SWAPPING_FABRIC_MAGIC, HAES_SWAPPING_FABRIC_VERSION, HAES_SWAPPING_FABRIC_WIRE_LEN,
+        PROFILE_SPACE_GROUND_CV_ENTANGLEMENT_SWAPPING_RELAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x66u8; 32];
+    let dest = [0x77u8; 32];
+
+    let calibration_entries: Vec<HaesSwappingNodeCalibrationEntry> = (0..16)
+        .map(|i| HaesSwappingNodeCalibrationEntry {
+            node_id: i as u32 + 1,
+            spatial_beam_divergence_urad: 15 + ((i % 10) as u32) * 2,
+            carrier_optical_frequency_thz: 193 + ((i % 16) as u32),
+            local_oscillator_power_mw_scaled_100: 1500 + ((i % 12) as u32) * 50,
+        })
+        .collect();
+
+    let telemetry_entries: Vec<HaesSwappingTelemetryEntry> = (0..16)
+        .map(|i| HaesSwappingTelemetryEntry {
+            node_id: i as u32 + 1,
+            swapped_entanglement_fidelity_permille: 950 + ((i % 10) as u32) * 4,
+            bell_measurement_efficiency_permille: 940 + ((i % 8) as u32) * 5,
+            cv_excess_noise_permille: 15 + ((i % 6) as u32) * 3,
+        })
+        .collect();
+
+    let mut engine1 = HaesCvEntanglementSwappingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HaesCvEntanglementSwappingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_haes_lifecycle(
+            PROFILE_SPACE_GROUND_CV_ENTANGLEMENT_SWAPPING_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 1 HAES lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haes_lifecycle(
+            PROFILE_SPACE_GROUND_CV_ENTANGLEMENT_SWAPPING_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            1,
+            &origin,
+            &dest,
+        )
+        .expect("Engine 2 HAES lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAES_SWAPPING_FABRIC_MAGIC);
+    assert_eq!(desc2.magic, HAES_SWAPPING_FABRIC_MAGIC);
+    assert_eq!(desc1.version, HAES_SWAPPING_FABRIC_VERSION);
+    assert_eq!(desc2.version, HAES_SWAPPING_FABRIC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAES_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAES_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_swapping_nodes_count,
+        desc2.evaluated_swapping_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_swapped_entanglement_fidelity_permille,
+        desc2.mean_swapped_entanglement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_bell_measurement_efficiency_permille,
+        desc2.mean_bell_measurement_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_cv_excess_noise_permille,
+        desc2.mean_cv_excess_noise_permille
+    );
+    assert_eq!(
+        desc1.mean_classical_relay_propagation_us,
+        desc2.mean_classical_relay_propagation_us
+    );
+    assert_eq!(desc1.mean_swapping_rate_kpps, desc2.mean_swapping_rate_kpps);
+    assert_eq!(
+        desc1.mean_mesh_availability_permille,
+        desc2.mean_mesh_availability_permille
+    );
+    assert_eq!(
+        desc1.swapping_relay_merkle_root,
+        desc2.swapping_relay_merkle_root
+    );
+    assert_eq!(
+        desc1.swapping_telemetry_digest,
+        desc2.swapping_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAES_SWAPPING_FABRIC_WIRE_LEN);
+    assert_eq!(wire2.len(), HAES_SWAPPING_FABRIC_WIRE_LEN);
+    assert!(HaesDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HaesDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HaesDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HaesCvEntanglementSwappingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haes_lifecycle(
+        PROFILE_SPACE_GROUND_CV_ENTANGLEMENT_SWAPPING_RELAY,
+        &calibration_entries,
+        &telemetry_entries,
+        1,
+        &origin,
+        &dest,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HaesCvEntanglementSwappingError::NonMonotonicEpoch { .. })
+    ));
+}
