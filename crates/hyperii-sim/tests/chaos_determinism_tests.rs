@@ -26343,3 +26343,257 @@ fn integration_stage254_haar_anyonic_routing_chaos_invariants() {
         Err(HaarCvAnyonicRoutingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage255_snad_defect_lattice_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_defect_lattice::{
+        make_test_snad_node, SnadAnyonicDefectError, SnadAnyonicDefectLatticeEngine,
+        SnadDefectTelemetryEntry, SnadDescriptor, FLAG_ALL_SNAD_STAGES,
+        PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING, SNAD_DEFECT_LATTICE_MAGIC,
+        SNAD_DEFECT_LATTICE_VERSION, SNAD_DEFECT_LATTICE_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let mut engine1 = SnadAnyonicDefectLatticeEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnadAnyonicDefectLatticeEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_snad_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| SnadDefectTelemetryEntry {
+            node_id: i,
+            defect_preservation_fidelity_permille: 975 + (i % 5) * 4,
+            syndrome_measurement_fidelity_permille: 945 + (i % 6) * 5,
+            leakage_suppression_permille: 935 + (i % 4) * 8,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_snad_lifecycle(
+            PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 SNAD lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snad_lifecycle(
+            PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 SNAD lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNAD_DEFECT_LATTICE_MAGIC);
+    assert_eq!(desc2.magic, SNAD_DEFECT_LATTICE_MAGIC);
+    assert_eq!(desc1.version, SNAD_DEFECT_LATTICE_VERSION);
+    assert_eq!(desc2.version, SNAD_DEFECT_LATTICE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAD_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNAD_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_defect_nodes_count,
+        desc2.evaluated_defect_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_defect_preservation_fidelity_permille,
+        desc2.mean_defect_preservation_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_syndrome_measurement_fidelity_permille,
+        desc2.mean_syndrome_measurement_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_defect_pinning_potential_microev,
+        desc2.mean_defect_pinning_potential_microev
+    );
+    assert_eq!(
+        desc1.mean_twist_defect_coherence_ms,
+        desc2.mean_twist_defect_coherence_ms
+    );
+    assert_eq!(
+        desc1.mean_homological_distance,
+        desc2.mean_homological_distance
+    );
+    assert_eq!(
+        desc1.mean_leakage_suppression_permille,
+        desc2.mean_leakage_suppression_permille
+    );
+    assert_eq!(
+        desc1.anyonic_defect_lattice_merkle_root,
+        desc2.anyonic_defect_lattice_merkle_root
+    );
+    assert_eq!(desc1.defect_telemetry_digest, desc2.defect_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNAD_DEFECT_LATTICE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAD_DEFECT_LATTICE_WIRE_LEN);
+    assert!(SnadDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnadDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnadDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnadAnyonicDefectLatticeEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snad_lifecycle(
+        PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnadAnyonicDefectError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage256_hamp_multihop_purification_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_multihop_purification_fabric::{
+        make_test_hamp_node, HampCvMultiHopPurificationEngine, HampCvMultiHopPurificationError,
+        HampDescriptor, HampMultiHopTelemetryEntry, FLAG_ALL_HAMP_STAGES,
+        HAMP_MULTI_HOP_PURIFICATION_MAGIC, HAMP_MULTI_HOP_PURIFICATION_VERSION,
+        HAMP_MULTI_HOP_PURIFICATION_WIRE_LEN,
+        PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let mut engine1 = HampCvMultiHopPurificationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HampCvMultiHopPurificationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_hamp_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| HampMultiHopTelemetryEntry {
+            node_id: i,
+            purified_state_fidelity_permille: 970 + (i % 6) * 4,
+            swapping_success_permille: 945 + (i % 8) * 5,
+            multi_hop_propagation_delay_ns: 210 + (i % 5) * 12,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamp_lifecycle(
+            PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 HAMP lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamp_lifecycle(
+            PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 HAMP lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HAMP_MULTI_HOP_PURIFICATION_MAGIC);
+    assert_eq!(desc2.magic, HAMP_MULTI_HOP_PURIFICATION_MAGIC);
+    assert_eq!(desc1.version, HAMP_MULTI_HOP_PURIFICATION_VERSION);
+    assert_eq!(desc2.version, HAMP_MULTI_HOP_PURIFICATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMP_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HAMP_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_hop_nodes_count,
+        desc2.evaluated_hop_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_purified_state_fidelity_permille,
+        desc2.mean_purified_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_swapping_success_permille,
+        desc2.mean_swapping_success_permille
+    );
+    assert_eq!(
+        desc1.mean_link_transmissivity_permille,
+        desc2.mean_link_transmissivity_permille
+    );
+    assert_eq!(
+        desc1.mean_purification_efficiency_permille,
+        desc2.mean_purification_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_multi_hop_throughput_kpps,
+        desc2.mean_multi_hop_throughput_kpps
+    );
+    assert_eq!(
+        desc1.mean_mesh_entanglement_availability_permille,
+        desc2.mean_mesh_entanglement_availability_permille
+    );
+    assert_eq!(
+        desc1.anyonic_multi_hop_merkle_root,
+        desc2.anyonic_multi_hop_merkle_root
+    );
+    assert_eq!(
+        desc1.multi_hop_telemetry_digest,
+        desc2.multi_hop_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HAMP_MULTI_HOP_PURIFICATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMP_MULTI_HOP_PURIFICATION_WIRE_LEN);
+    assert!(HampDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HampDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HampDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HampCvMultiHopPurificationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamp_lifecycle(
+        PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HampCvMultiHopPurificationError::NonMonotonicEpoch { .. })
+    ));
+}

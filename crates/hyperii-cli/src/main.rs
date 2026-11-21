@@ -232,6 +232,11 @@ use hyperii_crypto::nanowire_topological_anyonic_braiding_memory::{
     SnabDescriptor, MAX_SNAB_LATENCY_NS, PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING,
     SNAB_ANYONIC_BRAIDING_MAGIC, SNAB_ANYONIC_BRAIDING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_anyonic_defect_lattice::{
+    SnadAnyonicDefectLatticeEngine, SnadDefectCalibrationEntry, SnadDefectTelemetryEntry,
+    SnadDescriptor, MAX_SNAD_LATENCY_NS, PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING,
+    SNAD_DEFECT_LATTICE_MAGIC, SNAD_DEFECT_LATTICE_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_anyonic_fusion_lattice::{
     SnafAnyonicFusionLatticeEngine, SnafDescriptor, SnafFusionNodeCalibrationEntry,
     SnafFusionTelemetryEntry, MAX_SNAF_LATENCY_NS, PROFILE_FIBONACCI_ANYON_NON_ABELIAN_FUSION,
@@ -894,6 +899,12 @@ use hyperii_hnx::space_ground_bell_state_analyzer::{
     AbsaBellStateAnalyzerEngine, AbsaDescriptor, AbsaPolarizationCalibrationEntry,
     AbsaTelemetryEntry, ABSA_BELL_STATE_ANALYZER_MAGIC, ABSA_BELL_STATE_ANALYZER_WIRE_LEN,
     MAX_ABSA_LATENCY_NS, PROFILE_LEO_DOWNLINK_BELL_STATE_ANALYZER,
+};
+use hyperii_hnx::space_ground_cv_anyonic_multihop_purification_fabric::{
+    HampCvMultiHopPurificationEngine, HampDescriptor, HampMultiHopCalibrationEntry,
+    HampMultiHopTelemetryEntry, HAMP_MULTI_HOP_PURIFICATION_MAGIC,
+    HAMP_MULTI_HOP_PURIFICATION_WIRE_LEN, MAX_HAMP_LATENCY_NS,
+    PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_routing_fabric::{
     HaarCvAnyonicRoutingEngine, HaarDescriptor, HaarRouteCalibrationEntry,
@@ -13842,6 +13853,118 @@ fn cmd_certify() {
         haar_pass,
     );
 
+    // Stage 255: SNAD Defect Lattice
+    let snad_auth = [0x5Au8; 32];
+    let snad_master = [0x33u8; 32];
+    let snad_target = [0x44u8; 32];
+    let mut snad_engine = SnadAnyonicDefectLatticeEngine::new(0).with_auth_key(snad_auth);
+    let mut snad_calibrations = Vec::with_capacity(16);
+    let mut snad_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        snad_calibrations.push(SnadDefectCalibrationEntry {
+            node_id: 1000 + i as u32,
+            defect_pinning_potential_microev: 4000 + i as u32 * 50,
+            twist_defect_coherence_ms: 120 + i as u32 * 10,
+            homological_code_distance: 7 + (i as u32 % 5),
+        });
+        snad_telemetries.push(SnadDefectTelemetryEntry {
+            node_id: 1000 + i as u32,
+            defect_preservation_fidelity_permille: 994 + (i as u32 % 6),
+            syndrome_measurement_fidelity_permille: 992 + (i as u32 % 8),
+            leakage_suppression_permille: 995 + (i as u32 % 5),
+        });
+    }
+    let (snad_desc, snad_wire) = snad_engine
+        .execute_full_snad_lifecycle(
+            PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING,
+            &snad_calibrations,
+            &snad_telemetries,
+            &snad_master,
+            &snad_target,
+            1,
+        )
+        .expect("Stage 255 SNAD lifecycle failure");
+    let snad_wire_ok = snad_wire.len() == SNAD_DEFECT_LATTICE_WIRE_LEN
+        && snad_wire[0..4] == SNAD_DEFECT_LATTICE_MAGIC;
+    let mut snad_tampered = snad_wire;
+    snad_tampered[16] ^= 0x01;
+    let snad_tamper_ok = SnadDescriptor::from_wire_bytes(&snad_tampered, &snad_auth).is_err();
+    let snad_pass = snad_wire_ok
+        && snad_tamper_ok
+        && snad_desc.epoch == 1
+        && snad_desc.profile_id == PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING
+        && snad_desc.evaluated_defect_nodes_count == 16
+        && snad_desc.mean_defect_preservation_fidelity_permille >= 1
+        && snad_desc.mean_syndrome_measurement_fidelity_permille >= 1
+        && snad_desc.mean_defect_pinning_potential_microev >= 1
+        && snad_desc.mean_twist_defect_coherence_ms >= 1
+        && snad_desc.mean_homological_distance >= 1
+        && snad_desc.mean_leakage_suppression_permille >= 1
+        && snad_desc.tx_master_hgei == snad_master
+        && snad_desc.rx_target_hgei == snad_target
+        && snad_desc.execution_latency_ns <= MAX_SNAD_LATENCY_NS;
+    record_check(
+        "CONF-237",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Defect Lattice & Homological Quantum Memory Preservation Engine (ADR-001/004/005/011/302/304/309/397/486, Stage 255)",
+        snad_pass,
+    );
+
+    // Stage 256: HAMP Multi-Hop Purification
+    let hamp_auth = [0x5Au8; 32];
+    let hamp_master = [0x77u8; 32];
+    let hamp_target = [0x88u8; 32];
+    let mut hamp_engine = HampCvMultiHopPurificationEngine::new(0).with_auth_key(hamp_auth);
+    let mut hamp_calibrations = Vec::with_capacity(16);
+    let mut hamp_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        hamp_calibrations.push(HampMultiHopCalibrationEntry {
+            node_id: 2000 + i as u32,
+            link_transmissivity_permille: 960 + (i as u32 % 30),
+            purification_efficiency_permille: 970 + (i as u32 % 25),
+            memory_coherence_us: 2500 + i as u32 * 50,
+        });
+        hamp_telemetries.push(HampMultiHopTelemetryEntry {
+            node_id: 2000 + i as u32,
+            purified_state_fidelity_permille: 993 + (i as u32 % 7),
+            swapping_success_permille: 991 + (i as u32 % 9),
+            multi_hop_propagation_delay_ns: 20 + (i as u32 % 5),
+        });
+    }
+    let (hamp_desc, hamp_wire) = hamp_engine
+        .execute_full_hamp_lifecycle(
+            PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION,
+            &hamp_calibrations,
+            &hamp_telemetries,
+            &hamp_master,
+            &hamp_target,
+            1,
+        )
+        .expect("Stage 256 HAMP lifecycle failure");
+    let hamp_wire_ok = hamp_wire.len() == HAMP_MULTI_HOP_PURIFICATION_WIRE_LEN
+        && hamp_wire[0..4] == HAMP_MULTI_HOP_PURIFICATION_MAGIC;
+    let mut hamp_tampered = hamp_wire;
+    hamp_tampered[16] ^= 0x01;
+    let hamp_tamper_ok = HampDescriptor::from_wire_bytes(&hamp_tampered, &hamp_auth).is_err();
+    let hamp_pass = hamp_wire_ok
+        && hamp_tamper_ok
+        && hamp_desc.epoch == 1
+        && hamp_desc.profile_id == PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION
+        && hamp_desc.evaluated_hop_nodes_count == 16
+        && hamp_desc.mean_purified_state_fidelity_permille >= 1
+        && hamp_desc.mean_swapping_success_permille >= 1
+        && hamp_desc.mean_link_transmissivity_permille >= 1
+        && hamp_desc.mean_purification_efficiency_permille >= 1
+        && hamp_desc.mean_multi_hop_throughput_kpps >= 1
+        && hamp_desc.mean_mesh_entanglement_availability_permille >= 1
+        && hamp_desc.tx_master_hgei == hamp_master
+        && hamp_desc.rx_target_hgei == hamp_target
+        && hamp_desc.execution_latency_ns <= MAX_HAMP_LATENCY_NS;
+    record_check(
+        "CONF-238",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Multi-Hop Teleportation Entanglement Purification Swapping & Distributed Quantum Memory Mesh Fabric (ADR-001/004/005/011/302/304/309/397/487, Stage 256)",
+        hamp_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -13851,7 +13974,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 236 / 236 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 238 / 238 MANDATORY GATES PASSED (100% Post-Bicentennial Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -33364,6 +33487,290 @@ fn run_haar_anyonic_routing_stage254(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snad_defect_lattice_stage255(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 TOPOLOGICAL DEFECT LATTICE (SNAD) ENGINE");
+    println!("================================================================================");
+    println!(
+        "Executing SNAD Anyonic Defect Lattice Engine (Action: {})",
+        action
+    );
+    println!(
+        "Stage 255: Cryogenic Superconducting Nanowire Topological Anyonic Defect Lattice & Homological Quantum Memory Preservation Engine"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/338/381/486, Stage 255");
+    println!("================================================================================\n");
+
+    let master_node = [0x33u8; 32];
+    let target_node = [0x44u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_HOMOLOGICAL_TOPOLOGICAL_DEFECT_BRAIDING;
+    let mut engine = SnadAnyonicDefectLatticeEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnadDefectCalibrationEntry {
+            node_id: 1000 + i as u32,
+            defect_pinning_potential_microev: 4000 + i as u32 * 50,
+            twist_defect_coherence_ms: 120 + i as u32 * 10,
+            homological_code_distance: 7 + (i as u32 % 5),
+        });
+        telemetry.push(SnadDefectTelemetryEntry {
+            node_id: 1000 + i as u32,
+            defect_preservation_fidelity_permille: 994 + (i as u32 % 6),
+            syndrome_measurement_fidelity_permille: 992 + (i as u32 % 8),
+            leakage_suppression_permille: 995 + (i as u32 % 5),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_defect_lattice_and_calibration(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 255 SNAD defect lattice initialization failure");
+
+    println!("[1/3] Step 1: Anyonic Defect Lattice Calibration & Pinning Allocation:");
+    println!(
+        "  • Evaluated Defect Nodes              : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : Homological Topological Defect Braiding (Profile 2)"
+    );
+    println!(
+        "  • Mean Defect Pinning Potential       : {} µeV",
+        engine.mean_defect_pinning_potential_microev
+    );
+    println!(
+        "  • Mean Twist Defect Coherence         : {} ms",
+        engine.mean_twist_defect_coherence_ms
+    );
+    println!(
+        "  • Mean Homological Distance           : d = {}",
+        engine.mean_homological_distance
+    );
+    println!(
+        "  • Mean Leakage Suppression            : {:.1}%",
+        engine.mean_leakage_suppression_permille as f64 / 10.0
+    );
+    println!(
+        "  • Anyonic Defect Merkle Root          : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNAD defect lattice initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_defect_telemetry_and_syndrome(&telemetry)
+        .expect("Stage 255 SNAD defect telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Defect Telemetry & Syndrome Measurement Transduction:");
+    println!(
+        "  • Defect Preservation Fidelity        : {:.1}%",
+        engine.mean_defect_preservation_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Syndrome Measurement Fidelity       : {:.1}%",
+        engine.mean_syndrome_measurement_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Defect Telemetry Digest             : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNAD defect telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 255 SNAD state latching failure");
+
+    let decoded = SnadDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 255 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNAD Defect Engine State Latching & Network Security:");
+    println!(
+        "  • SNAD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNAD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNAD-DEFECT-LATTICE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  TOPOLOGICAL DEFECT LATTICE (SNAD)                   : CERTIFIED (Stage 255)");
+    println!(
+        "  Total Stage 255 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamp_multihop_purification_stage256(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SPACE-GROUND ANYONIC MULTI-HOP PURIFICATION (HAMP) FABRIC");
+    println!("================================================================================");
+    println!(
+        "Executing HAMP Multi-Hop Purification Fabric (Action: {})",
+        action
+    );
+    println!(
+        "Stage 256: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Multi-Hop Teleportation Entanglement Purification Swapping & Distributed Quantum Memory Mesh Fabric"
+    );
+    println!("Normative References: ADR-001/004/011/302/304/309/397/487, Stage 256");
+    println!("================================================================================\n");
+
+    let master_node = [0x77u8; 32];
+    let target_node = [0x88u8; 32];
+    let auth_key = [0x5Au8; 32];
+    let profile = PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_PURIFICATION;
+    let mut engine = HampCvMultiHopPurificationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HampMultiHopCalibrationEntry {
+            node_id: 2000 + i as u32,
+            link_transmissivity_permille: 960 + (i as u32 % 30),
+            purification_efficiency_permille: 970 + (i as u32 % 25),
+            memory_coherence_us: 2500 + i as u32 * 50,
+        });
+        telemetry.push(HampMultiHopTelemetryEntry {
+            node_id: 2000 + i as u32,
+            purified_state_fidelity_permille: 993 + (i as u32 % 7),
+            swapping_success_permille: 991 + (i as u32 % 9),
+            multi_hop_propagation_delay_ns: 20 + (i as u32 % 5),
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_multi_hop_mesh_and_calibration(
+            profile,
+            &calibration,
+            &master_node,
+            &target_node,
+        )
+        .expect("Stage 256 HAMP multi-hop mesh initialization failure");
+
+    println!("[1/3] Step 1: Space-Ground Multi-Hop Mesh Calibration & Link Budget:");
+    println!(
+        "  • Evaluated Hop Nodes                 : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Profile                             : Space-Ground Multi-Hop Entanglement Purification (Profile 1)"
+    );
+    println!(
+        "  • Mean Link Transmissivity            : {:.1}%",
+        engine.mean_link_transmissivity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Purification Efficiency        : {:.1}%",
+        engine.mean_purification_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Multi-Hop Throughput           : {} kpps",
+        engine.mean_multi_hop_throughput_kpps
+    );
+    println!(
+        "  • Mean Mesh Availability              : {:.1}%",
+        engine.mean_mesh_entanglement_availability_permille as f64 / 10.0
+    );
+    println!(
+        "  • Anyonic Multi-Hop Merkle Root       : {:02x?}...",
+        &merkle_root[..8]
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHAMP multi-hop mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let digest = engine
+        .resolve_multi_hop_telemetry(&telemetry)
+        .expect("Stage 256 HAMP multi-hop telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: Multi-Hop Purification Telemetry Transduction:");
+    println!(
+        "  • Purified State Fidelity             : {:.1}%",
+        engine.mean_purified_state_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Swapping Success Rate               : {:.1}%",
+        engine.mean_swapping_success_permille as f64 / 10.0
+    );
+    println!(
+        "  • Multi-Hop Telemetry Digest          : {:02x?}...",
+        &digest[..8]
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAMP multi-hop telemetry phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 256 HAMP state latching failure");
+
+    let decoded = HampDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 256 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAMP Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMP)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMP-MULTI-HOP-PURIFICATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!("  MULTI-HOP PURIFICATION FABRIC (HAMP)                : CERTIFIED (Stage 256)");
+    println!(
+        "  Total Stage 256 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -42628,6 +43035,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haar_anyonic_routing_stage254(action);
         }
+        "snad" | "defect-lattice" | "twist-defect" | "snad-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snad_defect_lattice_stage255(action);
+        }
+        "hamp" | "multihop-purification" | "anyonic-multihop" | "hamp-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamp_multihop_purification_stage256(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -43337,7 +43752,13 @@ entity OrderGateway {
                 "  hyperii haar [init|telemetry|latch]           Execute Space-Ground Anyonic Routing Fabric (Stage 254)"
             );
             println!(
-                "  hyperii certify                               Run 236-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
+                "  hyperii snad [init|telemetry|latch]           Execute Cryogenic Topological Defect Lattice Engine (Stage 255)"
+            );
+            println!(
+                "  hyperii hamp [init|telemetry|latch]           Execute Space-Ground Anyonic Multi-Hop Purification Fabric (Stage 256)"
+            );
+            println!(
+                "  hyperii certify                               Run 238-gate IETF normative conformance attestation (100% Post-Bicentennial Complete)"
             );
         }
     }
