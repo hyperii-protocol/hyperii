@@ -26830,3 +26830,236 @@ fn integration_stage258_hams_multihop_switching_chaos_invariants() {
         Err(HamsCvMultiHopSwitchingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage259_snam_syndrome_decoder_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_syndrome_decoder::{
+        make_test_snam_node, SnamDescriptor, SnamSyndromeDecoderEngine, SnamSyndromeDecoderError,
+        SnamSyndromeTelemetryEntry, FLAG_ALL_SNAM_STAGES, PROFILE_FAST_MWPM_SYNDROME_DECODING,
+        SNAM_SYNDROME_DECODER_MAGIC, SNAM_SYNDROME_DECODER_WIRE_LEN, SNAM_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snam_node(1),
+        make_test_snam_node(2),
+        make_test_snam_node(3),
+        make_test_snam_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnamSyndromeTelemetryEntry {
+            node_id: 1,
+            decoding_fidelity_permille: 994,
+            matching_accuracy_permille: 992,
+            correction_success_margin_permille: 150,
+        },
+        SnamSyndromeTelemetryEntry {
+            node_id: 2,
+            decoding_fidelity_permille: 995,
+            matching_accuracy_permille: 993,
+            correction_success_margin_permille: 160,
+        },
+        SnamSyndromeTelemetryEntry {
+            node_id: 3,
+            decoding_fidelity_permille: 996,
+            matching_accuracy_permille: 994,
+            correction_success_margin_permille: 170,
+        },
+        SnamSyndromeTelemetryEntry {
+            node_id: 4,
+            decoding_fidelity_permille: 997,
+            matching_accuracy_permille: 995,
+            correction_success_margin_permille: 180,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnamSyndromeDecoderEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnamSyndromeDecoderEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snam_lifecycle(
+            PROFILE_FAST_MWPM_SYNDROME_DECODING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snam_lifecycle(
+            PROFILE_FAST_MWPM_SYNDROME_DECODING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAM_SYNDROME_DECODER_MAGIC);
+    assert_eq!(desc1.version, SNAM_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAM_STAGES);
+    assert_eq!(
+        desc1.syndrome_decoder_merkle_root,
+        desc2.syndrome_decoder_merkle_root
+    );
+    assert_eq!(
+        desc1.decoding_telemetry_digest,
+        desc2.decoding_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAM_SYNDROME_DECODER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAM_SYNDROME_DECODER_WIRE_LEN);
+    assert!(SnamDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnamDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnamDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnamSyndromeDecoderEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snam_lifecycle(
+        PROFILE_FAST_MWPM_SYNDROME_DECODING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnamSyndromeDecoderError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage260_hamx_flow_multiplexing_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_flow_multiplexing_fabric::{
+        make_test_hamx_node, HamxCvFlowMultiplexingEngine, HamxCvFlowMultiplexingError,
+        HamxDescriptor, HamxFlowTelemetryEntry, FLAG_ALL_HAMX_STAGES, HAMX_FLOW_MULTIPLEXING_MAGIC,
+        HAMX_FLOW_MULTIPLEXING_VERSION, HAMX_FLOW_MULTIPLEXING_WIRE_LEN,
+        PROFILE_SPACE_GROUND_FLOW_MULTIPLEXING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamx_node(1),
+        make_test_hamx_node(2),
+        make_test_hamx_node(3),
+        make_test_hamx_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HamxFlowTelemetryEntry {
+            node_id: 1,
+            multiplexed_state_fidelity_permille: 994,
+            scheduling_fairness_permille: 991,
+            propagation_delay_ns: 1520,
+        },
+        HamxFlowTelemetryEntry {
+            node_id: 2,
+            multiplexed_state_fidelity_permille: 995,
+            scheduling_fairness_permille: 992,
+            propagation_delay_ns: 1510,
+        },
+        HamxFlowTelemetryEntry {
+            node_id: 3,
+            multiplexed_state_fidelity_permille: 996,
+            scheduling_fairness_permille: 993,
+            propagation_delay_ns: 1530,
+        },
+        HamxFlowTelemetryEntry {
+            node_id: 4,
+            multiplexed_state_fidelity_permille: 997,
+            scheduling_fairness_permille: 994,
+            propagation_delay_ns: 1540,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HamxCvFlowMultiplexingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamxCvFlowMultiplexingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamx_lifecycle(
+            PROFILE_SPACE_GROUND_FLOW_MULTIPLEXING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamx_lifecycle(
+            PROFILE_SPACE_GROUND_FLOW_MULTIPLEXING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAMX_FLOW_MULTIPLEXING_MAGIC);
+    assert_eq!(desc1.version, HAMX_FLOW_MULTIPLEXING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMX_STAGES);
+    assert_eq!(
+        desc1.flow_multiplexing_merkle_root,
+        desc2.flow_multiplexing_merkle_root
+    );
+    assert_eq!(
+        desc1.scheduling_telemetry_digest,
+        desc2.scheduling_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMX_FLOW_MULTIPLEXING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMX_FLOW_MULTIPLEXING_WIRE_LEN);
+    assert!(HamxDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamxDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamxDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamxCvFlowMultiplexingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamx_lifecycle(
+        PROFILE_SPACE_GROUND_FLOW_MULTIPLEXING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamxCvFlowMultiplexingError::NonMonotonicEpoch { .. })
+    ));
+}
