@@ -25576,3 +25576,260 @@ fn integration_stage248_haes_swapping_fabric_chaos_invariants() {
         Err(HaesCvEntanglementSwappingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage249_sncg_graph_coloring_chaos_invariants() {
+    use hyperii_crypto::nanowire_cluster_graph_coloring_blind_computation::{
+        make_test_sncg_node, SncgBlindTelemetryEntry, SncgDescriptor, SncgGraphColoringEngine,
+        SncgGraphColoringError, FLAG_ALL_SNCG_STAGES,
+        PROFILE_MBQC_BLIND_QUANTUM_COMPUTING_CLUSTER_GRAPH, SNCG_GRAPH_COLORING_MAGIC,
+        SNCG_GRAPH_COLORING_VERSION, SNCG_GRAPH_COLORING_WIRE_LEN,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let mut engine1 = SncgGraphColoringEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SncgGraphColoringEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_sncg_node).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| SncgBlindTelemetryEntry {
+            node_id: i,
+            blind_privacy_fidelity_permille: 975 + (i % 5) * 4,
+            cluster_entanglement_witness_permille: 950 + (i % 6) * 5,
+            trap_qubit_detection_efficiency_permille: 960 + (i % 4) * 8,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_sncg_lifecycle(
+            PROFILE_MBQC_BLIND_QUANTUM_COMPUTING_CLUSTER_GRAPH,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 SNCG lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_sncg_lifecycle(
+            PROFILE_MBQC_BLIND_QUANTUM_COMPUTING_CLUSTER_GRAPH,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 SNCG lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, SNCG_GRAPH_COLORING_MAGIC);
+    assert_eq!(desc2.magic, SNCG_GRAPH_COLORING_MAGIC);
+    assert_eq!(desc1.version, SNCG_GRAPH_COLORING_VERSION);
+    assert_eq!(desc2.version, SNCG_GRAPH_COLORING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNCG_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_SNCG_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_graph_nodes_count,
+        desc2.evaluated_graph_nodes_count
+    );
+    assert_eq!(
+        desc1.mean_graph_coloring_chromatic_number,
+        desc2.mean_graph_coloring_chromatic_number
+    );
+    assert_eq!(
+        desc1.mean_blind_computation_privacy_fidelity_permille,
+        desc2.mean_blind_computation_privacy_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_cluster_state_entanglement_witness_permille,
+        desc2.mean_cluster_state_entanglement_witness_permille
+    );
+    assert_eq!(
+        desc1.mean_stabilizer_measurement_efficiency_permille,
+        desc2.mean_stabilizer_measurement_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_blind_quantum_circuit_depth,
+        desc2.mean_blind_quantum_circuit_depth
+    );
+    assert_eq!(
+        desc1.mean_verifiable_trap_qubit_detection_efficiency_permille,
+        desc2.mean_verifiable_trap_qubit_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.cluster_graph_topology_merkle_root,
+        desc2.cluster_graph_topology_merkle_root
+    );
+    assert_eq!(
+        desc1.blind_computation_telemetry_digest,
+        desc2.blind_computation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), SNCG_GRAPH_COLORING_WIRE_LEN);
+    assert_eq!(wire2.len(), SNCG_GRAPH_COLORING_WIRE_LEN);
+    assert!(SncgDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SncgDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SncgDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SncgGraphColoringEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_sncg_lifecycle(
+        PROFILE_MBQC_BLIND_QUANTUM_COMPUTING_CLUSTER_GRAPH,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SncgGraphColoringError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage250_hatp_teleportation_fabric_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_teleportation_purification_fabric::{
+        make_test_hatp_channel, HatpCvTeleportationPurificationEngine,
+        HatpCvTeleportationPurificationError, HatpDescriptor, HatpTeleportationTelemetryEntry,
+        FLAG_ALL_HATP_STAGES, HATP_TELEPORTATION_MAGIC, HATP_TELEPORTATION_VERSION,
+        HATP_TELEPORTATION_WIRE_LEN, PROFILE_SPACE_GROUND_COHERENT_CV_TELEPORTATION_RELAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let mut engine1 = HatpCvTeleportationPurificationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HatpCvTeleportationPurificationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let calibration_entries: Vec<_> = (1..=16).map(make_test_hatp_channel).collect();
+    let telemetry_entries: Vec<_> = (1..=16)
+        .map(|i| HatpTeleportationTelemetryEntry {
+            channel_id: i,
+            teleported_fidelity_permille: 965 + (i % 6) * 4,
+            homodyne_efficiency_permille: 950 + (i % 8) * 5,
+            purification_gain_permille: 600 + (i % 10) * 20,
+        })
+        .collect();
+
+    let (desc1, wire1) = engine1
+        .execute_full_hatp_lifecycle(
+            PROFILE_SPACE_GROUND_COHERENT_CV_TELEPORTATION_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 1 HATP lifecycle execution failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hatp_lifecycle(
+            PROFILE_SPACE_GROUND_COHERENT_CV_TELEPORTATION_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Engine 2 HATP lifecycle execution failed");
+
+    // Invariant 1: Cross-instance deterministic state latching & descriptor equivalence
+    assert_eq!(desc1.magic, HATP_TELEPORTATION_MAGIC);
+    assert_eq!(desc2.magic, HATP_TELEPORTATION_MAGIC);
+    assert_eq!(desc1.version, HATP_TELEPORTATION_VERSION);
+    assert_eq!(desc2.version, HATP_TELEPORTATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HATP_STAGES);
+    assert_eq!(desc2.flags, FLAG_ALL_HATP_STAGES);
+    assert_eq!(desc1.profile_id, desc2.profile_id);
+    assert_eq!(desc1.epoch, desc2.epoch);
+    assert_eq!(
+        desc1.evaluated_teleportation_channels_count,
+        desc2.evaluated_teleportation_channels_count
+    );
+    assert_eq!(
+        desc1.mean_teleported_quantum_state_fidelity_permille,
+        desc2.mean_teleported_quantum_state_fidelity_permille
+    );
+    assert_eq!(
+        desc1.mean_cv_homodyne_detection_efficiency_permille,
+        desc2.mean_cv_homodyne_detection_efficiency_permille
+    );
+    assert_eq!(
+        desc1.mean_purification_gain_permille,
+        desc2.mean_purification_gain_permille
+    );
+    assert_eq!(
+        desc1.mean_feedforward_classical_delay_ns,
+        desc2.mean_feedforward_classical_delay_ns
+    );
+    assert_eq!(
+        desc1.mean_teleportation_throughput_kpps,
+        desc2.mean_teleportation_throughput_kpps
+    );
+    assert_eq!(
+        desc1.mean_space_ground_link_availability_permille,
+        desc2.mean_space_ground_link_availability_permille
+    );
+    assert_eq!(
+        desc1.teleportation_channel_merkle_root,
+        desc2.teleportation_channel_merkle_root
+    );
+    assert_eq!(
+        desc1.purification_telemetry_digest,
+        desc2.purification_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert_eq!(wire1.len(), HATP_TELEPORTATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HATP_TELEPORTATION_WIRE_LEN);
+    assert!(HatpDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HatpDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HatpDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine =
+        HatpCvTeleportationPurificationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hatp_lifecycle(
+        PROFILE_SPACE_GROUND_COHERENT_CV_TELEPORTATION_RELAY,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HatpCvTeleportationPurificationError::NonMonotonicEpoch { .. })
+    ));
+}
