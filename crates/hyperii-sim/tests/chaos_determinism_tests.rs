@@ -26597,3 +26597,236 @@ fn integration_stage256_hamp_multihop_purification_chaos_invariants() {
         Err(HampCvMultiHopPurificationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage257_snas_surface_surgery_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_surface_surgery::{
+        make_test_snas_node, SnasDescriptor, SnasPatchTelemetryEntry, SnasSurfaceSurgeryEngine,
+        SnasSurfaceSurgeryError, FLAG_ALL_SNAS_STAGES, PROFILE_SURFACE_CODE_PATCH_MERGING,
+        SNAS_SURFACE_SURGERY_MAGIC, SNAS_SURFACE_SURGERY_WIRE_LEN, SNAS_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snas_node(1),
+        make_test_snas_node(2),
+        make_test_snas_node(3),
+        make_test_snas_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnasPatchTelemetryEntry {
+            node_id: 1,
+            patch_merge_fidelity_permille: 994,
+            transversal_gate_fidelity_permille: 992,
+            fault_tolerant_threshold_margin_permille: 150,
+        },
+        SnasPatchTelemetryEntry {
+            node_id: 2,
+            patch_merge_fidelity_permille: 995,
+            transversal_gate_fidelity_permille: 993,
+            fault_tolerant_threshold_margin_permille: 160,
+        },
+        SnasPatchTelemetryEntry {
+            node_id: 3,
+            patch_merge_fidelity_permille: 996,
+            transversal_gate_fidelity_permille: 994,
+            fault_tolerant_threshold_margin_permille: 170,
+        },
+        SnasPatchTelemetryEntry {
+            node_id: 4,
+            patch_merge_fidelity_permille: 997,
+            transversal_gate_fidelity_permille: 995,
+            fault_tolerant_threshold_margin_permille: 180,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnasSurfaceSurgeryEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnasSurfaceSurgeryEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snas_lifecycle(
+            PROFILE_SURFACE_CODE_PATCH_MERGING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snas_lifecycle(
+            PROFILE_SURFACE_CODE_PATCH_MERGING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAS_SURFACE_SURGERY_MAGIC);
+    assert_eq!(desc1.version, SNAS_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAS_STAGES);
+    assert_eq!(
+        desc1.surface_surgery_merkle_root,
+        desc2.surface_surgery_merkle_root
+    );
+    assert_eq!(
+        desc1.surgery_telemetry_digest,
+        desc2.surgery_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAS_SURFACE_SURGERY_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAS_SURFACE_SURGERY_WIRE_LEN);
+    assert!(SnasDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnasDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnasDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnasSurfaceSurgeryEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snas_lifecycle(
+        PROFILE_SURFACE_CODE_PATCH_MERGING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnasSurfaceSurgeryError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage258_hams_multihop_switching_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_multihop_switching_fabric::{
+        make_test_hams_node, HamsCvMultiHopSwitchingEngine, HamsCvMultiHopSwitchingError,
+        HamsDescriptor, HamsSwitchTelemetryEntry, FLAG_ALL_HAMS_STAGES,
+        HAMS_MULTI_HOP_SWITCHING_MAGIC, HAMS_MULTI_HOP_SWITCHING_VERSION,
+        HAMS_MULTI_HOP_SWITCHING_WIRE_LEN, PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_SWITCHING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hams_node(1),
+        make_test_hams_node(2),
+        make_test_hams_node(3),
+        make_test_hams_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HamsSwitchTelemetryEntry {
+            node_id: 1,
+            switched_state_fidelity_permille: 994,
+            cross_connect_isolation_permille: 991,
+            multi_hop_propagation_delay_ns: 25,
+        },
+        HamsSwitchTelemetryEntry {
+            node_id: 2,
+            switched_state_fidelity_permille: 995,
+            cross_connect_isolation_permille: 992,
+            multi_hop_propagation_delay_ns: 26,
+        },
+        HamsSwitchTelemetryEntry {
+            node_id: 3,
+            switched_state_fidelity_permille: 996,
+            cross_connect_isolation_permille: 993,
+            multi_hop_propagation_delay_ns: 27,
+        },
+        HamsSwitchTelemetryEntry {
+            node_id: 4,
+            switched_state_fidelity_permille: 997,
+            cross_connect_isolation_permille: 994,
+            multi_hop_propagation_delay_ns: 28,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HamsCvMultiHopSwitchingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamsCvMultiHopSwitchingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hams_lifecycle(
+            PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_SWITCHING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hams_lifecycle(
+            PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_SWITCHING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAMS_MULTI_HOP_SWITCHING_MAGIC);
+    assert_eq!(desc1.version, HAMS_MULTI_HOP_SWITCHING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMS_STAGES);
+    assert_eq!(
+        desc1.anyonic_switching_merkle_root,
+        desc2.anyonic_switching_merkle_root
+    );
+    assert_eq!(
+        desc1.switching_telemetry_digest,
+        desc2.switching_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMS_MULTI_HOP_SWITCHING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMS_MULTI_HOP_SWITCHING_WIRE_LEN);
+    assert!(HamsDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamsDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamsDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamsCvMultiHopSwitchingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hams_lifecycle(
+        PROFILE_SPACE_GROUND_MULTI_HOP_ENTANGLEMENT_SWITCHING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamsCvMultiHopSwitchingError::NonMonotonicEpoch { .. })
+    ));
+}
