@@ -27765,3 +27765,237 @@ fn integration_stage266_hame_ephemeris_sync_chaos_invariants() {
         Err(HameCvEphemerisSyncError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage267_snaq_logical_readout_quorum_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_logical_readout_quorum::{
+        make_test_snaq_node, SnaqDescriptor, SnaqLogicalReadoutError,
+        SnaqLogicalReadoutQuorumEngine, SnaqReadoutTelemetryEntry, FLAG_ALL_SNAQ_STAGES,
+        PROFILE_QUORUM_NON_DEMOLITION_PARITY_READOUT, SNAQ_LOGICAL_READOUT_QUORUM_MAGIC,
+        SNAQ_LOGICAL_READOUT_QUORUM_WIRE_LEN, SNAQ_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snaq_node(1),
+        make_test_snaq_node(2),
+        make_test_snaq_node(3),
+        make_test_snaq_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnaqReadoutTelemetryEntry {
+            node_id: 1,
+            logical_readout_fidelity_permille: 994,
+            quorum_consensus_agreement_permille: 970,
+            readout_assignment_error_ppm: 25,
+        },
+        SnaqReadoutTelemetryEntry {
+            node_id: 2,
+            logical_readout_fidelity_permille: 995,
+            quorum_consensus_agreement_permille: 975,
+            readout_assignment_error_ppm: 28,
+        },
+        SnaqReadoutTelemetryEntry {
+            node_id: 3,
+            logical_readout_fidelity_permille: 996,
+            quorum_consensus_agreement_permille: 980,
+            readout_assignment_error_ppm: 30,
+        },
+        SnaqReadoutTelemetryEntry {
+            node_id: 4,
+            logical_readout_fidelity_permille: 997,
+            quorum_consensus_agreement_permille: 985,
+            readout_assignment_error_ppm: 24,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnaqLogicalReadoutQuorumEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnaqLogicalReadoutQuorumEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snaq_lifecycle(
+            PROFILE_QUORUM_NON_DEMOLITION_PARITY_READOUT,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snaq_lifecycle(
+            PROFILE_QUORUM_NON_DEMOLITION_PARITY_READOUT,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAQ_LOGICAL_READOUT_QUORUM_MAGIC);
+    assert_eq!(desc1.version, SNAQ_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAQ_STAGES);
+    assert_eq!(
+        desc1.readout_quorum_merkle_root,
+        desc2.readout_quorum_merkle_root
+    );
+    assert_eq!(
+        desc1.readout_telemetry_digest,
+        desc2.readout_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAQ_LOGICAL_READOUT_QUORUM_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAQ_LOGICAL_READOUT_QUORUM_WIRE_LEN);
+    assert!(SnaqDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnaqDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnaqDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnaqLogicalReadoutQuorumEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snaq_lifecycle(
+        PROFILE_QUORUM_NON_DEMOLITION_PARITY_READOUT,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnaqLogicalReadoutError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage268_hamq_global_orchestration_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_global_orchestration_fabric::{
+        make_test_hamq_node, HamqCvGlobalOrchestrationEngine, HamqCvGlobalOrchestrationError,
+        HamqDescriptor, HamqOrchestrationTelemetryEntry, FLAG_ALL_HAMQ_STAGES,
+        HAMQ_GLOBAL_ORCHESTRATION_MAGIC, HAMQ_GLOBAL_ORCHESTRATION_VERSION,
+        HAMQ_GLOBAL_ORCHESTRATION_WIRE_LEN, PROFILE_QUARTER_MILLENNIUM_FINALITY_ANCHOR,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamq_node(1),
+        make_test_hamq_node(2),
+        make_test_hamq_node(3),
+        make_test_hamq_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HamqOrchestrationTelemetryEntry {
+            node_id: 1,
+            end_to_end_entanglement_fidelity_permille: 994,
+            global_orchestration_availability_permille: 993,
+            control_plane_convergence_us: 250,
+        },
+        HamqOrchestrationTelemetryEntry {
+            node_id: 2,
+            end_to_end_entanglement_fidelity_permille: 995,
+            global_orchestration_availability_permille: 994,
+            control_plane_convergence_us: 260,
+        },
+        HamqOrchestrationTelemetryEntry {
+            node_id: 3,
+            end_to_end_entanglement_fidelity_permille: 996,
+            global_orchestration_availability_permille: 995,
+            control_plane_convergence_us: 270,
+        },
+        HamqOrchestrationTelemetryEntry {
+            node_id: 4,
+            end_to_end_entanglement_fidelity_permille: 997,
+            global_orchestration_availability_permille: 996,
+            control_plane_convergence_us: 280,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HamqCvGlobalOrchestrationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamqCvGlobalOrchestrationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamq_lifecycle(
+            PROFILE_QUARTER_MILLENNIUM_FINALITY_ANCHOR,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamq_lifecycle(
+            PROFILE_QUARTER_MILLENNIUM_FINALITY_ANCHOR,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAMQ_GLOBAL_ORCHESTRATION_MAGIC);
+    assert_eq!(desc1.version, HAMQ_GLOBAL_ORCHESTRATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMQ_STAGES);
+    assert_eq!(
+        desc1.global_orchestration_merkle_root,
+        desc2.global_orchestration_merkle_root
+    );
+    assert_eq!(
+        desc1.orchestration_telemetry_digest,
+        desc2.orchestration_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMQ_GLOBAL_ORCHESTRATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMQ_GLOBAL_ORCHESTRATION_WIRE_LEN);
+    assert!(HamqDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamqDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamqDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamqCvGlobalOrchestrationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamq_lifecycle(
+        PROFILE_QUARTER_MILLENNIUM_FINALITY_ANCHOR,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamqCvGlobalOrchestrationError::NonMonotonicEpoch { .. })
+    ));
+}

@@ -1,4 +1,4 @@
-# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-497`)
+# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-499`)
 
 Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by an executable implementation and automated regression test in this workspace.
 
@@ -48,7 +48,7 @@ Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by a
 | **`ADR-321`** | Post-Partition Reconnect Thundering Herd | Decorrelated exponential jitter keyed by `HGEI` (`compute_decorrelated_jitter_ms`). | `compute_decorrelated_jitter_ms` |
 | **`ADR-322`** | Cross-Domain Trace Deanonymization & Call-Graph Leakage | `HmacTraceForker` blinded trace IDs under keyed BLAKE3 derivation (`hyperii.trace.fork.v3`). | `HmacTraceForker::fork_trace_id` |
 
-## Part III: Post-Centennial & Post-Bicentennial Quantum, Optical, Topological & Space-Ground Substrate ADRs (`ADR-323` – `ADR-497`)
+## Part III: Post-Centennial & Post-Bicentennial Quantum, Optical, Topological & Space-Ground Substrate ADRs (`ADR-323` – `ADR-499`)
 
 | ADR ID | Architectural Subsystem & Stage | Normative Resolution | Implementation Crate & Conformance Gate |
 | :--- | :--- | :--- | :--- |
@@ -180,3 +180,5 @@ Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by a
 | **`ADR-495`** | Stage 264: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Fault-Isolation & Autonomous Link Failover Mesh Fabric | Canonical 240B `HamfDescriptor` (Magic `HAMF`, Domain `HYPERII-V3-HAMF-FAULT-ISOLATION-V1`) with $< 10.0\text{ ms}$ SLO & 16-point tamper matrix. | `hyperii_hnx::space_ground_cv_anyonic_fault_isolation_fabric` (`CONF-246`) |
 | **`ADR-496`** | Stage 265: Cryogenic Superconducting Nanowire Topological Anyonic Cross-Chip Photonic Interconnect & Modular Cryostat Entanglement Bus Engine | Canonical 240B `SnaiDescriptor` (Magic `SNAI`, Domain `HYPERII-V3-SNAI-CRYO-INTERCONNECT-BUS-V1`) with $< 10.0\text{ ms}$ SLO & 16-point tamper matrix. | `hyperii_crypto::nanowire_topological_anyonic_cryo_interconnect_bus` (`CONF-247`) |
 | **`ADR-497`** | Stage 266: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Orbital Constellation Ephemeris & Doppler Phase Synchronization Fabric | Canonical 240B `HameDescriptor` (Magic `HAME`, Domain `HYPERII-V3-HAME-EPHEMERIS-SYNC-V1`) with $< 10.0\text{ ms}$ SLO & 16-point tamper matrix. | `hyperii_hnx::space_ground_cv_anyonic_ephemeris_sync_fabric` (`CONF-248`) |
+| **`ADR-498`** | Stage 267: Cryogenic Superconducting Nanowire Topological Anyonic Quorum-Attested Logical Readout & Distributed Quantum Verification Engine | Canonical 240B `SnaqDescriptor` (Magic `SNAQ`, Domain `HYPERII-V3-SNAQ-LOGICAL-READOUT-QUORUM-V1`) with $< 10.0\text{ ms}$ SLO & 16-point tamper matrix. | `hyperii_crypto::nanowire_topological_anyonic_logical_readout_quorum` (`CONF-249`) |
+| **`ADR-499`** | Stage 268: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Global Quantum Internet Orchestration & Quarter-Millennium Finality Fabric | Canonical 240B `HamqDescriptor` (Magic `HAMQ`, Domain `HYPERII-V3-HAMQ-GLOBAL-QUANTUM-ORCHESTRATION-V1`) with $< 10.0\text{ ms}$ SLO & 16-point tamper matrix. | `hyperii_hnx::space_ground_cv_anyonic_global_orchestration_fabric` (`CONF-250`) |
