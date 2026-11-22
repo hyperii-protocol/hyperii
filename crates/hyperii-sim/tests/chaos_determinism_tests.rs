@@ -27531,3 +27531,237 @@ fn integration_stage264_hamf_fault_isolation_chaos_invariants() {
         Err(HamfCvFaultIsolationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage265_snai_cryo_interconnect_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_cryo_interconnect_bus::{
+        make_test_snai_node, SnaiCryoInterconnectBusEngine, SnaiCryoInterconnectError,
+        SnaiDescriptor, SnaiInterconnectTelemetryEntry, FLAG_ALL_SNAI_STAGES,
+        PROFILE_CRYOSTAT_MICROWAVE_OPTICAL_BUS, SNAI_CRYO_INTERCONNECT_MAGIC,
+        SNAI_CRYO_INTERCONNECT_WIRE_LEN, SNAI_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snai_node(1),
+        make_test_snai_node(2),
+        make_test_snai_node(3),
+        make_test_snai_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnaiInterconnectTelemetryEntry {
+            node_id: 1,
+            cross_chip_bell_fidelity_permille: 994,
+            interconnect_transfer_efficiency_permille: 960,
+            entanglement_generation_rate_khz: 610,
+        },
+        SnaiInterconnectTelemetryEntry {
+            node_id: 2,
+            cross_chip_bell_fidelity_permille: 995,
+            interconnect_transfer_efficiency_permille: 965,
+            entanglement_generation_rate_khz: 620,
+        },
+        SnaiInterconnectTelemetryEntry {
+            node_id: 3,
+            cross_chip_bell_fidelity_permille: 996,
+            interconnect_transfer_efficiency_permille: 970,
+            entanglement_generation_rate_khz: 630,
+        },
+        SnaiInterconnectTelemetryEntry {
+            node_id: 4,
+            cross_chip_bell_fidelity_permille: 997,
+            interconnect_transfer_efficiency_permille: 975,
+            entanglement_generation_rate_khz: 640,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnaiCryoInterconnectBusEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnaiCryoInterconnectBusEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snai_lifecycle(
+            PROFILE_CRYOSTAT_MICROWAVE_OPTICAL_BUS,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snai_lifecycle(
+            PROFILE_CRYOSTAT_MICROWAVE_OPTICAL_BUS,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAI_CRYO_INTERCONNECT_MAGIC);
+    assert_eq!(desc1.version, SNAI_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAI_STAGES);
+    assert_eq!(
+        desc1.interconnect_bus_merkle_root,
+        desc2.interconnect_bus_merkle_root
+    );
+    assert_eq!(
+        desc1.interconnect_telemetry_digest,
+        desc2.interconnect_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAI_CRYO_INTERCONNECT_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAI_CRYO_INTERCONNECT_WIRE_LEN);
+    assert!(SnaiDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnaiDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnaiDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnaiCryoInterconnectBusEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snai_lifecycle(
+        PROFILE_CRYOSTAT_MICROWAVE_OPTICAL_BUS,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnaiCryoInterconnectError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage266_hame_ephemeris_sync_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_ephemeris_sync_fabric::{
+        make_test_hame_node, HameCvEphemerisSyncEngine, HameCvEphemerisSyncError, HameDescriptor,
+        HameEphemerisTelemetryEntry, FLAG_ALL_HAME_STAGES, HAME_EPHEMERIS_SYNC_MAGIC,
+        HAME_EPHEMERIS_SYNC_VERSION, HAME_EPHEMERIS_SYNC_WIRE_LEN,
+        PROFILE_LEO_MEO_DOPPLER_PHASE_COMPENSATION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hame_node(1),
+        make_test_hame_node(2),
+        make_test_hame_node(3),
+        make_test_hame_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HameEphemerisTelemetryEntry {
+            node_id: 1,
+            phase_locked_channel_fidelity_permille: 993,
+            carrier_sync_stability_permille: 991,
+            residual_phase_jitter_urad: 16,
+        },
+        HameEphemerisTelemetryEntry {
+            node_id: 2,
+            phase_locked_channel_fidelity_permille: 994,
+            carrier_sync_stability_permille: 992,
+            residual_phase_jitter_urad: 18,
+        },
+        HameEphemerisTelemetryEntry {
+            node_id: 3,
+            phase_locked_channel_fidelity_permille: 995,
+            carrier_sync_stability_permille: 993,
+            residual_phase_jitter_urad: 20,
+        },
+        HameEphemerisTelemetryEntry {
+            node_id: 4,
+            phase_locked_channel_fidelity_permille: 996,
+            carrier_sync_stability_permille: 994,
+            residual_phase_jitter_urad: 22,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HameCvEphemerisSyncEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HameCvEphemerisSyncEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hame_lifecycle(
+            PROFILE_LEO_MEO_DOPPLER_PHASE_COMPENSATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hame_lifecycle(
+            PROFILE_LEO_MEO_DOPPLER_PHASE_COMPENSATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAME_EPHEMERIS_SYNC_MAGIC);
+    assert_eq!(desc1.version, HAME_EPHEMERIS_SYNC_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAME_STAGES);
+    assert_eq!(
+        desc1.ephemeris_sync_merkle_root,
+        desc2.ephemeris_sync_merkle_root
+    );
+    assert_eq!(
+        desc1.doppler_telemetry_digest,
+        desc2.doppler_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAME_EPHEMERIS_SYNC_WIRE_LEN);
+    assert_eq!(wire2.len(), HAME_EPHEMERIS_SYNC_WIRE_LEN);
+    assert!(HameDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HameDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HameDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HameCvEphemerisSyncEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hame_lifecycle(
+        PROFILE_LEO_MEO_DOPPLER_PHASE_COMPENSATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HameCvEphemerisSyncError::NonMonotonicEpoch { .. })
+    ));
+}
