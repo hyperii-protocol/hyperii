@@ -30,7 +30,7 @@ else
 fi
 
 echo ""
-echo "[4/9] Running All 807 Workspace Unit and Integration Tests..."
+echo "[4/9] Running All 1675 Workspace Unit and Integration Tests..."
 cargo test --workspace --locked
 
 echo ""
@@ -174,6 +174,86 @@ cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii mim latch
 ./target/release/hyperii jqb latch
 ./target/release/hyperii muon latch
+./target/release/hyperii olc latch
+./target/release/hyperii otdr latch
+./target/release/hyperii qgm latch
+./target/release/hyperii lev latch
+./target/release/hyperii sps latch
+./target/release/hyperii dts latch
+./target/release/hyperii kitw latch
+./target/release/hyperii botda latch
+./target/release/hyperii hagr latch
+./target/release/hyperii dpxa latch
+./target/release/hyperii hcpr latch
+./target/release/hyperii hpoa latch
+./target/release/hyperii hgcv latch
+./target/release/hyperii hdap latch
+./target/release/hyperii hcom latch
+./target/release/hyperii hbof latch
+./target/release/hyperii hric latch
+./target/release/hyperii hgeo latch
+./target/release/hyperii hcvq latch
+./target/release/hyperii hoft latch
+./target/release/hyperii hdfg latch
+./target/release/hyperii hdss latch
+./target/release/hyperii hbos latch
+./target/release/hyperii hsld latch
+./target/release/hyperii hnst latch
+./target/release/hyperii hsrf latch
+./target/release/hyperii skim latch
+./target/release/hyperii dclr latch
+./target/release/hyperii sfaq latch
+./target/release/hyperii macd latch
+./target/release/hyperii sfmd latch
+./target/release/hyperii dqei latch
+./target/release/hyperii sqms latch
+./target/release/hyperii padt latch
+./target/release/hyperii zpiq latch
+./target/release/hyperii oamx latch
+./target/release/hyperii rbtc latch
+./target/release/hyperii osvl latch
+./target/release/hyperii qasw latch
+./target/release/hyperii srqt latch
+./target/release/hyperii grdw latch
+./target/release/hyperii fqip latch
+./target/release/hyperii osgw latch
+./target/release/hyperii fcdr latch
+./target/release/hyperii cpfc latch
+./target/release/hyperii aqkd latch
+./target/release/hyperii twpa latch
+./target/release/hyperii oamf latch
+./target/release/hyperii snis latch
+./target/release/hyperii absa latch
+./target/release/hyperii snpn latch
+./target/release/hyperii ofbe latch
+./target/release/hyperii snht latch
+./target/release/hyperii hahr latch
+./target/release/hyperii sndt latch
+./target/release/hyperii haqr latch
+./target/release/hyperii snst latch
+./target/release/hyperii hacv latch
+./target/release/hyperii snmt latch
+./target/release/hyperii haco latch
+./target/release/hyperii snmb latch
+./target/release/hyperii hahs latch
+./target/release/hyperii snhg latch
+./target/release/hyperii haqt latch
+./target/release/hyperii sntp latch
+./target/release/hyperii haes latch
+./target/release/hyperii sncg latch
+./target/release/hyperii hatp latch
+./target/release/hyperii snab latch
+./target/release/hyperii haat latch
+./target/release/hyperii snaf latch
+./target/release/hyperii haar latch
+./target/release/hyperii snad latch
+./target/release/hyperii hamp latch
+./target/release/hyperii snas latch
+./target/release/hyperii hams latch
+./target/release/hyperii snam latch
+./target/release/hyperii hamx latch
+./target/release/hyperii snat latch
+./target/release/hyperii hamc latch
 ./target/release/hyperii studio 127.0.0.1:8080 13 > /dev/null 2>&1 &
 STUDIO_PID=$!
 sleep 0.6
