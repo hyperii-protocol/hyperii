@@ -27063,3 +27063,237 @@ fn integration_stage260_hamx_flow_multiplexing_chaos_invariants() {
         Err(HamxCvFlowMultiplexingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage261_snat_magic_distillation_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_magic_state_distillation::{
+        make_test_snat_node, SnatDescriptor, SnatDistillationTelemetryEntry,
+        SnatMagicDistillationEngine, SnatMagicDistillationError, FLAG_ALL_SNAT_STAGES,
+        PROFILE_15_TO_1_MAGIC_STATE_DISTILLATION, SNAT_MAGIC_DISTILLATION_MAGIC,
+        SNAT_MAGIC_DISTILLATION_WIRE_LEN, SNAT_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snat_node(1),
+        make_test_snat_node(2),
+        make_test_snat_node(3),
+        make_test_snat_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnatDistillationTelemetryEntry {
+            node_id: 1,
+            distilled_state_fidelity_permille: 994,
+            t_gate_synthesis_accuracy_permille: 992,
+            error_suppression_factor: 1540,
+        },
+        SnatDistillationTelemetryEntry {
+            node_id: 2,
+            distilled_state_fidelity_permille: 995,
+            t_gate_synthesis_accuracy_permille: 993,
+            error_suppression_factor: 1550,
+        },
+        SnatDistillationTelemetryEntry {
+            node_id: 3,
+            distilled_state_fidelity_permille: 996,
+            t_gate_synthesis_accuracy_permille: 994,
+            error_suppression_factor: 1560,
+        },
+        SnatDistillationTelemetryEntry {
+            node_id: 4,
+            distilled_state_fidelity_permille: 997,
+            t_gate_synthesis_accuracy_permille: 995,
+            error_suppression_factor: 1570,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnatMagicDistillationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnatMagicDistillationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snat_lifecycle(
+            PROFILE_15_TO_1_MAGIC_STATE_DISTILLATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snat_lifecycle(
+            PROFILE_15_TO_1_MAGIC_STATE_DISTILLATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAT_MAGIC_DISTILLATION_MAGIC);
+    assert_eq!(desc1.version, SNAT_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAT_STAGES);
+    assert_eq!(
+        desc1.magic_distillation_merkle_root,
+        desc2.magic_distillation_merkle_root
+    );
+    assert_eq!(
+        desc1.distillation_telemetry_digest,
+        desc2.distillation_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAT_MAGIC_DISTILLATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAT_MAGIC_DISTILLATION_WIRE_LEN);
+    assert!(SnatDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnatDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnatDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnatMagicDistillationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snat_lifecycle(
+        PROFILE_15_TO_1_MAGIC_STATE_DISTILLATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnatMagicDistillationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage262_hamc_congestion_control_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_congestion_control_fabric::{
+        make_test_hamc_node, HamcCongestionTelemetryEntry, HamcDescriptor,
+        HamxCvCongestionControlEngine, HamxCvCongestionControlError, FLAG_ALL_HAMC_STAGES,
+        HAMC_CONGESTION_CONTROL_MAGIC, HAMC_CONGESTION_CONTROL_VERSION,
+        HAMC_CONGESTION_CONTROL_WIRE_LEN, PROFILE_SPACE_GROUND_CONGESTION_AVOIDANCE,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamc_node(1),
+        make_test_hamc_node(2),
+        make_test_hamc_node(3),
+        make_test_hamc_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HamcCongestionTelemetryEntry {
+            node_id: 1,
+            congested_channel_fidelity_permille: 994,
+            rate_adaptation_efficiency_permille: 991,
+            propagation_delay_ns: 1520,
+        },
+        HamcCongestionTelemetryEntry {
+            node_id: 2,
+            congested_channel_fidelity_permille: 995,
+            rate_adaptation_efficiency_permille: 992,
+            propagation_delay_ns: 1510,
+        },
+        HamcCongestionTelemetryEntry {
+            node_id: 3,
+            congested_channel_fidelity_permille: 996,
+            rate_adaptation_efficiency_permille: 993,
+            propagation_delay_ns: 1530,
+        },
+        HamcCongestionTelemetryEntry {
+            node_id: 4,
+            congested_channel_fidelity_permille: 997,
+            rate_adaptation_efficiency_permille: 994,
+            propagation_delay_ns: 1540,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HamxCvCongestionControlEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamxCvCongestionControlEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamc_lifecycle(
+            PROFILE_SPACE_GROUND_CONGESTION_AVOIDANCE,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamc_lifecycle(
+            PROFILE_SPACE_GROUND_CONGESTION_AVOIDANCE,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAMC_CONGESTION_CONTROL_MAGIC);
+    assert_eq!(desc1.version, HAMC_CONGESTION_CONTROL_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMC_STAGES);
+    assert_eq!(
+        desc1.congestion_control_merkle_root,
+        desc2.congestion_control_merkle_root
+    );
+    assert_eq!(
+        desc1.congestion_telemetry_digest,
+        desc2.congestion_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMC_CONGESTION_CONTROL_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMC_CONGESTION_CONTROL_WIRE_LEN);
+    assert!(HamcDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamcDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamcDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamxCvCongestionControlEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamc_lifecycle(
+        PROFILE_SPACE_GROUND_CONGESTION_AVOIDANCE,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamxCvCongestionControlError::NonMonotonicEpoch { .. })
+    ));
+}
