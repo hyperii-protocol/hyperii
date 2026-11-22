@@ -27999,3 +27999,233 @@ fn integration_stage268_hamq_global_orchestration_chaos_invariants() {
         Err(HamqCvGlobalOrchestrationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage269_snar_cryo_thermal_drift_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_snar_sensor, SnarCryoThermalDriftEngine, SnarCryoThermalDriftError,
+        SnarDescriptor, SnarThermalTelemetryEntry, FLAG_ALL_SNAR_STAGES,
+        PROFILE_AUTONOMOUS_THERMAL_DRIFT_COMPENSATION, SNAR_CRYO_THERMAL_DRIFT_MAGIC,
+        SNAR_CRYO_THERMAL_DRIFT_WIRE_LEN, SNAR_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snar_sensor(1),
+        make_test_snar_sensor(2),
+        make_test_snar_sensor(3),
+        make_test_snar_sensor(4),
+    ];
+    let telemetry_entries = vec![
+        SnarThermalTelemetryEntry {
+            sensor_id: 1,
+            thermal_drift_rate_pico_k_per_s: 150,
+            decoherence_suppression_permille: 980,
+            thermal_noise_spectral_density_nano_v: 45,
+        },
+        SnarThermalTelemetryEntry {
+            sensor_id: 2,
+            thermal_drift_rate_pico_k_per_s: 160,
+            decoherence_suppression_permille: 982,
+            thermal_noise_spectral_density_nano_v: 48,
+        },
+        SnarThermalTelemetryEntry {
+            sensor_id: 3,
+            thermal_drift_rate_pico_k_per_s: 170,
+            decoherence_suppression_permille: 985,
+            thermal_noise_spectral_density_nano_v: 50,
+        },
+        SnarThermalTelemetryEntry {
+            sensor_id: 4,
+            thermal_drift_rate_pico_k_per_s: 180,
+            decoherence_suppression_permille: 988,
+            thermal_noise_spectral_density_nano_v: 52,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnarCryoThermalDriftEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnarCryoThermalDriftEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snar_lifecycle(
+            PROFILE_AUTONOMOUS_THERMAL_DRIFT_COMPENSATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snar_lifecycle(
+            PROFILE_AUTONOMOUS_THERMAL_DRIFT_COMPENSATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SNAR_CRYO_THERMAL_DRIFT_MAGIC);
+    assert_eq!(desc1.version, SNAR_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAR_STAGES);
+    assert_eq!(
+        desc1.thermal_calibration_merkle_root,
+        desc2.thermal_calibration_merkle_root
+    );
+    assert_eq!(desc1.drift_telemetry_digest, desc2.drift_telemetry_digest);
+    assert_eq!(wire1.len(), SNAR_CRYO_THERMAL_DRIFT_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAR_CRYO_THERMAL_DRIFT_WIRE_LEN);
+    assert!(SnarDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnarDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnarDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnarCryoThermalDriftEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snar_lifecycle(
+        PROFILE_AUTONOMOUS_THERMAL_DRIFT_COMPENSATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnarCryoThermalDriftError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage270_hamr_inter_orbit_relay_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hamr_node, HamrCvInterOrbitRelayAccountingEngine, HamrCvInterOrbitRelayError,
+        HamrDescriptor, HamrRelayTelemetryEntry, FLAG_ALL_HAMR_STAGES,
+        HAMR_INTER_ORBIT_RELAY_MAGIC, HAMR_INTER_ORBIT_RELAY_VERSION,
+        HAMR_INTER_ORBIT_RELAY_WIRE_LEN, PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamr_node(1),
+        make_test_hamr_node(2),
+        make_test_hamr_node(3),
+        make_test_hamr_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamrRelayTelemetryEntry {
+            node_id: 1,
+            inter_orbit_relay_fidelity_permille: 980,
+            entanglement_accounting_balance_kunits: 5000,
+            settlement_finality_score_permille: 950,
+        },
+        HamrRelayTelemetryEntry {
+            node_id: 2,
+            inter_orbit_relay_fidelity_permille: 982,
+            entanglement_accounting_balance_kunits: 5200,
+            settlement_finality_score_permille: 955,
+        },
+        HamrRelayTelemetryEntry {
+            node_id: 3,
+            inter_orbit_relay_fidelity_permille: 985,
+            entanglement_accounting_balance_kunits: 5400,
+            settlement_finality_score_permille: 960,
+        },
+        HamrRelayTelemetryEntry {
+            node_id: 4,
+            inter_orbit_relay_fidelity_permille: 988,
+            entanglement_accounting_balance_kunits: 5600,
+            settlement_finality_score_permille: 965,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamrCvInterOrbitRelayAccountingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamrCvInterOrbitRelayAccountingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamr_lifecycle(
+            PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamr_lifecycle(
+            PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, HAMR_INTER_ORBIT_RELAY_MAGIC);
+    assert_eq!(desc1.version, HAMR_INTER_ORBIT_RELAY_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMR_STAGES);
+    assert_eq!(
+        desc1.inter_orbit_relay_merkle_root,
+        desc2.inter_orbit_relay_merkle_root
+    );
+    assert_eq!(
+        desc1.relay_accounting_telemetry_digest,
+        desc2.relay_accounting_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMR_INTER_ORBIT_RELAY_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMR_INTER_ORBIT_RELAY_WIRE_LEN);
+    assert!(HamrDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamrDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamrDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine =
+        HamrCvInterOrbitRelayAccountingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamr_lifecycle(
+        PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamrCvInterOrbitRelayError::NonMonotonicEpoch { .. })
+    ));
+}
