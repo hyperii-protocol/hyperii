@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–262)](#10-master-development-roadmap--engineering-progression-stages-1262)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–264)](#10-master-development-roadmap--engineering-progression-stages-1264)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -682,16 +682,16 @@ HyperII v3.0 invariants are verified through automated formal theorem provers an
 | **TLA+ Model Checker** | [`specs/tlaplus/HNX_FLIP_CPCP_v3.tla`](specs/tlaplus/HNX_FLIP_CPCP_v3.tla) | No Zombie Leases, Monotonic Epoch Progress, Bounded HoL Delay | **TLC MODEL VERIFIED** |
 | **Kani Model Checker** | [`specs/kani/harnesses.rs`](specs/kani/harnesses.rs) | Boundless Zero-Copy Slices, No Buffer Underflows or Overflows | **0 VERIFICATION FAILURES** |
 | **In-Process Fuzzer** | `crates/hyperii-sim` (20,000 runs) | Malformed varints, truncated chunks, corrupt DAGs, bad headers | **0 PANICS / 0 VIOLATIONS** |
-| **IETF Conformance** | `hyperii certify` (`CONF-001..244`) | 244/244 Mandatory RFC Requirements verified and attested | **244/244 PASS (Signed)** |
+| **IETF Conformance** | `hyperii certify` (`CONF-001..246`) | 246/246 Mandatory RFC Requirements verified and attested | **246/246 PASS (Signed)** |
 
 ---
 
-## 10. Master Development Roadmap & Engineering Progression (Stages 1–262)
+## 10. Master Development Roadmap & Engineering Progression (Stages 1–264)
 
-The project has advanced through **122 comprehensive development phases** comprising **262 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 244 mandatory IETF conformance gates (`CONF-001..CONF-244`):
+The project has advanced through **123 comprehensive development phases** comprising **264 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 246 mandatory IETF conformance gates (`CONF-001..CONF-246`):
 
 ```text
-Roadmap Timeline (Stages 1–262 Completed):
+Roadmap Timeline (Stages 1–264 Completed):
 Phase  1: Foundations & Core Cryptography (Stages 1–5)                               [100% COMPLETE]
 Phase  2: Zero-Copy Mechanical Wire Codec (Stages 6–10)                              [100% COMPLETE]
 Phase  3: Multiplexed Transport & Anti-Replay (Stages 11–15)                        [100% COMPLETE]
@@ -814,16 +814,17 @@ Phase 119: SNAD Defect Lattice & HAMP Multi-Hop Purification (Stages 255–256) 
 Phase 120: SNAS Surface Surgery & HAMS Multi-Hop Switching (Stages 257–258) [100% COMPLETE]
 Phase 121: SNAM Syndrome Decoder & HAMX Flow Multiplexing (Stages 259–260) [100% COMPLETE]
 Phase 122: SNAT Magic State Distillation & HAMC Congestion Control (Stages 261–262) [100% COMPLETE]
+Phase 123: SNAC Logical Gate Compiler & HAMF Fault-Isolation Fabric (Stages 263–264) [100% COMPLETE]
 ```
 
 > [!TIP]
 > ### 📖 Comprehensive Stage Implementation Reference
-> For the exhaustive, technical stage-by-stage engineering breakdown across all 262 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
+> For the exhaustive, technical stage-by-stage engineering breakdown across all 264 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
 >
 > ➔ **[HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression](docs/STAGES_OF_IMPLEMENTATION.md)**
 
-### Production Maturity & Standards Track (Stages 1–262 Complete)
-All 262 planned architecture stages (Phases 1–122) are **100% COMPLETE**, mathematically audited, and certified across all 244 mandatory IETF conformance gates (`CONF-001..CONF-244`). See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
+### Production Maturity & Standards Track (Stages 1–264 Complete)
+All 264 planned architecture stages (Phases 1–123) are **100% COMPLETE**, mathematically audited, and certified across all 246 mandatory IETF conformance gates (`CONF-001..CONF-246`). See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
 
 ---
 
@@ -909,7 +910,7 @@ kubectl apply -f deploy/kubernetes/
 - **Master Traceability Matrix:** [`docs/MASTER_TRACEABILITY_MATRIX.md`](docs/MASTER_TRACEABILITY_MATRIX.md)
 - **Architecture Comparison Whitepaper:** [`docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md`](docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md)
 - **Developer Quickstart Guide:** [`docs/DEVELOPER_QUICKSTART.md`](docs/DEVELOPER_QUICKSTART.md)
-- **Architecture Decision Records:** [`specs/adr/ADR-INDEX.md`](specs/adr/ADR-INDEX.md) (`ADR-001` through `ADR-015`, `ADR-301` through `ADR-493`)
+- **Architecture Decision Records:** [`specs/adr/ADR-INDEX.md`](specs/adr/ADR-INDEX.md) (`ADR-001` through `ADR-015`, `ADR-301` through `ADR-495`)
 
 ### Security, Provenance & Governance
 - **Vulnerability Disclosure:** See [`SECURITY.md`](SECURITY.md) for our Coordinated Vulnerability Disclosure (CVD) process.

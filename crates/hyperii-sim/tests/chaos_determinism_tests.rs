@@ -27297,3 +27297,237 @@ fn integration_stage262_hamc_congestion_control_chaos_invariants() {
         Err(HamxCvCongestionControlError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage263_snac_logical_gate_compiler_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_logical_gate_compiler::{
+        make_test_snac_node, SnacCompilerTelemetryEntry, SnacDescriptor,
+        SnacLogicalGateCompilerEngine, SnacLogicalGateCompilerError, FLAG_ALL_SNAC_STAGES,
+        PROFILE_SOLOVAY_KITAEV_CLIFFORD_T_COMPILATION, SNAC_LOGICAL_GATE_COMPILER_MAGIC,
+        SNAC_LOGICAL_GATE_COMPILER_WIRE_LEN, SNAC_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snac_node(1),
+        make_test_snac_node(2),
+        make_test_snac_node(3),
+        make_test_snac_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        SnacCompilerTelemetryEntry {
+            node_id: 1,
+            compiled_unitary_fidelity_permille: 994,
+            t_count_compression_efficiency_permille: 960,
+            logical_clock_overhead_factor: 12,
+        },
+        SnacCompilerTelemetryEntry {
+            node_id: 2,
+            compiled_unitary_fidelity_permille: 995,
+            t_count_compression_efficiency_permille: 965,
+            logical_clock_overhead_factor: 13,
+        },
+        SnacCompilerTelemetryEntry {
+            node_id: 3,
+            compiled_unitary_fidelity_permille: 996,
+            t_count_compression_efficiency_permille: 970,
+            logical_clock_overhead_factor: 14,
+        },
+        SnacCompilerTelemetryEntry {
+            node_id: 4,
+            compiled_unitary_fidelity_permille: 997,
+            t_count_compression_efficiency_permille: 975,
+            logical_clock_overhead_factor: 15,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = SnacLogicalGateCompilerEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnacLogicalGateCompilerEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snac_lifecycle(
+            PROFILE_SOLOVAY_KITAEV_CLIFFORD_T_COMPILATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snac_lifecycle(
+            PROFILE_SOLOVAY_KITAEV_CLIFFORD_T_COMPILATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, SNAC_LOGICAL_GATE_COMPILER_MAGIC);
+    assert_eq!(desc1.version, SNAC_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAC_STAGES);
+    assert_eq!(
+        desc1.compiler_lattice_merkle_root,
+        desc2.compiler_lattice_merkle_root
+    );
+    assert_eq!(
+        desc1.compilation_telemetry_digest,
+        desc2.compilation_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAC_LOGICAL_GATE_COMPILER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAC_LOGICAL_GATE_COMPILER_WIRE_LEN);
+    assert!(SnacDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnacDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnacDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnacLogicalGateCompilerEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snac_lifecycle(
+        PROFILE_SOLOVAY_KITAEV_CLIFFORD_T_COMPILATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnacLogicalGateCompilerError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage264_hamf_fault_isolation_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_fault_isolation_fabric::{
+        make_test_hamf_node, HamfCvFaultIsolationEngine, HamfCvFaultIsolationError, HamfDescriptor,
+        HamfFaultIsolationTelemetryEntry, FLAG_ALL_HAMF_STAGES, HAMF_FAULT_ISOLATION_MAGIC,
+        HAMF_FAULT_ISOLATION_VERSION, HAMF_FAULT_ISOLATION_WIRE_LEN,
+        PROFILE_SPACE_GROUND_AUTONOMOUS_LINK_FAILOVER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x55u8; 32];
+    let dest = [0x66u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamf_node(1),
+        make_test_hamf_node(2),
+        make_test_hamf_node(3),
+        make_test_hamf_node(4),
+    ];
+
+    let telemetry_entries = vec![
+        HamfFaultIsolationTelemetryEntry {
+            node_id: 1,
+            post_failover_fidelity_permille: 993,
+            fault_isolation_accuracy_permille: 991,
+            reroute_convergence_ns: 1210,
+        },
+        HamfFaultIsolationTelemetryEntry {
+            node_id: 2,
+            post_failover_fidelity_permille: 994,
+            fault_isolation_accuracy_permille: 992,
+            reroute_convergence_ns: 1220,
+        },
+        HamfFaultIsolationTelemetryEntry {
+            node_id: 3,
+            post_failover_fidelity_permille: 995,
+            fault_isolation_accuracy_permille: 993,
+            reroute_convergence_ns: 1230,
+        },
+        HamfFaultIsolationTelemetryEntry {
+            node_id: 4,
+            post_failover_fidelity_permille: 996,
+            fault_isolation_accuracy_permille: 994,
+            reroute_convergence_ns: 1240,
+        },
+    ];
+
+    // Invariant 1: Deterministic state hashing across identical configurations
+    let mut engine1 = HamfCvFaultIsolationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamfCvFaultIsolationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamf_lifecycle(
+            PROFILE_SPACE_GROUND_AUTONOMOUS_LINK_FAILOVER,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamf_lifecycle(
+            PROFILE_SPACE_GROUND_AUTONOMOUS_LINK_FAILOVER,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Lifecycle 2 failed");
+
+    assert_eq!(desc1.magic, HAMF_FAULT_ISOLATION_MAGIC);
+    assert_eq!(desc1.version, HAMF_FAULT_ISOLATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMF_STAGES);
+    assert_eq!(
+        desc1.fault_isolation_merkle_root,
+        desc2.fault_isolation_merkle_root
+    );
+    assert_eq!(
+        desc1.failover_telemetry_digest,
+        desc2.failover_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMF_FAULT_ISOLATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMF_FAULT_ISOLATION_WIRE_LEN);
+    assert!(HamfDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamfDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamfDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamfCvFaultIsolationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamf_lifecycle(
+        PROFILE_SPACE_GROUND_AUTONOMOUS_LINK_FAILOVER,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamfCvFaultIsolationError::NonMonotonicEpoch { .. })
+    ));
+}
