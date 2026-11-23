@@ -28459,3 +28459,232 @@ fn integration_stage272_hamw_wavefront_reconstruction_chaos_invariants() {
         Err(HamwWavefrontReconstructionError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage273_snaz_parafermion_braiding_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_zero_noise_parafermion_braiding::{
+        make_test_snaz_node, SnazDescriptor, SnazParafermionBraidingEngine,
+        SnazParafermionBraidingError, SnazParafermionTelemetryEntry, FLAG_ALL_SNAZ_STAGES,
+        PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING, SNAZ_PARAFERMION_BRAIDING_MAGIC,
+        SNAZ_PARAFERMION_BRAIDING_WIRE_LEN, SNAZ_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snaz_node(1),
+        make_test_snaz_node(2),
+        make_test_snaz_node(3),
+        make_test_snaz_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnazParafermionTelemetryEntry {
+            node_id: 1,
+            parafermion_zero_mode_fidelity_permille: 960,
+            braiding_phase_coherence_urad: 150,
+            charge_parity_protection_db: 65,
+        },
+        SnazParafermionTelemetryEntry {
+            node_id: 2,
+            parafermion_zero_mode_fidelity_permille: 965,
+            braiding_phase_coherence_urad: 155,
+            charge_parity_protection_db: 68,
+        },
+        SnazParafermionTelemetryEntry {
+            node_id: 3,
+            parafermion_zero_mode_fidelity_permille: 970,
+            braiding_phase_coherence_urad: 160,
+            charge_parity_protection_db: 70,
+        },
+        SnazParafermionTelemetryEntry {
+            node_id: 4,
+            parafermion_zero_mode_fidelity_permille: 975,
+            braiding_phase_coherence_urad: 165,
+            charge_parity_protection_db: 72,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnazParafermionBraidingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnazParafermionBraidingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snaz_lifecycle(
+            PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snaz_lifecycle(
+            PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SNAZ_PARAFERMION_BRAIDING_MAGIC);
+    assert_eq!(desc1.version, SNAZ_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAZ_STAGES);
+    assert_eq!(
+        desc1.parafermion_calibration_merkle_root,
+        desc2.parafermion_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.parafermion_telemetry_digest,
+        desc2.parafermion_telemetry_digest
+    );
+    assert_eq!(wire1.len(), SNAZ_PARAFERMION_BRAIDING_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAZ_PARAFERMION_BRAIDING_WIRE_LEN);
+    assert!(SnazDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnazDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnazDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnazParafermionBraidingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snaz_lifecycle(
+        PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnazParafermionBraidingError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage274_hamz_coherent_beam_combining_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_coherent_beam_combining_fabric::{
+        make_test_hamz_node, HamzBeamCombiningEngine, HamzBeamCombiningError,
+        HamzBeamTelemetryEntry, HamzDescriptor, FLAG_ALL_HAMZ_STAGES, HAMZ_BEAM_COMBINING_MAGIC,
+        HAMZ_BEAM_COMBINING_VERSION, HAMZ_BEAM_COMBINING_WIRE_LEN,
+        PROFILE_MULTI_APERTURE_COHERENT_BEAM_COMBINING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamz_node(1),
+        make_test_hamz_node(2),
+        make_test_hamz_node(3),
+        make_test_hamz_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamzBeamTelemetryEntry {
+            node_id: 1,
+            beam_combining_efficiency_permille: 930,
+            phase_locking_residual_urad: 80,
+            deep_space_channel_margin_db: 20,
+        },
+        HamzBeamTelemetryEntry {
+            node_id: 2,
+            beam_combining_efficiency_permille: 935,
+            phase_locking_residual_urad: 75,
+            deep_space_channel_margin_db: 22,
+        },
+        HamzBeamTelemetryEntry {
+            node_id: 3,
+            beam_combining_efficiency_permille: 940,
+            phase_locking_residual_urad: 70,
+            deep_space_channel_margin_db: 24,
+        },
+        HamzBeamTelemetryEntry {
+            node_id: 4,
+            beam_combining_efficiency_permille: 945,
+            phase_locking_residual_urad: 65,
+            deep_space_channel_margin_db: 26,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamzBeamCombiningEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamzBeamCombiningEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamz_lifecycle(
+            PROFILE_MULTI_APERTURE_COHERENT_BEAM_COMBINING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamz_lifecycle(
+            PROFILE_MULTI_APERTURE_COHERENT_BEAM_COMBINING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, HAMZ_BEAM_COMBINING_MAGIC);
+    assert_eq!(desc1.version, HAMZ_BEAM_COMBINING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMZ_STAGES);
+    assert_eq!(
+        desc1.beam_calibration_merkle_root,
+        desc2.beam_calibration_merkle_root
+    );
+    assert_eq!(desc1.beam_telemetry_digest, desc2.beam_telemetry_digest);
+    assert_eq!(wire1.len(), HAMZ_BEAM_COMBINING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMZ_BEAM_COMBINING_WIRE_LEN);
+    assert!(HamzDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamzDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamzDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamzBeamCombiningEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamz_lifecycle(
+        PROFILE_MULTI_APERTURE_COHERENT_BEAM_COMBINING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamzBeamCombiningError::NonMonotonicEpoch { .. })
+    ));
+}
