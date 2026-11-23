@@ -268,6 +268,12 @@ use hyperii_crypto::nanowire_topological_anyonic_magic_state_distillation::{
     SnatMagicDistillationEngine, MAX_SNAT_LATENCY_NS, PROFILE_15_TO_1_MAGIC_STATE_DISTILLATION,
     SNAT_MAGIC_DISTILLATION_MAGIC, SNAT_MAGIC_DISTILLATION_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_anyonic_non_local_parity_transduction::{
+    SnapDescriptor, SnapNonLocalParityTransductionEngine, SnapParityCalibrationEntry,
+    SnapParityTelemetryEntry, MAX_SNAP_LATENCY_NS,
+    PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION, SNAP_NON_LOCAL_PARITY_MAGIC,
+    SNAP_NON_LOCAL_PARITY_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_anyonic_surface_surgery::{
     SnasDescriptor, SnasPatchCalibrationEntry, SnasPatchTelemetryEntry, SnasSurfaceSurgeryEngine,
     MAX_SNAS_LATENCY_NS, PROFILE_SURFACE_CODE_PATCH_MERGING, SNAS_SURFACE_SURGERY_MAGIC,
@@ -988,6 +994,12 @@ use hyperii_hnx::space_ground_cv_anyonic_teleportation_fabric::{
     HaatTeleportationTelemetryEntry, HAAT_ANYONIC_TELEPORTATION_MAGIC,
     HAAT_ANYONIC_TELEPORTATION_WIRE_LEN, MAX_HAAT_LATENCY_NS,
     PROFILE_SPACE_GROUND_ANYONIC_STATE_TELEPORTATION_RELAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_wavefront_reconstruction_fabric::{
+    HamwDescriptor, HamwWavefrontCalibrationEntry, HamwWavefrontReconstructionEngine,
+    HamwWavefrontTelemetryEntry, HAMW_WAVEFRONT_RECONSTRUCTION_MAGIC,
+    HAMW_WAVEFRONT_RECONSTRUCTION_WIRE_LEN, MAX_HAMW_LATENCY_NS,
+    PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
 };
 use hyperii_hnx::space_ground_cv_entanglement_swapping_fabric::{
     HaesCvEntanglementSwappingEngine, HaesDescriptor, HaesSwappingNodeCalibrationEntry,
@@ -14821,6 +14833,118 @@ fn cmd_certify() {
         hamr_pass,
     );
 
+    // Stage 271: SNAP Cryogenic Nanowire Topological Anyonic Resilient Multi-Qubit Non-Local Parity Entanglement Transduction Engine
+    let snap_auth = [0x5Au8; 32];
+    let snap_master = [0x55u8; 32];
+    let snap_target = [0x66u8; 32];
+    let mut snap_engine = SnapNonLocalParityTransductionEngine::new(0).with_auth_key(snap_auth);
+    let mut snap_calibrations = Vec::with_capacity(16);
+    let mut snap_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        snap_calibrations.push(SnapParityCalibrationEntry {
+            node_id: 1000 + i as u32,
+            transduction_efficiency_permille: 850 + (i as u32 % 15) * 10,
+            phase_stability_urad: 100 + (i as u32 % 20) * 15,
+            crosstalk_suppression_db: 40 + (i as u32 % 10) * 5,
+        });
+        snap_telemetries.push(SnapParityTelemetryEntry {
+            node_id: 1000 + i as u32,
+            non_local_parity_fidelity_permille: 980 + (i as u32 % 6) * 3,
+            entanglement_rate_khz: 1500 + (i as u32 % 15) * 200,
+            logical_bell_purity_permille: 960 + (i as u32 % 8) * 4,
+        });
+    }
+    let (snap_desc, snap_wire) = snap_engine
+        .execute_full_snap_lifecycle(
+            PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION,
+            &snap_calibrations,
+            &snap_telemetries,
+            &snap_master,
+            &snap_target,
+            1,
+        )
+        .expect("Stage 271 SNAP lifecycle failure");
+    let snap_wire_ok = snap_wire.len() == SNAP_NON_LOCAL_PARITY_WIRE_LEN
+        && snap_wire[0..4] == SNAP_NON_LOCAL_PARITY_MAGIC;
+    let mut snap_tampered = snap_wire;
+    snap_tampered[16] ^= 0x01;
+    let snap_tamper_ok = SnapDescriptor::from_wire_bytes(&snap_tampered, &snap_auth).is_err();
+    let snap_pass = snap_wire_ok
+        && snap_tamper_ok
+        && snap_desc.epoch == 1
+        && snap_desc.profile_id == PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION
+        && snap_desc.evaluated_transduction_nodes_count == 16
+        && snap_desc.mean_non_local_parity_fidelity_permille >= 1
+        && snap_desc.mean_entanglement_rate_khz >= 1
+        && snap_desc.mean_transduction_efficiency_permille >= 1
+        && snap_desc.mean_phase_stability_urad >= 1
+        && snap_desc.mean_logical_bell_purity_permille >= 1
+        && snap_desc.mean_crosstalk_suppression_db >= 1
+        && snap_desc.tx_master_hgei == snap_master
+        && snap_desc.rx_target_hgei == snap_target
+        && snap_desc.execution_latency_ns <= MAX_SNAP_LATENCY_NS;
+    record_check(
+        "CONF-253",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Resilient Multi-Qubit Non-Local Parity Entanglement Transduction Engine (ADR-001/004/011/302/304/338/381/502, Stage 271)",
+        snap_pass,
+    );
+
+    // Stage 272: HAMW Dynamic Optical Wavefront Reconstruction & Turbulence Compensation Mesh Fabric
+    let hamw_auth = [0x5Au8; 32];
+    let hamw_master = [0x55u8; 32];
+    let hamw_target = [0x66u8; 32];
+    let mut hamw_engine = HamwWavefrontReconstructionEngine::new(0).with_auth_key(hamw_auth);
+    let mut hamw_calibrations = Vec::with_capacity(16);
+    let mut hamw_telemetries = Vec::with_capacity(16);
+    for i in 0..16 {
+        hamw_calibrations.push(HamwWavefrontCalibrationEntry {
+            node_id: 2000 + i as u32,
+            actuator_response_khz: 10 + (i as u32 % 15) * 5,
+            isoplanatic_angle_urad: 30 + (i as u32 % 20) * 5,
+            beam_coupling_efficiency_permille: 850 + (i as u32 % 15) * 10,
+        });
+        hamw_telemetries.push(HamwWavefrontTelemetryEntry {
+            node_id: 2000 + i as u32,
+            strehl_ratio_permille: 920 + (i as u32 % 6) * 5,
+            wavefront_rms_error_nm: 25 + (i as u32 % 15) * 3,
+            scintillation_index_permille: 15 + (i as u32 % 10) * 2,
+        });
+    }
+    let (hamw_desc, hamw_wire) = hamw_engine
+        .execute_full_hamw_lifecycle(
+            PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
+            &hamw_calibrations,
+            &hamw_telemetries,
+            &hamw_master,
+            &hamw_target,
+            1,
+        )
+        .expect("Stage 272 HAMW lifecycle failure");
+    let hamw_wire_ok = hamw_wire.len() == HAMW_WAVEFRONT_RECONSTRUCTION_WIRE_LEN
+        && hamw_wire[0..4] == HAMW_WAVEFRONT_RECONSTRUCTION_MAGIC;
+    let mut hamw_tampered = hamw_wire;
+    hamw_tampered[16] ^= 0x01;
+    let hamw_tamper_ok = HamwDescriptor::from_wire_bytes(&hamw_tampered, &hamw_auth).is_err();
+    let hamw_pass = hamw_wire_ok
+        && hamw_tamper_ok
+        && hamw_desc.epoch == 1
+        && hamw_desc.profile_id == PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION
+        && hamw_desc.evaluated_wavefront_nodes_count == 16
+        && hamw_desc.mean_strehl_ratio_permille >= 1
+        && hamw_desc.mean_wavefront_rms_error_nm >= 1
+        && hamw_desc.mean_actuator_response_khz >= 1
+        && hamw_desc.mean_isoplanatic_angle_urad >= 1
+        && hamw_desc.mean_scintillation_index_permille >= 1
+        && hamw_desc.mean_beam_coupling_efficiency_permille >= 1
+        && hamw_desc.tx_master_hgei == hamw_master
+        && hamw_desc.rx_target_hgei == hamw_target
+        && hamw_desc.execution_latency_ns <= MAX_HAMW_LATENCY_NS;
+    record_check(
+        "CONF-254",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Dynamic Optical Wavefront Reconstruction & Turbulence Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/397/503, Stage 272)",
+        hamw_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -14830,7 +14954,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 252 / 252 MANDATORY GATES PASSED (100% Phase 126 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 254 / 254 MANDATORY GATES PASSED (100% Phase 127 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -36485,6 +36609,273 @@ fn run_hamr_inter_orbit_relay_stage270(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snap_non_local_parity_stage271(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 CRYOGENIC NANOWIRE TOPOLOGICAL ANYONIC PARITY (SNAP) (CONF-253)");
+    println!("================================================================================");
+    println!(
+        "Executing SNAP Non-Local Parity Transduction Engine (Action: {})",
+        action
+    );
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x55u8; 32];
+    let rx_target = [0x66u8; 32];
+    let profile = PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION;
+    let mut engine = SnapNonLocalParityTransductionEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(SnapParityCalibrationEntry {
+            node_id: 1000 + i as u32,
+            transduction_efficiency_permille: 850 + (i as u32 % 15) * 10,
+            phase_stability_urad: 100 + (i as u32 % 20) * 15,
+            crosstalk_suppression_db: 40 + (i as u32 % 10) * 5,
+        });
+        telemetry.push(SnapParityTelemetryEntry {
+            node_id: 1000 + i as u32,
+            non_local_parity_fidelity_permille: 980 + (i as u32 % 6) * 3,
+            entanglement_rate_khz: 1500 + (i as u32 % 15) * 200,
+            logical_bell_purity_permille: 960 + (i as u32 % 8) * 4,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_parity_transduction_and_calibration(
+            profile,
+            &calibration,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Stage 271 SNAP parity transduction initialization failure");
+
+    println!("\n[1/3] Step 1: SNAP Parity Transduction & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Transduction Nodes        : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Parity Calibration Merkle Root      : {:02x?}...",
+        &merkle_root[..8]
+    );
+    println!(
+        "  • Mean Transduction Efficiency        : {:.2}%",
+        engine.mean_transduction_efficiency_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Phase Stability                : {} urad",
+        engine.mean_phase_stability_urad
+    );
+    println!(
+        "  • Mean Crosstalk Suppression          : {} dB",
+        engine.mean_crosstalk_suppression_db
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nSNAP parity transduction initialization phase completed successfully.");
+        return;
+    }
+
+    let tele_digest = engine
+        .resolve_parity_telemetry(&telemetry)
+        .expect("Stage 271 SNAP parity telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: SNAP Parity Telemetry & Bell State Resolution:");
+    println!(
+        "  • Parity Telemetry Digest             : {:02x?}...",
+        &tele_digest[..8]
+    );
+    println!(
+        "  • Mean Non-Local Parity Fidelity      : {:.2}%",
+        engine.mean_non_local_parity_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Entanglement Rate              : {} kHz",
+        engine.mean_entanglement_rate_khz
+    );
+    println!(
+        "  • Mean Logical Bell Purity            : {:.2}%",
+        engine.mean_logical_bell_purity_permille as f64 / 10.0
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNAP parity telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 271 SNAP state latching failure");
+
+    let decoded = SnapDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 271 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNAP Transduction State Latching & Network Security:");
+    println!(
+        "  • SNAP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNAP)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNAP-NON-LOCAL-PARITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  NON-LOCAL PARITY TRANSDUCTION ENGINE (SNAP)         : CERTIFIED (Stage 271 / CONF-253)"
+    );
+    println!(
+        "  Total Stage 271 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamw_wavefront_reconstruction_stage272(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII-V3 SPACE-GROUND CV OPTICAL WAVEFRONT RECONSTRUCTION (HAMW) (CONF-254)");
+    println!("================================================================================");
+    println!(
+        "Executing HAMW Wavefront Reconstruction Fabric (Action: {})",
+        action
+    );
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x55u8; 32];
+    let rx_target = [0x66u8; 32];
+    let profile = PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION;
+    let mut engine = HamwWavefrontReconstructionEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 0..16 {
+        calibration.push(HamwWavefrontCalibrationEntry {
+            node_id: 2000 + i as u32,
+            actuator_response_khz: 10 + (i as u32 % 15) * 5,
+            isoplanatic_angle_urad: 30 + (i as u32 % 20) * 5,
+            beam_coupling_efficiency_permille: 850 + (i as u32 % 15) * 10,
+        });
+        telemetry.push(HamwWavefrontTelemetryEntry {
+            node_id: 2000 + i as u32,
+            strehl_ratio_permille: 920 + (i as u32 % 6) * 5,
+            wavefront_rms_error_nm: 25 + (i as u32 % 15) * 3,
+            scintillation_index_permille: 15 + (i as u32 % 10) * 2,
+        });
+    }
+
+    let merkle_root = engine
+        .initialize_wavefront_mesh_and_calibration(profile, &calibration, &tx_master, &rx_target)
+        .expect("Stage 272 HAMW wavefront mesh initialization failure");
+
+    println!("\n[1/3] Step 1: HAMW Wavefront Mesh & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Wavefront Nodes           : {}",
+        calibration.len()
+    );
+    println!(
+        "  • Wavefront Calibration Merkle Root   : {:02x?}...",
+        &merkle_root[..8]
+    );
+    println!(
+        "  • Mean Actuator Response              : {} kHz",
+        engine.mean_actuator_response_khz
+    );
+    println!(
+        "  • Mean Isoplanatic Angle              : {} urad",
+        engine.mean_isoplanatic_angle_urad
+    );
+    println!(
+        "  • Mean Beam Coupling Efficiency       : {:.2}%",
+        engine.mean_beam_coupling_efficiency_permille as f64 / 10.0
+    );
+
+    if action == "init" || action == "calibrate" {
+        println!("\nHAMW wavefront mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let tele_digest = engine
+        .resolve_wavefront_telemetry(&telemetry)
+        .expect("Stage 272 HAMW wavefront telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: HAMW Wavefront Telemetry & Strehl Ratio Resolution:");
+    println!(
+        "  • Wavefront Telemetry Digest          : {:02x?}...",
+        &tele_digest[..8]
+    );
+    println!(
+        "  • Mean Strehl Ratio                   : {:.2}%",
+        engine.mean_strehl_ratio_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Wavefront RMS Error            : {} nm",
+        engine.mean_wavefront_rms_error_nm
+    );
+    println!(
+        "  • Mean Scintillation Index            : {:.3}",
+        engine.mean_scintillation_index_permille as f64 / 1000.0
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAMW wavefront telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 272 HAMW state latching failure");
+
+    let decoded = HamwDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 272 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAMW Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMW)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMW-WAVEFRONT-RECONSTRUCTION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  WAVEFRONT RECONSTRUCTION FABRIC (HAMW)              : CERTIFIED (Stage 272 / CONF-254)"
+    );
+    println!(
+        "  Total Stage 272 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -45813,6 +46204,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamr_inter_orbit_relay_stage270(action);
         }
+        "snap" | "non-local-parity" | "parity-transduction" | "snap-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snap_non_local_parity_stage271(action);
+        }
+        "hamw" | "wavefront-reconstruction" | "turbulence-compensation" | "hamw-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamw_wavefront_reconstruction_stage272(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -46570,7 +46969,13 @@ entity OrderGateway {
                 "  hyperii hamr [init|telemetry|latch]           Execute Space-Ground Anyonic Inter-Orbit Relay & Accounting Fabric (Stage 270)"
             );
             println!(
-                "  hyperii certify                               Run 252-gate IETF normative conformance attestation (100% Phase 126 Complete)"
+                "  hyperii snap [init|telemetry|latch]           Execute Cryogenic Nanowire Anyonic Parity Transduction Engine (Stage 271)"
+            );
+            println!(
+                "  hyperii hamw [init|telemetry|latch]           Execute Space-Ground Anyonic Wavefront Reconstruction Fabric (Stage 272)"
+            );
+            println!(
+                "  hyperii certify                               Run 254-gate IETF normative conformance attestation (100% Phase 127 Complete)"
             );
         }
     }

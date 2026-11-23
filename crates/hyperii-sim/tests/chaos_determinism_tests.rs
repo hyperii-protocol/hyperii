@@ -28229,3 +28229,233 @@ fn integration_stage270_hamr_inter_orbit_relay_chaos_invariants() {
         Err(HamrCvInterOrbitRelayError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage271_snap_non_local_parity_chaos_invariants() {
+    use hyperii_crypto::{
+        make_test_snap_node, SnapDescriptor, SnapNonLocalParityError,
+        SnapNonLocalParityTransductionEngine, SnapParityTelemetryEntry, FLAG_ALL_SNAP_STAGES,
+        PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION, SNAP_NON_LOCAL_PARITY_MAGIC,
+        SNAP_NON_LOCAL_PARITY_WIRE_LEN, SNAP_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snap_node(1),
+        make_test_snap_node(2),
+        make_test_snap_node(3),
+        make_test_snap_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnapParityTelemetryEntry {
+            node_id: 1,
+            non_local_parity_fidelity_permille: 985,
+            entanglement_rate_khz: 1600,
+            logical_bell_purity_permille: 965,
+        },
+        SnapParityTelemetryEntry {
+            node_id: 2,
+            non_local_parity_fidelity_permille: 988,
+            entanglement_rate_khz: 1650,
+            logical_bell_purity_permille: 970,
+        },
+        SnapParityTelemetryEntry {
+            node_id: 3,
+            non_local_parity_fidelity_permille: 990,
+            entanglement_rate_khz: 1700,
+            logical_bell_purity_permille: 975,
+        },
+        SnapParityTelemetryEntry {
+            node_id: 4,
+            non_local_parity_fidelity_permille: 992,
+            entanglement_rate_khz: 1750,
+            logical_bell_purity_permille: 980,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnapNonLocalParityTransductionEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnapNonLocalParityTransductionEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snap_lifecycle(
+            PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snap_lifecycle(
+            PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SNAP_NON_LOCAL_PARITY_MAGIC);
+    assert_eq!(desc1.version, SNAP_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNAP_STAGES);
+    assert_eq!(
+        desc1.parity_calibration_merkle_root,
+        desc2.parity_calibration_merkle_root
+    );
+    assert_eq!(desc1.parity_telemetry_digest, desc2.parity_telemetry_digest);
+    assert_eq!(wire1.len(), SNAP_NON_LOCAL_PARITY_WIRE_LEN);
+    assert_eq!(wire2.len(), SNAP_NON_LOCAL_PARITY_WIRE_LEN);
+    assert!(SnapDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnapDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnapDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine =
+        SnapNonLocalParityTransductionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snap_lifecycle(
+        PROFILE_NON_LOCAL_PARITY_ENTANGLEMENT_TRANSDUCTION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnapNonLocalParityError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage272_hamw_wavefront_reconstruction_chaos_invariants() {
+    use hyperii_hnx::{
+        make_test_hamw_node, HamwDescriptor, HamwWavefrontReconstructionEngine,
+        HamwWavefrontReconstructionError, HamwWavefrontTelemetryEntry, FLAG_ALL_HAMW_STAGES,
+        HAMW_WAVEFRONT_RECONSTRUCTION_MAGIC, HAMW_WAVEFRONT_RECONSTRUCTION_VERSION,
+        HAMW_WAVEFRONT_RECONSTRUCTION_WIRE_LEN, PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamw_node(1),
+        make_test_hamw_node(2),
+        make_test_hamw_node(3),
+        make_test_hamw_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamwWavefrontTelemetryEntry {
+            node_id: 1,
+            strehl_ratio_permille: 930,
+            wavefront_rms_error_nm: 25,
+            scintillation_index_permille: 15,
+        },
+        HamwWavefrontTelemetryEntry {
+            node_id: 2,
+            strehl_ratio_permille: 935,
+            wavefront_rms_error_nm: 28,
+            scintillation_index_permille: 18,
+        },
+        HamwWavefrontTelemetryEntry {
+            node_id: 3,
+            strehl_ratio_permille: 940,
+            wavefront_rms_error_nm: 30,
+            scintillation_index_permille: 20,
+        },
+        HamwWavefrontTelemetryEntry {
+            node_id: 4,
+            strehl_ratio_permille: 945,
+            wavefront_rms_error_nm: 32,
+            scintillation_index_permille: 22,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamwWavefrontReconstructionEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamwWavefrontReconstructionEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamw_lifecycle(
+            PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamw_lifecycle(
+            PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, HAMW_WAVEFRONT_RECONSTRUCTION_MAGIC);
+    assert_eq!(desc1.version, HAMW_WAVEFRONT_RECONSTRUCTION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMW_STAGES);
+    assert_eq!(
+        desc1.wavefront_calibration_merkle_root,
+        desc2.wavefront_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.wavefront_telemetry_digest,
+        desc2.wavefront_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMW_WAVEFRONT_RECONSTRUCTION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMW_WAVEFRONT_RECONSTRUCTION_WIRE_LEN);
+    assert!(HamwDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamwDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamwDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamwWavefrontReconstructionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamw_lifecycle(
+        PROFILE_DYNAMIC_OPTICAL_WAVEFRONT_RECONSTRUCTION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamwWavefrontReconstructionError::NonMonotonicEpoch { .. })
+    ));
+}
