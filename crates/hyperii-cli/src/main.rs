@@ -300,6 +300,11 @@ use hyperii_crypto::nanowire_topological_anyonic_zero_noise_parafermion_braiding
     PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING, SNAZ_PARAFERMION_BRAIDING_MAGIC,
     SNAZ_PARAFERMION_BRAIDING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
+    SnfdDecodingEngine, SnfdDecodingTelemetryEntry, SnfdDescriptor, SnfdLatticeCalibrationEntry,
+    MAX_SNFD_LATENCY_NS, PROFILE_REALTIME_SYNDROME_EXTRACTION, SNFD_DECODING_MAGIC,
+    SNFD_DECODING_WIRE_LEN,
+};
 use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
@@ -993,6 +998,11 @@ use hyperii_hnx::space_ground_cv_anyonic_inter_orbit_relay_accounting_fabric::{
     HamrCvInterOrbitRelayAccountingEngine, HamrDescriptor, HamrRelayCalibrationEntry,
     HamrRelayTelemetryEntry, HAMR_INTER_ORBIT_RELAY_MAGIC, HAMR_INTER_ORBIT_RELAY_WIRE_LEN,
     MAX_HAMR_LATENCY_NS, PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_adaptive_wavefront_synthesizer_fabric::{
+    HamaConstellationCalibrationEntry, HamaDescriptor, HamaSynthesisEngine,
+    HamaSynthesisTelemetryEntry, HAMA_SYNTHESIS_MAGIC, HAMA_SYNTHESIS_WIRE_LEN,
+    MAX_HAMA_LATENCY_NS, PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_carrier_orchestration_fabric::{
     HamoCarrierCalibrationEntry, HamoCarrierOrchestrationEngine, HamoCarrierTelemetryEntry,
@@ -15312,6 +15322,117 @@ fn cmd_certify() {
         hamo_pass,
     );
 
+    // Stage 279: SNFD Cryogenic Superconducting Nanowire Topological Anyonic Braiding Syndrome Decoding & Real-Time Fault-Tolerant Lattice Feedback Loop Engine
+    let snfd_auth = [0x5Au8; 32];
+    let snfd_master = [0x55u8; 32];
+    let snfd_target = [0x66u8; 32];
+    let mut snfd_engine = SnfdDecodingEngine::new(0).with_auth_key(snfd_auth);
+    let mut snfd_calibrations = Vec::with_capacity(16);
+    let mut snfd_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snfd_calibrations.push(SnfdLatticeCalibrationEntry {
+            node_id: i,
+            lattice_error_weight: 4 + (i % 12),
+            feedback_latency_nanoseconds: 50 + (i % 50) * 10,
+            correction_cycle_frequency_khz: 500 + (i % 20) * 50,
+        });
+        snfd_telemetries.push(SnfdDecodingTelemetryEntry {
+            node_id: i,
+            syndrome_extraction_fidelity_permille: 950 + (i % 5) * 10,
+            decoding_success_rate_permille: 960 + (i % 4) * 10,
+            residual_defect_count: i % 3,
+        });
+    }
+    let (snfd_desc, snfd_wire) = snfd_engine
+        .execute_full_snfd_lifecycle(
+            PROFILE_REALTIME_SYNDROME_EXTRACTION,
+            &snfd_calibrations,
+            &snfd_telemetries,
+            &snfd_master,
+            &snfd_target,
+            1,
+        )
+        .expect("Stage 279 SNFD lifecycle failure");
+    let snfd_wire_ok =
+        snfd_wire.len() == SNFD_DECODING_WIRE_LEN && snfd_wire[0..4] == SNFD_DECODING_MAGIC;
+    let mut snfd_tampered = snfd_wire;
+    snfd_tampered[16] ^= 0x01;
+    let snfd_tamper_ok = SnfdDescriptor::from_wire_bytes(&snfd_tampered, &snfd_auth).is_err();
+    let snfd_pass = snfd_wire_ok
+        && snfd_tamper_ok
+        && snfd_desc.epoch == 1
+        && snfd_desc.profile_id == PROFILE_REALTIME_SYNDROME_EXTRACTION
+        && snfd_desc.evaluated_lattice_nodes_count == 16
+        && snfd_desc.mean_syndrome_extraction_fidelity_permille >= 900
+        && snfd_desc.mean_decoding_success_rate_permille >= 920
+        && snfd_desc.mean_lattice_error_weight >= 1
+        && snfd_desc.mean_feedback_latency_nanoseconds >= 10
+        && snfd_desc.mean_correction_cycle_frequency_khz >= 100
+        && snfd_desc.tx_master_hgei == snfd_master
+        && snfd_desc.rx_target_hgei == snfd_target
+        && snfd_desc.execution_latency_ns <= MAX_SNFD_LATENCY_NS;
+    record_check(
+        "CONF-261",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Braiding Syndrome Decoding & Real-Time Fault-Tolerant Lattice Feedback Loop Engine (ADR-001/004/011/302/304/338/381/510, Stage 279) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snfd_pass,
+    );
+
+    // Stage 280: HAMA Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Adaptive Optical Constellation Wavefront Synthesizer Fabric
+    let hama_auth = [0x5Au8; 32];
+    let hama_master = [0x77u8; 32];
+    let hama_target = [0x88u8; 32];
+    let mut hama_engine = HamaSynthesisEngine::new(0).with_auth_key(hama_auth);
+    let mut hama_calibrations = Vec::with_capacity(16);
+    let mut hama_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hama_calibrations.push(HamaConstellationCalibrationEntry {
+            node_id: i,
+            constellation_baseline_km: 10_000 + i * 5_000,
+            optical_aperture_diameter_cm: 100 + (i % 10) * 20,
+            phase_stability_margin_millirad: 50 + (i % 20) * 10,
+        });
+        hama_telemetries.push(HamaSynthesisTelemetryEntry {
+            node_id: i,
+            synthesis_flux_photons_per_sec: 50_000_000 + (i % 10) * 2_000_000,
+            synthesis_strehl_ratio_permille: 850 + (i % 12) * 10,
+            wavefront_piston_error_picoseconds: 20 + (i % 15) * 5,
+        });
+    }
+    let (hama_desc, hama_wire) = hama_engine
+        .execute_full_hama_lifecycle(
+            PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+            &hama_calibrations,
+            &hama_telemetries,
+            &hama_master,
+            &hama_target,
+            1,
+        )
+        .expect("Stage 280 HAMA lifecycle failure");
+    let hama_wire_ok =
+        hama_wire.len() == HAMA_SYNTHESIS_WIRE_LEN && hama_wire[0..4] == HAMA_SYNTHESIS_MAGIC;
+    let mut hama_tampered = hama_wire;
+    hama_tampered[16] ^= 0x01;
+    let hama_tamper_ok = HamaDescriptor::from_wire_bytes(&hama_tampered, &hama_auth).is_err();
+    let hama_pass = hama_wire_ok
+        && hama_tamper_ok
+        && hama_desc.epoch == 1
+        && hama_desc.profile_id == PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER
+        && hama_desc.evaluated_constellation_nodes_count == 16
+        && hama_desc.mean_synthesis_flux_photons_per_sec >= 1_000_000
+        && hama_desc.mean_synthesis_strehl_ratio_permille >= 750
+        && hama_desc.mean_wavefront_piston_error_picoseconds >= 1
+        && hama_desc.mean_constellation_baseline_km >= 1_000
+        && hama_desc.mean_optical_aperture_diameter_cm >= 10
+        && hama_desc.mean_phase_stability_margin_millirad >= 10
+        && hama_desc.tx_master_hgei == hama_master
+        && hama_desc.rx_target_hgei == hama_target
+        && hama_desc.execution_latency_ns <= MAX_HAMA_LATENCY_NS;
+    record_check(
+        "CONF-262",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Adaptive Optical Constellation Wavefront Synthesizer Fabric (ADR-001/004/005/011/302/304/309/398/511, Stage 280) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hama_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15321,7 +15442,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 260 / 260 MANDATORY GATES PASSED (100% Phase 130 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 262 / 262 MANDATORY GATES PASSED (100% Phase 131 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -38041,6 +38162,284 @@ fn run_hamo_carrier_orchestration_stage278(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snfd_syndrome_decoding_stage279(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII NANOWIRE TOPOLOGICAL ANYONIC BRAIDING SYNDROME DECODING ENGINE");
+    println!("  Stage 279 / CONF-261 / ADR-510 — The 9-Bit Conformance Era Gate");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x55u8; 32];
+    let rx_target = [0x66u8; 32];
+
+    let mut engine = SnfdDecodingEngine::new(0).with_auth_key(auth_key);
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 1..=16 {
+        calibration.push(SnfdLatticeCalibrationEntry {
+            node_id: i,
+            lattice_error_weight: 4 + (i % 12),
+            feedback_latency_nanoseconds: 50 + (i % 50) * 10,
+            correction_cycle_frequency_khz: 500 + (i % 20) * 50,
+        });
+        telemetry.push(SnfdDecodingTelemetryEntry {
+            node_id: i,
+            syndrome_extraction_fidelity_permille: 950 + (i % 5) * 10,
+            decoding_success_rate_permille: 960 + (i % 4) * 10,
+            residual_defect_count: i % 3,
+        });
+    }
+
+    let cal_root = engine
+        .initialize_lattice_mesh_and_calibration(
+            PROFILE_REALTIME_SYNDROME_EXTRACTION,
+            &calibration,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Stage 279 SNFD lattice mesh initialization failure");
+
+    println!("\n[1/3] Step 1: SNFD Lattice Mesh & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Lattice Nodes             : {} Nodes",
+        engine.evaluated_lattice_nodes_count
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &cal_root[..8]
+    );
+    println!(
+        "  • Mean Lattice Error Weight           : {}",
+        engine.mean_lattice_error_weight
+    );
+    println!(
+        "  • Mean Feedback Latency               : {} ns",
+        engine.mean_feedback_latency_nanoseconds
+    );
+    println!(
+        "  • Mean Correction Frequency           : {} kHz",
+        engine.mean_correction_cycle_frequency_khz
+    );
+
+    if action == "init" {
+        println!("\nSNFD lattice mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let telem_digest = engine
+        .record_decoding_telemetry(&telemetry)
+        .expect("Stage 279 SNFD telemetry recording failure");
+
+    println!("\n[2/3] Step 2: SNFD Decoding Telemetry & Syndrome Resolution:");
+    println!(
+        "  • Telemetry BLAKE3 Digest             : {:02x?}...",
+        &telem_digest[..8]
+    );
+    println!(
+        "  • Mean Syndrome Extraction Fidelity   : {:.1}%",
+        engine.mean_syndrome_extraction_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Decoding Success Rate          : {:.1}%",
+        engine.mean_decoding_success_rate_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Residual Defect Count          : {}",
+        engine.mean_residual_defect_count
+    );
+
+    if action == "telemetry" {
+        println!("\nSNFD decoding telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnfdDecodingEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snfd_lifecycle(
+            PROFILE_REALTIME_SYNDROME_EXTRACTION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 279 SNFD full lifecycle execution failure");
+
+    let decoded = SnfdDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 279 SNFD wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNFD Engine State Latching & Network Security:");
+    println!(
+        "  • SNFD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNFD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNFD-SYNDROME-DECODING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BRAIDING SYNDROME DECODING ENGINE (SNFD)             : CERTIFIED (Stage 279 / CONF-261 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 279 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hama_wavefront_synthesis_stage280(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII INTERPLANETARY ADAPTIVE OPTICAL CONSTELLATION WAVEFRONT SYNTHESIZER");
+    println!("  Stage 280 / CONF-262 / ADR-511 — The 9-Bit Conformance Era Gate");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x77u8; 32];
+    let rx_target = [0x88u8; 32];
+
+    let mut engine = HamaSynthesisEngine::new(0).with_auth_key(auth_key);
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+
+    for i in 1..=16 {
+        calibration.push(HamaConstellationCalibrationEntry {
+            node_id: i,
+            constellation_baseline_km: 10_000 + i * 5_000,
+            optical_aperture_diameter_cm: 100 + (i % 10) * 20,
+            phase_stability_margin_millirad: 50 + (i % 20) * 10,
+        });
+        telemetry.push(HamaSynthesisTelemetryEntry {
+            node_id: i,
+            synthesis_flux_photons_per_sec: 50_000_000 + (i % 10) * 2_000_000,
+            synthesis_strehl_ratio_permille: 850 + (i % 12) * 10,
+            wavefront_piston_error_picoseconds: 20 + (i % 15) * 5,
+        });
+    }
+
+    let cal_root = engine
+        .initialize_constellation_mesh_and_calibration(
+            PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+            &calibration,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Stage 280 HAMA constellation mesh initialization failure");
+
+    println!("\n[1/3] Step 1: HAMA Constellation Mesh & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Constellation Nodes       : {} Nodes",
+        engine.evaluated_constellation_nodes_count
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &cal_root[..8]
+    );
+    println!(
+        "  • Mean Constellation Baseline         : {} km",
+        engine.mean_constellation_baseline_km
+    );
+    println!(
+        "  • Mean Optical Aperture Diameter      : {} cm",
+        engine.mean_optical_aperture_diameter_cm
+    );
+    println!(
+        "  • Mean Phase Stability Margin         : {} mrad",
+        engine.mean_phase_stability_margin_millirad
+    );
+
+    if action == "init" {
+        println!("\nHAMA constellation mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let telem_digest = engine
+        .record_synthesis_telemetry(&telemetry)
+        .expect("Stage 280 HAMA telemetry recording failure");
+
+    println!("\n[2/3] Step 2: HAMA Synthesis Telemetry & Wavefront Resolution:");
+    println!(
+        "  • Telemetry BLAKE3 Digest             : {:02x?}...",
+        &telem_digest[..8]
+    );
+    println!(
+        "  • Mean Synthesis Optical Flux         : {} photons/sec",
+        engine.mean_synthesis_flux_photons_per_sec
+    );
+    println!(
+        "  • Mean Synthesis Strehl Ratio         : {:.1}%",
+        engine.mean_synthesis_strehl_ratio_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Wavefront Piston Error         : {} ps",
+        engine.mean_wavefront_piston_error_picoseconds
+    );
+
+    if action == "telemetry" {
+        println!("\nHAMA synthesis telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamaSynthesisEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hama_lifecycle(
+            PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 280 HAMA full lifecycle execution failure");
+
+    let decoded = HamaDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 280 HAMA wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMA Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMA-ADAPTIVE-WAVEFRONT-SYNTHESIS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  ADAPTIVE CONSTELLATION WAVEFRONT SYNTHESIZER (HAMA)  : CERTIFIED (Stage 280 / CONF-262 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 280 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -47401,6 +47800,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamo_carrier_orchestration_stage278(action);
         }
+        "snfd" | "syndrome-decoding" | "snfd-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snfd_syndrome_decoding_stage279(action);
+        }
+        "hama" | "wavefront-synthesis" | "adaptive-wavefront" | "hama-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hama_wavefront_synthesis_stage280(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -48182,7 +48589,13 @@ entity OrderGateway {
                 "  hyperii hamo [init|telemetry|latch]           Execute Interplanetary Deep-Space Optical Carrier Orchestration Fabric (Stage 278)"
             );
             println!(
-                "  hyperii certify                               Run 260-gate IETF normative conformance attestation (100% Phase 130 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snfd [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Syndrome Decoding Engine (Stage 279)"
+            );
+            println!(
+                "  hyperii hama [init|telemetry|latch]           Execute Interplanetary Adaptive Constellation Wavefront Synthesizer (Stage 280)"
+            );
+            println!(
+                "  hyperii certify                               Run 262-gate IETF normative conformance attestation (100% Phase 131 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

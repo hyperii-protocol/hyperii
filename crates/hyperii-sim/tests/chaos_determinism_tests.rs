@@ -29142,3 +29142,242 @@ fn integration_stage278_hamo_carrier_orchestration_chaos_invariants() {
         Err(HamoCarrierOrchestrationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage279_snfd_syndrome_decoding_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
+        make_test_snfd_node, SnfdDecodingEngine, SnfdDecodingError, SnfdDecodingTelemetryEntry,
+        SnfdDescriptor, FLAG_ALL_SNFD_STAGES, PROFILE_REALTIME_SYNDROME_EXTRACTION,
+        SNFD_DECODING_MAGIC, SNFD_DECODING_WIRE_LEN, SNFD_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snfd_node(1),
+        make_test_snfd_node(2),
+        make_test_snfd_node(3),
+        make_test_snfd_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnfdDecodingTelemetryEntry {
+            node_id: 1,
+            syndrome_extraction_fidelity_permille: 950,
+            decoding_success_rate_permille: 960,
+            residual_defect_count: 0,
+        },
+        SnfdDecodingTelemetryEntry {
+            node_id: 2,
+            syndrome_extraction_fidelity_permille: 960,
+            decoding_success_rate_permille: 970,
+            residual_defect_count: 1,
+        },
+        SnfdDecodingTelemetryEntry {
+            node_id: 3,
+            syndrome_extraction_fidelity_permille: 955,
+            decoding_success_rate_permille: 965,
+            residual_defect_count: 0,
+        },
+        SnfdDecodingTelemetryEntry {
+            node_id: 4,
+            syndrome_extraction_fidelity_permille: 970,
+            decoding_success_rate_permille: 980,
+            residual_defect_count: 2,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnfdDecodingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnfdDecodingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snfd_lifecycle(
+            PROFILE_REALTIME_SYNDROME_EXTRACTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snfd_lifecycle(
+            PROFILE_REALTIME_SYNDROME_EXTRACTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNFD_DECODING_WIRE_LEN);
+    assert_eq!(wire2.len(), SNFD_DECODING_WIRE_LEN);
+    assert_eq!(desc1.magic, SNFD_DECODING_MAGIC);
+    assert_eq!(desc1.version, SNFD_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNFD_STAGES);
+    assert_eq!(desc1.evaluated_lattice_nodes_count, 4);
+
+    assert_eq!(
+        desc1.lattice_calibration_merkle_root,
+        desc2.lattice_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.decoding_telemetry_digest,
+        desc2.decoding_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnfdDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnfdDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnfdDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnfdDecodingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snfd_lifecycle(
+        PROFILE_REALTIME_SYNDROME_EXTRACTION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnfdDecodingError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage280_hama_wavefront_synthesis_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_adaptive_wavefront_synthesizer_fabric::{
+        make_test_hama_node, HamaDescriptor, HamaSynthesisEngine, HamaSynthesisError,
+        HamaSynthesisTelemetryEntry, FLAG_ALL_HAMA_STAGES, HAMA_SYNTHESIS_MAGIC,
+        HAMA_SYNTHESIS_VERSION, HAMA_SYNTHESIS_WIRE_LEN,
+        PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hama_node(1),
+        make_test_hama_node(2),
+        make_test_hama_node(3),
+        make_test_hama_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamaSynthesisTelemetryEntry {
+            node_id: 1,
+            synthesis_flux_photons_per_sec: 50_000_000,
+            synthesis_strehl_ratio_permille: 900,
+            wavefront_piston_error_picoseconds: 20,
+        },
+        HamaSynthesisTelemetryEntry {
+            node_id: 2,
+            synthesis_flux_photons_per_sec: 60_000_000,
+            synthesis_strehl_ratio_permille: 910,
+            wavefront_piston_error_picoseconds: 25,
+        },
+        HamaSynthesisTelemetryEntry {
+            node_id: 3,
+            synthesis_flux_photons_per_sec: 70_000_000,
+            synthesis_strehl_ratio_permille: 890,
+            wavefront_piston_error_picoseconds: 30,
+        },
+        HamaSynthesisTelemetryEntry {
+            node_id: 4,
+            synthesis_flux_photons_per_sec: 80_000_000,
+            synthesis_strehl_ratio_permille: 920,
+            wavefront_piston_error_picoseconds: 15,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamaSynthesisEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamaSynthesisEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hama_lifecycle(
+            PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hama_lifecycle(
+            PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMA_SYNTHESIS_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMA_SYNTHESIS_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMA_SYNTHESIS_MAGIC);
+    assert_eq!(desc1.version, HAMA_SYNTHESIS_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMA_STAGES);
+    assert_eq!(desc1.evaluated_constellation_nodes_count, 4);
+
+    assert_eq!(
+        desc1.constellation_calibration_merkle_root,
+        desc2.constellation_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.synthesis_telemetry_digest,
+        desc2.synthesis_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamaSynthesisEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hama_lifecycle(
+        PROFILE_INTERPLANETARY_ADAPTIVE_WAVEFRONT_SYNTHESIZER,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamaSynthesisError::NonMonotonicEpoch { .. })
+    ));
+}
