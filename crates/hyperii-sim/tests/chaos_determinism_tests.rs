@@ -29621,3 +29621,243 @@ fn integration_stage282_haml_phase_locking_chaos_invariants() {
         Err(HamlPhaseLockError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage283_snms_distillation_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_magic_state_distillation::{
+        make_test_snms_node, SnmsDescriptor, SnmsDistillationEngine, SnmsDistillationError,
+        SnmsDistillationTelemetryEntry, FLAG_ALL_SNMS_STAGES,
+        PROFILE_FIFTEEN_TO_ONE_MAGIC_STATE_DISTILLATION, SNMS_DISTILLATION_MAGIC,
+        SNMS_DISTILLATION_WIRE_LEN, SNMS_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snms_node(1),
+        make_test_snms_node(2),
+        make_test_snms_node(3),
+        make_test_snms_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnmsDistillationTelemetryEntry {
+            node_id: 1,
+            output_fidelity_permille: 980,
+            yield_rate_permille: 750,
+            distilled_state_count: 500,
+        },
+        SnmsDistillationTelemetryEntry {
+            node_id: 2,
+            output_fidelity_permille: 990,
+            yield_rate_permille: 800,
+            distilled_state_count: 600,
+        },
+        SnmsDistillationTelemetryEntry {
+            node_id: 3,
+            output_fidelity_permille: 975,
+            yield_rate_permille: 720,
+            distilled_state_count: 450,
+        },
+        SnmsDistillationTelemetryEntry {
+            node_id: 4,
+            output_fidelity_permille: 995,
+            yield_rate_permille: 850,
+            distilled_state_count: 700,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmsDistillationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmsDistillationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snms_lifecycle(
+            PROFILE_FIFTEEN_TO_ONE_MAGIC_STATE_DISTILLATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snms_lifecycle(
+            PROFILE_FIFTEEN_TO_ONE_MAGIC_STATE_DISTILLATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMS_DISTILLATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMS_DISTILLATION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMS_DISTILLATION_MAGIC);
+    assert_eq!(desc1.version, SNMS_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMS_STAGES);
+    assert_eq!(desc1.evaluated_factories_count, 4);
+
+    assert_eq!(
+        desc1.distillation_calibration_merkle_root,
+        desc2.distillation_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.distillation_telemetry_digest,
+        desc2.distillation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmsDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmsDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmsDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmsDistillationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snms_lifecycle(
+        PROFILE_FIFTEEN_TO_ONE_MAGIC_STATE_DISTILLATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmsDistillationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage284_hamt_ephemeris_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ephemeris_trajectory_fabric::{
+        make_test_hamt_node, HamtDescriptor, HamtEphemerisEngine, HamtEphemerisError,
+        HamtTrajectoryTelemetryEntry, FLAG_ALL_HAMT_STAGES, HAMT_EPHEMERIS_MAGIC,
+        HAMT_EPHEMERIS_VERSION, HAMT_EPHEMERIS_WIRE_LEN,
+        PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamt_node(1),
+        make_test_hamt_node(2),
+        make_test_hamt_node(3),
+        make_test_hamt_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamtTrajectoryTelemetryEntry {
+            node_id: 1,
+            optical_flux_photons_sec: 15_000_000,
+            positioning_accuracy_mm: 20,
+            velocity_drift_mm_per_sec: 10,
+        },
+        HamtTrajectoryTelemetryEntry {
+            node_id: 2,
+            optical_flux_photons_sec: 25_000_000,
+            positioning_accuracy_mm: 25,
+            velocity_drift_mm_per_sec: 15,
+        },
+        HamtTrajectoryTelemetryEntry {
+            node_id: 3,
+            optical_flux_photons_sec: 35_000_000,
+            positioning_accuracy_mm: 18,
+            velocity_drift_mm_per_sec: 12,
+        },
+        HamtTrajectoryTelemetryEntry {
+            node_id: 4,
+            optical_flux_photons_sec: 45_000_000,
+            positioning_accuracy_mm: 22,
+            velocity_drift_mm_per_sec: 14,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamtEphemerisEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamtEphemerisEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamt_lifecycle(
+            PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamt_lifecycle(
+            PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMT_EPHEMERIS_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMT_EPHEMERIS_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMT_EPHEMERIS_MAGIC);
+    assert_eq!(desc1.version, HAMT_EPHEMERIS_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMT_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.ephemeris_calibration_merkle_root,
+        desc2.ephemeris_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.trajectory_telemetry_digest,
+        desc2.trajectory_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamtDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamtDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamtDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamtEphemerisEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamt_lifecycle(
+        PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamtEphemerisError::NonMonotonicEpoch { .. })
+    ));
+}

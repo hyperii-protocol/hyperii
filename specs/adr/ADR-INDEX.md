@@ -1,4 +1,4 @@
-# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-513`)
+# Normative Index of Architectural Decision Records (`ADR-001` – `ADR-515`)
 
 Every architectural decision in **HyperII v3.0 (`v3.0.0-FINAL`)** is backed by an executable implementation and automated regression test in this workspace.
 
