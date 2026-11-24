@@ -29381,3 +29381,243 @@ fn integration_stage280_hama_wavefront_synthesis_chaos_invariants() {
         Err(HamaSynthesisError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage281_snbo_braid_optimization_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braid_sequence_optimization::{
+        make_test_snbo_node, SnboDescriptor, SnboOptimizationEngine, SnboOptimizationError,
+        SnboOptimizationTelemetryEntry, FLAG_ALL_SNBO_STAGES,
+        PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION, SNBO_OPTIMIZATION_MAGIC,
+        SNBO_OPTIMIZATION_WIRE_LEN, SNBO_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snbo_node(1),
+        make_test_snbo_node(2),
+        make_test_snbo_node(3),
+        make_test_snbo_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnboOptimizationTelemetryEntry {
+            node_id: 1,
+            synthesis_fidelity_permille: 950,
+            depth_reduction_ratio_permille: 350,
+            optimized_generator_count: 120,
+        },
+        SnboOptimizationTelemetryEntry {
+            node_id: 2,
+            synthesis_fidelity_permille: 960,
+            depth_reduction_ratio_permille: 400,
+            optimized_generator_count: 140,
+        },
+        SnboOptimizationTelemetryEntry {
+            node_id: 3,
+            synthesis_fidelity_permille: 940,
+            depth_reduction_ratio_permille: 300,
+            optimized_generator_count: 110,
+        },
+        SnboOptimizationTelemetryEntry {
+            node_id: 4,
+            synthesis_fidelity_permille: 970,
+            depth_reduction_ratio_permille: 450,
+            optimized_generator_count: 160,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnboOptimizationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnboOptimizationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snbo_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snbo_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNBO_OPTIMIZATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNBO_OPTIMIZATION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNBO_OPTIMIZATION_MAGIC);
+    assert_eq!(desc1.version, SNBO_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNBO_STAGES);
+    assert_eq!(desc1.evaluated_braid_nodes_count, 4);
+
+    assert_eq!(
+        desc1.braid_calibration_merkle_root,
+        desc2.braid_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.optimization_telemetry_digest,
+        desc2.optimization_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnboDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnboDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnboDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnboOptimizationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snbo_lifecycle(
+        PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnboOptimizationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage282_haml_phase_locking_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
+        make_test_haml_node, HamlDescriptor, HamlPhaseLockEngine, HamlPhaseLockError,
+        HamlPhaseLockTelemetryEntry, FLAG_ALL_HAML_STAGES, HAML_PHASE_LOCK_MAGIC,
+        HAML_PHASE_LOCK_VERSION, HAML_PHASE_LOCK_WIRE_LEN,
+        PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_haml_node(1),
+        make_test_haml_node(2),
+        make_test_haml_node(3),
+        make_test_haml_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamlPhaseLockTelemetryEntry {
+            node_id: 1,
+            optical_flux_photons_sec: 15_000_000,
+            quadrature_phase_error_urad: 20,
+            residual_phase_jitter_femtoseconds: 80,
+        },
+        HamlPhaseLockTelemetryEntry {
+            node_id: 2,
+            optical_flux_photons_sec: 25_000_000,
+            quadrature_phase_error_urad: 30,
+            residual_phase_jitter_femtoseconds: 90,
+        },
+        HamlPhaseLockTelemetryEntry {
+            node_id: 3,
+            optical_flux_photons_sec: 35_000_000,
+            quadrature_phase_error_urad: 25,
+            residual_phase_jitter_femtoseconds: 85,
+        },
+        HamlPhaseLockTelemetryEntry {
+            node_id: 4,
+            optical_flux_photons_sec: 45_000_000,
+            quadrature_phase_error_urad: 35,
+            residual_phase_jitter_femtoseconds: 95,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamlPhaseLockEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamlPhaseLockEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_haml_lifecycle(
+            PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_haml_lifecycle(
+            PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAML_PHASE_LOCK_WIRE_LEN);
+    assert_eq!(wire2.len(), HAML_PHASE_LOCK_WIRE_LEN);
+    assert_eq!(desc1.magic, HAML_PHASE_LOCK_MAGIC);
+    assert_eq!(desc1.version, HAML_PHASE_LOCK_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAML_STAGES);
+    assert_eq!(desc1.evaluated_lock_nodes_count, 4);
+
+    assert_eq!(
+        desc1.phase_lock_calibration_merkle_root,
+        desc2.phase_lock_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.phase_locking_telemetry_digest,
+        desc2.phase_locking_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamlDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamlDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamlDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamlPhaseLockEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_haml_lifecycle(
+        PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamlPhaseLockError::NonMonotonicEpoch { .. })
+    ));
+}

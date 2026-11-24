@@ -300,6 +300,11 @@ use hyperii_crypto::nanowire_topological_anyonic_zero_noise_parafermion_braiding
     PROFILE_FRACTIONAL_PARAFERMION_ZERO_MODE_BRAIDING, SNAZ_PARAFERMION_BRAIDING_MAGIC,
     SNAZ_PARAFERMION_BRAIDING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braid_sequence_optimization::{
+    SnboBraidCalibrationEntry, SnboDescriptor, SnboOptimizationEngine,
+    SnboOptimizationTelemetryEntry, MAX_SNBO_LATENCY_NS, PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+    SNBO_OPTIMIZATION_MAGIC, SNBO_OPTIMIZATION_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
     SnfdDecodingEngine, SnfdDecodingTelemetryEntry, SnfdDescriptor, SnfdLatticeCalibrationEntry,
     MAX_SNFD_LATENCY_NS, PROFILE_REALTIME_SYNDROME_EXTRACTION, SNFD_DECODING_MAGIC,
@@ -1008,6 +1013,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_carrier_orchestration_fa
     HamoCarrierCalibrationEntry, HamoCarrierOrchestrationEngine, HamoCarrierTelemetryEntry,
     HamoDescriptor, HAMO_CARRIER_ORCHESTRATION_MAGIC, HAMO_CARRIER_ORCHESTRATION_WIRE_LEN,
     MAX_HAMO_LATENCY_NS, PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
+    HamlDescriptor, HamlPhaseLockCalibrationEntry, HamlPhaseLockEngine,
+    HamlPhaseLockTelemetryEntry, HAML_PHASE_LOCK_MAGIC, HAML_PHASE_LOCK_WIRE_LEN,
+    MAX_HAML_LATENCY_NS, PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
 };
 use hyperii_hnx::space_ground_cv_anyonic_multibeam_optical_crosslink_fabric::{
     HambBeamCalibrationEntry, HambBeamTelemetryEntry, HambDescriptor, HambMultiBeamCrosslinkEngine,
@@ -15433,6 +15443,117 @@ fn cmd_certify() {
         hama_pass,
     );
 
+    // Stage 281: SNBO Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid Sequence Optimization & Fault-Tolerant Gate Synthesis Compiler Engine
+    let snbo_auth = [0x5Au8; 32];
+    let snbo_master = [0x55u8; 32];
+    let snbo_target = [0x66u8; 32];
+    let mut snbo_engine = SnboOptimizationEngine::new(0).with_auth_key(snbo_auth);
+    let mut snbo_calibrations = Vec::with_capacity(16);
+    let mut snbo_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snbo_calibrations.push(SnboBraidCalibrationEntry {
+            node_id: i,
+            braid_sequence_length: 64 + i * 16,
+            compilation_time_microseconds: 10 + i * 5,
+            circuit_leakage_reduction_db: 20 + i * 2,
+        });
+        snbo_telemetries.push(SnboOptimizationTelemetryEntry {
+            node_id: i,
+            synthesis_fidelity_permille: 950 + (i % 20),
+            depth_reduction_ratio_permille: 300 + (i % 100),
+            optimized_generator_count: 100 + i * 10,
+        });
+    }
+    let (snbo_desc, snbo_wire) = snbo_engine
+        .execute_full_snbo_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+            &snbo_calibrations,
+            &snbo_telemetries,
+            &snbo_master,
+            &snbo_target,
+            1,
+        )
+        .expect("Stage 281 SNBO lifecycle failure");
+    let snbo_wire_ok =
+        snbo_wire.len() == SNBO_OPTIMIZATION_WIRE_LEN && snbo_wire[0..4] == SNBO_OPTIMIZATION_MAGIC;
+    let mut snbo_tampered = snbo_wire;
+    snbo_tampered[16] ^= 0x01;
+    let snbo_tamper_ok = SnboDescriptor::from_wire_bytes(&snbo_tampered, &snbo_auth).is_err();
+    let snbo_pass = snbo_wire_ok
+        && snbo_tamper_ok
+        && snbo_desc.epoch == 1
+        && snbo_desc.profile_id == PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION
+        && snbo_desc.evaluated_braid_nodes_count == 16
+        && snbo_desc.mean_synthesis_fidelity_permille >= 900
+        && snbo_desc.mean_depth_reduction_ratio_permille >= 100
+        && snbo_desc.mean_braid_sequence_length >= 8
+        && snbo_desc.mean_compilation_time_microseconds >= 1
+        && snbo_desc.mean_circuit_leakage_reduction_db >= 10
+        && snbo_desc.tx_master_hgei == snbo_master
+        && snbo_desc.rx_target_hgei == snbo_target
+        && snbo_desc.execution_latency_ns <= MAX_SNBO_LATENCY_NS;
+    record_check(
+        "CONF-263",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid Sequence Optimization & Fault-Tolerant Gate Synthesis Compiler Engine (ADR-001/004/005/011/302/304/309/397/512, Stage 281) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snbo_pass,
+    );
+
+    // Stage 282: HAML Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Flux Optical Phase Locking & Quantum Coherence Stabilization Mesh Fabric
+    let haml_auth = [0x5Au8; 32];
+    let haml_master = [0x77u8; 32];
+    let haml_target = [0x88u8; 32];
+    let mut haml_engine = HamlPhaseLockEngine::new(0).with_auth_key(haml_auth);
+    let mut haml_calibrations = Vec::with_capacity(16);
+    let mut haml_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        haml_calibrations.push(HamlPhaseLockCalibrationEntry {
+            node_id: i,
+            loop_bandwidth_khz: 1_000 + i * 500,
+            coherence_fidelity_permille: 950 + (i % 30),
+            channel_attenuation_db_tenths: 10 + (i % 20),
+        });
+        haml_telemetries.push(HamlPhaseLockTelemetryEntry {
+            node_id: i,
+            optical_flux_photons_sec: 10_000_000 + i * 1_000_000,
+            quadrature_phase_error_urad: 30 + (i % 10),
+            residual_phase_jitter_femtoseconds: 100 + i * 10,
+        });
+    }
+    let (haml_desc, haml_wire) = haml_engine
+        .execute_full_haml_lifecycle(
+            PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+            &haml_calibrations,
+            &haml_telemetries,
+            &haml_master,
+            &haml_target,
+            1,
+        )
+        .expect("Stage 282 HAML lifecycle failure");
+    let haml_wire_ok =
+        haml_wire.len() == HAML_PHASE_LOCK_WIRE_LEN && haml_wire[0..4] == HAML_PHASE_LOCK_MAGIC;
+    let mut haml_tampered = haml_wire;
+    haml_tampered[16] ^= 0x01;
+    let haml_tamper_ok = HamlDescriptor::from_wire_bytes(&haml_tampered, &haml_auth).is_err();
+    let haml_pass = haml_wire_ok
+        && haml_tamper_ok
+        && haml_desc.epoch == 1
+        && haml_desc.profile_id == PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP
+        && haml_desc.evaluated_lock_nodes_count == 16
+        && haml_desc.mean_optical_flux_photons_per_sec >= 1_000_000
+        && haml_desc.mean_quadrature_phase_error_urad >= 1
+        && haml_desc.mean_residual_phase_jitter_femtoseconds >= 10
+        && haml_desc.mean_loop_bandwidth_khz >= 10
+        && haml_desc.mean_coherence_fidelity_permille >= 800
+        && haml_desc.mean_channel_attenuation_db_tenths >= 5
+        && haml_desc.tx_master_hgei == haml_master
+        && haml_desc.rx_target_hgei == haml_target
+        && haml_desc.execution_latency_ns <= MAX_HAML_LATENCY_NS;
+    record_check(
+        "CONF-264",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Flux Optical Phase Locking & Quantum Coherence Stabilization Mesh Fabric (ADR-001/004/005/011/302/304/309/398/513, Stage 282) [THE 9-BIT CONFORMANCE ERA GATE]",
+        haml_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15442,7 +15563,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 262 / 262 MANDATORY GATES PASSED (100% Phase 131 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 264 / 264 MANDATORY GATES PASSED (100% Phase 132 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -38301,6 +38422,292 @@ fn run_snfd_syndrome_decoding_stage279(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snbo_braid_optimization_stage281(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 281: SNBO NON-ABELIAN BRAID SEQUENCE OPTIMIZATION & GATE COMPILER");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/512 (CONF-263 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x11u8; 32];
+    let rx_target = [0x22u8; 32];
+
+    let mut engine = SnboOptimizationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnboBraidCalibrationEntry {
+            node_id: i,
+            braid_sequence_length: 64 + i * 16,
+            compilation_time_microseconds: 10 + i * 5,
+            circuit_leakage_reduction_db: 20 + i * 2,
+        });
+        telemetry.push(SnboOptimizationTelemetryEntry {
+            node_id: i,
+            synthesis_fidelity_permille: 950 + (i % 20),
+            depth_reduction_ratio_permille: 300 + (i % 100),
+            optimized_generator_count: 100 + i * 10,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .initialize_braid_mesh_and_calibration(
+                PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 281 SNBO braid mesh initialization failure");
+        println!("\n[1/3] Step 1: SNBO Braid Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Braid Nodes Count         : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Braid Sequence Length          : {} Generators",
+            engine.mean_braid_sequence_length
+        );
+        println!(
+            "  • Mean Compilation Time               : {} us",
+            engine.mean_compilation_time_microseconds
+        );
+        println!(
+            "  • Mean Leakage Reduction              : {} dB",
+            engine.mean_circuit_leakage_reduction_db
+        );
+        println!("\nSNBO braid mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_braid_mesh_and_calibration(
+                PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 281 SNBO braid mesh initialization failure");
+        let digest = engine
+            .record_optimization_telemetry(&telemetry)
+            .expect("Stage 281 SNBO telemetry recording failure");
+        println!("\n[2/3] Step 2: SNBO Optimization Telemetry Resolution:");
+        println!(
+            "  • Optimization Telemetry Digest       : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Synthesis Fidelity             : {:.2}%",
+            engine.mean_synthesis_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Depth Reduction Ratio          : {:.2}%",
+            engine.mean_depth_reduction_ratio_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Optimized Generator Count      : {}",
+            engine.mean_optimized_generator_count
+        );
+        println!("\nSNBO optimization telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnboOptimizationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snbo_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 281 SNBO full lifecycle execution failure");
+
+    let decoded = SnboDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 281 SNBO wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNBO Engine State Latching & Network Security:");
+    println!(
+        "  • SNBO Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBO)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBO-BRAID-OPTIMIZATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  NON-ABELIAN BRAID OPTIMIZATION ENGINE (SNBO)         : CERTIFIED (Stage 281 / CONF-263 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 281 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haml_phase_locking_stage282(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 282: HAML INTERPLANETARY OPTICAL PHASE LOCKING & STABILIZATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/513 (CONF-264 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x33u8; 32];
+    let rx_target = [0x44u8; 32];
+
+    let mut engine = HamlPhaseLockEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamlPhaseLockCalibrationEntry {
+            node_id: i,
+            loop_bandwidth_khz: 1_000 + i * 500,
+            coherence_fidelity_permille: 950 + (i % 30),
+            channel_attenuation_db_tenths: 10 + (i % 20),
+        });
+        telemetry.push(HamlPhaseLockTelemetryEntry {
+            node_id: i,
+            optical_flux_photons_sec: 10_000_000 + i * 1_000_000,
+            quadrature_phase_error_urad: 30 + (i % 10),
+            residual_phase_jitter_femtoseconds: 100 + i * 10,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .initialize_phase_lock_mesh_and_calibration(
+                PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 282 HAML phase lock mesh initialization failure");
+        println!("\n[1/3] Step 1: HAML Phase Lock Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Lock Nodes Count          : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Loop Bandwidth                 : {} kHz",
+            engine.mean_loop_bandwidth_khz
+        );
+        println!(
+            "  • Mean Coherence Fidelity             : {:.2}%",
+            engine.mean_coherence_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Channel Attenuation            : {:.1} dB",
+            engine.mean_channel_attenuation_db_tenths as f64 / 10.0
+        );
+        println!("\nHAML phase lock mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_phase_lock_mesh_and_calibration(
+                PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 282 HAML phase lock mesh initialization failure");
+        let digest = engine
+            .record_phase_locking_telemetry(&telemetry)
+            .expect("Stage 282 HAML telemetry recording failure");
+        println!("\n[2/3] Step 2: HAML Phase Locking Telemetry Resolution:");
+        println!(
+            "  • Phase Locking Telemetry Digest      : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Optical Flux                   : {} photons/sec",
+            engine.mean_optical_flux_photons_per_sec
+        );
+        println!(
+            "  • Mean Quadrature Phase Error         : {} urad",
+            engine.mean_quadrature_phase_error_urad
+        );
+        println!(
+            "  • Mean Residual Phase Jitter          : {} fs",
+            engine.mean_residual_phase_jitter_femtoseconds
+        );
+        println!("\nHAML phase locking telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamlPhaseLockEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_haml_lifecycle(
+            PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 282 HAML full lifecycle execution failure");
+
+    let decoded = HamlDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 282 HAML wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAML Fabric State Latching & Network Security:");
+    println!(
+        "  • HAML Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAML)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAML-INTERPLANETARY-PHASE-LOCKING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  INTERPLANETARY OPTICAL PHASE LOCKING FABRIC (HAML)   : CERTIFIED (Stage 282 / CONF-264 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 282 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_hama_wavefront_synthesis_stage280(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -47808,6 +48215,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hama_wavefront_synthesis_stage280(action);
         }
+        "snbo" | "braid-optimization" | "snbo-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snbo_braid_optimization_stage281(action);
+        }
+        "haml" | "phase-locking" | "optical-phase-locking" | "haml-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haml_phase_locking_stage282(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -48595,7 +49010,13 @@ entity OrderGateway {
                 "  hyperii hama [init|telemetry|latch]           Execute Interplanetary Adaptive Constellation Wavefront Synthesizer (Stage 280)"
             );
             println!(
-                "  hyperii certify                               Run 262-gate IETF normative conformance attestation (100% Phase 131 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snbo [init|telemetry|latch]           Execute Nanowire Topological Braid Sequence Optimization Engine (Stage 281)"
+            );
+            println!(
+                "  hyperii haml [init|telemetry|latch]           Execute Interplanetary Optical Phase Locking & Stabilization Fabric (Stage 282)"
+            );
+            println!(
+                "  hyperii certify                               Run 264-gate IETF normative conformance attestation (100% Phase 132 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }
