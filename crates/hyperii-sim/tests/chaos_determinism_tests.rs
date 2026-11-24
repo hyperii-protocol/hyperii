@@ -28688,3 +28688,229 @@ fn integration_stage274_hamz_coherent_beam_combining_chaos_invariants() {
         Err(HamzBeamCombiningError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage275_snba_braid_phase_actuation_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_braid_phase_actuation_tomography::{
+        make_test_snba_node, SnbaBraidTelemetryEntry, SnbaBraidTomographyEngine,
+        SnbaBraidTomographyError, SnbaDescriptor, FLAG_ALL_SNBA_STAGES,
+        PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION, SNBA_BRAID_TOMOGRAPHY_MAGIC,
+        SNBA_BRAID_TOMOGRAPHY_WIRE_LEN, SNBA_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snba_node(1),
+        make_test_snba_node(2),
+        make_test_snba_node(3),
+        make_test_snba_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnbaBraidTelemetryEntry {
+            node_id: 1,
+            state_purity_permille: 950,
+            reconstruction_fidelity_permille: 960,
+            braid_phase_tracking_urad: 50,
+        },
+        SnbaBraidTelemetryEntry {
+            node_id: 2,
+            state_purity_permille: 955,
+            reconstruction_fidelity_permille: 965,
+            braid_phase_tracking_urad: 45,
+        },
+        SnbaBraidTelemetryEntry {
+            node_id: 3,
+            state_purity_permille: 960,
+            reconstruction_fidelity_permille: 970,
+            braid_phase_tracking_urad: 40,
+        },
+        SnbaBraidTelemetryEntry {
+            node_id: 4,
+            state_purity_permille: 965,
+            reconstruction_fidelity_permille: 975,
+            braid_phase_tracking_urad: 35,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnbaBraidTomographyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnbaBraidTomographyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snba_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snba_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SNBA_BRAID_TOMOGRAPHY_MAGIC);
+    assert_eq!(desc1.version, SNBA_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNBA_STAGES);
+    assert_eq!(
+        desc1.braid_calibration_merkle_root,
+        desc2.braid_calibration_merkle_root
+    );
+    assert_eq!(desc1.braid_telemetry_digest, desc2.braid_telemetry_digest);
+    assert_eq!(wire1.len(), SNBA_BRAID_TOMOGRAPHY_WIRE_LEN);
+    assert_eq!(wire2.len(), SNBA_BRAID_TOMOGRAPHY_WIRE_LEN);
+    assert!(SnbaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnbaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnbaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnbaBraidTomographyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snba_lifecycle(
+        PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnbaBraidTomographyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage276_hamb_multibeam_crosslink_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_multibeam_optical_crosslink_fabric::{
+        make_test_hamb_node, HambBeamTelemetryEntry, HambDescriptor, HambMultiBeamCrosslinkEngine,
+        HambMultiBeamCrosslinkError, FLAG_ALL_HAMB_STAGES, HAMB_CROSSLINK_MAGIC,
+        HAMB_CROSSLINK_VERSION, HAMB_CROSSLINK_WIRE_LEN,
+        PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamb_node(1),
+        make_test_hamb_node(2),
+        make_test_hamb_node(3),
+        make_test_hamb_node(4),
+    ];
+    let telemetry_entries = vec![
+        HambBeamTelemetryEntry {
+            node_id: 1,
+            optical_throughput_gbps: 600,
+            pointing_accuracy_nrad: 50,
+            relay_hop_count: 2,
+        },
+        HambBeamTelemetryEntry {
+            node_id: 2,
+            optical_throughput_gbps: 650,
+            pointing_accuracy_nrad: 45,
+            relay_hop_count: 3,
+        },
+        HambBeamTelemetryEntry {
+            node_id: 3,
+            optical_throughput_gbps: 700,
+            pointing_accuracy_nrad: 40,
+            relay_hop_count: 1,
+        },
+        HambBeamTelemetryEntry {
+            node_id: 4,
+            optical_throughput_gbps: 750,
+            pointing_accuracy_nrad: 35,
+            relay_hop_count: 4,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HambMultiBeamCrosslinkEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HambMultiBeamCrosslinkEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamb_lifecycle(
+            PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamb_lifecycle(
+            PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, HAMB_CROSSLINK_MAGIC);
+    assert_eq!(desc1.version, HAMB_CROSSLINK_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMB_STAGES);
+    assert_eq!(
+        desc1.beam_calibration_merkle_root,
+        desc2.beam_calibration_merkle_root
+    );
+    assert_eq!(desc1.beam_telemetry_digest, desc2.beam_telemetry_digest);
+    assert_eq!(wire1.len(), HAMB_CROSSLINK_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMB_CROSSLINK_WIRE_LEN);
+    assert!(HambDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HambDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HambDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HambMultiBeamCrosslinkEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamb_lifecycle(
+        PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HambMultiBeamCrosslinkError::NonMonotonicEpoch { .. })
+    ));
+}

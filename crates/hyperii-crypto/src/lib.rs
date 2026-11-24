@@ -1534,6 +1534,23 @@ pub use nanowire_topological_anyonic_zero_noise_parafermion_braiding::{
     SNAZ_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_anyonic_braid_phase_actuation_tomography;
+pub use nanowire_topological_anyonic_braid_phase_actuation_tomography::{
+    compute_snba_mac, compute_snba_merkle_root, make_test_snba_node, SnbaBraidCalibrationEntry,
+    SnbaBraidTelemetryEntry, SnbaBraidTomographyEngine, SnbaBraidTomographyError, SnbaDescriptor,
+    FLAG_ALL_SNBA_STAGES, FLAG_SNBA_BRAID_ACTUATION_INITIALIZED, FLAG_SNBA_DESCRIPTOR_SEALED,
+    FLAG_SNBA_STATE_LATCHED, FLAG_SNBA_TOMOGRAPHY_TELEMETRY_RESOLVED,
+    MAX_SNBA_ACTUATION_BANDWIDTH_KHZ, MAX_SNBA_BRAID_NODES, MAX_SNBA_BRAID_PHASE_PRECISION_URAD,
+    MAX_SNBA_FISHER_INFO_DENSITY, MAX_SNBA_LATENCY_NS, MAX_SNBA_RECONSTRUCTION_FIDELITY_PERMILLE,
+    MAX_SNBA_STATE_PURITY_PERMILLE, MIN_SNBA_ACTUATION_BANDWIDTH_KHZ, MIN_SNBA_BRAID_NODES,
+    MIN_SNBA_BRAID_PHASE_PRECISION_URAD, MIN_SNBA_FISHER_INFO_DENSITY,
+    MIN_SNBA_RECONSTRUCTION_FIDELITY_PERMILLE, MIN_SNBA_STATE_PURITY_PERMILLE,
+    PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION, PROFILE_QUANTUM_STATE_DENSITY_MATRIX_TOMOGRAPHY,
+    PROFILE_REAL_TIME_PURITY_RECONSTRUCTION_MESH,
+    PROFILE_TOPOLOGICAL_CLIFFORD_T_SYNTHESIS_VERIFICATION, SNBA_BRAID_TOMOGRAPHY_MAGIC,
+    SNBA_BRAID_TOMOGRAPHY_WIRE_LEN, SNBA_DOMAIN_CONTEXT, SNBA_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

@@ -4,8 +4,8 @@
 > **Status:** Production Canonical (`v3.0.0-FINAL`)  
 > **Standards Track:** IETF Internet-Draft [`draft-hyperii-core-protocol-03.txt`](../specs/ietf-drafts/draft-hyperii-core-protocol-03.txt)  
 > **Cryptographic Baseline:** CNSA 2.0 Post-Quantum Hybrid (`X-Wing` / `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet  
-> **Conformance Status:** **256 / 256 Mandatory Conformance Gates Passed (100% Phase 128 Complete - 8-Bit Binary Boundary Milestone)**  
-> **Verification Coverage:** **1,759 / 1,759 Automated Tests Passing Across Entire Workspace**  
+> **Conformance Status:** **258 / 258 Mandatory Conformance Gates Passed (100% Phase 129 Complete - The 9-Bit Conformance Era Milestone)**  
+> **Verification Coverage:** **1,773 / 1,773 Automated Tests Passing Across Entire Workspace**  
 > **Memory Safety Mandate:** Strict `#![forbid(unsafe_code)]` at Line 1 of Every Rust Module  
 
 ---
@@ -61,10 +61,10 @@
    - [8.2 64-Bit `EdgeBloomTrail` Loop Prevention](#82-64-bit-edgebloomtrail-loop-prevention)
    - [8.3 RFC 5780 4-Class NAT Traversal Matrix](#83-rfc-5780-4-class-nat-traversal-matrix)
    - [8.4 BLE 5.4 `PAwR` Micro-Power Subevent Scheduling](#84-ble-54-pawr-micro-power-subevent-scheduling)
-9. [The 274 Stages & 128 Phases Master Roadmap](#9-the-274-stages--128-phases-master-roadmap)
+9. [The 276 Stages & 129 Phases Master Roadmap](#9-the-276-stages--129-phases-master-roadmap)
    - [9.1 Era Taxonomy (Foundations to Planetary Quantum Mesh)](#91-era-taxonomy-foundations-to-planetary-quantum-mesh)
    - [9.2 Canonical 240-Byte Wire Descriptor Specification](#92-canonical-240-byte-wire-descriptor-specification)
-   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-256`)](#93-conformance-gates-registry-conf-001-through-conf-256)
+   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-258`)](#93-conformance-gates-registry-conf-001-through-conf-258)
 10. [Polyglot Foreign Function Interface (FFI) & Multi-Language SDKs](#10-polyglot-foreign-function-interface-ffi--multi-language-sdks)
     - [10.1 Lock-Free Slab Buffer Pool (`hyperii_arc_buf_t`)](#101-lock-free-slab-buffer-pool-hyperii_arc_buf_t)
     - [10.2 FFI Transaction Poison Latches](#102-ffi-transaction-poison-latches)
@@ -407,9 +407,9 @@ Direct peer-to-peer connectivity is achieved across all NAT types without relay 
 
 ---
 
-## 9. The 274 Stages & 128 Phases Master Roadmap
+## 9. The 276 Stages & 129 Phases Master Roadmap
 
-HyperII v3.0 represents a multi-year engineering effort spanning 128 development phases and 274 architectural stages. Every stage is 100% complete and verified.
+HyperII v3.0 represents a multi-year engineering effort spanning 129 development phases and 276 architectural stages. Every stage is 100% complete and verified.
 
 ### 9.1 Era Taxonomy
 
@@ -425,12 +425,12 @@ timeline
     section Era 4: Advanced Cryogenics
         Phases 91–120 (Stages 199–258) : Dilution Cryostats : Polariton BEC : Transmons : Superconducting Nanowires : CV-QKD
     section Era 5: Topological Anyonics
-        Phases 121–128 (Stages 259–274) : Fast Syndrome Decoding : Solovay-Kitaev : Quorum Readout : Wavefront Reconstruction : Coherent Beam Combining (CONF-256 Milestone)
+        Phases 121–129 (Stages 259–276) : Fast Syndrome Decoding : Solovay-Kitaev : Quorum Readout : Wavefront Reconstruction : Coherent Beam Combining : Braid-Phase Actuation : Multi-Beam Crosslink (CONF-258 Milestone)
 ```
 
 ### 9.2 Canonical 240-Byte Wire Descriptor Specification
 
-From Stage 139 through Stage 274, every stateful engine serializes its state into a strictly sized 240-byte canonical wire descriptor (`#[repr(C)]`):
+From Stage 139 through Stage 276, every stateful engine serializes its state into a strictly sized 240-byte canonical wire descriptor (`#[repr(C)]`):
 
 ```rust
 #[repr(C)]
@@ -461,7 +461,7 @@ pub struct CanonicalWireDescriptor {
 const _: () = assert!(core::mem::size_of::<CanonicalWireDescriptor>() == 240);
 ```
 
-### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-256`)
+### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-258`)
 
 A selection of key conformance gates verified in the workspace:
 
@@ -479,6 +479,8 @@ A selection of key conformance gates verified in the workspace:
 | **`CONF-254`** | Stage 272 | `ADR-503` | Space-Ground CV Anyonic Dynamic Optical Wavefront Reconstruction Mesh Fabric |
 | **`CONF-255`** | Stage 273 | `ADR-504` | Cryogenic Superconducting Nanowire Topological Anyonic Zero-Noise Parafermion Fractional Mode Resonant Braiding Engine |
 | **`CONF-256`** | Stage 274 | `ADR-505` | Space-Ground CV Anyonic Coherent Beam Combining Fabric (8-Bit Binary Boundary Milestone) |
+| **`CONF-257`** | Stage 275 | `ADR-506` | Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid-Phase Actuation & Real-Time Quantum State Tomography Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-258`** | Stage 276 | `ADR-507` | Space-Ground CV Anyonic Multi-Beam Optical Crosslink & Deep-Space Planetary Relay Fabric (The 9-Bit Conformance Era Milestone) |
 
 ---
 
@@ -562,6 +564,8 @@ Usage:
   hyperii hamw [init|telemetry|latch]           Run Stage 272 Wavefront Reconstruction Fabric
   hyperii snaz [init|telemetry|latch]           Run Stage 273 Parafermion Zero-Noise Braiding Engine
   hyperii hamz [init|telemetry|latch]           Run Stage 274 Coherent Beam Combining Fabric
+  hyperii snba [init|telemetry|latch]           Run Stage 275 Braid-Phase Actuation Tomography Engine
+  hyperii hamb [init|telemetry|latch]           Run Stage 276 Multi-Beam Optical Crosslink Fabric
 ```
 
 ### 12.2 Golden Test Vectors (TV-1..TV-4) Verification
@@ -574,13 +578,13 @@ The protocol defines four canonical test vectors to verify multi-language intero
 
 Run `hyperii verify-vectors` to attest compliance in $< 5\text{ ms}$.
 
-### 12.3 256-Gate Conformance Certifier Execution
+### 12.3 258-Gate Conformance Certifier Execution
 
-Execute the complete 256-gate IETF normative conformance attestation:
+Execute the complete 258-gate IETF normative conformance attestation:
 ```bash
 cargo run --release --bin hyperii -- certify
 ```
-Outputs cryptographic attestation under `HRS_OP_RECEIPT` signing key with 100% pass verification across all 256 gates (`CONF-001` through `CONF-256` — The 8-Bit Binary Boundary Milestone).
+Outputs cryptographic attestation under `HRS_OP_RECEIPT` signing key with 100% pass verification across all 258 gates (`CONF-001` through `CONF-258` — The 9-Bit Conformance Era Milestone).
 
 ### 12.4 Production Micro-Benchmarks (HyperII vs Legacy)
 

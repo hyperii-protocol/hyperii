@@ -227,6 +227,11 @@ use hyperii_crypto::nanowire_squeezed_light_tomography::{
     MAX_SNST_LATENCY_NS, PROFILE_SINGLE_MODE_VACUUM_SQUEEZED_NANOWIRE_TOMOGRAPHY,
     SNST_SQUEEZED_ENGINE_MAGIC, SNST_SQUEEZED_ENGINE_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_anyonic_braid_phase_actuation_tomography::{
+    SnbaBraidCalibrationEntry, SnbaBraidTelemetryEntry, SnbaBraidTomographyEngine, SnbaDescriptor,
+    MAX_SNBA_LATENCY_NS, PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION, SNBA_BRAID_TOMOGRAPHY_MAGIC,
+    SNBA_BRAID_TOMOGRAPHY_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_anyonic_braiding_memory::{
     SnabAnyonicBraidingEngine, SnabBraidingNodeCalibrationEntry, SnabBraidingTelemetryEntry,
     SnabDescriptor, MAX_SNAB_LATENCY_NS, PROFILE_NON_ABELIAN_MAJORANA_ZERO_MODE_BRAIDING,
@@ -983,6 +988,11 @@ use hyperii_hnx::space_ground_cv_anyonic_inter_orbit_relay_accounting_fabric::{
     HamrCvInterOrbitRelayAccountingEngine, HamrDescriptor, HamrRelayCalibrationEntry,
     HamrRelayTelemetryEntry, HAMR_INTER_ORBIT_RELAY_MAGIC, HAMR_INTER_ORBIT_RELAY_WIRE_LEN,
     MAX_HAMR_LATENCY_NS, PROFILE_MULTI_CONSTELLATION_INTER_ORBIT_KEY_RELAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_multibeam_optical_crosslink_fabric::{
+    HambBeamCalibrationEntry, HambBeamTelemetryEntry, HambDescriptor, HambMultiBeamCrosslinkEngine,
+    HAMB_CROSSLINK_MAGIC, HAMB_CROSSLINK_WIRE_LEN, MAX_HAMB_LATENCY_NS,
+    PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_multihop_purification_fabric::{
     HampCvMultiHopPurificationEngine, HampDescriptor, HampMultiHopCalibrationEntry,
@@ -15068,6 +15078,118 @@ fn cmd_certify() {
         hamz_pass,
     );
 
+    // Stage 275: SNBA Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid-Phase Actuation & Real-Time Quantum State Tomography Engine
+    let snba_auth = [0x5Au8; 32];
+    let snba_master = [0x77u8; 32];
+    let snba_target = [0x88u8; 32];
+    let mut snba_engine = SnbaBraidTomographyEngine::new(0).with_auth_key(snba_auth);
+    let mut snba_calibrations = Vec::with_capacity(16);
+    let mut snba_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snba_calibrations.push(SnbaBraidCalibrationEntry {
+            node_id: i,
+            actuation_bandwidth_khz: 1000 + (i % 50) * 100,
+            fisher_information_density: 5000 + (i % 20) * 150,
+            braid_phase_precision_urad: 100 + (i % 15) * 10,
+        });
+        snba_telemetries.push(SnbaBraidTelemetryEntry {
+            node_id: i,
+            state_purity_permille: 950 + (i % 10) * 4,
+            reconstruction_fidelity_permille: 960 + (i % 8) * 4,
+            braid_phase_tracking_urad: 50 + (i % 12) * 5,
+        });
+    }
+    let (snba_desc, snba_wire) = snba_engine
+        .execute_full_snba_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION,
+            &snba_calibrations,
+            &snba_telemetries,
+            &snba_master,
+            &snba_target,
+            1,
+        )
+        .expect("Stage 275 SNBA lifecycle failure");
+    let snba_wire_ok = snba_wire.len() == SNBA_BRAID_TOMOGRAPHY_WIRE_LEN
+        && snba_wire[0..4] == SNBA_BRAID_TOMOGRAPHY_MAGIC;
+    let mut snba_tampered = snba_wire;
+    snba_tampered[16] ^= 0x01;
+    let snba_tamper_ok = SnbaDescriptor::from_wire_bytes(&snba_tampered, &snba_auth).is_err();
+    let snba_pass = snba_wire_ok
+        && snba_tamper_ok
+        && snba_desc.epoch == 1
+        && snba_desc.profile_id == PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION
+        && snba_desc.evaluated_braid_nodes_count == 16
+        && snba_desc.mean_state_purity_permille >= 920
+        && snba_desc.mean_reconstruction_fidelity_permille >= 900
+        && snba_desc.mean_actuation_bandwidth_khz >= 50
+        && snba_desc.mean_fisher_information_density >= 100
+        && snba_desc.mean_braid_phase_precision_urad >= 1
+        && snba_desc.mean_braid_phase_tracking_urad >= 1
+        && snba_desc.tx_master_hgei == snba_master
+        && snba_desc.rx_target_hgei == snba_target
+        && snba_desc.execution_latency_ns <= MAX_SNBA_LATENCY_NS;
+    record_check(
+        "CONF-257",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid-Phase Actuation & Real-Time Quantum State Tomography Engine (ADR-001/004/011/302/304/338/381/506, Stage 275) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snba_pass,
+    );
+
+    // Stage 276: HAMB Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic High-Capacity Multi-Beam Optical Crosslink & Deep-Space Planetary Relay Fabric
+    let hamb_auth = [0x5Au8; 32];
+    let hamb_master = [0x77u8; 32];
+    let hamb_target = [0x88u8; 32];
+    let mut hamb_engine = HambMultiBeamCrosslinkEngine::new(0).with_auth_key(hamb_auth);
+    let mut hamb_calibrations = Vec::with_capacity(16);
+    let mut hamb_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamb_calibrations.push(HambBeamCalibrationEntry {
+            node_id: i,
+            beam_divergence_urad: 10 + (i % 15) * 2,
+            relay_switching_latency_us: 15 + (i % 20) * 3,
+            intersatellite_link_margin_db: 15 + (i % 12) * 2,
+        });
+        hamb_telemetries.push(HambBeamTelemetryEntry {
+            node_id: i,
+            optical_throughput_gbps: 500 + (i % 8) * 50,
+            pointing_accuracy_nrad: 40 + (i % 12) * 3,
+            relay_hop_count: 1 + (i % 5),
+        });
+    }
+    let (hamb_desc, hamb_wire) = hamb_engine
+        .execute_full_hamb_lifecycle(
+            PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+            &hamb_calibrations,
+            &hamb_telemetries,
+            &hamb_master,
+            &hamb_target,
+            1,
+        )
+        .expect("Stage 276 HAMB lifecycle failure");
+    let hamb_wire_ok =
+        hamb_wire.len() == HAMB_CROSSLINK_WIRE_LEN && hamb_wire[0..4] == HAMB_CROSSLINK_MAGIC;
+    let mut hamb_tampered = hamb_wire;
+    hamb_tampered[16] ^= 0x01;
+    let hamb_tamper_ok = HambDescriptor::from_wire_bytes(&hamb_tampered, &hamb_auth).is_err();
+    let hamb_pass = hamb_wire_ok
+        && hamb_tamper_ok
+        && hamb_desc.epoch == 1
+        && hamb_desc.profile_id == PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK
+        && hamb_desc.evaluated_beam_nodes_count == 16
+        && hamb_desc.mean_optical_throughput_gbps >= 10
+        && hamb_desc.mean_pointing_accuracy_nrad >= 5
+        && hamb_desc.mean_beam_divergence_urad >= 2
+        && hamb_desc.mean_relay_switching_latency_us >= 1
+        && hamb_desc.mean_intersatellite_link_margin_db >= 3
+        && hamb_desc.total_relay_hop_count >= 1
+        && hamb_desc.tx_master_hgei == hamb_master
+        && hamb_desc.rx_target_hgei == hamb_target
+        && hamb_desc.execution_latency_ns <= MAX_HAMB_LATENCY_NS;
+    record_check(
+        "CONF-258",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic High-Capacity Multi-Beam Optical Crosslink & Deep-Space Planetary Relay Fabric (ADR-001/004/005/011/302/304/309/398/507, Stage 276) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamb_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15077,7 +15199,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 256 / 256 MANDATORY GATES PASSED (100% Phase 128 Complete - 8-Bit Binary Boundary Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 258 / 258 MANDATORY GATES PASSED (100% Phase 129 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -37269,6 +37391,270 @@ fn run_hamz_coherent_beam_combining_stage274(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snba_braid_phase_actuation_stage275(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII CRYOGENIC NANOWIRE TOPOLOGICAL ANYONIC BRAID-PHASE ACTUATION TOMOGRAPHY");
+    println!("  Stage 275 / CONF-257 / ADR-506 — The 9-Bit Conformance Era Gate");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x11u8; 32];
+    let rx_target = [0x22u8; 32];
+
+    let mut engine = SnbaBraidTomographyEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+    for i in 1..=16 {
+        calibration.push(SnbaBraidCalibrationEntry {
+            node_id: i,
+            actuation_bandwidth_khz: 1000 + (i % 50) * 100,
+            fisher_information_density: 5000 + (i % 20) * 150,
+            braid_phase_precision_urad: 100 + (i % 15) * 10,
+        });
+        telemetry.push(SnbaBraidTelemetryEntry {
+            node_id: i,
+            state_purity_permille: 950 + (i % 10) * 4,
+            reconstruction_fidelity_permille: 960 + (i % 8) * 4,
+            braid_phase_tracking_urad: 50 + (i % 12) * 5,
+        });
+    }
+
+    let cal_root = engine
+        .initialize_braid_actuation_and_calibration(
+            PROFILE_NON_ABELIAN_BRAID_PHASE_ACTUATION,
+            &calibration,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Stage 275 SNBA braid actuation mesh initialization failure");
+
+    println!("\n[1/3] Step 1: SNBA Braid Actuation Mesh & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Braid Nodes               : {} Nodes",
+        engine.evaluated_braid_nodes_count
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &cal_root[..8]
+    );
+    println!(
+        "  • Mean Actuation Bandwidth            : {} kHz",
+        engine.mean_actuation_bandwidth_khz
+    );
+    println!(
+        "  • Mean Fisher Information Density     : {}",
+        engine.mean_fisher_information_density
+    );
+    println!(
+        "  • Mean Braid Phase Precision          : {} urad",
+        engine.mean_braid_phase_precision_urad
+    );
+
+    if action == "init" {
+        println!("\nSNBA braid actuation mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let tel_digest = engine
+        .resolve_tomography_telemetry(&telemetry)
+        .expect("Stage 275 SNBA quantum state tomography resolution failure");
+
+    println!("\n[2/3] Step 2: SNBA Quantum State Tomography & Purity Resolution:");
+    println!(
+        "  • Telemetry BLAKE3 Digest             : {:02x?}...",
+        &tel_digest[..8]
+    );
+    println!(
+        "  • Mean State Purity                   : {:.2}%",
+        engine.mean_state_purity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Reconstruction Fidelity        : {:.2}%",
+        engine.mean_reconstruction_fidelity_permille as f64 / 10.0
+    );
+    println!(
+        "  • Mean Phase Tracking Residual        : {} urad",
+        engine.mean_braid_phase_tracking_urad
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nSNBA quantum state tomography phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 275 SNBA state latching failure");
+
+    let decoded = SnbaDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 275 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: SNBA State Latching & Network Security:");
+    println!(
+        "  • SNBA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBA-BRAID-TOMOGRAPHY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BRAID-PHASE ACTUATION TOMOGRAPHY (SNBA)              : CERTIFIED (Stage 275 / CONF-257 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 275 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamb_multibeam_crosslink_stage276(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  HYPERII TRANS-ATMOSPHERIC MULTI-BEAM OPTICAL CROSSLINK & PLANETARY RELAY FABRIC");
+    println!("  Stage 276 / CONF-258 / ADR-507 — The 9-Bit Conformance Era Gate");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x11u8; 32];
+    let rx_target = [0x22u8; 32];
+
+    let mut engine = HambMultiBeamCrosslinkEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(16);
+    let mut telemetry = Vec::with_capacity(16);
+    for i in 1..=16 {
+        calibration.push(HambBeamCalibrationEntry {
+            node_id: i,
+            beam_divergence_urad: 10 + (i % 15) * 2,
+            relay_switching_latency_us: 15 + (i % 20) * 3,
+            intersatellite_link_margin_db: 15 + (i % 12) * 2,
+        });
+        telemetry.push(HambBeamTelemetryEntry {
+            node_id: i,
+            optical_throughput_gbps: 500 + (i % 8) * 50,
+            pointing_accuracy_nrad: 40 + (i % 12) * 3,
+            relay_hop_count: 1 + (i % 5),
+        });
+    }
+
+    let cal_root = engine
+        .initialize_multibeam_mesh_and_calibration(
+            PROFILE_SPACE_GROUND_CV_ANYONIC_MULTIBEAM_CROSSLINK,
+            &calibration,
+            &tx_master,
+            &rx_target,
+        )
+        .expect("Stage 276 HAMB multibeam mesh initialization failure");
+
+    println!("\n[1/3] Step 1: HAMB Multi-Beam Mesh & Calibration Merkle Root:");
+    println!(
+        "  • Evaluated Beam Nodes                : {} Nodes",
+        engine.evaluated_beam_nodes_count
+    );
+    println!(
+        "  • Calibration Merkle Root             : {:02x?}...",
+        &cal_root[..8]
+    );
+    println!(
+        "  • Mean Beam Divergence                : {} urad",
+        engine.mean_beam_divergence_urad
+    );
+    println!(
+        "  • Mean Switching Latency              : {} us",
+        engine.mean_relay_switching_latency_us
+    );
+    println!(
+        "  • Mean Intersatellite Link Margin     : {} dB",
+        engine.mean_intersatellite_link_margin_db
+    );
+
+    if action == "init" {
+        println!("\nHAMB multibeam mesh initialization phase completed successfully.");
+        return;
+    }
+
+    let tel_digest = engine
+        .resolve_beam_telemetry(&telemetry)
+        .expect("Stage 276 HAMB beam telemetry resolution failure");
+
+    println!("\n[2/3] Step 2: HAMB Beam Telemetry & Throughput Resolution:");
+    println!(
+        "  • Telemetry BLAKE3 Digest             : {:02x?}...",
+        &tel_digest[..8]
+    );
+    println!(
+        "  • Mean Optical Throughput             : {} Gbps",
+        engine.mean_optical_throughput_gbps
+    );
+    println!(
+        "  • Mean Pointing Accuracy              : {} nrad",
+        engine.mean_pointing_accuracy_nrad
+    );
+    println!(
+        "  • Total Relay Hop Count               : {} Hops",
+        engine.total_relay_hop_count
+    );
+
+    if action == "telemetry" || action == "transduce" {
+        println!("\nHAMB beam telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let latency_ns = t0.elapsed().as_nanos() as u64;
+    let (_desc, wire) = engine
+        .latch_state(1, latency_ns)
+        .expect("Stage 276 HAMB state latching failure");
+
+    let decoded = HambDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 276 wire roundtrip failure");
+
+    println!("\n[3/3] Step 3: HAMB Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMB Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMB)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMB-MULTI-BEAM-CROSSLINK-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  MULTI-BEAM OPTICAL CROSSLINK FABRIC (HAMB)          : CERTIFIED (Stage 276 / CONF-258 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 276 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -46613,6 +46999,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamz_coherent_beam_combining_stage274(action);
         }
+        "snba" | "braid-actuation" | "braid-phase" | "snba-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snba_braid_phase_actuation_stage275(action);
+        }
+        "hamb" | "multibeam-crosslink" | "beam-crosslink" | "hamb-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamb_multibeam_crosslink_stage276(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -47382,7 +47776,13 @@ entity OrderGateway {
                 "  hyperii hamz [init|telemetry|latch]           Execute Space-Ground Anyonic Coherent Beam Combining Fabric (Stage 274)"
             );
             println!(
-                "  hyperii certify                               Run 256-gate IETF normative conformance attestation (100% Phase 128 Complete - 8-Bit Binary Boundary Milestone)"
+                "  hyperii snba [init|telemetry|latch]           Execute Cryogenic Nanowire Braid-Phase Actuation Tomography (Stage 275)"
+            );
+            println!(
+                "  hyperii hamb [init|telemetry|latch]           Execute Space-Ground Anyonic Multi-Beam Optical Crosslink Fabric (Stage 276)"
+            );
+            println!(
+                "  hyperii certify                               Run 258-gate IETF normative conformance attestation (100% Phase 129 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

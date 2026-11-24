@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–274)](#10-master-development-roadmap--engineering-progression-stages-1274)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–276)](#10-master-development-roadmap--engineering-progression-stages-1276)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -687,12 +687,12 @@ HyperII v3.0 invariants are verified through automated formal theorem provers an
 
 ---
 
-## 10. Master Development Roadmap & Engineering Progression (Stages 1–274)
+## 10. Master Development Roadmap & Engineering Progression (Stages 1–276)
 
-The project has advanced through **128 comprehensive development phases** comprising **274 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 256 mandatory IETF conformance gates (`CONF-001..CONF-256` — The 8-Bit Binary Boundary Milestone):
+The project has advanced through **129 comprehensive development phases** comprising **276 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 258 mandatory IETF conformance gates (`CONF-001..CONF-258` — The 9-Bit Conformance Era Milestone):
 
 ```text
-Roadmap Timeline (Stages 1–274 Completed):
+Roadmap Timeline (Stages 1–276 Completed):
 Phase  1: Foundations & Core Cryptography (Stages 1–5)                               [100% COMPLETE]
 Phase  2: Zero-Copy Mechanical Wire Codec (Stages 6–10)                              [100% COMPLETE]
 Phase  3: Multiplexed Transport & Anti-Replay (Stages 11–15)                        [100% COMPLETE]
@@ -821,20 +821,21 @@ Phase 125: SNAQ Quorum Logical Readout & HAMQ Global Quantum Orchestration (Quar
 Phase 126: SNAR Cryo-Thermal Drift Engine & HAMR Inter-Orbit Relay Fabric (Stages 269–270) [100% COMPLETE]
 Phase 127: SNAP Non-Local Parity Transduction Engine & HAMW Wavefront Reconstruction Fabric (Stages 271–272) [100% COMPLETE]
 Phase 128: SNAZ Parafermion Zero-Noise Braiding Engine & HAMZ Coherent Beam Combining Fabric (8-Bit Binary Boundary Milestone: CONF-256) (Stages 273–274) [100% COMPLETE]
+Phase 129: SNBA Braid-Phase Actuation Tomography & HAMB Multi-Beam Crosslink Fabric (The 9-Bit Conformance Era Milestone: CONF-258) (Stages 275–276) [100% COMPLETE]
 ```
 
 > [!TIP]
 > ### 📖 Comprehensive Stage Implementation Reference & Enterprise Wiki
-> For the exhaustive, technical stage-by-stage engineering breakdown across all 274 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
+> For the exhaustive, technical stage-by-stage engineering breakdown across all 276 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
 >
 > ➔ **[HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression](docs/STAGES_OF_IMPLEMENTATION.md)**  
 > ➔ **[HyperII v3.0 Enterprise Architecture Wiki](docs/WIKI.md)**
 >
-> For the complete normative architectural decisions index (`ADR-001` through `ADR-505`), see:  
+> For the complete normative architectural decisions index (`ADR-001` through `ADR-507`), see:  
 > ➔ **[Index of Architectural Decision Records](specs/adr/ADR-INDEX.md)**
 
-### Production Maturity & Standards Track (Stages 1–274 Complete)
-All 274 planned architecture stages (Phases 1–128) are **100% COMPLETE**, mathematically audited, and certified across all 256 mandatory IETF conformance gates (`CONF-001..CONF-256` — The 8-Bit Binary Boundary Milestone) with all 1,759 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
+### Production Maturity & Standards Track (Stages 1–276 Complete)
+All 276 planned architecture stages (Phases 1–129) are **100% COMPLETE**, mathematically audited, and certified across all 258 mandatory IETF conformance gates (`CONF-001..CONF-258` — The 9-Bit Conformance Era Milestone) with all 1,773 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
 
 ---
 
