@@ -321,6 +321,11 @@ use hyperii_crypto::nanowire_topological_non_clifford_phase_estimation::{
     MAX_SNME_LATENCY_NS, PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS, SNME_PHASE_ESTIMATION_MAGIC,
     SNME_PHASE_ESTIMATION_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_state_transfer::{
+    SnmaCalibrationEntry, SnmaDescriptor, SnmaStateTransferEngine, SnmaTelemetryEntry,
+    MAX_SNMA_LATENCY_NS, PROFILE_NON_ABELIAN_BRAID_ACTUATION, SNMA_STATE_TRANSFER_MAGIC,
+    SNMA_STATE_TRANSFER_WIRE_LEN,
+};
 use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
@@ -1034,6 +1039,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ephemeris_trajectory_fab
     HamtDescriptor, HamtEphemerisCalibrationEntry, HamtEphemerisEngine,
     HamtTrajectoryTelemetryEntry, HAMT_EPHEMERIS_MAGIC, HAMT_EPHEMERIS_WIRE_LEN,
     MAX_HAMT_LATENCY_NS, PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fabric::{
+    HamgDescriptor, HamgDispersionTelemetryEntry, HamgGuidingCalibrationEntry,
+    HamgGuidingMeshEngine, HAMG_GUIDING_MAGIC, HAMG_GUIDING_WIRE_LEN, MAX_HAMG_LATENCY_NS,
+    PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
     HamlDescriptor, HamlPhaseLockCalibrationEntry, HamlPhaseLockEngine,
@@ -15798,6 +15808,118 @@ fn cmd_certify() {
         hamd_pass,
     );
 
+    // Stage 287: SNMA Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Actuator & Topological State Transfer Engine
+    let snma_auth = [0x5Au8; 32];
+    let snma_master = [0xCCu8; 32];
+    let snma_target = [0xDDu8; 32];
+    let mut snma_engine = SnmaStateTransferEngine::new(0).with_auth_key(snma_auth);
+    let mut snma_calibrations = Vec::with_capacity(16);
+    let mut snma_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snma_calibrations.push(SnmaCalibrationEntry {
+            node_id: i,
+            actuation_speed_khz: 1_000 + i * 200,
+            cryogenic_temp_uk: 10_000 + (i % 20) * 1_000,
+            settling_delay_ns: 50 + (i % 30) * 10,
+        });
+        snma_telemetries.push(SnmaTelemetryEntry {
+            node_id: i,
+            transfer_fidelity_permille: 960 + (i % 35),
+            decoherence_rate_ppm: 30 + (i % 20) * 2,
+            loop_cycles: 64 + (i % 8) * 16,
+        });
+    }
+    let (snma_desc, snma_wire) = snma_engine
+        .execute_full_snma_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+            &snma_calibrations,
+            &snma_telemetries,
+            &snma_master,
+            &snma_target,
+            1,
+        )
+        .expect("Stage 287 SNMA lifecycle failure");
+    let snma_wire_ok = snma_wire.len() == SNMA_STATE_TRANSFER_WIRE_LEN
+        && snma_wire[0..4] == SNMA_STATE_TRANSFER_MAGIC;
+    let mut snma_tampered = snma_wire;
+    snma_tampered[16] ^= 0x01;
+    let snma_tamper_ok = SnmaDescriptor::from_wire_bytes(&snma_tampered, &snma_auth).is_err();
+    let snma_pass = snma_wire_ok
+        && snma_tamper_ok
+        && snma_desc.epoch == 1
+        && snma_desc.profile_id == PROFILE_NON_ABELIAN_BRAID_ACTUATION
+        && snma_desc.evaluated_nodes_count == 16
+        && snma_desc.mean_transfer_fidelity_permille >= 950
+        && snma_desc.mean_actuation_speed_khz >= 10
+        && snma_desc.mean_cryogenic_temp_uk >= 5_000
+        && snma_desc.mean_decoherence_rate_ppm >= 1
+        && snma_desc.mean_loop_cycles >= 4
+        && snma_desc.mean_settling_delay_ns >= 10
+        && snma_desc.tx_master_hgei == snma_master
+        && snma_desc.rx_target_hgei == snma_target
+        && snma_desc.execution_latency_ns <= MAX_SNMA_LATENCY_NS;
+    record_check(
+        "CONF-269",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Actuator & Topological State Transfer Engine (ADR-001/004/005/011/302/304/309/397/518, Stage 287) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snma_pass,
+    );
+
+    // Stage 288: HAMG Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space Geometric Wavefront Guiding & Relativistic Dispersion Correction Mesh Fabric
+    let hamg_auth = [0x5Au8; 32];
+    let hamg_master = [0xEEu8; 32];
+    let hamg_target = [0xFFu8; 32];
+    let mut hamg_engine = HamgGuidingMeshEngine::new(0).with_auth_key(hamg_auth);
+    let mut hamg_calibrations = Vec::with_capacity(16);
+    let mut hamg_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamg_calibrations.push(HamgGuidingCalibrationEntry {
+            node_id: i,
+            aperture_diameter_cm: 50 + (i % 10) * 10,
+            actuation_bandwidth_khz: 10 + (i % 5) * 5,
+            carrier_wavelength_nm: 1064 + (i % 4) * 100,
+        });
+        hamg_telemetries.push(HamgDispersionTelemetryEntry {
+            node_id: i,
+            wavefront_strehl_permille: 920 + (i % 30),
+            dispersion_ppm: 20 + (i % 15) * 5,
+            turbulence_correlation_ms: 10 + (i % 10) * 2,
+        });
+    }
+    let (hamg_desc, hamg_wire) = hamg_engine
+        .execute_full_hamg_lifecycle(
+            PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+            &hamg_calibrations,
+            &hamg_telemetries,
+            &hamg_master,
+            &hamg_target,
+            1,
+        )
+        .expect("Stage 288 HAMG lifecycle failure");
+    let hamg_wire_ok =
+        hamg_wire.len() == HAMG_GUIDING_WIRE_LEN && hamg_wire[0..4] == HAMG_GUIDING_MAGIC;
+    let mut hamg_tampered = hamg_wire;
+    hamg_tampered[16] ^= 0x01;
+    let hamg_tamper_ok = HamgDescriptor::from_wire_bytes(&hamg_tampered, &hamg_auth).is_err();
+    let hamg_pass = hamg_wire_ok
+        && hamg_tamper_ok
+        && hamg_desc.epoch == 1
+        && hamg_desc.profile_id == PROFILE_GEOMETRIC_WAVEFRONT_GUIDING
+        && hamg_desc.evaluated_nodes_count == 16
+        && hamg_desc.mean_wavefront_strehl_permille >= 900
+        && hamg_desc.mean_dispersion_ppm >= 1
+        && hamg_desc.mean_aperture_diameter_cm >= 10
+        && hamg_desc.mean_turbulence_correlation_ms >= 1
+        && hamg_desc.mean_actuation_bandwidth_khz >= 1
+        && hamg_desc.mean_carrier_wavelength_nm >= 800
+        && hamg_desc.tx_master_hgei == hamg_master
+        && hamg_desc.rx_target_hgei == hamg_target
+        && hamg_desc.execution_latency_ns <= MAX_HAMG_LATENCY_NS;
+    record_check(
+        "CONF-270",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space Geometric Wavefront Guiding & Relativistic Dispersion Correction Mesh Fabric (ADR-001/004/005/011/302/304/309/398/519, Stage 288) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamg_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15807,7 +15929,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 268 / 268 MANDATORY GATES PASSED (100% Phase 134 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 270 / 270 MANDATORY GATES PASSED (100% Phase 135 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -39238,6 +39360,294 @@ fn run_hamd_ranging_mesh_stage286(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snma_state_transfer_stage287(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 287: SNMA TOPOLOGICAL ANYONIC MULTI-QUBIT BRAIDING ACTUATOR & TRANSFER");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/518 (CONF-269 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x33u8; 32];
+    let rx_target = [0x44u8; 32];
+
+    let mut engine = SnmaStateTransferEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmaCalibrationEntry {
+            node_id: i,
+            actuation_speed_khz: 1_000 + i * 500,
+            cryogenic_temp_uk: 10_000 + (i % 15) * 1_000,
+            settling_delay_ns: 50 + (i % 25) * 10,
+        });
+        telemetry.push(SnmaTelemetryEntry {
+            node_id: i,
+            transfer_fidelity_permille: 960 + (i % 35),
+            decoherence_rate_ppm: 30 + (i % 20) * 2,
+            loop_cycles: 64 + (i % 8) * 16,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .initialize_actuation_mesh_and_calibration(
+                PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 287 SNMA actuation initialization failure");
+        println!("\n[1/3] Step 1: SNMA Actuation & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Actuation Speed                : {} kHz",
+            engine.mean_actuation_speed_khz
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Settling Delay                 : {} ns",
+            engine.mean_settling_delay_ns
+        );
+        println!("\nSNMA actuation initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_actuation_mesh_and_calibration(
+                PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 287 SNMA actuation initialization failure");
+        let digest = engine
+            .record_actuation_telemetry(&telemetry)
+            .expect("Stage 287 SNMA telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMA Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Transfer Fidelity              : {:.2}%",
+            engine.mean_transfer_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Decoherence Rate               : {} ppm",
+            engine.mean_decoherence_rate_ppm
+        );
+        println!(
+            "  • Mean Loop Cycles                    : {}",
+            engine.mean_loop_cycles
+        );
+        println!("\nSNMA telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmaStateTransferEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snma_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 287 SNMA full lifecycle execution failure");
+
+    let decoded = SnmaDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 287 SNMA wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMA State Transfer Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMA)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMA-TOPOLOGICAL-STATE-TRANSFER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  TOPOLOGICAL STATE TRANSFER ENGINE (SNMA)             : CERTIFIED (Stage 287 / CONF-269 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 287 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamg_dispersion_stage288(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 288: HAMG GEOMETRIC WAVEFRONT GUIDING & RELATIVISTIC DISPERSION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/519 (CONF-270 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x33u8; 32];
+    let rx_target = [0x44u8; 32];
+
+    let mut engine = HamgGuidingMeshEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamgGuidingCalibrationEntry {
+            node_id: i,
+            aperture_diameter_cm: 50 + (i % 10) * 10,
+            actuation_bandwidth_khz: 10 + (i % 5) * 5,
+            carrier_wavelength_nm: 1064 + (i % 4) * 100,
+        });
+        telemetry.push(HamgDispersionTelemetryEntry {
+            node_id: i,
+            wavefront_strehl_permille: 920 + (i % 30),
+            dispersion_ppm: 20 + (i % 15) * 5,
+            turbulence_correlation_ms: 10 + (i % 10) * 2,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .step1_initialize_guiding(
+                PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+                1,
+            )
+            .expect("Stage 288 HAMG guiding mesh initialization failure");
+        println!("\n[1/3] Step 1: HAMG Guiding Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.guiding_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Aperture Diameter              : {} cm",
+            engine.mean_aperture_diameter_cm
+        );
+        println!(
+            "  • Mean Actuation Bandwidth            : {} kHz",
+            engine.mean_actuation_bandwidth_khz
+        );
+        println!(
+            "  • Mean Carrier Wavelength             : {} nm",
+            engine.mean_carrier_wavelength_nm
+        );
+        println!("\nHAMG guiding mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .step1_initialize_guiding(
+                PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+                1,
+            )
+            .expect("Stage 288 HAMG guiding mesh initialization failure");
+        engine
+            .step2_resolve_telemetry(&telemetry)
+            .expect("Stage 288 HAMG telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMG Dispersion Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.dispersion_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Wavefront Strehl Ratio         : {:.2}%",
+            engine.mean_wavefront_strehl_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Dispersion                     : {} ppm",
+            engine.mean_dispersion_ppm
+        );
+        println!(
+            "  • Mean Turbulence Correlation Time    : {} ms",
+            engine.mean_turbulence_correlation_ms
+        );
+        println!("\nHAMG dispersion telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamgGuidingMeshEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamg_lifecycle(
+            PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 288 HAMG full lifecycle execution failure");
+
+    let decoded = HamgDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 288 HAMG wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMG Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMG)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMG-GEOMETRIC-DISPERSION-CORRECTION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  GEOMETRIC WAVEFRONT GUIDING & DISPERSION FABRIC (HAMG): CERTIFIED (Stage 288 / CONF-270 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 288 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -49055,6 +49465,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamd_ranging_mesh_stage286(action);
         }
+        "snma" | "state-transfer" | "snma-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snma_state_transfer_stage287(action);
+        }
+        "hamg" | "dispersion" | "wavefront" | "hamg-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamg_dispersion_stage288(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -49860,7 +50278,13 @@ entity OrderGateway {
                 "  hyperii hamd [init|telemetry|latch]           Execute Interplanetary Delay-Doppler Multiplexing & Ranging Mesh Fabric (Stage 286)"
             );
             println!(
-                "  hyperii certify                               Run 268-gate IETF normative conformance attestation (100% Phase 134 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snma [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Actuator & State Transfer Engine (Stage 287)"
+            );
+            println!(
+                "  hyperii hamg [init|telemetry|latch]           Execute Interplanetary Geometric Wavefront Guiding & Dispersion Fabric (Stage 288)"
+            );
+            println!(
+                "  hyperii certify                               Run 270-gate IETF normative conformance attestation (100% Phase 135 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

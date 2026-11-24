@@ -30096,3 +30096,233 @@ fn integration_stage286_hamd_ranging_mesh_chaos_invariants() {
         Err(HamdRangingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage287_snma_state_transfer_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_state_transfer::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snma_node(1),
+        make_test_snma_node(2),
+        make_test_snma_node(3),
+        make_test_snma_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnmaTelemetryEntry {
+            node_id: 1,
+            transfer_fidelity_permille: 980,
+            decoherence_rate_ppm: 30,
+            loop_cycles: 64,
+        },
+        SnmaTelemetryEntry {
+            node_id: 2,
+            transfer_fidelity_permille: 985,
+            decoherence_rate_ppm: 25,
+            loop_cycles: 128,
+        },
+        SnmaTelemetryEntry {
+            node_id: 3,
+            transfer_fidelity_permille: 975,
+            decoherence_rate_ppm: 35,
+            loop_cycles: 32,
+        },
+        SnmaTelemetryEntry {
+            node_id: 4,
+            transfer_fidelity_permille: 990,
+            decoherence_rate_ppm: 20,
+            loop_cycles: 256,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmaStateTransferEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmaStateTransferEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snma_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snma_lifecycle(
+            PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMA_STATE_TRANSFER_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMA_STATE_TRANSFER_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMA_STATE_TRANSFER_MAGIC);
+    assert_eq!(desc1.version, SNMA_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMA_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.transfer_calibration_merkle_root,
+        desc2.transfer_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.actuation_telemetry_digest,
+        desc2.actuation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmaDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmaDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmaDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmaStateTransferEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snma_lifecycle(
+        PROFILE_NON_ABELIAN_BRAID_ACTUATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmaStateTransferError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage288_hamg_dispersion_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamg_node(1),
+        make_test_hamg_node(2),
+        make_test_hamg_node(3),
+        make_test_hamg_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamgDispersionTelemetryEntry {
+            node_id: 1,
+            wavefront_strehl_permille: 950,
+            dispersion_ppm: 50,
+            turbulence_correlation_ms: 10,
+        },
+        HamgDispersionTelemetryEntry {
+            node_id: 2,
+            wavefront_strehl_permille: 960,
+            dispersion_ppm: 45,
+            turbulence_correlation_ms: 15,
+        },
+        HamgDispersionTelemetryEntry {
+            node_id: 3,
+            wavefront_strehl_permille: 940,
+            dispersion_ppm: 55,
+            turbulence_correlation_ms: 12,
+        },
+        HamgDispersionTelemetryEntry {
+            node_id: 4,
+            wavefront_strehl_permille: 970,
+            dispersion_ppm: 40,
+            turbulence_correlation_ms: 20,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamgGuidingMeshEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamgGuidingMeshEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamg_lifecycle(
+            PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamg_lifecycle(
+            PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMG_GUIDING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMG_GUIDING_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMG_GUIDING_MAGIC);
+    assert_eq!(desc1.version, HAMG_GUIDING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMG_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.guiding_calibration_merkle_root,
+        desc2.guiding_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.dispersion_telemetry_digest,
+        desc2.dispersion_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamgDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamgDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamgDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamgGuidingMeshEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamg_lifecycle(
+        PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamgGuidingError::NonMonotonicEpoch { .. })
+    ));
+}
