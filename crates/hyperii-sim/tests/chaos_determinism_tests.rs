@@ -29861,3 +29861,238 @@ fn integration_stage284_hamt_ephemeris_chaos_invariants() {
         Err(HamtEphemerisError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage285_snme_phase_estimation_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_non_clifford_phase_estimation::{
+        make_test_snme_node, SnmeDescriptor, SnmePhaseEstimationEngine, SnmePhaseEstimationError,
+        SnmeTelemetryEntry, FLAG_ALL_SNME_STAGES, PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+        SNME_PHASE_ESTIMATION_MAGIC, SNME_PHASE_ESTIMATION_WIRE_LEN, SNME_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snme_node(1),
+        make_test_snme_node(2),
+        make_test_snme_node(3),
+        make_test_snme_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnmeTelemetryEntry {
+            node_id: 1,
+            rotation_fidelity_permille: 980,
+            phase_drift_ppm: 50,
+            braid_depth: 64,
+        },
+        SnmeTelemetryEntry {
+            node_id: 2,
+            rotation_fidelity_permille: 990,
+            phase_drift_ppm: 40,
+            braid_depth: 128,
+        },
+        SnmeTelemetryEntry {
+            node_id: 3,
+            rotation_fidelity_permille: 975,
+            phase_drift_ppm: 60,
+            braid_depth: 32,
+        },
+        SnmeTelemetryEntry {
+            node_id: 4,
+            rotation_fidelity_permille: 995,
+            phase_drift_ppm: 30,
+            braid_depth: 256,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmePhaseEstimationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmePhaseEstimationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snme_lifecycle(
+            PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snme_lifecycle(
+            PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNME_PHASE_ESTIMATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNME_PHASE_ESTIMATION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNME_PHASE_ESTIMATION_MAGIC);
+    assert_eq!(desc1.version, SNME_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNME_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.phase_calibration_merkle_root,
+        desc2.phase_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.estimation_telemetry_digest,
+        desc2.estimation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmeDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmeDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmeDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmePhaseEstimationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snme_lifecycle(
+        PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmePhaseEstimationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage286_hamd_ranging_mesh_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_delay_doppler_ranging_fabric::{
+        make_test_hamd_node, HamdDescriptor, HamdRangingError, HamdRangingMeshEngine,
+        HamdTrajectoryRangingTelemetryEntry, FLAG_ALL_HAMD_STAGES, HAMD_RANGING_MAGIC,
+        HAMD_RANGING_VERSION, HAMD_RANGING_WIRE_LEN, PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamd_node(1),
+        make_test_hamd_node(2),
+        make_test_hamd_node(3),
+        make_test_hamd_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamdTrajectoryRangingTelemetryEntry {
+            node_id: 1,
+            quadrature_coherence_permille: 950,
+            ranging_accuracy_mm: 50,
+            delay_spread_ps: 100,
+        },
+        HamdTrajectoryRangingTelemetryEntry {
+            node_id: 2,
+            quadrature_coherence_permille: 960,
+            ranging_accuracy_mm: 45,
+            delay_spread_ps: 90,
+        },
+        HamdTrajectoryRangingTelemetryEntry {
+            node_id: 3,
+            quadrature_coherence_permille: 940,
+            ranging_accuracy_mm: 55,
+            delay_spread_ps: 110,
+        },
+        HamdTrajectoryRangingTelemetryEntry {
+            node_id: 4,
+            quadrature_coherence_permille: 970,
+            ranging_accuracy_mm: 40,
+            delay_spread_ps: 80,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamdRangingMeshEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamdRangingMeshEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamd_lifecycle(
+            PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamd_lifecycle(
+            PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMD_RANGING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMD_RANGING_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMD_RANGING_MAGIC);
+    assert_eq!(desc1.version, HAMD_RANGING_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMD_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.ranging_calibration_merkle_root,
+        desc2.ranging_calibration_merkle_root
+    );
+    assert_eq!(desc1.telemetry_digest, desc2.telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamdDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamdDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamdDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamdRangingMeshEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamd_lifecycle(
+        PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamdRangingError::NonMonotonicEpoch { .. })
+    ));
+}

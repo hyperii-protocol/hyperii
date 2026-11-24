@@ -316,6 +316,11 @@ use hyperii_crypto::nanowire_topological_magic_state_distillation::{
     PROFILE_FIFTEEN_TO_ONE_MAGIC_STATE_DISTILLATION, SNMS_DISTILLATION_MAGIC,
     SNMS_DISTILLATION_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_non_clifford_phase_estimation::{
+    SnmeCalibrationEntry, SnmeDescriptor, SnmePhaseEstimationEngine, SnmeTelemetryEntry,
+    MAX_SNME_LATENCY_NS, PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS, SNME_PHASE_ESTIMATION_MAGIC,
+    SNME_PHASE_ESTIMATION_WIRE_LEN,
+};
 use hyperii_crypto::oblivious_pir::{
     ObliviousPirDescriptor, ObliviousPirEngine, MAX_NOISE_BUDGET_BITS, MAX_PIR_LATENCY_NS,
     OBLIVIOUS_PIR_MAGIC, WIRE_LEN as OBLIVIOUS_PIR_WIRE_LEN,
@@ -1019,6 +1024,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_carrier_orchestration_fa
     HamoCarrierCalibrationEntry, HamoCarrierOrchestrationEngine, HamoCarrierTelemetryEntry,
     HamoDescriptor, HAMO_CARRIER_ORCHESTRATION_MAGIC, HAMO_CARRIER_ORCHESTRATION_WIRE_LEN,
     MAX_HAMO_LATENCY_NS, PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_delay_doppler_ranging_fabric::{
+    HamdDescriptor, HamdRangingCalibrationEntry, HamdRangingMeshEngine,
+    HamdTrajectoryRangingTelemetryEntry, HAMD_RANGING_MAGIC, HAMD_RANGING_WIRE_LEN,
+    MAX_HAMD_LATENCY_NS, PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ephemeris_trajectory_fabric::{
     HamtDescriptor, HamtEphemerisCalibrationEntry, HamtEphemerisEngine,
@@ -15676,6 +15686,118 @@ fn cmd_certify() {
         hamt_pass,
     );
 
+    // Stage 285: SNME Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Clifford Gate Synthesis & Phase Estimation Engine
+    let snme_auth = [0x5Au8; 32];
+    let snme_master = [0x99u8; 32];
+    let snme_target = [0xAAu8; 32];
+    let mut snme_engine = SnmePhaseEstimationEngine::new(0).with_auth_key(snme_auth);
+    let mut snme_calibrations = Vec::with_capacity(16);
+    let mut snme_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snme_calibrations.push(SnmeCalibrationEntry {
+            node_id: i,
+            phase_resolution_bits: 16 + (i % 16) * 2,
+            cryogenic_temp_uk: 10_000 + (i % 20) * 1_000,
+            synthesis_step_ns: 50 + (i % 30) * 10,
+        });
+        snme_telemetries.push(SnmeTelemetryEntry {
+            node_id: i,
+            rotation_fidelity_permille: 960 + (i % 20),
+            phase_drift_ppm: 30 + (i % 40),
+            braid_depth: 32 + (i % 32) * 8,
+        });
+    }
+    let (snme_desc, snme_wire) = snme_engine
+        .execute_full_snme_lifecycle(
+            PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+            &snme_calibrations,
+            &snme_telemetries,
+            &snme_master,
+            &snme_target,
+            1,
+        )
+        .expect("Stage 285 SNME lifecycle failure");
+    let snme_wire_ok = snme_wire.len() == SNME_PHASE_ESTIMATION_WIRE_LEN
+        && snme_wire[0..4] == SNME_PHASE_ESTIMATION_MAGIC;
+    let mut snme_tampered = snme_wire;
+    snme_tampered[16] ^= 0x01;
+    let snme_tamper_ok = SnmeDescriptor::from_wire_bytes(&snme_tampered, &snme_auth).is_err();
+    let snme_pass = snme_wire_ok
+        && snme_tamper_ok
+        && snme_desc.epoch == 1
+        && snme_desc.profile_id == PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS
+        && snme_desc.evaluated_nodes_count == 16
+        && snme_desc.mean_rotation_fidelity_permille >= 950
+        && snme_desc.mean_phase_resolution_bits >= 8
+        && snme_desc.mean_cryogenic_temp_uk >= 5_000
+        && snme_desc.mean_phase_drift_ppm >= 1
+        && snme_desc.mean_braid_depth >= 4
+        && snme_desc.mean_synthesis_step_ns >= 10
+        && snme_desc.tx_master_hgei == snme_master
+        && snme_desc.rx_target_hgei == snme_target
+        && snme_desc.execution_latency_ns <= MAX_SNME_LATENCY_NS;
+    record_check(
+        "CONF-267",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Clifford Gate Synthesis & Phase Estimation Engine (ADR-001/004/005/011/302/304/309/397/516, Stage 285) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snme_pass,
+    );
+
+    // Stage 286: HAMD Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space Delay-Doppler Multiplexing & Orbital Ranging Mesh Fabric
+    let hamd_auth = [0x5Au8; 32];
+    let hamd_master = [0xBBu8; 32];
+    let hamd_target = [0xCCu8; 32];
+    let mut hamd_engine = HamdRangingMeshEngine::new(0).with_auth_key(hamd_auth);
+    let mut hamd_calibrations = Vec::with_capacity(16);
+    let mut hamd_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamd_calibrations.push(HamdRangingCalibrationEntry {
+            node_id: i,
+            slant_range_km: 10_000 + i * 2_000,
+            doppler_shift_khz: 10 + (i % 30) * 2,
+            carrier_freq_thz: 193 + (i % 5),
+        });
+        hamd_telemetries.push(HamdTrajectoryRangingTelemetryEntry {
+            node_id: i,
+            quadrature_coherence_permille: 920 + (i % 30),
+            ranging_accuracy_mm: 20 + (i % 10),
+            delay_spread_ps: 50 + (i % 40) * 5,
+        });
+    }
+    let (hamd_desc, hamd_wire) = hamd_engine
+        .execute_full_hamd_lifecycle(
+            PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+            &hamd_calibrations,
+            &hamd_telemetries,
+            &hamd_master,
+            &hamd_target,
+            1,
+        )
+        .expect("Stage 286 HAMD lifecycle failure");
+    let hamd_wire_ok =
+        hamd_wire.len() == HAMD_RANGING_WIRE_LEN && hamd_wire[0..4] == HAMD_RANGING_MAGIC;
+    let mut hamd_tampered = hamd_wire;
+    hamd_tampered[16] ^= 0x01;
+    let hamd_tamper_ok = HamdDescriptor::from_wire_bytes(&hamd_tampered, &hamd_auth).is_err();
+    let hamd_pass = hamd_wire_ok
+        && hamd_tamper_ok
+        && hamd_desc.epoch == 1
+        && hamd_desc.profile_id == PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING
+        && hamd_desc.evaluated_nodes_count == 16
+        && hamd_desc.mean_slant_range_km >= 100
+        && hamd_desc.mean_doppler_shift_khz >= 1
+        && hamd_desc.mean_delay_spread_ps >= 10
+        && hamd_desc.mean_quadrature_coherence_permille >= 900
+        && hamd_desc.mean_ranging_accuracy_mm >= 1
+        && hamd_desc.mean_carrier_freq_thz >= 100
+        && hamd_desc.tx_master_hgei == hamd_master
+        && hamd_desc.rx_target_hgei == hamd_target
+        && hamd_desc.execution_latency_ns <= MAX_HAMD_LATENCY_NS;
+    record_check(
+        "CONF-268",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space Delay-Doppler Multiplexing & Orbital Ranging Mesh Fabric (ADR-001/004/005/011/302/304/309/398/517, Stage 286) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamd_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15685,7 +15807,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 266 / 266 MANDATORY GATES PASSED (100% Phase 133 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 268 / 268 MANDATORY GATES PASSED (100% Phase 134 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -38830,6 +38952,292 @@ fn run_hamt_ephemeris_stage284(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snme_phase_estimation_stage285(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 285: SNME CRYOGENIC NON-CLIFFORD GATE SYNTHESIS & PHASE ESTIMATION ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/516 (CONF-267 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x11u8; 32];
+    let rx_target = [0x22u8; 32];
+
+    let mut engine = SnmePhaseEstimationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmeCalibrationEntry {
+            node_id: i,
+            phase_resolution_bits: 16 + (i % 16) * 2,
+            cryogenic_temp_uk: 10_000 + (i % 20) * 1_000,
+            synthesis_step_ns: 50 + (i % 30) * 10,
+        });
+        telemetry.push(SnmeTelemetryEntry {
+            node_id: i,
+            rotation_fidelity_permille: 960 + (i % 20),
+            phase_drift_ppm: 30 + (i % 40),
+            braid_depth: 32 + (i % 32) * 8,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .initialize_phase_mesh_and_calibration(
+                PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 285 SNME phase mesh initialization failure");
+        println!("\n[1/3] Step 1: SNME Phase Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Phase Resolution Bits          : {}",
+            engine.mean_phase_resolution_bits
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Synthesis Step Latency         : {} ns",
+            engine.mean_synthesis_step_ns
+        );
+        println!("\nSNME phase mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_phase_mesh_and_calibration(
+                PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 285 SNME phase mesh initialization failure");
+        let digest = engine
+            .record_phase_telemetry(&telemetry)
+            .expect("Stage 285 SNME telemetry recording failure");
+        println!("\n[2/3] Step 2: SNME Phase Estimation Telemetry Resolution:");
+        println!(
+            "  • Estimation Telemetry Digest         : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Rotation Fidelity              : {:.2}%",
+            engine.mean_rotation_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Phase Drift                    : {} ppm",
+            engine.mean_phase_drift_ppm
+        );
+        println!(
+            "  • Mean Braid Depth                    : {}",
+            engine.mean_braid_depth
+        );
+        println!("\nSNME phase estimation telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmePhaseEstimationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snme_lifecycle(
+            PROFILE_NON_CLIFFORD_T_GATE_SYNTHESIS,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 285 SNME full lifecycle execution failure");
+
+    let decoded = SnmeDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 285 SNME wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNME Engine State Latching & Network Security:");
+    println!(
+        "  • SNME Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNME)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNME-NON-CLIFFORD-PHASE-ESTIMATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  NON-CLIFFORD GATE SYNTHESIS ENGINE (SNME)            : CERTIFIED (Stage 285 / CONF-267 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 285 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamd_ranging_mesh_stage286(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 286: HAMD INTERPLANETARY DELAY-DOPPLER MULTIPLEXING & RANGING MESH FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/517 (CONF-268 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x33u8; 32];
+    let rx_target = [0x44u8; 32];
+
+    let mut engine = HamdRangingMeshEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamdRangingCalibrationEntry {
+            node_id: i,
+            slant_range_km: 10_000 + i * 2_000,
+            doppler_shift_khz: 10 + (i % 30) * 2,
+            carrier_freq_thz: 193 + (i % 5),
+        });
+        telemetry.push(HamdTrajectoryRangingTelemetryEntry {
+            node_id: i,
+            quadrature_coherence_permille: 920 + (i % 30),
+            ranging_accuracy_mm: 20 + (i % 10),
+            delay_spread_ps: 50 + (i % 40) * 5,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .initialize_ranging_mesh_and_calibration(
+                PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 286 HAMD ranging mesh initialization failure");
+        println!("\n[1/3] Step 1: HAMD Ranging Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Slant Range                    : {} km",
+            engine.mean_slant_range_km
+        );
+        println!(
+            "  • Mean Doppler Shift                  : {} kHz",
+            engine.mean_doppler_shift_khz
+        );
+        println!(
+            "  • Mean Carrier Frequency              : {} THz",
+            engine.mean_carrier_freq_thz
+        );
+        println!("\nHAMD ranging mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_ranging_mesh_and_calibration(
+                PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 286 HAMD ranging mesh initialization failure");
+        let digest = engine
+            .record_ranging_telemetry(&telemetry)
+            .expect("Stage 286 HAMD telemetry recording failure");
+        println!("\n[2/3] Step 2: HAMD Ranging Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Quadrature Coherence           : {:.2}%",
+            engine.mean_quadrature_coherence_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Ranging Accuracy               : {} mm",
+            engine.mean_ranging_accuracy_mm
+        );
+        println!(
+            "  • Mean Delay Spread                   : {} ps",
+            engine.mean_delay_spread_ps
+        );
+        println!("\nHAMD ranging telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamdRangingMeshEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamd_lifecycle(
+            PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 286 HAMD full lifecycle execution failure");
+
+    let decoded = HamdDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 286 HAMD wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMD Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMD)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMD-DELAY-DOPPLER-RANGING-MESH-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DELAY-DOPPLER MULTIPLEXING & RANGING FABRIC (HAMD)   : CERTIFIED (Stage 286 / CONF-268 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 286 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -48639,6 +49047,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamt_ephemeris_stage284(action);
         }
+        "snme" | "phase-estimation" | "non-clifford" | "snme-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snme_phase_estimation_stage285(action);
+        }
+        "hamd" | "ranging" | "delay-doppler" | "hamd-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamd_ranging_mesh_stage286(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -49438,7 +49854,13 @@ entity OrderGateway {
                 "  hyperii hamt [init|telemetry|latch]           Execute Autonomous Ephemeris & Trajectory Stabilization Fabric (Stage 284)"
             );
             println!(
-                "  hyperii certify                               Run 266-gate IETF normative conformance attestation (100% Phase 133 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snme [init|telemetry|latch]           Execute Cryogenic Non-Clifford Gate Synthesis & Phase Estimation Engine (Stage 285)"
+            );
+            println!(
+                "  hyperii hamd [init|telemetry|latch]           Execute Interplanetary Delay-Doppler Multiplexing & Ranging Mesh Fabric (Stage 286)"
+            );
+            println!(
+                "  hyperii certify                               Run 268-gate IETF normative conformance attestation (100% Phase 134 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

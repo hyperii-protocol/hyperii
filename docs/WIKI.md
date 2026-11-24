@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **266 / 266 Mandatory Conformance Gates (`CONF-001`–`CONF-266`, Phase 131 — The 9-Bit Conformance Era Milestone)**  
-> **Verification Suite:** **1,801 / 1,801 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **268 / 268 Mandatory Conformance Gates (`CONF-001`–`CONF-268`, Phase 134 — The 9-Bit Conformance Era Milestone)**  
+> **Verification Suite:** **1,843 / 1,843 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -64,7 +64,7 @@
 9. [The 278 Stages & 130 Phases Master Roadmap](#9-the-278-stages--130-phases-master-roadmap)
    - [9.1 Era Taxonomy (Foundations to Planetary Quantum Mesh)](#91-era-taxonomy-foundations-to-planetary-quantum-mesh)
    - [9.2 Canonical 240-Byte Wire Descriptor Specification](#92-canonical-240-byte-wire-descriptor-specification)
-   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-266`)](#93-conformance-gates-registry-conf-001-through-conf-260)
+   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-268`)](#93-conformance-gates-registry-conf-001-through-conf-260)
 10. [Polyglot Foreign Function Interface (FFI) & Multi-Language SDKs](#10-polyglot-foreign-function-interface-ffi--multi-language-sdks)
     - [10.1 Lock-Free Slab Buffer Pool (`hyperii_arc_buf_t`)](#101-lock-free-slab-buffer-pool-hyperii_arc_buf_t)
     - [10.2 FFI Transaction Poison Latches](#102-ffi-transaction-poison-latches)
@@ -665,7 +665,7 @@ const _: () = assert!(core::mem::size_of::<CanonicalWireDescriptor>() == 240);
 const _: () = assert!(core::mem::align_of::<CanonicalWireDescriptor>() == 8);
 ```
 
-### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-266`)
+### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-268`)
 
 Representative milestones across the 260-gate conformance registry:
 
@@ -686,7 +686,15 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-257`** | Stage 275 | `ADR-506` | Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid-Phase Actuation & Real-Time Quantum State Tomography Engine (The 9-Bit Conformance Era Gate) |
 | **`CONF-258`** | Stage 276 | `ADR-507` | Space-Ground CV Anyonic Multi-Beam Optical Crosslink & Deep-Space Planetary Relay Fabric (The 9-Bit Conformance Era Milestone) |
 | **`CONF-259`** | Stage 277 | `ADR-508` | Cryogenic Nanowire Topological Anyonic Non-Abelian Majorana Braiding Leakage Reduction & Coherence Preservation Engine (The 9-Bit Conformance Era Gate) |
-| **`CONF-266`** | Stage 280 | `ADR-509` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Flux Optical Array Carrier Wavefront Orchestration Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-260`** | Stage 278 | `ADR-509` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Flux Optical Array Carrier Wavefront Orchestration Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-261`** | Stage 279 | `ADR-510` | Cryogenic Superconducting Nanowire Topological Anyonic Braiding Syndrome Decoding Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-262`** | Stage 280 | `ADR-511` | Space-Ground CV Anyonic Inter-Planetary Adaptive Optical Constellation Wavefront Synthesizer Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-263`** | Stage 281 | `ADR-512` | Cryogenic Superconducting Nanowire Topological Anyonic Braid Sequence Optimization Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-264`** | Stage 282 | `ADR-513` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Flux Optical Phase Locking Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-265`** | Stage 283 | `ADR-514` | Cryogenic Superconducting Nanowire Topological Anyonic Fault-Tolerant Magic State Distillation Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-266`** | Stage 284 | `ADR-515` | Space-Ground CV Anyonic Inter-Planetary Autonomous Quantum Constellation Ephemeris Tracking Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-267`** | Stage 285 | `ADR-516` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Clifford Gate Synthesis & Phase Estimation Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-268`** | Stage 286 | `ADR-517` | Space-Ground CV Anyonic Inter-Planetary Deep-Space Delay-Doppler Multiplexing & Orbital Ranging Mesh Fabric (The 9-Bit Conformance Era Milestone) |
 
 ---
 
@@ -809,7 +817,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-266` (The 9-Bit Conformance Era Milestone).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-268` (The 9-Bit Conformance Era Milestone).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

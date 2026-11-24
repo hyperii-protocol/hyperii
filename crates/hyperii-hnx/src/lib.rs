@@ -1579,6 +1579,24 @@ pub use space_ground_cv_anyonic_interplanetary_ephemeris_trajectory_fabric::{
     PROFILE_RELATIVISTIC_TRAJECTORY_STABILIZATION,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_delay_doppler_ranging_fabric;
+pub use space_ground_cv_anyonic_interplanetary_delay_doppler_ranging_fabric::{
+    compute_hamd_mac, compute_hamd_merkle_root, make_test_hamd_node, HamdDescriptor,
+    HamdRangingCalibrationEntry, HamdRangingError, HamdRangingMeshEngine,
+    HamdTrajectoryRangingTelemetryEntry, DOMAIN_HAMD_DELAY_DOPPLER_RANGING_STR,
+    FLAG_ALL_HAMD_STAGES, FLAG_HAMD_DESCRIPTOR_SEALED, FLAG_HAMD_RANGING_INITIALIZED,
+    FLAG_HAMD_STATE_LATCHED, FLAG_HAMD_TELEMETRY_RESOLVED, HAMD_RANGING_MAGIC,
+    HAMD_RANGING_VERSION, HAMD_RANGING_WIRE_LEN, MAX_HAMD_CARRIER_FREQ_THZ,
+    MAX_HAMD_DELAY_SPREAD_PS, MAX_HAMD_DOPPLER_SHIFT_KHZ, MAX_HAMD_LATENCY_NS,
+    MAX_HAMD_QUADRATURE_COHERENCE_PERMILLE, MAX_HAMD_RANGING_ACCURACY_MM, MAX_HAMD_RANGING_NODES,
+    MAX_HAMD_SLANT_RANGE_KM, MIN_HAMD_CARRIER_FREQ_THZ, MIN_HAMD_DELAY_SPREAD_PS,
+    MIN_HAMD_DOPPLER_SHIFT_KHZ, MIN_HAMD_QUADRATURE_COHERENCE_PERMILLE,
+    MIN_HAMD_RANGING_ACCURACY_MM, MIN_HAMD_RANGING_NODES, MIN_HAMD_SLANT_RANGE_KM,
+    PROFILE_AUTONOMOUS_DEEP_SPACE_SYNCHRONIZATION_DIRECTOR,
+    PROFILE_CONTINUOUS_VARIABLE_QUADRATURE_MULTIPLEXING,
+    PROFILE_INTERPLANETARY_DELAY_DOPPLER_TRACKING, PROFILE_RELATIVISTIC_ORBITAL_RANGING_MESH,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
