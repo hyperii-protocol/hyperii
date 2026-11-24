@@ -310,6 +310,11 @@ use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
     MAX_SNFD_LATENCY_NS, PROFILE_REALTIME_SYNDROME_EXTRACTION, SNFD_DECODING_MAGIC,
     SNFD_DECODING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_verification_leakage_compensation::{
+    SnmcCalibrationEntry, SnmcDescriptor, SnmcTelemetryEntry, SnmcVerificationEngine,
+    MAX_SNMC_LATENCY_NS, PROFILE_BRAID_SEQUENCE_VERIFICATION, SNMC_BRAID_VERIFICATION_MAGIC,
+    SNMC_BRAID_VERIFICATION_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_magic_state_distillation::{
     SnmsDescriptor, SnmsDistillationEngine, SnmsDistillationTelemetryEntry,
     SnmsFactoryCalibrationEntry, MAX_SNMS_LATENCY_NS,
@@ -1049,6 +1054,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
     HamlDescriptor, HamlPhaseLockCalibrationEntry, HamlPhaseLockEngine,
     HamlPhaseLockTelemetryEntry, HAML_PHASE_LOCK_MAGIC, HAML_PHASE_LOCK_WIRE_LEN,
     MAX_HAML_LATENCY_NS, PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_spatial_multiplexing_diversity_fabric::{
+    HamhDescriptor, HamhDiversityTelemetryEntry, HamhSpatialCalibrationEntry,
+    HamhSpatialMeshEngine, HAMH_SPATIAL_MULTIPLEXING_MAGIC, HAMH_SPATIAL_MULTIPLEXING_WIRE_LEN,
+    MAX_HAMH_LATENCY_NS, PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
 };
 use hyperii_hnx::space_ground_cv_anyonic_multibeam_optical_crosslink_fabric::{
     HambBeamCalibrationEntry, HambBeamTelemetryEntry, HambDescriptor, HambMultiBeamCrosslinkEngine,
@@ -15920,6 +15930,118 @@ fn cmd_certify() {
         hamg_pass,
     );
 
+    // Stage 289: SNMC Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sequence Verification & Leakage Compensation Engine
+    let snmc_auth = [0x5Au8; 32];
+    let snmc_master = [0xCCu8; 32];
+    let snmc_target = [0xDDu8; 32];
+    let mut snmc_engine = SnmcVerificationEngine::new(0).with_auth_key(snmc_auth);
+    let mut snmc_calibrations = Vec::with_capacity(16);
+    let mut snmc_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snmc_calibrations.push(SnmcCalibrationEntry {
+            node_id: i,
+            braid_length: 64 + i * 16,
+            cryogenic_temp_uk: 10_000 + (i % 20) * 1_000,
+            compensation_pulse_ns: 20 + (i % 25) * 5,
+        });
+        snmc_telemetries.push(SnmcTelemetryEntry {
+            node_id: i,
+            braid_fidelity_permille: 960 + (i % 35),
+            leakage_suppression_db: 40 + (i % 30) * 2,
+            verification_margin_ppm: 50 + (i % 20) * 10,
+        });
+    }
+    let (snmc_desc, snmc_wire) = snmc_engine
+        .execute_full_snmc_lifecycle(
+            PROFILE_BRAID_SEQUENCE_VERIFICATION,
+            &snmc_calibrations,
+            &snmc_telemetries,
+            &snmc_master,
+            &snmc_target,
+            1,
+        )
+        .expect("Stage 289 SNMC lifecycle failure");
+    let snmc_wire_ok = snmc_wire.len() == SNMC_BRAID_VERIFICATION_WIRE_LEN
+        && snmc_wire[0..4] == SNMC_BRAID_VERIFICATION_MAGIC;
+    let mut snmc_tampered = snmc_wire;
+    snmc_tampered[16] ^= 0x01;
+    let snmc_tamper_ok = SnmcDescriptor::from_wire_bytes(&snmc_tampered, &snmc_auth).is_err();
+    let snmc_pass = snmc_wire_ok
+        && snmc_tamper_ok
+        && snmc_desc.epoch == 1
+        && snmc_desc.profile_id == PROFILE_BRAID_SEQUENCE_VERIFICATION
+        && snmc_desc.evaluated_nodes_count == 16
+        && snmc_desc.mean_braid_fidelity_permille >= 950
+        && snmc_desc.mean_leakage_suppression_db >= 20
+        && snmc_desc.mean_braid_length >= 4
+        && snmc_desc.mean_cryogenic_temp_uk >= 5_000
+        && snmc_desc.mean_compensation_pulse_ns >= 1
+        && snmc_desc.mean_verification_margin_ppm >= 1
+        && snmc_desc.tx_master_hgei == snmc_master
+        && snmc_desc.rx_target_hgei == snmc_target
+        && snmc_desc.execution_latency_ns <= MAX_SNMC_LATENCY_NS;
+    record_check(
+        "CONF-271",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sequence Verification & Leakage Compensation Engine (ADR-001/004/005/011/302/304/309/397/520, Stage 289) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snmc_pass,
+    );
+
+    // Stage 290: HAMH Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Spatial Multiplexing & Orbital Diversity Routing Mesh Fabric
+    let hamh_auth = [0x5Au8; 32];
+    let hamh_master = [0xEEu8; 32];
+    let hamh_target = [0xFFu8; 32];
+    let mut hamh_engine = HamhSpatialMeshEngine::new(0).with_auth_key(hamh_auth);
+    let mut hamh_calibrations = Vec::with_capacity(16);
+    let mut hamh_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamh_calibrations.push(HamhSpatialCalibrationEntry {
+            channel_id: i,
+            orbital_altitude_km: 500 + i * 100,
+            beam_divergence_urad: 10 + (i % 20) * 5,
+            cross_talk_suppression_db: 25 + (i % 15) * 2,
+        });
+        hamh_telemetries.push(HamhDiversityTelemetryEntry {
+            channel_id: i,
+            spatial_fidelity_permille: 920 + (i % 30),
+            diversity_gain_mdb: 3_000 + i * 500,
+            optical_throughput_mbps: 10_000 + i * 20_000,
+        });
+    }
+    let (hamh_desc, hamh_wire) = hamh_engine
+        .execute_full_hamh_lifecycle(
+            PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+            &hamh_calibrations,
+            &hamh_telemetries,
+            &hamh_master,
+            &hamh_target,
+            1,
+        )
+        .expect("Stage 290 HAMH lifecycle failure");
+    let hamh_wire_ok = hamh_wire.len() == HAMH_SPATIAL_MULTIPLEXING_WIRE_LEN
+        && hamh_wire[0..4] == HAMH_SPATIAL_MULTIPLEXING_MAGIC;
+    let mut hamh_tampered = hamh_wire;
+    hamh_tampered[16] ^= 0x01;
+    let hamh_tamper_ok = HamhDescriptor::from_wire_bytes(&hamh_tampered, &hamh_auth).is_err();
+    let hamh_pass = hamh_wire_ok
+        && hamh_tamper_ok
+        && hamh_desc.epoch == 1
+        && hamh_desc.profile_id == PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC
+        && hamh_desc.evaluated_channels_count == 16
+        && hamh_desc.mean_spatial_fidelity_permille >= 900
+        && hamh_desc.mean_diversity_gain_mdb >= 100
+        && hamh_desc.mean_optical_throughput_mbps >= 100
+        && hamh_desc.mean_orbital_altitude_km >= 200
+        && hamh_desc.mean_beam_divergence_urad >= 1
+        && hamh_desc.mean_cross_talk_suppression_db >= 15
+        && hamh_desc.tx_master_hgei == hamh_master
+        && hamh_desc.rx_target_hgei == hamh_target
+        && hamh_desc.execution_latency_ns <= MAX_HAMH_LATENCY_NS;
+    record_check(
+        "CONF-272",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Spatial Multiplexing & Orbital Diversity Routing Mesh Fabric (ADR-001/004/005/011/302/304/309/398/521, Stage 290) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamh_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -15929,7 +16051,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 270 / 270 MANDATORY GATES PASSED (100% Phase 135 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 272 / 272 MANDATORY GATES PASSED (100% Phase 136 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -39648,6 +39770,292 @@ fn run_hamg_dispersion_stage288(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmc_verification_stage289(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 289: SNMC TOPOLOGICAL BRAIDING VERIFICATION & LEAKAGE ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/520 (CONF-271 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x11u8; 32];
+    let rx_target = [0x22u8; 32];
+
+    let mut engine = SnmcVerificationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmcCalibrationEntry {
+            node_id: i,
+            braid_length: 64 + i * 16,
+            cryogenic_temp_uk: 10_000 + (i % 20) * 1_000,
+            compensation_pulse_ns: 20 + (i % 25) * 5,
+        });
+        telemetry.push(SnmcTelemetryEntry {
+            node_id: i,
+            braid_fidelity_permille: 960 + (i % 35),
+            leakage_suppression_db: 40 + (i % 30) * 2,
+            verification_margin_ppm: 50 + (i % 20) * 10,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_verification_mesh_and_calibration(
+                PROFILE_BRAID_SEQUENCE_VERIFICATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 289 SNMC verification mesh initialization failure");
+        println!("\n[1/3] Step 1: SNMC Verification Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.verification_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Braid Length                   : {}",
+            engine.mean_braid_length
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Compensation Pulse             : {} ns",
+            engine.mean_compensation_pulse_ns
+        );
+        println!("\nSNMC verification mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_verification_mesh_and_calibration(
+                PROFILE_BRAID_SEQUENCE_VERIFICATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 289 SNMC verification mesh initialization failure");
+        engine
+            .record_leakage_telemetry(&telemetry)
+            .expect("Stage 289 SNMC leakage telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMC Leakage Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.leakage_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Braid Fidelity                 : {:.2}%",
+            engine.mean_braid_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Leakage Suppression            : {} dB",
+            engine.mean_leakage_suppression_db
+        );
+        println!(
+            "  • Mean Verification Margin            : {} ppm",
+            engine.mean_verification_margin_ppm
+        );
+        println!("\nSNMC leakage telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmcVerificationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snmc_lifecycle(
+            PROFILE_BRAID_SEQUENCE_VERIFICATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 289 SNMC full lifecycle execution failure");
+
+    let decoded = SnmcDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 289 SNMC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMC Verification State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMC)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMC-BRAID-VERIFICATION-LEAKAGE-COMPENSATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BRAIDING VERIFICATION & LEAKAGE ENGINE (SNMC)       : CERTIFIED (Stage 289 / CONF-271 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 289 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamh_spatial_stage290(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 290: HAMH SPATIAL MULTIPLEXING & ORBITAL DIVERSITY ROUTING FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/521 (CONF-272 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0x33u8; 32];
+    let rx_target = [0x44u8; 32];
+
+    let mut engine = HamhSpatialMeshEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamhSpatialCalibrationEntry {
+            channel_id: i,
+            orbital_altitude_km: 500 + i * 100,
+            beam_divergence_urad: 10 + (i % 20) * 5,
+            cross_talk_suppression_db: 25 + (i % 15) * 2,
+        });
+        telemetry.push(HamhDiversityTelemetryEntry {
+            channel_id: i,
+            spatial_fidelity_permille: 920 + (i % 30),
+            diversity_gain_mdb: 3_000 + i * 500,
+            optical_throughput_mbps: 10_000 + i * 20_000,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_spatial_mesh_and_calibration(
+                PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 290 HAMH spatial mesh initialization failure");
+        println!("\n[1/3] Step 1: HAMH Spatial Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.spatial_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Channels Count            : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Orbital Altitude               : {} km",
+            engine.mean_orbital_altitude_km
+        );
+        println!(
+            "  • Mean Beam Divergence                : {} urad",
+            engine.mean_beam_divergence_urad
+        );
+        println!(
+            "  • Mean Cross-Talk Suppression         : {} dB",
+            engine.mean_cross_talk_suppression_db
+        );
+        println!("\nHAMH spatial mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_spatial_mesh_and_calibration(
+                PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 290 HAMH spatial mesh initialization failure");
+        engine
+            .record_diversity_telemetry(&telemetry)
+            .expect("Stage 290 HAMH diversity telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMH Diversity Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.diversity_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Spatial Fidelity               : {:.2}%",
+            engine.mean_spatial_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Diversity Gain                 : {:.2} dB",
+            engine.mean_diversity_gain_mdb as f64 / 1000.0
+        );
+        println!(
+            "  • Mean Optical Throughput             : {} Mbps",
+            engine.mean_optical_throughput_mbps
+        );
+        println!("\nHAMH diversity telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamhSpatialMeshEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamh_lifecycle(
+            PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 290 HAMH full lifecycle execution failure");
+
+    let decoded = HamhDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 290 HAMH wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMH Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMH Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMH)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMH-SPATIAL-MULTIPLEXING-DIVERSITY-ROUTING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SPATIAL MULTIPLEXING & DIVERSITY FABRIC (HAMH)      : CERTIFIED (Stage 290 / CONF-272 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 290 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -49473,6 +49881,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamg_dispersion_stage288(action);
         }
+        "snmc" | "braid-verification" | "snmc-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmc_verification_stage289(action);
+        }
+        "hamh" | "spatial" | "multiplexing" | "hamh-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamh_spatial_stage290(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -50284,7 +50700,13 @@ entity OrderGateway {
                 "  hyperii hamg [init|telemetry|latch]           Execute Interplanetary Geometric Wavefront Guiding & Dispersion Fabric (Stage 288)"
             );
             println!(
-                "  hyperii certify                               Run 270-gate IETF normative conformance attestation (100% Phase 135 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snmc [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Verification & Leakage Compensation Engine (Stage 289)"
+            );
+            println!(
+                "  hyperii hamh [init|telemetry|latch]           Execute Interplanetary Spatial Multiplexing & Diversity Fabric (Stage 290)"
+            );
+            println!(
+                "  hyperii certify                               Run 272-gate IETF normative conformance attestation (100% Phase 136 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

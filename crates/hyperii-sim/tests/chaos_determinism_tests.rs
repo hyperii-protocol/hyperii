@@ -30326,3 +30326,233 @@ fn integration_stage288_hamg_dispersion_chaos_invariants() {
         Err(HamgGuidingError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage289_snmc_verification_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_verification_leakage_compensation::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snmc_node(1),
+        make_test_snmc_node(2),
+        make_test_snmc_node(3),
+        make_test_snmc_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnmcTelemetryEntry {
+            node_id: 1,
+            braid_fidelity_permille: 975,
+            leakage_suppression_db: 50,
+            verification_margin_ppm: 50,
+        },
+        SnmcTelemetryEntry {
+            node_id: 2,
+            braid_fidelity_permille: 980,
+            leakage_suppression_db: 55,
+            verification_margin_ppm: 40,
+        },
+        SnmcTelemetryEntry {
+            node_id: 3,
+            braid_fidelity_permille: 965,
+            leakage_suppression_db: 45,
+            verification_margin_ppm: 60,
+        },
+        SnmcTelemetryEntry {
+            node_id: 4,
+            braid_fidelity_permille: 990,
+            leakage_suppression_db: 65,
+            verification_margin_ppm: 30,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmcVerificationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmcVerificationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmc_lifecycle(
+            PROFILE_BRAID_SEQUENCE_VERIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmc_lifecycle(
+            PROFILE_BRAID_SEQUENCE_VERIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMC_BRAID_VERIFICATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMC_BRAID_VERIFICATION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMC_BRAID_VERIFICATION_MAGIC);
+    assert_eq!(desc1.version, SNMC_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMC_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.verification_calibration_merkle_root,
+        desc2.verification_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.leakage_telemetry_digest,
+        desc2.leakage_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmcDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmcDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmcDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmcVerificationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmc_lifecycle(
+        PROFILE_BRAID_SEQUENCE_VERIFICATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmcVerificationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage290_hamh_spatial_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_spatial_multiplexing_diversity_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamh_channel(1),
+        make_test_hamh_channel(2),
+        make_test_hamh_channel(3),
+        make_test_hamh_channel(4),
+    ];
+    let telemetry_entries = vec![
+        HamhDiversityTelemetryEntry {
+            channel_id: 1,
+            spatial_fidelity_permille: 950,
+            diversity_gain_mdb: 5_000,
+            optical_throughput_mbps: 50_000,
+        },
+        HamhDiversityTelemetryEntry {
+            channel_id: 2,
+            spatial_fidelity_permille: 960,
+            diversity_gain_mdb: 6_000,
+            optical_throughput_mbps: 60_000,
+        },
+        HamhDiversityTelemetryEntry {
+            channel_id: 3,
+            spatial_fidelity_permille: 940,
+            diversity_gain_mdb: 4_500,
+            optical_throughput_mbps: 45_000,
+        },
+        HamhDiversityTelemetryEntry {
+            channel_id: 4,
+            spatial_fidelity_permille: 970,
+            diversity_gain_mdb: 7_000,
+            optical_throughput_mbps: 70_000,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamhSpatialMeshEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamhSpatialMeshEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamh_lifecycle(
+            PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamh_lifecycle(
+            PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMH_SPATIAL_MULTIPLEXING_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMH_SPATIAL_MULTIPLEXING_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMH_SPATIAL_MULTIPLEXING_MAGIC);
+    assert_eq!(desc1.version, HAMH_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMH_STAGES);
+    assert_eq!(desc1.evaluated_channels_count, 4);
+
+    assert_eq!(
+        desc1.spatial_calibration_merkle_root,
+        desc2.spatial_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.diversity_telemetry_digest,
+        desc2.diversity_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamhDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamhDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamhDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamhSpatialMeshEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamh_lifecycle(
+        PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamhSpatialError::NonMonotonicEpoch { .. })
+    ));
+}
