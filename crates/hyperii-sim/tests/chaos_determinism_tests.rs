@@ -28914,3 +28914,231 @@ fn integration_stage276_hamb_multibeam_crosslink_chaos_invariants() {
         Err(HambMultiBeamCrosslinkError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage277_snbl_leakage_reduction_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_anyonic_braiding_leakage_reduction::{
+        make_test_snbl_node, SnblBraidingLeakageEngine, SnblBraidingLeakageError, SnblDescriptor,
+        SnblTelemetryEntry, FLAG_ALL_SNBL_STAGES, PROFILE_MAJORANA_ZERO_MODE_LEAKAGE_SUPPRESSION,
+        SNBL_BRAIDING_LEAKAGE_MAGIC, SNBL_BRAIDING_LEAKAGE_WIRE_LEN, SNBL_WIRE_VERSION,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snbl_node(1),
+        make_test_snbl_node(2),
+        make_test_snbl_node(3),
+        make_test_snbl_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnblTelemetryEntry {
+            node_id: 1,
+            coherence_preservation_permille: 950,
+            braiding_fidelity_permille: 960,
+            quasiparticle_recombination_rate_khz: 150,
+        },
+        SnblTelemetryEntry {
+            node_id: 2,
+            coherence_preservation_permille: 940,
+            braiding_fidelity_permille: 950,
+            quasiparticle_recombination_rate_khz: 160,
+        },
+        SnblTelemetryEntry {
+            node_id: 3,
+            coherence_preservation_permille: 960,
+            braiding_fidelity_permille: 970,
+            quasiparticle_recombination_rate_khz: 140,
+        },
+        SnblTelemetryEntry {
+            node_id: 4,
+            coherence_preservation_permille: 955,
+            braiding_fidelity_permille: 965,
+            quasiparticle_recombination_rate_khz: 145,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnblBraidingLeakageEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnblBraidingLeakageEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snbl_lifecycle(
+            PROFILE_MAJORANA_ZERO_MODE_LEAKAGE_SUPPRESSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snbl_lifecycle(
+            PROFILE_MAJORANA_ZERO_MODE_LEAKAGE_SUPPRESSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, SNBL_BRAIDING_LEAKAGE_MAGIC);
+    assert_eq!(desc1.version, SNBL_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNBL_STAGES);
+    assert_eq!(
+        desc1.braid_calibration_merkle_root,
+        desc2.braid_calibration_merkle_root
+    );
+    assert_eq!(desc1.braid_telemetry_digest, desc2.braid_telemetry_digest);
+    assert_eq!(wire1.len(), SNBL_BRAIDING_LEAKAGE_WIRE_LEN);
+    assert_eq!(wire2.len(), SNBL_BRAIDING_LEAKAGE_WIRE_LEN);
+    assert!(SnblDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnblDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnblDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnblBraidingLeakageEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snbl_lifecycle(
+        PROFILE_MAJORANA_ZERO_MODE_LEAKAGE_SUPPRESSION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnblBraidingLeakageError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage278_hamo_carrier_orchestration_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_carrier_orchestration_fabric::{
+        make_test_hamo_node, HamoCarrierOrchestrationEngine, HamoCarrierOrchestrationError,
+        HamoCarrierTelemetryEntry, HamoDescriptor, FLAG_ALL_HAMO_STAGES,
+        HAMO_CARRIER_ORCHESTRATION_MAGIC, HAMO_CARRIER_ORCHESTRATION_VERSION,
+        HAMO_CARRIER_ORCHESTRATION_WIRE_LEN, PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+    };
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hamo_node(1),
+        make_test_hamo_node(2),
+        make_test_hamo_node(3),
+        make_test_hamo_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamoCarrierTelemetryEntry {
+            node_id: 1,
+            optical_flux_photons_per_sec: 50_000_000,
+            wavefront_strehl_ratio_permille: 900,
+            doppler_phase_residual_urad: 50,
+        },
+        HamoCarrierTelemetryEntry {
+            node_id: 2,
+            optical_flux_photons_per_sec: 60_000_000,
+            wavefront_strehl_ratio_permille: 910,
+            doppler_phase_residual_urad: 45,
+        },
+        HamoCarrierTelemetryEntry {
+            node_id: 3,
+            optical_flux_photons_per_sec: 70_000_000,
+            wavefront_strehl_ratio_permille: 890,
+            doppler_phase_residual_urad: 55,
+        },
+        HamoCarrierTelemetryEntry {
+            node_id: 4,
+            optical_flux_photons_per_sec: 80_000_000,
+            wavefront_strehl_ratio_permille: 920,
+            doppler_phase_residual_urad: 40,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamoCarrierOrchestrationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamoCarrierOrchestrationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamo_lifecycle(
+            PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamo_lifecycle(
+            PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Deterministic execution 2 failed");
+
+    assert_eq!(desc1.magic, HAMO_CARRIER_ORCHESTRATION_MAGIC);
+    assert_eq!(desc1.version, HAMO_CARRIER_ORCHESTRATION_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMO_STAGES);
+    assert_eq!(
+        desc1.carrier_calibration_merkle_root,
+        desc2.carrier_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.carrier_telemetry_digest,
+        desc2.carrier_telemetry_digest
+    );
+    assert_eq!(wire1.len(), HAMO_CARRIER_ORCHESTRATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMO_CARRIER_ORCHESTRATION_WIRE_LEN);
+    assert!(HamoDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamoDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamoDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamoCarrierOrchestrationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamo_lifecycle(
+        PROFILE_INTERPLANETARY_HIGH_FLUX_OPTICAL_ARRAY,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamoCarrierOrchestrationError::NonMonotonicEpoch { .. })
+    ));
+}

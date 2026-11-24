@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **258 / 258 Mandatory Conformance Gates (`CONF-001`–`CONF-258`, Phase 129 — The 9-Bit Conformance Era Milestone)**  
-> **Verification Suite:** **1,773 / 1,773 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **260 / 260 Mandatory Conformance Gates (`CONF-001`–`CONF-260`, Phase 130 — The 9-Bit Conformance Era Milestone)**  
+> **Verification Suite:** **1,787 / 1,787 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -61,10 +61,10 @@
    - [8.2 64-Bit `EdgeBloomTrail` Loop Prevention](#82-64-bit-edgebloomtrail-loop-prevention)
    - [8.3 RFC 5780 NAT Behavior & 4-Tier Traversal Matrix](#83-rfc-5780-nat-behavior--4-tier-traversal-matrix)
    - [8.4 BLE 5.4 `PAwR` Micro-Power Subevent Scheduling](#84-ble-54-pawr-micro-power-subevent-scheduling)
-9. [The 276 Stages & 129 Phases Master Roadmap](#9-the-276-stages--129-phases-master-roadmap)
+9. [The 278 Stages & 130 Phases Master Roadmap](#9-the-278-stages--130-phases-master-roadmap)
    - [9.1 Era Taxonomy (Foundations to Planetary Quantum Mesh)](#91-era-taxonomy-foundations-to-planetary-quantum-mesh)
    - [9.2 Canonical 240-Byte Wire Descriptor Specification](#92-canonical-240-byte-wire-descriptor-specification)
-   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-258`)](#93-conformance-gates-registry-conf-001-through-conf-258)
+   - [9.3 Conformance Gates Registry (`CONF-001` through `CONF-260`)](#93-conformance-gates-registry-conf-001-through-conf-260)
 10. [Polyglot Foreign Function Interface (FFI) & Multi-Language SDKs](#10-polyglot-foreign-function-interface-ffi--multi-language-sdks)
     - [10.1 Lock-Free Slab Buffer Pool (`hyperii_arc_buf_t`)](#101-lock-free-slab-buffer-pool-hyperii_arc_buf_t)
     - [10.2 FFI Transaction Poison Latches](#102-ffi-transaction-poison-latches)
@@ -587,9 +587,9 @@ For battery-constrained IoT and offline proximity meshes, `hyperii-hds-hnr` inte
 
 ---
 
-## 9. The 276 Stages & 129 Phases Master Roadmap
+## 9. The 278 Stages & 130 Phases Master Roadmap
 
-HyperII v3.0 organizes its architecture across 129 phases and 276 stages, separating **Production Core Protocol Systems (Eras 1–2)** from **Experimental / Next-Generation Physical & Quantum Substrate Interfaces (Eras 3–5)**.
+HyperII v3.0 organizes its architecture across 130 phases and 278 stages, separating **Production Core Protocol Systems (Eras 1–2)** from **Experimental / Next-Generation Physical & Quantum Substrate Interfaces (Eras 3–5)**.
 
 ### 9.1 Era Taxonomy (Foundations to Planetary Quantum Mesh)
 
@@ -620,18 +620,20 @@ timeline
                                        : Superconducting Nanowires
                                        : CV-QKD
     section Era 5 - Topological Anyonics & Optical Mesh
-        Phases 121-129 (Stages 259-276) : Fast Syndrome Decoding
+        Phases 121-130 (Stages 259-278) : Fast Syndrome Decoding
                                         : Solovay-Kitaev
                                         : Quorum Readout
                                         : Wavefront Reconstruction
                                         : Coherent Beam Combining
                                         : Braid-Phase Actuation
-                                        : Multi-Beam Crosslink (CONF-258)
+                                        : Multi-Beam Crosslink
+                                        : Majorana Braiding Leakage Reduction
+                                        : Interplanetary High-Flux Carrier (CONF-260)
 ```
 
 ### 9.2 Canonical 240-Byte Wire Descriptor Specification
 
-From Stage 139 through Stage 276, every telemetry and substrate engine serializes its latched state into a fixed **240-byte** canonical descriptor (`#[repr(C)]`, serialized in **canonical little-endian byte order** on the wire with zero implicit padding):
+From Stage 139 through Stage 278, every telemetry and substrate engine serializes its latched state into a fixed **240-byte** canonical descriptor (`#[repr(C)]`, serialized in **canonical little-endian byte order** on the wire with zero implicit padding):
 
 ```rust
 #[repr(C)]
@@ -663,9 +665,9 @@ const _: () = assert!(core::mem::size_of::<CanonicalWireDescriptor>() == 240);
 const _: () = assert!(core::mem::align_of::<CanonicalWireDescriptor>() == 8);
 ```
 
-### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-258`)
+### 9.3 Conformance Gates Registry (`CONF-001` through `CONF-260`)
 
-Representative milestones across the 258-gate conformance registry:
+Representative milestones across the 260-gate conformance registry:
 
 | Conformance Gate | Stage | Governing ADR | Descriptive Title & Scope |
 | :--- | :--- | :--- | :--- |
@@ -683,6 +685,8 @@ Representative milestones across the 258-gate conformance registry:
 | **`CONF-256`** | Stage 274 | `ADR-505` | Space-Ground CV Anyonic Coherent Beam Combining Fabric (8-Bit Binary Boundary Milestone) |
 | **`CONF-257`** | Stage 275 | `ADR-506` | Cryogenic Superconducting Nanowire Topological Anyonic Non-Abelian Braid-Phase Actuation & Real-Time Quantum State Tomography Engine (The 9-Bit Conformance Era Gate) |
 | **`CONF-258`** | Stage 276 | `ADR-507` | Space-Ground CV Anyonic Multi-Beam Optical Crosslink & Deep-Space Planetary Relay Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-259`** | Stage 277 | `ADR-508` | Cryogenic Nanowire Topological Anyonic Non-Abelian Majorana Braiding Leakage Reduction & Coherence Preservation Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-260`** | Stage 278 | `ADR-509` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Flux Optical Array Carrier Wavefront Orchestration Fabric (The 9-Bit Conformance Era Milestone) |
 
 ---
 
@@ -797,7 +801,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 258-Gate Conformance Certifier Execution
+### 12.3 260-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -805,7 +809,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-258` (The 9-Bit Conformance Era Milestone).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-260` (The 9-Bit Conformance Era Milestone).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 
