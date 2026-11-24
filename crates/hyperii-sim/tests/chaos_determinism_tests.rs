@@ -30556,3 +30556,233 @@ fn integration_stage290_hamh_spatial_chaos_invariants() {
         Err(HamhSpatialError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage291_snmd_routing_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_network_routing_dissemination::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_snmd_node(1),
+        make_test_snmd_node(2),
+        make_test_snmd_node(3),
+        make_test_snmd_node(4),
+    ];
+    let telemetry_entries = vec![
+        SnmdDisseminationTelemetryEntry {
+            node_id: 1,
+            routing_fidelity_permille: 995,
+            dissemination_throughput_qps: 10_000,
+            coherence_margin_ppm: 50,
+        },
+        SnmdDisseminationTelemetryEntry {
+            node_id: 2,
+            routing_fidelity_permille: 990,
+            dissemination_throughput_qps: 12_000,
+            coherence_margin_ppm: 40,
+        },
+        SnmdDisseminationTelemetryEntry {
+            node_id: 3,
+            routing_fidelity_permille: 985,
+            dissemination_throughput_qps: 8_000,
+            coherence_margin_ppm: 60,
+        },
+        SnmdDisseminationTelemetryEntry {
+            node_id: 4,
+            routing_fidelity_permille: 998,
+            dissemination_throughput_qps: 15_000,
+            coherence_margin_ppm: 30,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmdRoutingEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmdRoutingEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmd_lifecycle(
+            PROFILE_BRAID_NETWORK_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmd_lifecycle(
+            PROFILE_BRAID_NETWORK_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMD_BRAID_ROUTING_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMD_BRAID_ROUTING_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMD_BRAID_ROUTING_MAGIC);
+    assert_eq!(desc1.version, SNMD_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMD_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.routing_calibration_merkle_root,
+        desc2.routing_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.dissemination_telemetry_digest,
+        desc2.dissemination_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmdDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmdDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmdDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmdRoutingEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmd_lifecycle(
+        PROFILE_BRAID_NETWORK_ROUTING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmdRoutingError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage292_hami_sync_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ephemeris_carrier_time_transfer_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        make_test_hami_node(1),
+        make_test_hami_node(2),
+        make_test_hami_node(3),
+        make_test_hami_node(4),
+    ];
+    let telemetry_entries = vec![
+        HamiTimeTransferTelemetryEntry {
+            node_id: 1,
+            sync_fidelity_permille: 950,
+            time_accuracy_picoseconds: 500,
+            relativistic_jitter_femtoseconds: 200,
+        },
+        HamiTimeTransferTelemetryEntry {
+            node_id: 2,
+            sync_fidelity_permille: 960,
+            time_accuracy_picoseconds: 400,
+            relativistic_jitter_femtoseconds: 150,
+        },
+        HamiTimeTransferTelemetryEntry {
+            node_id: 3,
+            sync_fidelity_permille: 940,
+            time_accuracy_picoseconds: 600,
+            relativistic_jitter_femtoseconds: 250,
+        },
+        HamiTimeTransferTelemetryEntry {
+            node_id: 4,
+            sync_fidelity_permille: 970,
+            time_accuracy_picoseconds: 350,
+            relativistic_jitter_femtoseconds: 120,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamiTimeTransferEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamiTimeTransferEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hami_lifecycle(
+            PROFILE_EPHEMERIS_CARRIER_MULTIPLEXING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hami_lifecycle(
+            PROFILE_EPHEMERIS_CARRIER_MULTIPLEXING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMI_TIME_TRANSFER_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMI_TIME_TRANSFER_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMI_TIME_TRANSFER_MAGIC);
+    assert_eq!(desc1.version, HAMI_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMI_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.ephemeris_calibration_merkle_root,
+        desc2.ephemeris_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.time_transfer_telemetry_digest,
+        desc2.time_transfer_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamiDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamiDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamiDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamiTimeTransferEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hami_lifecycle(
+        PROFILE_EPHEMERIS_CARRIER_MULTIPLEXING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamiTimeTransferError::NonMonotonicEpoch { .. })
+    ));
+}

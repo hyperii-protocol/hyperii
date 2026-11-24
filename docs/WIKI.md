@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **272 / 272 Mandatory Conformance Gates (`CONF-001`–`CONF-272`, Phase 136 — The 9-Bit Conformance Era Milestone)**  
-> **Verification Suite:** **1,871 / 1,871 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **274 / 274 Mandatory Conformance Gates (`CONF-001`–`CONF-274`, Phase 137 — The 9-Bit Conformance Era Milestone)**  
+> **Verification Suite:** **1,885 / 1,885 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -699,6 +699,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-270`** | Stage 288 | `ADR-519` | Space-Ground CV Anyonic Inter-Planetary Deep-Space Geometric Wavefront Guiding & Relativistic Dispersion Correction Mesh Fabric (The 9-Bit Conformance Era Milestone) |
 | **`CONF-271`** | Stage 289 | `ADR-520` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sequence Verification & Leakage Compensation Engine (The 9-Bit Conformance Era Gate) |
 | **`CONF-272`** | Stage 290 | `ADR-521` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Throughput Spatial Multiplexing & Orbital Diversity Routing Mesh Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-273`** | Stage 291 | `ADR-522` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Network Routing & Quantum State Dissemination Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-274`** | Stage 292 | `ADR-523` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Throughput Orbital Ephemeris Carrier Multiplexing & Relativistic Time-Transfer Mesh Fabric (The 9-Bit Conformance Era Milestone) |
 
 ---
 

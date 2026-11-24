@@ -1669,6 +1669,23 @@ pub use nanowire_topological_braiding_verification_leakage_compensation::{
     SNMC_BRAID_VERIFICATION_WIRE_LEN, SNMC_DOMAIN_CONTEXT, SNMC_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_network_routing_dissemination;
+pub use nanowire_topological_braiding_network_routing_dissemination::{
+    compute_snmd_mac, compute_snmd_merkle_root, make_test_snmd_node, SnmdCalibrationEntry,
+    SnmdDescriptor, SnmdDisseminationTelemetryEntry, SnmdRoutingCalibrationEntry,
+    SnmdRoutingEngine, SnmdRoutingError, FLAG_ALL_SNMD_STAGES, FLAG_SNMD_DESCRIPTOR_SEALED,
+    FLAG_SNMD_ROUTING_INITIALIZED, FLAG_SNMD_STATE_LATCHED, FLAG_SNMD_TELEMETRY_RESOLVED,
+    MAX_SNMD_COHERENCE_MARGIN_PPM, MAX_SNMD_CRYOGENIC_TEMP_UK,
+    MAX_SNMD_DISSEMINATION_THROUGHPUT_QPS, MAX_SNMD_FORWARDING_LATENCY_NS, MAX_SNMD_LATENCY_NS,
+    MAX_SNMD_NETWORK_HOPS, MAX_SNMD_ROUTING_FIDELITY_PERMILLE, MAX_SNMD_ROUTING_NODES,
+    MIN_SNMD_COHERENCE_MARGIN_PPM, MIN_SNMD_CRYOGENIC_TEMP_UK,
+    MIN_SNMD_DISSEMINATION_THROUGHPUT_QPS, MIN_SNMD_FORWARDING_LATENCY_NS, MIN_SNMD_NETWORK_HOPS,
+    MIN_SNMD_ROUTING_FIDELITY_PERMILLE, MIN_SNMD_ROUTING_NODES,
+    PROFILE_AUTONOMOUS_TOPOLOGICAL_ROUTER, PROFILE_BRAID_NETWORK_ROUTING,
+    PROFILE_MULTI_QUBIT_BRAID_FORWARDING, PROFILE_QUANTUM_STATE_DISSEMINATION,
+    SNMD_BRAID_ROUTING_MAGIC, SNMD_BRAID_ROUTING_WIRE_LEN, SNMD_DOMAIN_CONTEXT, SNMD_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

@@ -1633,6 +1633,25 @@ pub use space_ground_cv_anyonic_interplanetary_spatial_multiplexing_diversity_fa
     PROFILE_SPATIAL_MULTIPLEXING_DIVERSITY_FABRIC,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_ephemeris_carrier_time_transfer_fabric;
+pub use space_ground_cv_anyonic_interplanetary_ephemeris_carrier_time_transfer_fabric::{
+    compute_hami_mac, compute_hami_merkle_root, make_test_hami_node, HamiCalibrationEntry,
+    HamiDescriptor, HamiEphemerisCalibrationEntry, HamiTelemetryEntry, HamiTimeTransferEngine,
+    HamiTimeTransferError, HamiTimeTransferTelemetryEntry,
+    DOMAIN_HAMI_EPHEMERIS_CARRIER_TIME_TRANSFER_STR, FLAG_ALL_HAMI_STAGES,
+    FLAG_HAMI_DESCRIPTOR_SEALED, FLAG_HAMI_STATE_LATCHED, FLAG_HAMI_SYNC_INITIALIZED,
+    FLAG_HAMI_TELEMETRY_RESOLVED, HAMI_DOMAIN_CONTEXT, HAMI_TIME_TRANSFER_MAGIC,
+    HAMI_TIME_TRANSFER_WIRE_LEN, HAMI_WIRE_VERSION, MAX_HAMI_DOPPLER_COMPENSATION_PPM,
+    MAX_HAMI_LATENCY_NS, MAX_HAMI_OPTICAL_CARRIER_FREQ_THZ, MAX_HAMI_ORBITAL_SLANT_RANGE_KM,
+    MAX_HAMI_RELATIVISTIC_JITTER_FEMTOSECONDS, MAX_HAMI_SYNC_FIDELITY_PERMILLE,
+    MAX_HAMI_SYNC_NODES, MAX_HAMI_TIME_ACCURACY_PICOSECONDS, MIN_HAMI_DOPPLER_COMPENSATION_PPM,
+    MIN_HAMI_OPTICAL_CARRIER_FREQ_THZ, MIN_HAMI_ORBITAL_SLANT_RANGE_KM,
+    MIN_HAMI_RELATIVISTIC_JITTER_FEMTOSECONDS, MIN_HAMI_SYNC_FIDELITY_PERMILLE,
+    MIN_HAMI_SYNC_NODES, MIN_HAMI_TIME_ACCURACY_PICOSECONDS,
+    PROFILE_AUTONOMOUS_INTERPLANETARY_CLOCK_DIRECTOR, PROFILE_DEEP_SPACE_TIME_SYNC_MESH,
+    PROFILE_EPHEMERIS_CARRIER_MULTIPLEXING, PROFILE_RELATIVISTIC_TIME_TRANSFER,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================
