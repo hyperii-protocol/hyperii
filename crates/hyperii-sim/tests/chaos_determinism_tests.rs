@@ -30786,3 +30786,270 @@ fn integration_stage292_hami_sync_chaos_invariants() {
         Err(HamiTimeTransferError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage293_snmr_resiliency_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        SnmrResiliencyCalibrationEntry {
+            node_id: 1,
+            multipath_redundancy_factor: 4,
+            cryogenic_temp_uk: 12_000,
+            failover_latency_ns: 70,
+        },
+        SnmrResiliencyCalibrationEntry {
+            node_id: 2,
+            multipath_redundancy_factor: 5,
+            cryogenic_temp_uk: 13_000,
+            failover_latency_ns: 90,
+        },
+        SnmrResiliencyCalibrationEntry {
+            node_id: 3,
+            multipath_redundancy_factor: 3,
+            cryogenic_temp_uk: 11_500,
+            failover_latency_ns: 60,
+        },
+        SnmrResiliencyCalibrationEntry {
+            node_id: 4,
+            multipath_redundancy_factor: 6,
+            cryogenic_temp_uk: 14_000,
+            failover_latency_ns: 80,
+        },
+    ];
+    let telemetry_entries = vec![
+        SnmrBackpressureTelemetryEntry {
+            node_id: 1,
+            resiliency_fidelity_permille: 985,
+            backpressure_suppression_db: 45,
+            coherence_margin_ppm: 75,
+        },
+        SnmrBackpressureTelemetryEntry {
+            node_id: 2,
+            resiliency_fidelity_permille: 990,
+            backpressure_suppression_db: 50,
+            coherence_margin_ppm: 85,
+        },
+        SnmrBackpressureTelemetryEntry {
+            node_id: 3,
+            resiliency_fidelity_permille: 975,
+            backpressure_suppression_db: 38,
+            coherence_margin_ppm: 60,
+        },
+        SnmrBackpressureTelemetryEntry {
+            node_id: 4,
+            resiliency_fidelity_permille: 995,
+            backpressure_suppression_db: 55,
+            coherence_margin_ppm: 90,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmrResiliencyEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmrResiliencyEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmr_lifecycle(
+            PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmr_lifecycle(
+            PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMR_BRAID_RESILIENCY_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMR_BRAID_RESILIENCY_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMR_BRAID_RESILIENCY_MAGIC);
+    assert_eq!(desc1.version, SNMR_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMR_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.resiliency_calibration_merkle_root,
+        desc2.resiliency_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.backpressure_telemetry_digest,
+        desc2.backpressure_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmrDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmrDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmrDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmrResiliencyEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmr_lifecycle(
+        PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmrResiliencyError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage294_hamj_crosslink_pat_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        HamjCrosslinkCalibrationEntry {
+            node_id: 1,
+            intersatellite_distance_km: 1_500,
+            optical_flux_photons_per_sec: 12_000_000,
+            acquisition_time_us: 120,
+        },
+        HamjCrosslinkCalibrationEntry {
+            node_id: 2,
+            intersatellite_distance_km: 2_000,
+            optical_flux_photons_per_sec: 14_000_000,
+            acquisition_time_us: 140,
+        },
+        HamjCrosslinkCalibrationEntry {
+            node_id: 3,
+            intersatellite_distance_km: 1_200,
+            optical_flux_photons_per_sec: 11_000_000,
+            acquisition_time_us: 110,
+        },
+        HamjCrosslinkCalibrationEntry {
+            node_id: 4,
+            intersatellite_distance_km: 2_500,
+            optical_flux_photons_per_sec: 16_000_000,
+            acquisition_time_us: 160,
+        },
+    ];
+    let telemetry_entries = vec![
+        HamjPatTelemetryEntry {
+            node_id: 1,
+            pat_fidelity_permille: 960,
+            tracking_accuracy_nurad: 220,
+            pointing_jitter_nurad: 60,
+        },
+        HamjPatTelemetryEntry {
+            node_id: 2,
+            pat_fidelity_permille: 970,
+            tracking_accuracy_nurad: 240,
+            pointing_jitter_nurad: 65,
+        },
+        HamjPatTelemetryEntry {
+            node_id: 3,
+            pat_fidelity_permille: 955,
+            tracking_accuracy_nurad: 210,
+            pointing_jitter_nurad: 55,
+        },
+        HamjPatTelemetryEntry {
+            node_id: 4,
+            pat_fidelity_permille: 980,
+            tracking_accuracy_nurad: 260,
+            pointing_jitter_nurad: 70,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamjPatMeshEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamjPatMeshEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamj_lifecycle(
+            PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamj_lifecycle(
+            PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMJ_CROSSLINK_PAT_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMJ_CROSSLINK_PAT_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMJ_CROSSLINK_PAT_MAGIC);
+    assert_eq!(desc1.version, HAMJ_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMJ_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.crosslink_calibration_merkle_root,
+        desc2.crosslink_calibration_merkle_root
+    );
+    assert_eq!(desc1.pat_telemetry_digest, desc2.pat_telemetry_digest);
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamjDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamjDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamjDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamjPatMeshEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamj_lifecycle(
+        PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamjPatError::NonMonotonicEpoch { .. })
+    ));
+}

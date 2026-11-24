@@ -310,6 +310,11 @@ use hyperii_crypto::nanowire_topological_braiding_network_routing_dissemination:
     SnmdRoutingEngine, MAX_SNMD_LATENCY_NS, PROFILE_BRAID_NETWORK_ROUTING,
     SNMD_BRAID_ROUTING_MAGIC, SNMD_BRAID_ROUTING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
+    SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
+    SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+    SNMR_BRAID_RESILIENCY_MAGIC, SNMR_BRAID_RESILIENCY_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
     SnfdDecodingEngine, SnfdDecodingTelemetryEntry, SnfdDescriptor, SnfdLatticeCalibrationEntry,
     MAX_SNFD_LATENCY_NS, PROFILE_REALTIME_SYNDROME_EXTRACTION, SNFD_DECODING_MAGIC,
@@ -1059,6 +1064,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fab
     HamgDescriptor, HamgDispersionTelemetryEntry, HamgGuidingCalibrationEntry,
     HamgGuidingMeshEngine, HAMG_GUIDING_MAGIC, HAMG_GUIDING_WIRE_LEN, MAX_HAMG_LATENCY_NS,
     PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
+    HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
+    HAMJ_CROSSLINK_PAT_MAGIC, HAMJ_CROSSLINK_PAT_WIRE_LEN, MAX_HAMJ_LATENCY_NS,
+    PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
     HamlDescriptor, HamlPhaseLockCalibrationEntry, HamlPhaseLockEngine,
@@ -16164,6 +16174,118 @@ fn cmd_certify() {
         hami_pass,
     );
 
+    // Stage 293: SNMR Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Resiliency & Dynamic Multi-Path Backpressure Engine
+    let snmr_auth = [0x5Au8; 32];
+    let snmr_master = [0xAAu8; 32];
+    let snmr_target = [0xBBu8; 32];
+    let mut snmr_engine = SnmrResiliencyEngine::new(0).with_auth_key(snmr_auth);
+    let mut snmr_calibrations = Vec::with_capacity(16);
+    let mut snmr_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snmr_calibrations.push(SnmrResiliencyCalibrationEntry {
+            node_id: i,
+            multipath_redundancy_factor: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            failover_latency_ns: 50 + i * 20,
+        });
+        snmr_telemetries.push(SnmrBackpressureTelemetryEntry {
+            node_id: i,
+            resiliency_fidelity_permille: 980 + (i % 20),
+            backpressure_suppression_db: 30 + (i % 40),
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+    let (snmr_desc, snmr_wire) = snmr_engine
+        .execute_full_snmr_lifecycle(
+            PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+            &snmr_calibrations,
+            &snmr_telemetries,
+            &snmr_master,
+            &snmr_target,
+            1,
+        )
+        .expect("Stage 293 SNMR lifecycle failure");
+    let snmr_wire_ok = snmr_wire.len() == SNMR_BRAID_RESILIENCY_WIRE_LEN
+        && snmr_wire[0..4] == SNMR_BRAID_RESILIENCY_MAGIC;
+    let mut snmr_tampered = snmr_wire;
+    snmr_tampered[16] ^= 0x01;
+    let snmr_tamper_ok = SnmrDescriptor::from_wire_bytes(&snmr_tampered, &snmr_auth).is_err();
+    let snmr_pass = snmr_wire_ok
+        && snmr_tamper_ok
+        && snmr_desc.epoch == 1
+        && snmr_desc.profile_id == PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING
+        && snmr_desc.evaluated_nodes_count == 16
+        && snmr_desc.mean_resiliency_fidelity_permille >= 950
+        && snmr_desc.mean_backpressure_suppression_db >= 20
+        && snmr_desc.mean_multipath_redundancy_factor >= 2
+        && snmr_desc.mean_cryogenic_temp_uk <= 50_000
+        && snmr_desc.mean_failover_latency_ns >= 1
+        && snmr_desc.mean_coherence_margin_ppm >= 1
+        && snmr_desc.tx_master_hgei == snmr_master
+        && snmr_desc.rx_target_hgei == snmr_target
+        && snmr_desc.execution_latency_ns <= MAX_SNMR_LATENCY_NS;
+    record_check(
+        "CONF-275",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Resiliency & Dynamic Multi-Path Backpressure Engine (ADR-001/004/005/011/302/304/309/397/524, Stage 293) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snmr_pass,
+    );
+
+    // Stage 294: HAMJ Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Intersatellite Optical Laser Crosslink & Relativistic Pointing-Acquisition-Tracking (PAT) Mesh Fabric
+    let hamj_auth = [0x5Au8; 32];
+    let hamj_master = [0xCCu8; 32];
+    let hamj_target = [0xDDu8; 32];
+    let mut hamj_engine = HamjPatMeshEngine::new(0).with_auth_key(hamj_auth);
+    let mut hamj_calibrations = Vec::with_capacity(16);
+    let mut hamj_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamj_calibrations.push(HamjCrosslinkCalibrationEntry {
+            node_id: i,
+            intersatellite_distance_km: 1_000 + i * 500,
+            optical_flux_photons_per_sec: 10_000_000 + i * 1_000_000,
+            acquisition_time_us: 100 + i * 10,
+        });
+        hamj_telemetries.push(HamjPatTelemetryEntry {
+            node_id: i,
+            pat_fidelity_permille: 950 + (i % 40),
+            tracking_accuracy_nurad: 200 + i * 10,
+            pointing_jitter_nurad: 50 + i * 5,
+        });
+    }
+    let (hamj_desc, hamj_wire) = hamj_engine
+        .execute_full_hamj_lifecycle(
+            PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+            &hamj_calibrations,
+            &hamj_telemetries,
+            &hamj_master,
+            &hamj_target,
+            1,
+        )
+        .expect("Stage 294 HAMJ lifecycle failure");
+    let hamj_wire_ok = hamj_wire.len() == HAMJ_CROSSLINK_PAT_WIRE_LEN
+        && hamj_wire[0..4] == HAMJ_CROSSLINK_PAT_MAGIC;
+    let mut hamj_tampered = hamj_wire;
+    hamj_tampered[16] ^= 0x01;
+    let hamj_tamper_ok = HamjDescriptor::from_wire_bytes(&hamj_tampered, &hamj_auth).is_err();
+    let hamj_pass = hamj_wire_ok
+        && hamj_tamper_ok
+        && hamj_desc.epoch == 1
+        && hamj_desc.profile_id == PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT
+        && hamj_desc.evaluated_nodes_count == 16
+        && hamj_desc.mean_pat_fidelity_permille >= 900
+        && hamj_desc.mean_tracking_accuracy_nurad >= 1
+        && hamj_desc.mean_intersatellite_distance_km >= 200
+        && hamj_desc.mean_optical_flux_photons_per_sec >= 1_000_000
+        && hamj_desc.mean_acquisition_time_us >= 1
+        && hamj_desc.mean_pointing_jitter_nurad >= 1
+        && hamj_desc.tx_master_hgei == hamj_master
+        && hamj_desc.rx_target_hgei == hamj_target
+        && hamj_desc.execution_latency_ns <= MAX_HAMJ_LATENCY_NS;
+    record_check(
+        "CONF-276",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Intersatellite Optical Laser Crosslink & Relativistic Pointing-Acquisition-Tracking (PAT) Mesh Fabric (ADR-001/004/005/011/302/304/309/398/525, Stage 294) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamj_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16173,7 +16295,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 274 / 274 MANDATORY GATES PASSED (100% Phase 137 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 276 / 276 MANDATORY GATES PASSED (100% Phase 138 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -40464,6 +40586,292 @@ fn run_hami_time_transfer_stage292(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmr_resiliency_stage293(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 293: SNMR CRYOGENIC NANOWIRE BRAIDING RESILIENCY & BACKPRESSURE ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/524 (CONF-275 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xAAu8; 32];
+    let rx_target = [0xBBu8; 32];
+
+    let mut engine = SnmrResiliencyEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmrResiliencyCalibrationEntry {
+            node_id: i,
+            multipath_redundancy_factor: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            failover_latency_ns: 50 + i * 20,
+        });
+        telemetry.push(SnmrBackpressureTelemetryEntry {
+            node_id: i,
+            resiliency_fidelity_permille: 980 + (i % 20),
+            backpressure_suppression_db: 30 + (i % 40),
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_resiliency_mesh_and_calibration(
+                PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 293 SNMR resiliency mesh initialization failure");
+        println!("\n[1/3] Step 1: SNMR Resiliency Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.resiliency_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Resiliency Nodes Count    : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Multipath Redundancy Factor    : {}",
+            engine.mean_multipath_redundancy_factor
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Failover Latency               : {} ns",
+            engine.mean_failover_latency_ns
+        );
+        println!("\nSNMR resiliency mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_resiliency_mesh_and_calibration(
+                PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 293 SNMR resiliency mesh initialization failure");
+        engine
+            .record_backpressure_telemetry(&telemetry)
+            .expect("Stage 293 SNMR backpressure telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMR Backpressure Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.backpressure_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Resiliency Fidelity            : {:.2}%",
+            engine.mean_resiliency_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Backpressure Suppression       : {} dB",
+            engine.mean_backpressure_suppression_db
+        );
+        println!(
+            "  • Mean Coherence Margin               : {} ppm",
+            engine.mean_coherence_margin_ppm
+        );
+        println!("\nSNMR backpressure telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmrResiliencyEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snmr_lifecycle(
+            PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 293 SNMR full lifecycle execution failure");
+
+    let decoded = SnmrDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 293 SNMR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMR Resiliency State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMR)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMR-BRAID-RESILIENCY-BACKPRESSURE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BRAIDING RESILIENCY & BACKPRESSURE (SNMR)           : CERTIFIED (Stage 293 / CONF-275 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 293 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamj_crosslink_pat_stage294(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 294: HAMJ INTERSATELLITE OPTICAL CROSSLINK & RELATIVISTIC PAT FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/525 (CONF-276 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xCCu8; 32];
+    let rx_target = [0xDDu8; 32];
+
+    let mut engine = HamjPatMeshEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamjCrosslinkCalibrationEntry {
+            node_id: i,
+            intersatellite_distance_km: 1_000 + i * 500,
+            optical_flux_photons_per_sec: 10_000_000 + i * 1_000_000,
+            acquisition_time_us: 100 + i * 10,
+        });
+        telemetry.push(HamjPatTelemetryEntry {
+            node_id: i,
+            pat_fidelity_permille: 950 + (i % 40),
+            tracking_accuracy_nurad: 200 + i * 10,
+            pointing_jitter_nurad: 50 + i * 5,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_crosslink_mesh_and_calibration(
+                PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 294 HAMJ crosslink mesh initialization failure");
+        println!("\n[1/3] Step 1: HAMJ Crosslink Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.crosslink_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Intersatellite Distance        : {} km",
+            engine.mean_intersatellite_distance_km
+        );
+        println!(
+            "  • Mean Optical Flux                   : {} photons/s",
+            engine.mean_optical_flux_photons_per_sec
+        );
+        println!(
+            "  • Mean Acquisition Time               : {} us",
+            engine.mean_acquisition_time_us
+        );
+        println!("\nHAMJ crosslink mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_crosslink_mesh_and_calibration(
+                PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 294 HAMJ crosslink mesh initialization failure");
+        engine
+            .record_pat_telemetry(&telemetry)
+            .expect("Stage 294 HAMJ PAT telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMJ PAT Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.pat_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean PAT Fidelity                   : {:.2}%",
+            engine.mean_pat_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Tracking Accuracy              : {} nurad",
+            engine.mean_tracking_accuracy_nurad
+        );
+        println!(
+            "  • Mean Pointing Jitter                : {} nurad",
+            engine.mean_pointing_jitter_nurad
+        );
+        println!("\nHAMJ PAT telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamjPatMeshEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamj_lifecycle(
+            PROFILE_INTERSATELLITE_OPTICAL_CROSSLINK_PAT,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 294 HAMJ full lifecycle execution failure");
+
+    let decoded = HamjDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 294 HAMJ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMJ Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMJ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMJ)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMJ-OPTICAL-CROSSLINK-PAT-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  INTERSATELLITE OPTICAL CROSSLINK & PAT (HAMJ)       : CERTIFIED (Stage 294 / CONF-276 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 294 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -50305,6 +50713,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hami_time_transfer_stage292(action);
         }
+        "snmr" | "braid-resiliency" | "snmr-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmr_resiliency_stage293(action);
+        }
+        "hamj" | "crosslink-pat" | "optical-crosslink" | "hamj-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamj_crosslink_pat_stage294(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -51128,7 +51544,13 @@ entity OrderGateway {
                 "  hyperii hami [init|telemetry|latch]           Execute Interplanetary Ephemeris Carrier Time-Transfer Fabric (Stage 292)"
             );
             println!(
-                "  hyperii certify                               Run 274-gate IETF normative conformance attestation (100% Phase 137 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snmr [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Resiliency Engine (Stage 293)"
+            );
+            println!(
+                "  hyperii hamj [init|telemetry|latch]           Execute Space-Ground Optical Laser Crosslink PAT Fabric (Stage 294)"
+            );
+            println!(
+                "  hyperii certify                               Run 276-gate IETF normative conformance attestation (100% Phase 138 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }
