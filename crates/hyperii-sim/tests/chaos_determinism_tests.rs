@@ -31053,3 +31053,273 @@ fn integration_stage294_hamj_crosslink_pat_chaos_invariants() {
         Err(HamjPatError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage295_snmf_fusion_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_charge_fusion_interferometry::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        SnmfFusionCalibrationEntry {
+            node_id: 1,
+            interferometer_loops: 4,
+            cryogenic_temp_uk: 12_000,
+            tunneling_coupling_khz: 2_000,
+        },
+        SnmfFusionCalibrationEntry {
+            node_id: 2,
+            interferometer_loops: 5,
+            cryogenic_temp_uk: 13_000,
+            tunneling_coupling_khz: 3_000,
+        },
+        SnmfFusionCalibrationEntry {
+            node_id: 3,
+            interferometer_loops: 3,
+            cryogenic_temp_uk: 11_500,
+            tunneling_coupling_khz: 1_500,
+        },
+        SnmfFusionCalibrationEntry {
+            node_id: 4,
+            interferometer_loops: 6,
+            cryogenic_temp_uk: 14_000,
+            tunneling_coupling_khz: 4_000,
+        },
+    ];
+    let telemetry_entries = vec![
+        SnmfInterferometryTelemetryEntry {
+            node_id: 1,
+            fusion_fidelity_permille: 985,
+            charge_contrast_ratio_db: 45,
+            coherence_margin_ppm: 75,
+        },
+        SnmfInterferometryTelemetryEntry {
+            node_id: 2,
+            fusion_fidelity_permille: 990,
+            charge_contrast_ratio_db: 50,
+            coherence_margin_ppm: 85,
+        },
+        SnmfInterferometryTelemetryEntry {
+            node_id: 3,
+            fusion_fidelity_permille: 975,
+            charge_contrast_ratio_db: 38,
+            coherence_margin_ppm: 60,
+        },
+        SnmfInterferometryTelemetryEntry {
+            node_id: 4,
+            fusion_fidelity_permille: 995,
+            charge_contrast_ratio_db: 55,
+            coherence_margin_ppm: 90,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = SnmfFusionEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmfFusionEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmf_lifecycle(
+            PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmf_lifecycle(
+            PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMF_BRAID_FUSION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMF_BRAID_FUSION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMF_BRAID_FUSION_MAGIC);
+    assert_eq!(desc1.version, SNMF_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMF_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.fusion_calibration_merkle_root,
+        desc2.fusion_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.interferometry_telemetry_digest,
+        desc2.interferometry_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmfDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmfDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmfDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmfFusionEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmf_lifecycle(
+        PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmfFusionError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage296_hamk_scintillation_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_scintillation_compensation_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        HamkScintillationCalibrationEntry {
+            node_id: 1,
+            r0_fried_parameter_cm: 15,
+            optical_carrier_wavelength_nm: 1064,
+            zenith_angle_mrad: 300,
+        },
+        HamkScintillationCalibrationEntry {
+            node_id: 2,
+            r0_fried_parameter_cm: 20,
+            optical_carrier_wavelength_nm: 1550,
+            zenith_angle_mrad: 400,
+        },
+        HamkScintillationCalibrationEntry {
+            node_id: 3,
+            r0_fried_parameter_cm: 12,
+            optical_carrier_wavelength_nm: 850,
+            zenith_angle_mrad: 250,
+        },
+        HamkScintillationCalibrationEntry {
+            node_id: 4,
+            r0_fried_parameter_cm: 25,
+            optical_carrier_wavelength_nm: 1064,
+            zenith_angle_mrad: 500,
+        },
+    ];
+    let telemetry_entries = vec![
+        HamkPhaseScreenTelemetryEntry {
+            node_id: 1,
+            scintillation_fidelity_permille: 960,
+            scintillation_suppression_db: 32,
+            heterodyne_snr_margin_db: 20,
+        },
+        HamkPhaseScreenTelemetryEntry {
+            node_id: 2,
+            scintillation_fidelity_permille: 970,
+            scintillation_suppression_db: 36,
+            heterodyne_snr_margin_db: 25,
+        },
+        HamkPhaseScreenTelemetryEntry {
+            node_id: 3,
+            scintillation_fidelity_permille: 955,
+            scintillation_suppression_db: 28,
+            heterodyne_snr_margin_db: 18,
+        },
+        HamkPhaseScreenTelemetryEntry {
+            node_id: 4,
+            scintillation_fidelity_permille: 980,
+            scintillation_suppression_db: 42,
+            heterodyne_snr_margin_db: 28,
+        },
+    ];
+
+    // Invariant 1: Exact bitwise determinism across parallel execution runs
+    let mut engine1 = HamkScintillationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamkScintillationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamk_lifecycle(
+            PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamk_lifecycle(
+            PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMK_SCINTILLATION_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMK_SCINTILLATION_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMK_SCINTILLATION_MAGIC);
+    assert_eq!(desc1.version, HAMK_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMK_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.scintillation_calibration_merkle_root,
+        desc2.scintillation_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.phase_screen_telemetry_digest,
+        desc2.phase_screen_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamkDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamkDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamkDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamkScintillationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamk_lifecycle(
+        PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamkScintillationError::NonMonotonicEpoch { .. })
+    ));
+}

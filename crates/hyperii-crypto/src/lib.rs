@@ -1706,6 +1706,23 @@ pub use nanowire_topological_braiding_resiliency_backpressure::{
     SNMR_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_charge_fusion_interferometry;
+pub use nanowire_topological_braiding_charge_fusion_interferometry::{
+    compute_snmf_mac, compute_snmf_merkle_root, make_test_snmf_node, SnmfCalibrationEntry,
+    SnmfDescriptor, SnmfFusionCalibrationEntry, SnmfFusionEngine, SnmfFusionError,
+    SnmfInterferometryTelemetryEntry, SnmfTelemetryEntry,
+    DOMAIN_SNMF_BRAID_FUSION_INTERFEROMETRY_STR, FLAG_ALL_SNMF_STAGES, FLAG_SNMF_DESCRIPTOR_SEALED,
+    FLAG_SNMF_FUSION_INITIALIZED, FLAG_SNMF_STATE_LATCHED, FLAG_SNMF_TELEMETRY_RESOLVED,
+    MAX_SNMF_CHARGE_CONTRAST_RATIO_DB, MAX_SNMF_COHERENCE_MARGIN_PPM, MAX_SNMF_CRYOGENIC_TEMP_UK,
+    MAX_SNMF_FUSION_FIDELITY_PERMILLE, MAX_SNMF_FUSION_NODES, MAX_SNMF_INTERFEROMETER_LOOPS,
+    MAX_SNMF_LATENCY_NS, MAX_SNMF_TUNNELING_COUPLING_KHZ, MIN_SNMF_CHARGE_CONTRAST_RATIO_DB,
+    MIN_SNMF_COHERENCE_MARGIN_PPM, MIN_SNMF_CRYOGENIC_TEMP_UK, MIN_SNMF_FUSION_FIDELITY_PERMILLE,
+    MIN_SNMF_FUSION_NODES, MIN_SNMF_INTERFEROMETER_LOOPS, MIN_SNMF_TUNNELING_COUPLING_KHZ,
+    PROFILE_ANYONIC_INTERFEROMETRY_READOUT, PROFILE_AUTONOMOUS_PARITY_PROJECTION_FUSION,
+    PROFILE_FIBONACCI_BRAID_FUSION_COLLAPSE, PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+    SNMF_BRAID_FUSION_MAGIC, SNMF_BRAID_FUSION_WIRE_LEN, SNMF_DOMAIN_CONTEXT, SNMF_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

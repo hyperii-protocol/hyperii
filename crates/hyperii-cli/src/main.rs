@@ -305,6 +305,11 @@ use hyperii_crypto::nanowire_topological_braid_sequence_optimization::{
     SnboOptimizationTelemetryEntry, MAX_SNBO_LATENCY_NS, PROFILE_NON_ABELIAN_BRAID_WORD_REDUCTION,
     SNBO_OPTIMIZATION_MAGIC, SNBO_OPTIMIZATION_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_charge_fusion_interferometry::{
+    SnmfDescriptor, SnmfFusionCalibrationEntry, SnmfFusionEngine, SnmfInterferometryTelemetryEntry,
+    MAX_SNMF_LATENCY_NS, PROFILE_TOPOLOGICAL_CHARGE_FUSION, SNMF_BRAID_FUSION_MAGIC,
+    SNMF_BRAID_FUSION_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_braiding_network_routing_dissemination::{
     SnmdDescriptor, SnmdDisseminationTelemetryEntry, SnmdRoutingCalibrationEntry,
     SnmdRoutingEngine, MAX_SNMD_LATENCY_NS, PROFILE_BRAID_NETWORK_ROUTING,
@@ -1074,6 +1079,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_locking_fabric::{
     HamlDescriptor, HamlPhaseLockCalibrationEntry, HamlPhaseLockEngine,
     HamlPhaseLockTelemetryEntry, HAML_PHASE_LOCK_MAGIC, HAML_PHASE_LOCK_WIRE_LEN,
     MAX_HAML_LATENCY_NS, PROFILE_INTERPLANETARY_OPTICAL_PHASE_LOCKED_LOOP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_scintillation_compensation_fabric::{
+    HamkDescriptor, HamkPhaseScreenTelemetryEntry, HamkScintillationCalibrationEntry,
+    HamkScintillationEngine, HAMK_SCINTILLATION_MAGIC, HAMK_SCINTILLATION_WIRE_LEN,
+    MAX_HAMK_LATENCY_NS, PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_spatial_multiplexing_diversity_fabric::{
     HamhDescriptor, HamhDiversityTelemetryEntry, HamhSpatialCalibrationEntry,
@@ -16286,6 +16296,118 @@ fn cmd_certify() {
         hamj_pass,
     );
 
+    // Stage 295: SNMF Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Topological Charge Fusion & Anyonic Interferometry Engine
+    let snmf_auth = [0x5Au8; 32];
+    let snmf_master = [0xAAu8; 32];
+    let snmf_target = [0xBBu8; 32];
+    let mut snmf_engine = SnmfFusionEngine::new(0).with_auth_key(snmf_auth);
+    let mut snmf_calibrations = Vec::with_capacity(16);
+    let mut snmf_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snmf_calibrations.push(SnmfFusionCalibrationEntry {
+            node_id: i,
+            interferometer_loops: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            tunneling_coupling_khz: 1_000 + i * 100,
+        });
+        snmf_telemetries.push(SnmfInterferometryTelemetryEntry {
+            node_id: i,
+            fusion_fidelity_permille: 980 + (i % 20),
+            charge_contrast_ratio_db: 30 + (i % 40),
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+    let (snmf_desc, snmf_wire) = snmf_engine
+        .execute_full_snmf_lifecycle(
+            PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+            &snmf_calibrations,
+            &snmf_telemetries,
+            &snmf_master,
+            &snmf_target,
+            1,
+        )
+        .expect("Stage 295 SNMF lifecycle failure");
+    let snmf_wire_ok =
+        snmf_wire.len() == SNMF_BRAID_FUSION_WIRE_LEN && snmf_wire[0..4] == SNMF_BRAID_FUSION_MAGIC;
+    let mut snmf_tampered = snmf_wire;
+    snmf_tampered[16] ^= 0x01;
+    let snmf_tamper_ok = SnmfDescriptor::from_wire_bytes(&snmf_tampered, &snmf_auth).is_err();
+    let snmf_pass = snmf_wire_ok
+        && snmf_tamper_ok
+        && snmf_desc.epoch == 1
+        && snmf_desc.profile_id == PROFILE_TOPOLOGICAL_CHARGE_FUSION
+        && snmf_desc.evaluated_nodes_count == 16
+        && snmf_desc.mean_fusion_fidelity_permille >= 950
+        && snmf_desc.mean_charge_contrast_ratio_db >= 20
+        && snmf_desc.mean_interferometer_loops >= 2
+        && snmf_desc.mean_cryogenic_temp_uk <= 50_000
+        && snmf_desc.mean_tunneling_coupling_khz >= 10
+        && snmf_desc.mean_coherence_margin_ppm >= 1
+        && snmf_desc.tx_master_hgei == snmf_master
+        && snmf_desc.rx_target_hgei == snmf_target
+        && snmf_desc.execution_latency_ns <= MAX_SNMF_LATENCY_NS;
+    record_check(
+        "CONF-277",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Topological Charge Fusion & Anyonic Interferometry Engine (ADR-001/004/005/011/302/304/309/397/526, Stage 295) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snmf_pass,
+    );
+
+    // Stage 296: HAMK Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Atmospheric Turbulence Scintillation Mitigation & Phase-Screen Compensation Fabric
+    let hamk_auth = [0x5Au8; 32];
+    let hamk_master = [0xCCu8; 32];
+    let hamk_target = [0xDDu8; 32];
+    let mut hamk_engine = HamkScintillationEngine::new(0).with_auth_key(hamk_auth);
+    let mut hamk_calibrations = Vec::with_capacity(16);
+    let mut hamk_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamk_calibrations.push(HamkScintillationCalibrationEntry {
+            node_id: i,
+            r0_fried_parameter_cm: 10 + (i % 40),
+            optical_carrier_wavelength_nm: 1064 + (i % 10) * 50,
+            zenith_angle_mrad: 200 + (i % 20) * 30,
+        });
+        hamk_telemetries.push(HamkPhaseScreenTelemetryEntry {
+            node_id: i,
+            scintillation_fidelity_permille: 950 + (i % 40),
+            scintillation_suppression_db: 25 + (i % 30),
+            heterodyne_snr_margin_db: 15 + (i % 25),
+        });
+    }
+    let (hamk_desc, hamk_wire) = hamk_engine
+        .execute_full_hamk_lifecycle(
+            PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+            &hamk_calibrations,
+            &hamk_telemetries,
+            &hamk_master,
+            &hamk_target,
+            1,
+        )
+        .expect("Stage 296 HAMK lifecycle failure");
+    let hamk_wire_ok = hamk_wire.len() == HAMK_SCINTILLATION_WIRE_LEN
+        && hamk_wire[0..4] == HAMK_SCINTILLATION_MAGIC;
+    let mut hamk_tampered = hamk_wire;
+    hamk_tampered[16] ^= 0x01;
+    let hamk_tamper_ok = HamkDescriptor::from_wire_bytes(&hamk_tampered, &hamk_auth).is_err();
+    let hamk_pass = hamk_wire_ok
+        && hamk_tamper_ok
+        && hamk_desc.epoch == 1
+        && hamk_desc.profile_id == PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION
+        && hamk_desc.evaluated_nodes_count == 16
+        && hamk_desc.mean_scintillation_fidelity_permille >= 900
+        && hamk_desc.mean_scintillation_suppression_db >= 10
+        && hamk_desc.mean_r0_fried_parameter_cm >= 10
+        && hamk_desc.mean_optical_carrier_wavelength_nm >= 800
+        && hamk_desc.mean_zenith_angle_mrad <= 1571
+        && hamk_desc.mean_heterodyne_snr_margin_db >= 1
+        && hamk_desc.tx_master_hgei == hamk_master
+        && hamk_desc.rx_target_hgei == hamk_target
+        && hamk_desc.execution_latency_ns <= MAX_HAMK_LATENCY_NS;
+    record_check(
+        "CONF-278",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Atmospheric Turbulence Scintillation Mitigation & Phase-Screen Compensation Fabric (ADR-001/004/005/011/302/304/309/398/527, Stage 296) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamk_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16295,7 +16417,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 276 / 276 MANDATORY GATES PASSED (100% Phase 138 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 278 / 278 MANDATORY GATES PASSED (100% Phase 139 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -40872,6 +40994,292 @@ fn run_hamj_crosslink_pat_stage294(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmf_fusion_stage295(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 295: SNMF CRYOGENIC NANOWIRE TOPOLOGICAL CHARGE FUSION ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/526 (CONF-277 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xAAu8; 32];
+    let rx_target = [0xBBu8; 32];
+
+    let mut engine = SnmfFusionEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmfFusionCalibrationEntry {
+            node_id: i,
+            interferometer_loops: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            tunneling_coupling_khz: 1_000 + i * 100,
+        });
+        telemetry.push(SnmfInterferometryTelemetryEntry {
+            node_id: i,
+            fusion_fidelity_permille: 980 + (i % 20),
+            charge_contrast_ratio_db: 30 + (i % 40),
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_fusion_mesh_and_calibration(
+                PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 295 SNMF fusion mesh initialization failure");
+        println!("\n[1/3] Step 1: SNMF Fusion Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.fusion_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Fusion Nodes Count        : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Interferometer Loops           : {}",
+            engine.mean_interferometer_loops
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Tunneling Coupling             : {} kHz",
+            engine.mean_tunneling_coupling_khz
+        );
+        println!("\nSNMF fusion mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_fusion_mesh_and_calibration(
+                PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 295 SNMF fusion mesh initialization failure");
+        engine
+            .record_interferometry_telemetry(&telemetry)
+            .expect("Stage 295 SNMF interferometry telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMF Interferometry Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.interferometry_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Fusion Fidelity                : {:.2}%",
+            engine.mean_fusion_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Charge Contrast Ratio          : {} dB",
+            engine.mean_charge_contrast_ratio_db
+        );
+        println!(
+            "  • Mean Coherence Margin               : {} ppm",
+            engine.mean_coherence_margin_ppm
+        );
+        println!("\nSNMF interferometry telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmfFusionEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snmf_lifecycle(
+            PROFILE_TOPOLOGICAL_CHARGE_FUSION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 295 SNMF full lifecycle execution failure");
+
+    let decoded = SnmfDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 295 SNMF wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMF Fusion State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMF)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMF-BRAID-FUSION-INTERFEROMETRY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  TOPOLOGICAL CHARGE FUSION (SNMF)                    : CERTIFIED (Stage 295 / CONF-277 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 295 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamk_scintillation_stage296(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 296: HAMK ATMOSPHERIC SCINTILLATION COMPENSATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/527 (CONF-278 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xCCu8; 32];
+    let rx_target = [0xDDu8; 32];
+
+    let mut engine = HamkScintillationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamkScintillationCalibrationEntry {
+            node_id: i,
+            r0_fried_parameter_cm: 10 + (i % 40),
+            optical_carrier_wavelength_nm: 1064 + (i % 10) * 50,
+            zenith_angle_mrad: 200 + (i % 20) * 30,
+        });
+        telemetry.push(HamkPhaseScreenTelemetryEntry {
+            node_id: i,
+            scintillation_fidelity_permille: 950 + (i % 40),
+            scintillation_suppression_db: 25 + (i % 30),
+            heterodyne_snr_margin_db: 15 + (i % 25),
+        });
+    }
+
+    if action == "init" {
+        engine
+            .initialize_scintillation_mesh_and_calibration(
+                PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 296 HAMK scintillation mesh initialization failure");
+        println!("\n[1/3] Step 1: HAMK Scintillation Mesh & Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &engine.scintillation_calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Fried Parameter r0             : {} cm",
+            engine.mean_r0_fried_parameter_cm
+        );
+        println!(
+            "  • Mean Carrier Wavelength             : {} nm",
+            engine.mean_optical_carrier_wavelength_nm
+        );
+        println!(
+            "  • Mean Zenith Angle                   : {} mrad",
+            engine.mean_zenith_angle_mrad
+        );
+        println!("\nHAMK scintillation mesh initialization phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .initialize_scintillation_mesh_and_calibration(
+                PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+                &calibration,
+                &tx_master,
+                &rx_target,
+            )
+            .expect("Stage 296 HAMK scintillation mesh initialization failure");
+        engine
+            .record_phase_screen_telemetry(&telemetry)
+            .expect("Stage 296 HAMK phase screen telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMK Phase Screen Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &engine.phase_screen_telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Scintillation Fidelity         : {:.2}%",
+            engine.mean_scintillation_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Scintillation Suppression      : {} dB",
+            engine.mean_scintillation_suppression_db
+        );
+        println!(
+            "  • Mean Heterodyne SNR Margin          : {} dB",
+            engine.mean_heterodyne_snr_margin_db
+        );
+        println!("\nHAMK phase screen telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamkScintillationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamk_lifecycle(
+            PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 296 HAMK full lifecycle execution failure");
+
+    let decoded = HamkDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 296 HAMK wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMK Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMK Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMK)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMK-SCINTILLATION-COMPENSATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SCINTILLATION COMPENSATION FABRIC (HAMK)            : CERTIFIED (Stage 296 / CONF-278 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 296 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -50721,6 +51129,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamj_crosslink_pat_stage294(action);
         }
+        "snmf" | "braid-fusion" | "snmf-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmf_fusion_stage295(action);
+        }
+        "hamk" | "scintillation" | "phase-screen" | "hamk-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamk_scintillation_stage296(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -51550,7 +51966,13 @@ entity OrderGateway {
                 "  hyperii hamj [init|telemetry|latch]           Execute Space-Ground Optical Laser Crosslink PAT Fabric (Stage 294)"
             );
             println!(
-                "  hyperii certify                               Run 276-gate IETF normative conformance attestation (100% Phase 138 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snmf [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Topological Charge Fusion Engine (Stage 295)"
+            );
+            println!(
+                "  hyperii hamk [init|telemetry|latch]           Execute Space-Ground Atmospheric Scintillation Compensation Fabric (Stage 296)"
+            );
+            println!(
+                "  hyperii certify                               Run 278-gate IETF normative conformance attestation (100% Phase 139 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }
