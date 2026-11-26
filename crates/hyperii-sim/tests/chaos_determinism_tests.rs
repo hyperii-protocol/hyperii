@@ -31593,3 +31593,273 @@ fn integration_stage298_hamn_soliton_dispersion_chaos_invariants() {
         Err(HamnSolitonError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage299_snmu_circuit_synthesis_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_universal_circuit_synthesis::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        SnmuCircuitCalibrationEntry {
+            node_id: 1,
+            braid_generator_count: 16,
+            cryogenic_temp_uk: 12_000,
+            circuit_depth_gates: 500,
+        },
+        SnmuCircuitCalibrationEntry {
+            node_id: 2,
+            braid_generator_count: 24,
+            cryogenic_temp_uk: 14_000,
+            circuit_depth_gates: 800,
+        },
+        SnmuCircuitCalibrationEntry {
+            node_id: 3,
+            braid_generator_count: 32,
+            cryogenic_temp_uk: 16_000,
+            circuit_depth_gates: 1200,
+        },
+        SnmuCircuitCalibrationEntry {
+            node_id: 4,
+            braid_generator_count: 40,
+            cryogenic_temp_uk: 18_000,
+            circuit_depth_gates: 1500,
+        },
+    ];
+
+    let telemetry_entries = vec![
+        SnmuSynthesisTelemetryEntry {
+            node_id: 1,
+            synthesis_fidelity_permille: 994,
+            leakage_suppression_db: 70,
+            unitary_distance_ppm: 80,
+        },
+        SnmuSynthesisTelemetryEntry {
+            node_id: 2,
+            synthesis_fidelity_permille: 996,
+            leakage_suppression_db: 75,
+            unitary_distance_ppm: 60,
+        },
+        SnmuSynthesisTelemetryEntry {
+            node_id: 3,
+            synthesis_fidelity_permille: 992,
+            leakage_suppression_db: 65,
+            unitary_distance_ppm: 90,
+        },
+        SnmuSynthesisTelemetryEntry {
+            node_id: 4,
+            synthesis_fidelity_permille: 998,
+            leakage_suppression_db: 80,
+            unitary_distance_ppm: 50,
+        },
+    ];
+
+    let mut engine1 = SnmuUniversalSynthesisEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmuUniversalSynthesisEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmu_lifecycle(
+            PROFILE_UNIVERSAL_BRAID_COMPILATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmu_lifecycle(
+            PROFILE_UNIVERSAL_BRAID_COMPILATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMU_CIRCUIT_SYNTHESIS_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMU_CIRCUIT_SYNTHESIS_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMU_CIRCUIT_SYNTHESIS_MAGIC);
+    assert_eq!(desc1.version, SNMU_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMU_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.circuit_calibration_merkle_root,
+        desc2.circuit_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.synthesis_telemetry_digest,
+        desc2.synthesis_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmuDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmuDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmuDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmuUniversalSynthesisEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmu_lifecycle(
+        PROFILE_UNIVERSAL_BRAID_COMPILATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmuCircuitSynthesisError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage300_hamu_frequency_comb_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_frequency_comb_channelization_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        HamuCombCalibrationEntry {
+            node_id: 1,
+            subcarrier_count: 64,
+            channel_spacing_ghz: 50,
+            optical_bandwidth_nm: 40,
+        },
+        HamuCombCalibrationEntry {
+            node_id: 2,
+            subcarrier_count: 128,
+            channel_spacing_ghz: 25,
+            optical_bandwidth_nm: 80,
+        },
+        HamuCombCalibrationEntry {
+            node_id: 3,
+            subcarrier_count: 32,
+            channel_spacing_ghz: 100,
+            optical_bandwidth_nm: 30,
+        },
+        HamuCombCalibrationEntry {
+            node_id: 4,
+            subcarrier_count: 256,
+            channel_spacing_ghz: 20,
+            optical_bandwidth_nm: 100,
+        },
+    ];
+
+    let telemetry_entries = vec![
+        HamuCombTelemetryEntry {
+            node_id: 1,
+            comb_fidelity_permille: 980,
+            crosstalk_suppression_db: 48,
+            carrier_offset_hz: 400,
+        },
+        HamuCombTelemetryEntry {
+            node_id: 2,
+            comb_fidelity_permille: 990,
+            crosstalk_suppression_db: 55,
+            carrier_offset_hz: 200,
+        },
+        HamuCombTelemetryEntry {
+            node_id: 3,
+            comb_fidelity_permille: 975,
+            crosstalk_suppression_db: 42,
+            carrier_offset_hz: 600,
+        },
+        HamuCombTelemetryEntry {
+            node_id: 4,
+            comb_fidelity_permille: 995,
+            crosstalk_suppression_db: 62,
+            carrier_offset_hz: 150,
+        },
+    ];
+
+    let mut engine1 = HamuCombChannelizationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamuCombChannelizationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamu_lifecycle(
+            PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamu_lifecycle(
+            PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMU_COMB_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMU_COMB_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMU_COMB_MAGIC);
+    assert_eq!(desc1.version, HAMU_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMU_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.comb_calibration_merkle_root,
+        desc2.comb_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.channelization_telemetry_digest,
+        desc2.channelization_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamuDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamuDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamuDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamuCombChannelizationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamu_lifecycle(
+        PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamuCombError::NonMonotonicEpoch { .. })
+    ));
+}

@@ -1707,6 +1707,24 @@ pub use space_ground_cv_anyonic_interplanetary_soliton_dispersion_fabric::{
     PROFILE_NONLINEAR_SOLITON_PROPAGATION, PROFILE_PHASE_MATCHED_FREQUENCY_COMB,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_frequency_comb_channelization_fabric;
+pub use space_ground_cv_anyonic_interplanetary_frequency_comb_channelization_fabric::{
+    compute_hamu_mac, derive_merkle_root_hamu, make_test_hamu_node, HamuCalibrationEntry,
+    HamuCombCalibrationEntry, HamuCombChannelizationEngine, HamuCombEngine, HamuCombError,
+    HamuCombTelemetryEntry, HamuDescriptor, HamuEngine, HamuError, HamuTelemetryEntry,
+    DOMAIN_HAMU_FREQUENCY_COMB_STR, FLAG_ALL_HAMU_STAGES, FLAG_HAMU_COMB_INITIALIZED,
+    FLAG_HAMU_DESCRIPTOR_SEALED, FLAG_HAMU_STATE_LATCHED, FLAG_HAMU_TELEMETRY_RESOLVED,
+    HAMU_COMB_MAGIC, HAMU_COMB_WIRE_LEN, HAMU_DOMAIN_CONTEXT, HAMU_WIRE_VERSION,
+    MAX_HAMU_CARRIER_OFFSET_HZ, MAX_HAMU_CHANNEL_SPACING_GHZ, MAX_HAMU_COMB_FIDELITY_PERMILLE,
+    MAX_HAMU_CROSSTALK_SUPPRESSION_DB, MAX_HAMU_LATENCY_NS, MAX_HAMU_NODES,
+    MAX_HAMU_OPTICAL_BANDWIDTH_NM, MAX_HAMU_SUBCARRIER_COUNT, MIN_HAMU_CARRIER_OFFSET_HZ,
+    MIN_HAMU_CHANNEL_SPACING_GHZ, MIN_HAMU_COMB_FIDELITY_PERMILLE,
+    MIN_HAMU_CROSSTALK_SUPPRESSION_DB, MIN_HAMU_NODES, MIN_HAMU_OPTICAL_BANDWIDTH_NM,
+    MIN_HAMU_SUBCARRIER_COUNT, PROFILE_ANYONIC_CV_SUBCARRIER_DEMULTIPLEXING,
+    PROFILE_ELECTRO_OPTIC_FREQUENCY_COMB_SLICING, PROFILE_INTERPLANETARY_BROADBAND_COMB_ROUTING,
+    PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

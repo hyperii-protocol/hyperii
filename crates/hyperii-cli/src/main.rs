@@ -330,6 +330,11 @@ use hyperii_crypto::nanowire_topological_braiding_syndrome_decoding::{
     MAX_SNFD_LATENCY_NS, PROFILE_REALTIME_SYNDROME_EXTRACTION, SNFD_DECODING_MAGIC,
     SNFD_DECODING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_universal_circuit_synthesis::{
+    SnmuCircuitCalibrationEntry, SnmuDescriptor, SnmuSynthesisTelemetryEntry,
+    SnmuUniversalSynthesisEngine, MAX_SNMU_LATENCY_NS, PROFILE_UNIVERSAL_BRAID_COMPILATION,
+    SNMU_CIRCUIT_SYNTHESIS_MAGIC, SNMU_CIRCUIT_SYNTHESIS_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_braiding_verification_leakage_compensation::{
     SnmcCalibrationEntry, SnmcDescriptor, SnmcTelemetryEntry, SnmcVerificationEngine,
     MAX_SNMC_LATENCY_NS, PROFILE_BRAID_SEQUENCE_VERIFICATION, SNMC_BRAID_VERIFICATION_MAGIC,
@@ -1069,6 +1074,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ephemeris_trajectory_fab
     HamtDescriptor, HamtEphemerisCalibrationEntry, HamtEphemerisEngine,
     HamtTrajectoryTelemetryEntry, HAMT_EPHEMERIS_MAGIC, HAMT_EPHEMERIS_WIRE_LEN,
     MAX_HAMT_LATENCY_NS, PROFILE_INTERPLANETARY_AUTONOMOUS_EPHEMERIS_TRACKING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_frequency_comb_channelization_fabric::{
+    HamuCombCalibrationEntry, HamuCombChannelizationEngine, HamuCombTelemetryEntry, HamuDescriptor,
+    HAMU_COMB_MAGIC, HAMU_COMB_WIRE_LEN, MAX_HAMU_LATENCY_NS,
+    PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fabric::{
     HamgDescriptor, HamgDispersionTelemetryEntry, HamgGuidingCalibrationEntry,
@@ -16530,6 +16540,117 @@ fn cmd_certify() {
         hamn_pass,
     );
 
+    // Stage 299: SNMU Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Universal Fault-Tolerant Quantum Circuit Compilation & Unitary Synthesis Engine
+    let snmu_auth = [0x5Au8; 32];
+    let snmu_master = [0xAAu8; 32];
+    let snmu_target = [0xBBu8; 32];
+    let mut snmu_engine = SnmuUniversalSynthesisEngine::new(0).with_auth_key(snmu_auth);
+    let mut snmu_calibrations = Vec::with_capacity(16);
+    let mut snmu_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snmu_calibrations.push(SnmuCircuitCalibrationEntry {
+            node_id: i,
+            braid_generator_count: 10 + (i % 20),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            circuit_depth_gates: 500 + i * 100,
+        });
+        snmu_telemetries.push(SnmuSynthesisTelemetryEntry {
+            node_id: i,
+            synthesis_fidelity_permille: 980 + (i % 20),
+            leakage_suppression_db: 50 + (i % 30),
+            unitary_distance_ppm: 50 + (i % 20) * 5,
+        });
+    }
+    let (snmu_desc, snmu_wire) = snmu_engine
+        .execute_full_snmu_lifecycle(
+            PROFILE_UNIVERSAL_BRAID_COMPILATION,
+            &snmu_calibrations,
+            &snmu_telemetries,
+            &snmu_master,
+            &snmu_target,
+            1,
+        )
+        .expect("Stage 299 SNMU lifecycle failure");
+    let snmu_wire_ok = snmu_wire.len() == SNMU_CIRCUIT_SYNTHESIS_WIRE_LEN
+        && snmu_wire[0..4] == SNMU_CIRCUIT_SYNTHESIS_MAGIC;
+    let mut snmu_tampered = snmu_wire;
+    snmu_tampered[16] ^= 0x01;
+    let snmu_tamper_ok = SnmuDescriptor::from_wire_bytes(&snmu_tampered, &snmu_auth).is_err();
+    let snmu_pass = snmu_wire_ok
+        && snmu_tamper_ok
+        && snmu_desc.epoch == 1
+        && snmu_desc.profile_id == PROFILE_UNIVERSAL_BRAID_COMPILATION
+        && snmu_desc.evaluated_nodes_count == 16
+        && snmu_desc.mean_synthesis_fidelity_permille >= 950
+        && snmu_desc.mean_leakage_suppression_db >= 20
+        && snmu_desc.mean_braid_generator_count >= 4
+        && snmu_desc.mean_cryogenic_temp_uk <= 50_000
+        && snmu_desc.mean_circuit_depth_gates >= 10
+        && snmu_desc.mean_unitary_distance_ppm >= 1
+        && snmu_desc.tx_master_hgei == snmu_master
+        && snmu_desc.rx_target_hgei == snmu_target
+        && snmu_desc.execution_latency_ns <= MAX_SNMU_LATENCY_NS;
+    record_check(
+        "CONF-281",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Universal Fault-Tolerant Quantum Circuit Compilation & Unitary Synthesis Engine (ADR-001/004/005/011/302/304/309/397/530, Stage 299) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snmu_pass,
+    );
+
+    // Stage 300: HAMU Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Ultra-Broadband Optical Frequency Comb Channelization & Sub-Carrier Demultiplexing Fabric
+    let hamu_auth = [0x5Au8; 32];
+    let hamu_master = [0xCCu8; 32];
+    let hamu_target = [0xDDu8; 32];
+    let mut hamu_engine = HamuCombChannelizationEngine::new(0).with_auth_key(hamu_auth);
+    let mut hamu_calibrations = Vec::with_capacity(16);
+    let mut hamu_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamu_calibrations.push(HamuCombCalibrationEntry {
+            node_id: i,
+            subcarrier_count: 32 + (i % 32) * 8,
+            channel_spacing_ghz: 20 + (i % 10) * 5,
+            optical_bandwidth_nm: 20 + (i % 10) * 10,
+        });
+        hamu_telemetries.push(HamuCombTelemetryEntry {
+            node_id: i,
+            comb_fidelity_permille: 950 + (i % 25),
+            crosstalk_suppression_db: 40 + (i % 20),
+            carrier_offset_hz: 100 + i * 50,
+        });
+    }
+    let (hamu_desc, hamu_wire) = hamu_engine
+        .execute_full_hamu_lifecycle(
+            PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+            &hamu_calibrations,
+            &hamu_telemetries,
+            &hamu_master,
+            &hamu_target,
+            1,
+        )
+        .expect("Stage 300 HAMU lifecycle failure");
+    let hamu_wire_ok = hamu_wire.len() == HAMU_COMB_WIRE_LEN && hamu_wire[0..4] == HAMU_COMB_MAGIC;
+    let mut hamu_tampered = hamu_wire;
+    hamu_tampered[16] ^= 0x01;
+    let hamu_tamper_ok = HamuDescriptor::from_wire_bytes(&hamu_tampered, &hamu_auth).is_err();
+    let hamu_pass = hamu_wire_ok
+        && hamu_tamper_ok
+        && hamu_desc.epoch == 1
+        && hamu_desc.profile_id == PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION
+        && hamu_desc.evaluated_nodes_count == 16
+        && hamu_desc.mean_comb_fidelity_permille >= 900
+        && hamu_desc.mean_crosstalk_suppression_db >= 25
+        && hamu_desc.mean_subcarrier_count >= 16
+        && hamu_desc.mean_channel_spacing_ghz >= 10
+        && hamu_desc.mean_optical_bandwidth_nm >= 10
+        && hamu_desc.mean_carrier_offset_hz >= 1
+        && hamu_desc.tx_master_hgei == hamu_master
+        && hamu_desc.rx_target_hgei == hamu_target
+        && hamu_desc.execution_latency_ns <= MAX_HAMU_LATENCY_NS;
+    record_check(
+        "CONF-282",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Ultra-Broadband Optical Frequency Comb Channelization & Sub-Carrier Demultiplexing Fabric (ADR-001/004/005/011/302/304/309/398/531, Stage 300) [THE 300-STAGE ARCHITECTURE MILESTONE & 9-BIT CONFORMANCE ERA GATE]",
+        hamu_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16539,7 +16660,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 280 / 280 MANDATORY GATES PASSED (100% Phase 140 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 282 / 282 MANDATORY GATES PASSED (100% Phase 141 Complete - The 300-Stage Architecture Milestone & 9-Bit Conformance Era Gate)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -41668,6 +41789,278 @@ fn run_hamn_soliton_stage298(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmu_circuit_stage299(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 299: SNMU CRYOGENIC NANOWIRE BRAIDING CIRCUIT SYNTHESIS ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/530 (CONF-281 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xAAu8; 32];
+    let rx_target = [0xBBu8; 32];
+
+    let mut engine = SnmuUniversalSynthesisEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmuCircuitCalibrationEntry {
+            node_id: i,
+            braid_generator_count: 10 + (i % 20),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            circuit_depth_gates: 500 + i * 100,
+        });
+        telemetry.push(SnmuSynthesisTelemetryEntry {
+            node_id: i,
+            synthesis_fidelity_permille: 980 + (i % 20),
+            leakage_suppression_db: 50 + (i % 30),
+            unitary_distance_ppm: 50 + (i % 20) * 5,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .execute_step1_verify_calibration(PROFILE_UNIVERSAL_BRAID_COMPILATION, &calibration)
+            .expect("Stage 299 SNMU circuit calibration failure");
+        println!("\n[1/3] Step 1: SNMU Circuit Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Braid Generators               : {}",
+            engine.mean_braid_generator_count
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Circuit Depth                  : {} gates",
+            engine.mean_circuit_depth_gates
+        );
+        println!("\nSNMU circuit calibration phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .execute_step1_verify_calibration(PROFILE_UNIVERSAL_BRAID_COMPILATION, &calibration)
+            .expect("Stage 299 SNMU circuit calibration failure");
+        let digest = engine
+            .execute_step2_resolve_telemetry(&telemetry)
+            .expect("Stage 299 SNMU synthesis telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMU Synthesis Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Synthesis Fidelity             : {:.2}%",
+            engine.mean_synthesis_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Leakage Suppression            : {} dB",
+            engine.mean_leakage_suppression_db
+        );
+        println!(
+            "  • Mean Unitary Distance               : {} ppm",
+            engine.mean_unitary_distance_ppm
+        );
+        println!("\nSNMU synthesis telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmuUniversalSynthesisEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snmu_lifecycle(
+            PROFILE_UNIVERSAL_BRAID_COMPILATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 299 SNMU full lifecycle execution failure");
+
+    let decoded = SnmuDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 299 SNMU wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMU Circuit State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMU Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMU)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMU-UNIVERSAL-CIRCUIT-SYNTHESIS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  UNIVERSAL CIRCUIT SYNTHESIS ENGINE (SNMU)           : CERTIFIED (Stage 299 / CONF-281 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 299 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamu_frequency_comb_stage300(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 300: HAMU OPTICAL FREQUENCY COMB CHANNELIZATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/531 (CONF-282 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xCCu8; 32];
+    let rx_target = [0xDDu8; 32];
+
+    let mut engine = HamuCombChannelizationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamuCombCalibrationEntry {
+            node_id: i,
+            subcarrier_count: 32 + (i % 32) * 8,
+            channel_spacing_ghz: 20 + (i % 10) * 5,
+            optical_bandwidth_nm: 20 + (i % 10) * 10,
+        });
+        telemetry.push(HamuCombTelemetryEntry {
+            node_id: i,
+            comb_fidelity_permille: 950 + (i % 25),
+            crosstalk_suppression_db: 40 + (i % 20),
+            carrier_offset_hz: 100 + i * 50,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .execute_step1_verify_calibration(
+                PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+                &calibration,
+            )
+            .expect("Stage 300 HAMU comb calibration failure");
+        println!("\n[1/3] Step 1: HAMU Comb Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Subcarrier Count               : {}",
+            engine.mean_subcarrier_count
+        );
+        println!(
+            "  • Mean Channel Spacing                : {} GHz",
+            engine.mean_channel_spacing_ghz
+        );
+        println!(
+            "  • Mean Optical Bandwidth              : {} nm",
+            engine.mean_optical_bandwidth_nm
+        );
+        println!("\nHAMU comb calibration phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .execute_step1_verify_calibration(
+                PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+                &calibration,
+            )
+            .expect("Stage 300 HAMU comb calibration failure");
+        let digest = engine
+            .execute_step2_resolve_telemetry(&telemetry)
+            .expect("Stage 300 HAMU comb telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMU Comb Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Comb Fidelity                  : {:.2}%",
+            engine.mean_comb_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Crosstalk Suppression          : {} dB",
+            engine.mean_crosstalk_suppression_db
+        );
+        println!(
+            "  • Mean Carrier Offset                 : {} Hz",
+            engine.mean_carrier_offset_hz
+        );
+        println!("\nHAMU comb telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamuCombChannelizationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamu_lifecycle(
+            PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 300 HAMU full lifecycle execution failure");
+
+    let decoded = HamuDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 300 HAMU wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMU Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMU Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMU)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMU-FREQUENCY-COMB-CHANNELIZATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  FREQUENCY COMB CHANNELIZATION FABRIC (HAMU)         : CERTIFIED (Stage 300 / CONF-282 - The 300-Stage Architecture Milestone)"
+    );
+    println!(
+        "  Total Stage 300 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -51533,6 +51926,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamn_soliton_stage298(action);
         }
+        "snmu" | "circuit-synthesis" | "snmu-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmu_circuit_stage299(action);
+        }
+        "hamu" | "hamu-comb" | "hamu-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamu_frequency_comb_stage300(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -52374,7 +52775,13 @@ entity OrderGateway {
                 "  hyperii hamn [init|telemetry|latch]           Execute Space-Ground Soliton Dispersion Compensation Fabric (Stage 298)"
             );
             println!(
-                "  hyperii certify                               Run 280-gate IETF normative conformance attestation (100% Phase 140 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snmu [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Circuit Synthesis Engine (Stage 299)"
+            );
+            println!(
+                "  hyperii hamu [init|telemetry|latch]           Execute Space-Ground Optical Frequency Comb Channelization Fabric (Stage 300)"
+            );
+            println!(
+                "  hyperii certify                               Run 282-gate IETF normative conformance attestation (100% Phase 141 Complete - The 300-Stage Architecture Milestone & 9-Bit Conformance Era Gate)"
             );
         }
     }
