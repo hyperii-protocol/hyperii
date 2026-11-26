@@ -4,7 +4,7 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **278 / 278 Mandatory Conformance Gates (`CONF-001`–`CONF-278`, Phase 139 — The 9-Bit Conformance Era Milestone)**  
+> **Conformance Target:** **280 / 280 Mandatory Conformance Gates (`CONF-001`–`CONF-280`, Phase 140 — The 9-Bit Conformance Era Milestone)**  
 > **Verification Suite:** **1,913 / 1,913 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
@@ -705,6 +705,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-276`** | Stage 294 | `ADR-525` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Throughput Intersatellite Optical Laser Crosslink & Relativistic Pointing-Acquisition-Tracking (PAT) Mesh Fabric (The 9-Bit Conformance Era Milestone) |
 | **`CONF-277`** | Stage 295 | `ADR-526` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Topological Charge Fusion & Anyonic Interferometry Engine (The 9-Bit Conformance Era Gate) |
 | **`CONF-278`** | Stage 296 | `ADR-527` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Throughput Atmospheric Turbulence Scintillation Mitigation & Phase-Screen Compensation Fabric (The 9-Bit Conformance Era Milestone) |
+| **`CONF-279`** | Stage 297 | `ADR-528` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Entanglement Entropy Quantification & Topological Quantum Information Preservation Engine (The 9-Bit Conformance Era Gate) |
+| **`CONF-280`** | Stage 298 | `ADR-529` | Space-Ground CV Anyonic Inter-Planetary Deep-Space High-Throughput Non-Linear Soliton Kerr Dispersion Compensation & Phase-Matched Waveguide Fabric (The 9-Bit Conformance Era Milestone) |
 
 ---
 
@@ -819,7 +821,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 278-Gate Conformance Certifier Execution
+### 12.3 280-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -827,7 +829,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-278` (The 9-Bit Conformance Era Milestone).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-280` (The 9-Bit Conformance Era Milestone).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

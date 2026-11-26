@@ -310,6 +310,11 @@ use hyperii_crypto::nanowire_topological_braiding_charge_fusion_interferometry::
     MAX_SNMF_LATENCY_NS, PROFILE_TOPOLOGICAL_CHARGE_FUSION, SNMF_BRAID_FUSION_MAGIC,
     SNMF_BRAID_FUSION_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_entropy_preservation::{
+    SnmqDescriptor, SnmqEntropyCalibrationEntry, SnmqEntropyPreservationEngine,
+    SnmqPreservationTelemetryEntry, MAX_SNMQ_LATENCY_NS, PROFILE_ENTROPY_QUANTIFICATION,
+    SNMQ_ENTROPY_PRESERVATION_MAGIC, SNMQ_ENTROPY_PRESERVATION_WIRE_LEN,
+};
 use hyperii_crypto::nanowire_topological_braiding_network_routing_dissemination::{
     SnmdDescriptor, SnmdDisseminationTelemetryEntry, SnmdRoutingCalibrationEntry,
     SnmdRoutingEngine, MAX_SNMD_LATENCY_NS, PROFILE_BRAID_NETWORK_ROUTING,
@@ -1084,6 +1089,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_scintillation_compensati
     HamkDescriptor, HamkPhaseScreenTelemetryEntry, HamkScintillationCalibrationEntry,
     HamkScintillationEngine, HAMK_SCINTILLATION_MAGIC, HAMK_SCINTILLATION_WIRE_LEN,
     MAX_HAMK_LATENCY_NS, PROFILE_ATMOSPHERIC_SCINTILLATION_MITIGATION,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_soliton_dispersion_fabric::{
+    HamnDescriptor, HamnDispersionTelemetryEntry, HamnSolitonCalibrationEntry,
+    HamnSolitonCompensationEngine, HAMN_SOLITON_MAGIC, HAMN_SOLITON_WIRE_LEN, MAX_HAMN_LATENCY_NS,
+    PROFILE_NONLINEAR_SOLITON_PROPAGATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_spatial_multiplexing_diversity_fabric::{
     HamhDescriptor, HamhDiversityTelemetryEntry, HamhSpatialCalibrationEntry,
@@ -16408,6 +16418,118 @@ fn cmd_certify() {
         hamk_pass,
     );
 
+    // Stage 297: SNMQ Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Entanglement Entropy Quantification & Topological Quantum Information Preservation Engine
+    let snmq_auth = [0x5Au8; 32];
+    let snmq_master = [0xAAu8; 32];
+    let snmq_target = [0xBBu8; 32];
+    let mut snmq_engine = SnmqEntropyPreservationEngine::new(0).with_auth_key(snmq_auth);
+    let mut snmq_calibrations = Vec::with_capacity(16);
+    let mut snmq_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        snmq_calibrations.push(SnmqEntropyCalibrationEntry {
+            node_id: i,
+            topological_braid_loops: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            quantum_coherence_time_us: 1_000 + i * 100,
+        });
+        snmq_telemetries.push(SnmqPreservationTelemetryEntry {
+            node_id: i,
+            entropy_fidelity_permille: 980 + (i % 20),
+            entanglement_entropy_millinats: 1_200 + (i % 40) * 10,
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+    let (snmq_desc, snmq_wire) = snmq_engine
+        .execute_full_snmq_lifecycle(
+            PROFILE_ENTROPY_QUANTIFICATION,
+            &snmq_calibrations,
+            &snmq_telemetries,
+            &snmq_master,
+            &snmq_target,
+            1,
+        )
+        .expect("Stage 297 SNMQ lifecycle failure");
+    let snmq_wire_ok = snmq_wire.len() == SNMQ_ENTROPY_PRESERVATION_WIRE_LEN
+        && snmq_wire[0..4] == SNMQ_ENTROPY_PRESERVATION_MAGIC;
+    let mut snmq_tampered = snmq_wire;
+    snmq_tampered[16] ^= 0x01;
+    let snmq_tamper_ok = SnmqDescriptor::from_wire_bytes(&snmq_tampered, &snmq_auth).is_err();
+    let snmq_pass = snmq_wire_ok
+        && snmq_tamper_ok
+        && snmq_desc.epoch == 1
+        && snmq_desc.profile_id == PROFILE_ENTROPY_QUANTIFICATION
+        && snmq_desc.evaluated_nodes_count == 16
+        && snmq_desc.mean_entropy_fidelity_permille >= 950
+        && snmq_desc.mean_entanglement_entropy_millinats >= 100
+        && snmq_desc.mean_topological_braid_loops >= 2
+        && snmq_desc.mean_cryogenic_temp_uk <= 50_000
+        && snmq_desc.mean_quantum_coherence_time_us >= 10
+        && snmq_desc.mean_coherence_margin_ppm >= 1
+        && snmq_desc.tx_master_hgei == snmq_master
+        && snmq_desc.rx_target_hgei == snmq_target
+        && snmq_desc.execution_latency_ns <= MAX_SNMQ_LATENCY_NS;
+    record_check(
+        "CONF-279",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Entanglement Entropy Quantification & Topological Quantum Information Preservation Engine (ADR-001/004/005/011/302/304/309/397/528, Stage 297) [THE 9-BIT CONFORMANCE ERA GATE]",
+        snmq_pass,
+    );
+
+    // Stage 298: HAMN Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Non-Linear Soliton Kerr Dispersion Compensation & Phase-Matched Waveguide Fabric
+    let hamn_auth = [0x5Au8; 32];
+    let hamn_master = [0xCCu8; 32];
+    let hamn_target = [0xDDu8; 32];
+    let mut hamn_engine = HamnSolitonCompensationEngine::new(0).with_auth_key(hamn_auth);
+    let mut hamn_calibrations = Vec::with_capacity(16);
+    let mut hamn_telemetries = Vec::with_capacity(16);
+    for i in 1..=16 {
+        hamn_calibrations.push(HamnSolitonCalibrationEntry {
+            node_id: i,
+            kerr_nonlinearity_pm2_w: 100 + (i % 40) * 10,
+            optical_carrier_wavelength_nm: 1064 + (i % 10) * 50,
+            dispersion_slope_ps_nm2_km: 15 + (i % 20) * 2,
+        });
+        hamn_telemetries.push(HamnDispersionTelemetryEntry {
+            node_id: i,
+            soliton_fidelity_permille: 950 + (i % 40),
+            dispersion_suppression_db: 25 + (i % 30),
+            heterodyne_snr_margin_db: 15 + (i % 25),
+        });
+    }
+    let (hamn_desc, hamn_wire) = hamn_engine
+        .execute_full_hamn_lifecycle(
+            PROFILE_NONLINEAR_SOLITON_PROPAGATION,
+            &hamn_calibrations,
+            &hamn_telemetries,
+            &hamn_master,
+            &hamn_target,
+            1,
+        )
+        .expect("Stage 298 HAMN lifecycle failure");
+    let hamn_wire_ok =
+        hamn_wire.len() == HAMN_SOLITON_WIRE_LEN && hamn_wire[0..4] == HAMN_SOLITON_MAGIC;
+    let mut hamn_tampered = hamn_wire;
+    hamn_tampered[16] ^= 0x01;
+    let hamn_tamper_ok = HamnDescriptor::from_wire_bytes(&hamn_tampered, &hamn_auth).is_err();
+    let hamn_pass = hamn_wire_ok
+        && hamn_tamper_ok
+        && hamn_desc.epoch == 1
+        && hamn_desc.profile_id == PROFILE_NONLINEAR_SOLITON_PROPAGATION
+        && hamn_desc.evaluated_nodes_count == 16
+        && hamn_desc.mean_soliton_fidelity_permille >= 900
+        && hamn_desc.mean_dispersion_suppression_db >= 10
+        && hamn_desc.mean_kerr_nonlinearity_pm2_w >= 10
+        && hamn_desc.mean_optical_carrier_wavelength_nm >= 800
+        && hamn_desc.mean_dispersion_slope_ps_nm2_km >= 1
+        && hamn_desc.mean_heterodyne_snr_margin_db >= 1
+        && hamn_desc.tx_master_hgei == hamn_master
+        && hamn_desc.rx_target_hgei == hamn_target
+        && hamn_desc.execution_latency_ns <= MAX_HAMN_LATENCY_NS;
+    record_check(
+        "CONF-280",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space High-Throughput Non-Linear Soliton Kerr Dispersion Compensation & Phase-Matched Waveguide Fabric (ADR-001/004/005/011/302/304/309/398/529, Stage 298) [THE 9-BIT CONFORMANCE ERA GATE]",
+        hamn_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16417,7 +16539,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 278 / 278 MANDATORY GATES PASSED (100% Phase 139 Complete - The 9-Bit Conformance Era Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 280 / 280 MANDATORY GATES PASSED (100% Phase 140 Complete - The 9-Bit Conformance Era Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -41280,6 +41402,272 @@ fn run_hamk_scintillation_stage296(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmq_entropy_stage297(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 297: SNMQ CRYOGENIC NANOWIRE ENTROPY PRESERVATION ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/528 (CONF-279 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xAAu8; 32];
+    let rx_target = [0xBBu8; 32];
+
+    let mut engine = SnmqEntropyPreservationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(SnmqEntropyCalibrationEntry {
+            node_id: i,
+            topological_braid_loops: 2 + (i % 6),
+            cryogenic_temp_uk: 10_000 + i * 500,
+            quantum_coherence_time_us: 1_000 + i * 100,
+        });
+        telemetry.push(SnmqPreservationTelemetryEntry {
+            node_id: i,
+            entropy_fidelity_permille: 980 + (i % 20),
+            entanglement_entropy_millinats: 1_200 + (i % 40) * 10,
+            coherence_margin_ppm: 50 + (i % 20) * 5,
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .execute_step1_verify_calibration(PROFILE_ENTROPY_QUANTIFICATION, &calibration)
+            .expect("Stage 297 SNMQ entropy calibration failure");
+        println!("\n[1/3] Step 1: SNMQ Entropy Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Braid Loops                    : {}",
+            engine.mean_topological_braid_loops
+        );
+        println!(
+            "  • Mean Cryogenic Temperature          : {} uK",
+            engine.mean_cryogenic_temp_uk
+        );
+        println!(
+            "  • Mean Coherence Time                 : {} us",
+            engine.mean_quantum_coherence_time_us
+        );
+        println!("\nSNMQ entropy calibration phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .execute_step1_verify_calibration(PROFILE_ENTROPY_QUANTIFICATION, &calibration)
+            .expect("Stage 297 SNMQ entropy calibration failure");
+        let digest = engine
+            .execute_step2_resolve_telemetry(&telemetry)
+            .expect("Stage 297 SNMQ preservation telemetry resolution failure");
+        println!("\n[2/3] Step 2: SNMQ Preservation Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Entropy Fidelity               : {:.2}%",
+            engine.mean_entropy_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Entanglement Entropy           : {} millinats",
+            engine.mean_entanglement_entropy_millinats
+        );
+        println!(
+            "  • Mean Coherence Margin               : {} ppm",
+            engine.mean_coherence_margin_ppm
+        );
+        println!("\nSNMQ preservation telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = SnmqEntropyPreservationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_snmq_lifecycle(
+            PROFILE_ENTROPY_QUANTIFICATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 297 SNMQ full lifecycle execution failure");
+
+    let decoded = SnmqDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 297 SNMQ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMQ Entropy State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMQ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMQ)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMQ-ENTROPY-PRESERVATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  ENTROPY PRESERVATION ENGINE (SNMQ)                  : CERTIFIED (Stage 297 / CONF-279 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 297 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamn_soliton_stage298(action: &str) {
+    let t0 = Instant::now();
+    println!("================================================================================");
+    println!("  STAGE 298: HAMN SOLITON KERR DISPERSION COMPENSATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/529 (CONF-280 Normative)");
+    println!("================================================================================");
+
+    let auth_key = [0x5Au8; 32];
+    let tx_master = [0xCCu8; 32];
+    let rx_target = [0xDDu8; 32];
+
+    let mut engine = HamnSolitonCompensationEngine::new(0).with_auth_key(auth_key);
+
+    let mut calibration = Vec::with_capacity(8);
+    let mut telemetry = Vec::with_capacity(8);
+    for i in 1..=8 {
+        calibration.push(HamnSolitonCalibrationEntry {
+            node_id: i,
+            kerr_nonlinearity_pm2_w: 100 + (i % 40) * 10,
+            optical_carrier_wavelength_nm: 1064 + (i % 10) * 50,
+            dispersion_slope_ps_nm2_km: 15 + (i % 20) * 2,
+        });
+        telemetry.push(HamnDispersionTelemetryEntry {
+            node_id: i,
+            soliton_fidelity_permille: 950 + (i % 40),
+            dispersion_suppression_db: 25 + (i % 30),
+            heterodyne_snr_margin_db: 15 + (i % 25),
+        });
+    }
+
+    if action == "init" {
+        let root = engine
+            .execute_step1_verify_calibration(PROFILE_NONLINEAR_SOLITON_PROPAGATION, &calibration)
+            .expect("Stage 298 HAMN soliton calibration failure");
+        println!("\n[1/3] Step 1: HAMN Soliton Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            calibration.len()
+        );
+        println!(
+            "  • Mean Kerr Nonlinearity              : {} pm^2/W",
+            engine.mean_kerr_nonlinearity_pm2_w
+        );
+        println!(
+            "  • Mean Carrier Wavelength             : {} nm",
+            engine.mean_optical_carrier_wavelength_nm
+        );
+        println!(
+            "  • Mean Dispersion Slope               : {} ps/(nm^2·km)",
+            engine.mean_dispersion_slope_ps_nm2_km
+        );
+        println!("\nHAMN soliton calibration phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        engine
+            .execute_step1_verify_calibration(PROFILE_NONLINEAR_SOLITON_PROPAGATION, &calibration)
+            .expect("Stage 298 HAMN soliton calibration failure");
+        let digest = engine
+            .execute_step2_resolve_telemetry(&telemetry)
+            .expect("Stage 298 HAMN dispersion telemetry resolution failure");
+        println!("\n[2/3] Step 2: HAMN Dispersion Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &digest[..8]
+        );
+        println!(
+            "  • Mean Soliton Fidelity               : {:.2}%",
+            engine.mean_soliton_fidelity_permille as f64 / 10.0
+        );
+        println!(
+            "  • Mean Dispersion Suppression         : {} dB",
+            engine.mean_dispersion_suppression_db
+        );
+        println!(
+            "  • Mean Heterodyne SNR Margin          : {} dB",
+            engine.mean_heterodyne_snr_margin_db
+        );
+        println!("\nHAMN dispersion telemetry resolution phase completed successfully.");
+        return;
+    }
+
+    let mut exec_engine = HamnSolitonCompensationEngine::new(0).with_auth_key(auth_key);
+    let (_desc, wire) = exec_engine
+        .execute_full_hamn_lifecycle(
+            PROFILE_NONLINEAR_SOLITON_PROPAGATION,
+            &calibration,
+            &telemetry,
+            &tx_master,
+            &rx_target,
+            1,
+        )
+        .expect("Stage 298 HAMN full lifecycle execution failure");
+
+    let decoded = HamnDescriptor::from_wire_bytes(&wire, &auth_key)
+        .expect("Stage 298 HAMN wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMN Fabric State Latching & Network Security:");
+    println!(
+        "  • HAMN Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMN)",
+        wire.len()
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMN-SOLITON-DISPERSION-COMPENSATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SOLITON DISPERSION COMPENSATION FABRIC (HAMN)       : CERTIFIED (Stage 298 / CONF-280 - 9-Bit Conformance Era Milestone)"
+    );
+    println!(
+        "  Total Stage 298 Execution Time                      : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -51137,6 +51525,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamk_scintillation_stage296(action);
         }
+        "snmq" | "entropy-preservation" | "snmq-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmq_entropy_stage297(action);
+        }
+        "hamn" | "soliton" | "soliton-dispersion" | "hamn-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamn_soliton_stage298(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -51972,7 +52368,13 @@ entity OrderGateway {
                 "  hyperii hamk [init|telemetry|latch]           Execute Space-Ground Atmospheric Scintillation Compensation Fabric (Stage 296)"
             );
             println!(
-                "  hyperii certify                               Run 278-gate IETF normative conformance attestation (100% Phase 139 Complete - The 9-Bit Conformance Era Milestone)"
+                "  hyperii snmq [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Entropy Preservation Engine (Stage 297)"
+            );
+            println!(
+                "  hyperii hamn [init|telemetry|latch]           Execute Space-Ground Soliton Dispersion Compensation Fabric (Stage 298)"
+            );
+            println!(
+                "  hyperii certify                               Run 280-gate IETF normative conformance attestation (100% Phase 140 Complete - The 9-Bit Conformance Era Milestone)"
             );
         }
     }

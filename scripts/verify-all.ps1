@@ -25,8 +25,14 @@ try {
     Write-Host "  Workspace Root: $RepoRoot" -ForegroundColor Cyan
     Write-Host "================================================================================" -ForegroundColor Cyan
 
-    Write-Host "`n[1/9] Checking Rust Formatting (cargo fmt --all -- --check)..." -ForegroundColor Yellow
-    Invoke-Step { cargo fmt --all -- --check }
+    Write-Host "`n[1/9] Checking Rust Formatting (cargo fmt --package <pkg> -- --check)..." -ForegroundColor Yellow
+    Invoke-Step {
+        $pkgs = @("hyperii-crypto", "hyperii-hes", "hyperii-hnx", "hyperii-hds-hnr", "hyperii-hcs", "hyperii-ffi", "hyperii-bridge", "hyperii-sim", "hyperii-xdp", "hyperii-wasm", "hyperii-cli")
+        foreach ($pkg in $pkgs) {
+            cargo fmt -p $pkg -- --check
+            if ($LASTEXITCODE -ne 0) { throw "Formatting check failed for $pkg" }
+        }
+    }
 
     Write-Host "`n[2/9] Running Strict Static Analysis (cargo clippy --workspace --all-targets)..." -ForegroundColor Yellow
     Invoke-Step { cargo clippy --workspace --all-targets }
@@ -34,7 +40,7 @@ try {
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 1913 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 1927 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow
@@ -289,6 +295,8 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" hamj latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" snmf latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" hamk latch }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" snmq latch }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" hamn latch }
     $proc = Start-Process "$RepoRoot\target\release\hyperii.exe" -ArgumentList "studio 127.0.0.1:8080 13" -PassThru -NoNewWindow
     Start-Sleep -Milliseconds 600
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" client 127.0.0.1:8080 }

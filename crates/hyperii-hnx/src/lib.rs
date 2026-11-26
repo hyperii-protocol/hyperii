@@ -1689,6 +1689,24 @@ pub use space_ground_cv_anyonic_interplanetary_scintillation_compensation_fabric
     PROFILE_MULTI_APERTURE_DIVERSITY_COMBINING,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_soliton_dispersion_fabric;
+pub use space_ground_cv_anyonic_interplanetary_soliton_dispersion_fabric::{
+    compute_hamn_mac, derive_merkle_root_hamn, make_test_hamn_node, HamnCalibrationEntry,
+    HamnDescriptor, HamnDispersionTelemetryEntry, HamnSolitonCalibrationEntry,
+    HamnSolitonCompensationEngine, HamnSolitonEngine, HamnSolitonError, HamnTelemetryEntry,
+    DOMAIN_HAMN_SOLITON_COMPENSATION_STR, FLAG_ALL_HAMN_STAGES, FLAG_HAMN_DESCRIPTOR_SEALED,
+    FLAG_HAMN_SOLITON_INITIALIZED, FLAG_HAMN_STATE_LATCHED, FLAG_HAMN_TELEMETRY_RESOLVED,
+    HAMN_DOMAIN_CONTEXT, HAMN_SOLITON_MAGIC, HAMN_SOLITON_WIRE_LEN, HAMN_WIRE_VERSION,
+    MAX_HAMN_DISPERSION_SLOPE_PS_NM2_KM, MAX_HAMN_DISPERSION_SUPPRESSION_DB,
+    MAX_HAMN_HETERODYNE_SNR_MARGIN_DB, MAX_HAMN_KERR_NONLINEARITY_PM2_W, MAX_HAMN_LATENCY_NS,
+    MAX_HAMN_NODES, MAX_HAMN_OPTICAL_CARRIER_WAVELENGTH_NM, MAX_HAMN_SOLITON_FIDELITY_PERMILLE,
+    MIN_HAMN_DISPERSION_SLOPE_PS_NM2_KM, MIN_HAMN_DISPERSION_SUPPRESSION_DB,
+    MIN_HAMN_HETERODYNE_SNR_MARGIN_DB, MIN_HAMN_KERR_NONLINEARITY_PM2_W, MIN_HAMN_NODES,
+    MIN_HAMN_OPTICAL_CARRIER_WAVELENGTH_NM, MIN_HAMN_SOLITON_FIDELITY_PERMILLE,
+    PROFILE_DISPERSION_COMPENSATION, PROFILE_INTERPLANETARY_DEEP_SPACE_TRANSCEIVER,
+    PROFILE_NONLINEAR_SOLITON_PROPAGATION, PROFILE_PHASE_MATCHED_FREQUENCY_COMB,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

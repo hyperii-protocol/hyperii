@@ -31323,3 +31323,273 @@ fn integration_stage296_hamk_scintillation_chaos_invariants() {
         Err(HamkScintillationError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage297_snmq_entropy_preservation_chaos_invariants() {
+    use hyperii_crypto::nanowire_topological_braiding_entropy_preservation::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        SnmqEntropyCalibrationEntry {
+            node_id: 1,
+            topological_braid_loops: 4,
+            cryogenic_temp_uk: 12_000,
+            quantum_coherence_time_us: 2_000,
+        },
+        SnmqEntropyCalibrationEntry {
+            node_id: 2,
+            topological_braid_loops: 5,
+            cryogenic_temp_uk: 13_000,
+            quantum_coherence_time_us: 3_000,
+        },
+        SnmqEntropyCalibrationEntry {
+            node_id: 3,
+            topological_braid_loops: 3,
+            cryogenic_temp_uk: 11_500,
+            quantum_coherence_time_us: 1_500,
+        },
+        SnmqEntropyCalibrationEntry {
+            node_id: 4,
+            topological_braid_loops: 6,
+            cryogenic_temp_uk: 14_000,
+            quantum_coherence_time_us: 4_000,
+        },
+    ];
+
+    let telemetry_entries = vec![
+        SnmqPreservationTelemetryEntry {
+            node_id: 1,
+            entropy_fidelity_permille: 980,
+            entanglement_entropy_millinats: 1400,
+            coherence_margin_ppm: 50,
+        },
+        SnmqPreservationTelemetryEntry {
+            node_id: 2,
+            entropy_fidelity_permille: 990,
+            entanglement_entropy_millinats: 1500,
+            coherence_margin_ppm: 60,
+        },
+        SnmqPreservationTelemetryEntry {
+            node_id: 3,
+            entropy_fidelity_permille: 975,
+            entanglement_entropy_millinats: 1350,
+            coherence_margin_ppm: 45,
+        },
+        SnmqPreservationTelemetryEntry {
+            node_id: 4,
+            entropy_fidelity_permille: 985,
+            entanglement_entropy_millinats: 1450,
+            coherence_margin_ppm: 55,
+        },
+    ];
+
+    let mut engine1 = SnmqEntropyPreservationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = SnmqEntropyPreservationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_snmq_lifecycle(
+            PROFILE_ENTROPY_QUANTIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_snmq_lifecycle(
+            PROFILE_ENTROPY_QUANTIFICATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMQ_ENTROPY_PRESERVATION_WIRE_LEN);
+    assert_eq!(wire2.len(), SNMQ_ENTROPY_PRESERVATION_WIRE_LEN);
+    assert_eq!(desc1.magic, SNMQ_ENTROPY_PRESERVATION_MAGIC);
+    assert_eq!(desc1.version, SNMQ_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_SNMQ_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.entropy_calibration_merkle_root,
+        desc2.entropy_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.preservation_telemetry_digest,
+        desc2.preservation_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(SnmqDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(SnmqDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = SnmqDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = SnmqEntropyPreservationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_snmq_lifecycle(
+        PROFILE_ENTROPY_QUANTIFICATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(SnmqEntropyPreservationError::NonMonotonicEpoch { .. })
+    ));
+}
+
+#[test]
+fn integration_stage298_hamn_soliton_dispersion_chaos_invariants() {
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_soliton_dispersion_fabric::*;
+
+    let shared_auth_key = [0x5Au8; 32];
+    let origin = [0x11u8; 32];
+    let dest = [0x22u8; 32];
+
+    let calibration_entries = vec![
+        HamnSolitonCalibrationEntry {
+            node_id: 1,
+            kerr_nonlinearity_pm2_w: 120,
+            optical_carrier_wavelength_nm: 1064,
+            dispersion_slope_ps_nm2_km: 25,
+        },
+        HamnSolitonCalibrationEntry {
+            node_id: 2,
+            kerr_nonlinearity_pm2_w: 150,
+            optical_carrier_wavelength_nm: 1550,
+            dispersion_slope_ps_nm2_km: 30,
+        },
+        HamnSolitonCalibrationEntry {
+            node_id: 3,
+            kerr_nonlinearity_pm2_w: 100,
+            optical_carrier_wavelength_nm: 850,
+            dispersion_slope_ps_nm2_km: 20,
+        },
+        HamnSolitonCalibrationEntry {
+            node_id: 4,
+            kerr_nonlinearity_pm2_w: 180,
+            optical_carrier_wavelength_nm: 1310,
+            dispersion_slope_ps_nm2_km: 35,
+        },
+    ];
+
+    let telemetry_entries = vec![
+        HamnDispersionTelemetryEntry {
+            node_id: 1,
+            soliton_fidelity_permille: 960,
+            dispersion_suppression_db: 35,
+            heterodyne_snr_margin_db: 25,
+        },
+        HamnDispersionTelemetryEntry {
+            node_id: 2,
+            soliton_fidelity_permille: 970,
+            dispersion_suppression_db: 40,
+            heterodyne_snr_margin_db: 30,
+        },
+        HamnDispersionTelemetryEntry {
+            node_id: 3,
+            soliton_fidelity_permille: 955,
+            dispersion_suppression_db: 32,
+            heterodyne_snr_margin_db: 22,
+        },
+        HamnDispersionTelemetryEntry {
+            node_id: 4,
+            soliton_fidelity_permille: 965,
+            dispersion_suppression_db: 38,
+            heterodyne_snr_margin_db: 28,
+        },
+    ];
+
+    let mut engine1 = HamnSolitonCompensationEngine::new(0).with_auth_key(shared_auth_key);
+    let mut engine2 = HamnSolitonCompensationEngine::new(0).with_auth_key(shared_auth_key);
+
+    let (desc1, wire1) = engine1
+        .execute_full_hamn_lifecycle(
+            PROFILE_NONLINEAR_SOLITON_PROPAGATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 1 failed");
+
+    let (desc2, wire2) = engine2
+        .execute_full_hamn_lifecycle(
+            PROFILE_NONLINEAR_SOLITON_PROPAGATION,
+            &calibration_entries,
+            &telemetry_entries,
+            &origin,
+            &dest,
+            1,
+        )
+        .expect("Execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMN_SOLITON_WIRE_LEN);
+    assert_eq!(wire2.len(), HAMN_SOLITON_WIRE_LEN);
+    assert_eq!(desc1.magic, HAMN_SOLITON_MAGIC);
+    assert_eq!(desc1.version, HAMN_WIRE_VERSION);
+    assert_eq!(desc1.flags, FLAG_ALL_HAMN_STAGES);
+    assert_eq!(desc1.evaluated_nodes_count, 4);
+
+    assert_eq!(
+        desc1.soliton_calibration_merkle_root,
+        desc2.soliton_calibration_merkle_root
+    );
+    assert_eq!(
+        desc1.dispersion_telemetry_digest,
+        desc2.dispersion_telemetry_digest
+    );
+    assert_eq!(desc1.latched_post_state_root, desc2.latched_post_state_root);
+
+    assert!(HamnDescriptor::from_wire_bytes(&wire1, &shared_auth_key).is_ok());
+    assert!(HamnDescriptor::from_wire_bytes(&wire2, &shared_auth_key).is_ok());
+
+    // Invariant 2: Deserialization tamper resistance across 16 offsets
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        let res = HamnDescriptor::from_wire_bytes(&tampered, &shared_auth_key);
+        assert!(
+            res.is_err(),
+            "Tamper at offset {offset} must fail validation"
+        );
+    }
+
+    // Invariant 3: Monotonic epoch progression enforcement
+    let mut reg_engine = HamnSolitonCompensationEngine::new(1).with_auth_key(shared_auth_key);
+    let reg_res = reg_engine.execute_full_hamn_lifecycle(
+        PROFILE_NONLINEAR_SOLITON_PROPAGATION,
+        &calibration_entries,
+        &telemetry_entries,
+        &origin,
+        &dest,
+        1,
+    );
+    assert!(matches!(
+        reg_res,
+        Err(HamnSolitonError::NonMonotonicEpoch { .. })
+    ));
+}
