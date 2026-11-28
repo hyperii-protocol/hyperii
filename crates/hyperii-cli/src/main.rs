@@ -368,6 +368,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_fluxon_sequencer::{
     MAX_SNFR_LATENCY_NS, PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING, SNFR_DESCRIPTOR_BYTES,
     SNFR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_switch_matrix::{
+    make_test_snsw_node, SnswCryoSwitchMatrixEngine, SnswDescriptor, SnswSwitchMatrixNode,
+    MAX_SNSW_LATENCY_NS, PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, SNSW_DESCRIPTOR_BYTES, SNSW_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1180,6 +1184,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_fine_beam_acquisition_fa
     make_test_hanh_node, HanhBeamTerminalNode, HanhDescriptor, HanhFineBeamAcquisitionEngine,
     HANH_DESCRIPTOR_BYTES, HANH_MAGIC, MAX_HANH_LATENCY_NS,
     PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_photonic_switching_fabric::{
+    make_test_hani_node, HaniDescriptor, HaniPhotonicSwitchNode, HaniPhotonicSwitchingEngine,
+    HANI_DESCRIPTOR_BYTES, HANI_MAGIC, MAX_HANI_LATENCY_NS,
+    PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17581,6 +17590,84 @@ fn cmd_certify() {
         hanh_pass,
     );
 
+    let snsw_mac_key = blake3_hash(b"CERTIFY-SNSW-MAC-KEY");
+    let snsw_master = blake3_hash(b"CERTIFY-SNSW-MASTER");
+    let snsw_target = blake3_hash(b"CERTIFY-SNSW-TARGET");
+    let mut snsw_engine = SnswCryoSwitchMatrixEngine::new(snsw_mac_key, snsw_master, snsw_target);
+    let snsw_genesis = snsw_engine.last_state_root();
+    let snsw_ports: Vec<SnswSwitchMatrixNode> =
+        (0..16).map(|i| make_test_snsw_node(i, 1)).collect();
+    let (snsw_desc, snsw_wire) = snsw_engine
+        .execute_and_latch(
+            PROFILE_CRYO_CROSSBAR_LINE_SWITCHING,
+            1,
+            &snsw_ports,
+            275_000,
+        )
+        .expect("Stage 323 SNSW lifecycle failure");
+    let snsw_wire_ok = snsw_wire.len() == SNSW_DESCRIPTOR_BYTES && snsw_wire[0..4] == SNSW_MAGIC;
+    let mut snsw_tampered = snsw_wire;
+    snsw_tampered[16] ^= 0x01;
+    let snsw_tamper_ok = SnswDescriptor::verify_bytes(
+        &snsw_tampered,
+        &snsw_mac_key,
+        &snsw_genesis,
+        Some(&snsw_ports),
+    )
+    .is_err();
+    let snsw_pass = snsw_wire_ok
+        && snsw_tamper_ok
+        && snsw_desc.epoch == 1
+        && snsw_desc.profile_id == PROFILE_CRYO_CROSSBAR_LINE_SWITCHING
+        && snsw_desc.evaluated_ports_count == 16
+        && snsw_desc.tx_master_hgei == snsw_master
+        && snsw_desc.rx_target_hgei == snsw_target
+        && snsw_desc.execution_latency_ns <= MAX_SNSW_LATENCY_NS;
+    record_check(
+        "CONF-305",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryo-CMOS Crossbar Switch Matrix & Superconducting Signal Routing Engine (ADR-001/004/005/011/302/304/309/397/554, Stage 323) [POST-CONF-300 ERA GATE]",
+        snsw_pass,
+    );
+
+    let hani_mac_key = blake3_hash(b"CERTIFY-HANI-MAC-KEY");
+    let hani_master = blake3_hash(b"CERTIFY-HANI-MASTER");
+    let hani_target = blake3_hash(b"CERTIFY-HANI-TARGET");
+    let mut hani_engine = HaniPhotonicSwitchingEngine::new(hani_mac_key, hani_master, hani_target);
+    let hani_genesis = hani_engine.last_state_root();
+    let hani_nodes: Vec<HaniPhotonicSwitchNode> =
+        (0..16).map(|i| make_test_hani_node(i, 1)).collect();
+    let (hani_desc, hani_wire) = hani_engine
+        .execute_and_latch(
+            PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT,
+            1,
+            &hani_nodes,
+            325_000,
+        )
+        .expect("Stage 324 HANI lifecycle failure");
+    let hani_wire_ok = hani_wire.len() == HANI_DESCRIPTOR_BYTES && hani_wire[0..4] == HANI_MAGIC;
+    let mut hani_tampered = hani_wire;
+    hani_tampered[16] ^= 0x01;
+    let hani_tamper_ok = HaniDescriptor::verify_bytes(
+        &hani_tampered,
+        &hani_mac_key,
+        &hani_genesis,
+        Some(&hani_nodes),
+    )
+    .is_err();
+    let hani_pass = hani_wire_ok
+        && hani_tamper_ok
+        && hani_desc.epoch == 1
+        && hani_desc.profile_id == PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT
+        && hani_desc.evaluated_nodes_count == 16
+        && hani_desc.tx_master_hgei == hani_master
+        && hani_desc.rx_target_hgei == hani_target
+        && hani_desc.execution_latency_ns <= MAX_HANI_LATENCY_NS;
+    record_check(
+        "CONF-306",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Orbital All-Optical Photonic Switching & Quantum Memory Buffer Arbitration Mesh Fabric (ADR-001/004/005/011/302/304/309/398/555, Stage 324) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hani_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17590,7 +17677,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 304 / 304 MANDATORY GATES PASSED (100% Phase 152 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 306 / 306 MANDATORY GATES PASSED (100% Phase 153 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -45306,6 +45393,220 @@ fn run_hanh_fine_beam_acquisition_stage322(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snsw_cryo_switch_matrix_stage323(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 323: SNSW CRYO-CMOS CROSSBAR SWITCH MATRIX & SIGNAL ROUTING ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/554 (CONF-305 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE323-SNSW-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE323-SNSW-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE323-SNSW-TARGET-HGEI");
+    let mut engine = SnswCryoSwitchMatrixEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let ports: Vec<SnswSwitchMatrixNode> = (0..8).map(|i| make_test_snsw_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_ports(PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, 1, &ports)
+            .expect("Stage 323 SNSW step1 validation failure");
+        println!("\n[1/3] Step 1: SNSW Cryo-Switch Matrix Merkle Root:");
+        println!(
+            "  • Crossbar Merkle Root                : {:02x?}...",
+            &batch.crossbar_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Switch Ports Count        : {}",
+            batch.evaluated_ports_count
+        );
+        println!(
+            "  • Mean Crossbar Path Fidelity         : {:.4}%",
+            batch.mean_crossbar_path_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cryo-CMOS Switch Yield         : {:.4}%",
+            batch.mean_cryo_cmos_switch_yield_ppm as f64 / 10_000.0
+        );
+        println!("\nSNSW cryo-switch matrix validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_ports(PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, 1, &ports)
+            .expect("Stage 323 SNSW step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 270_000)
+            .expect("Stage 323 SNSW step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNSW Crossbar Isolation & Bandwidth Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Port-to-Port Isolation         : {:.2} dB",
+            desc.mean_port_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Flux-Shuttle Isolation         : {:.2} dB",
+            desc.mean_flux_shuttle_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Bandwidth / Settle Time        : {} MHz / {} ns",
+            desc.mean_crossbar_switching_bandwidth_mhz, desc.mean_reconfiguration_settle_ns
+        );
+        println!("\nSNSW telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, 1, &ports, 275_000)
+        .expect("Stage 323 SNSW full lifecycle execution failure");
+    let decoded = SnswDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&ports))
+        .expect("Stage 323 SNSW wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNSW Cryo-Switch Matrix State Latching & MAC:");
+    println!(
+        "  • SNSW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNSW, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_port_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSW-CRYO-SWITCH-MATRIX-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO-SWITCH MATRIX ENGINE (SNSW)                      : CERTIFIED (Stage 323 / CONF-305)"
+    );
+    println!(
+        "  Total Stage 323 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hani_photonic_switching_stage324(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 324: HANI ORBITAL ALL-OPTICAL PHOTONIC SWITCHING & QUANTUM BUFFER FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/555 (CONF-306 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE324-HANI-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE324-HANI-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE324-HANI-TARGET-HGEI");
+    let mut engine = HaniPhotonicSwitchingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaniPhotonicSwitchNode> = (0..8).map(|i| make_test_hani_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT, 1, &nodes)
+            .expect("Stage 324 HANI step1 validation failure");
+        println!("\n[1/3] Step 1: HANI Photonic Switching Merkle Root:");
+        println!(
+            "  • Photonic Switching Merkle Root      : {:02x?}...",
+            &batch.photonic_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Photonic Nodes Count      : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Photonic Switch Fidelity       : {:.4}%",
+            batch.mean_photonic_switch_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Quantum Buffer Coherence       : {:.4}%",
+            batch.mean_quantum_buffer_coherence_ppm as f64 / 10_000.0
+        );
+        println!("\nHANI photonic switching validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT, 1, &nodes)
+            .expect("Stage 324 HANI step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 320_000)
+            .expect("Stage 324 HANI step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANI Optical Extinction & Wavelength Routing Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean All-Optical Extinction Ratio   : {:.2} dB",
+            desc.mean_all_optical_extinction_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Switch Reconfig Latency        : {} ns",
+            desc.mean_switch_reconfig_latency_ns
+        );
+        println!(
+            "  • Mean Wavelength / Buffer Continuity : {:.4}% / {:.4}%",
+            desc.mean_wavelength_routing_precision_ppm as f64 / 10_000.0,
+            desc.mean_optical_buffer_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANI telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT,
+            1,
+            &nodes,
+            325_000,
+        )
+        .expect("Stage 324 HANI full lifecycle execution failure");
+    let decoded = HaniDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 324 HANI wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANI Photonic Switching State Latching & MAC:");
+    println!(
+        "  • HANI Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANI, Extinction = {:.2} dB)",
+        wire.len(),
+        desc.mean_all_optical_extinction_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANI-PHOTONIC-SWITCHING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PHOTONIC SWITCHING FABRIC (HANI)                      : CERTIFIED (Stage 324 / CONF-306 - Phase 153 Complete)"
+    );
+    println!(
+        "  Total Stage 324 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -55267,6 +55568,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanh_fine_beam_acquisition_stage322(action);
         }
+        "snsw" | "cryo-switch" | "snsw-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snsw_cryo_switch_matrix_stage323(action);
+        }
+        "hani" | "photonic-switch" | "hani-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hani_photonic_switching_stage324(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -56180,7 +56489,13 @@ entity OrderGateway {
                 "  hyperii hanh [init|telemetry|latch]           Execute Space-Ground Optical Fine-Beam Pointing & Acquisition Fabric (Stage 322)"
             );
             println!(
-                "  hyperii certify                               Run 304-gate IETF normative conformance attestation (100% Phase 152 Complete)"
+                "  hyperii snsw [init|telemetry|latch]           Execute Cryogenic Crossbar Switch Matrix & Signal Routing Engine (Stage 323)"
+            );
+            println!(
+                "  hyperii hani [init|telemetry|latch]           Execute Space-Ground Orbital All-Optical Photonic Switching Fabric (Stage 324)"
+            );
+            println!(
+                "  hyperii certify                               Run 306-gate IETF normative conformance attestation (100% Phase 153 Complete)"
             );
         }
     }

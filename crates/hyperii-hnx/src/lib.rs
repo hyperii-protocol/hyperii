@@ -1867,6 +1867,20 @@ pub use space_ground_cv_anyonic_interplanetary_fine_beam_acquisition_fabric::{
     MIN_HANH_TRACK_HANDOFF_PPM, PROFILE_CLOSED_LOOP_FSM_POINTING_STABILIZATION,
     PROFILE_INTERPLANETARY_BEACON_ACQUISITION_LOCK, PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
 };
+pub mod space_ground_cv_anyonic_interplanetary_photonic_switching_fabric;
+pub use space_ground_cv_anyonic_interplanetary_photonic_switching_fabric::{
+    compute_hani_mac, derive_merkle_root_hani, derive_post_state_root_hani,
+    derive_telemetry_digest_hani, is_valid_hani_profile, make_test_hani_node, HaniDescriptor,
+    HaniError, HaniPhotonicSwitchNode, HaniPhotonicSwitchingEngine, HaniValidatedBatch,
+    HANI_DEFAULT_FLAGS, HANI_DESCRIPTOR_BYTES, HANI_DOMAIN_CONTEXT,
+    HANI_FLAG_PHOTONIC_FABRIC_LOCKED, HANI_FLAG_PQ_AUTHENTICATED,
+    HANI_FLAG_QUANTUM_MEMORY_SYNCHRONIZED, HANI_FLAG_WAVELENGTH_ROUTED, HANI_MAGIC,
+    HANI_WIRE_VERSION, MAX_HANI_LATENCY_NS, MIN_HANI_BUFFER_COHERENCE_PPM,
+    MIN_HANI_BUFFER_CONTINUITY_PPM, MIN_HANI_OPTICAL_EXTINCTION_DB_X100,
+    MIN_HANI_ROUTING_PRECISION_PPM, MIN_HANI_SWITCH_FIDELITY_PPM,
+    PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT, PROFILE_INTERPLANETARY_WAVELENGTH_BURST_MESH,
+    PROFILE_QUANTUM_MEMORY_BUFFER_ARBITRATION,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

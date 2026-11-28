@@ -1901,6 +1901,18 @@ pub use nanowire_topological_braiding_cryo_fluxon_sequencer::{
     SNFR_DOMAIN_CONTEXT, SNFR_FLAG_CRYO_BUS_ISOLATED, SNFR_FLAG_FLUXON_RESET_ARMED,
     SNFR_FLAG_PQ_AUTHENTICATED, SNFR_FLAG_SFQ_LOCKED, SNFR_MAGIC, SNFR_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_switch_matrix;
+pub use nanowire_topological_braiding_cryo_switch_matrix::{
+    compute_snsw_mac, derive_merkle_root_snsw, derive_post_state_root_snsw,
+    derive_telemetry_digest_snsw, is_valid_snsw_profile, make_test_snsw_node,
+    SnswCryoSwitchMatrixEngine, SnswDescriptor, SnswError, SnswSwitchMatrixNode,
+    SnswValidatedBatch, MAX_SNSW_LATENCY_NS, MIN_SNSW_FLUX_ISOLATION_DB_X100,
+    MIN_SNSW_PATH_FIDELITY_PPM, MIN_SNSW_PORT_ISOLATION_DB_X100, MIN_SNSW_SWITCH_YIELD_PPM,
+    PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, PROFILE_LOW_DISSIPATION_CRYO_CMOS_ARBITER,
+    PROFILE_SUPERCONDUCTING_ROUTER_MUX_FABRIC, SNSW_DEFAULT_FLAGS, SNSW_DESCRIPTOR_BYTES,
+    SNSW_DOMAIN_CONTEXT, SNSW_FLAG_CROSSBAR_LOCKED, SNSW_FLAG_FLUX_SHUTTLE_GUARDED,
+    SNSW_FLAG_PORT_ISOLATED, SNSW_FLAG_PQ_AUTHENTICATED, SNSW_MAGIC, SNSW_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
