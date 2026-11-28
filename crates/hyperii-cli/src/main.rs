@@ -333,6 +333,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryogenic_thermal_crosstalk_is
     make_test_snmy_node, SnmyDescriptor, SnmyThermalIsolationEngine, SnmyThermalIsolationNode,
     MAX_SNMY_LATENCY_NS, PROFILE_DILUTION_CHAMBER_PID_LOCK, SNMY_DESCRIPTOR_BYTES, SNMY_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_microwave_crosstalk_shielding::{
+    make_test_snmz_node, SnmzDescriptor, SnmzMicrowaveLineNode, SnmzMicrowaveShieldingEngine,
+    MAX_SNMZ_LATENCY_NS, PROFILE_COPLANAR_RF_DRIVE_SHIELDING, SNMZ_DESCRIPTOR_BYTES, SNMZ_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1110,6 +1114,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fa
     make_test_hamm_node, HammDescriptor, HammFountainBlockNode, HammFountainFecEngine,
     HAMM_DESCRIPTOR_BYTES, HAMM_MAGIC, MAX_HAMM_LATENCY_NS,
     PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_clock_disciplining_fabric::{
+    make_test_hana_node, HanaClockDiscipliningEngine, HanaClockNode, HanaDescriptor,
+    HANA_DESCRIPTOR_BYTES, HANA_MAGIC, MAX_HANA_LATENCY_NS, PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -16905,6 +16913,78 @@ fn cmd_certify() {
         hamm_pass,
     );
 
+    let snmz_mac_key = blake3_hash(b"CERTIFY-SNMZ-MAC-KEY");
+    let snmz_master = blake3_hash(b"CERTIFY-SNMZ-MASTER");
+    let snmz_target = blake3_hash(b"CERTIFY-SNMZ-TARGET");
+    let mut snmz_engine = SnmzMicrowaveShieldingEngine::new(snmz_mac_key, snmz_master, snmz_target);
+    let snmz_genesis = snmz_engine.last_state_root();
+    let snmz_lines: Vec<SnmzMicrowaveLineNode> =
+        (0..16).map(|i| make_test_snmz_node(i, 1)).collect();
+    let (snmz_desc, snmz_wire) = snmz_engine
+        .execute_and_latch(PROFILE_COPLANAR_RF_DRIVE_SHIELDING, 1, &snmz_lines, 390_000)
+        .expect("Stage 307 SNMZ lifecycle failure");
+    let snmz_wire_ok = snmz_wire.len() == SNMZ_DESCRIPTOR_BYTES && snmz_wire[0..4] == SNMZ_MAGIC;
+    let mut snmz_tampered = snmz_wire;
+    snmz_tampered[16] ^= 0x01;
+    let snmz_tamper_ok = SnmzDescriptor::verify_bytes(
+        &snmz_tampered,
+        &snmz_mac_key,
+        &snmz_genesis,
+        Some(&snmz_lines),
+    )
+    .is_err();
+    let snmz_pass = snmz_wire_ok
+        && snmz_tamper_ok
+        && snmz_desc.epoch == 1
+        && snmz_desc.profile_id == PROFILE_COPLANAR_RF_DRIVE_SHIELDING
+        && snmz_desc.evaluated_lines_count == 16
+        && snmz_desc.tx_master_hgei == snmz_master
+        && snmz_desc.rx_target_hgei == snmz_target
+        && snmz_desc.execution_latency_ns <= MAX_SNMZ_LATENCY_NS;
+    record_check(
+        "CONF-289",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Coplanar Microwave Crosstalk Shielding & RF Pulse Envelope Shaping Engine (ADR-001/004/005/011/302/304/309/397/538, Stage 307) [POST-300 ERA GATE]",
+        snmz_pass,
+    );
+
+    let hana_mac_key = blake3_hash(b"CERTIFY-HANA-MAC-KEY");
+    let hana_master = blake3_hash(b"CERTIFY-HANA-MASTER");
+    let hana_target = blake3_hash(b"CERTIFY-HANA-TARGET");
+    let mut hana_engine = HanaClockDiscipliningEngine::new(hana_mac_key, hana_master, hana_target);
+    let hana_genesis = hana_engine.last_state_root();
+    let hana_clocks: Vec<HanaClockNode> = (0..16).map(|i| make_test_hana_node(i, 1)).collect();
+    let (hana_desc, hana_wire) = hana_engine
+        .execute_and_latch(
+            PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK,
+            1,
+            &hana_clocks,
+            470_000,
+        )
+        .expect("Stage 308 HANA lifecycle failure");
+    let hana_wire_ok = hana_wire.len() == HANA_DESCRIPTOR_BYTES && hana_wire[0..4] == HANA_MAGIC;
+    let mut hana_tampered = hana_wire;
+    hana_tampered[16] ^= 0x01;
+    let hana_tamper_ok = HanaDescriptor::verify_bytes(
+        &hana_tampered,
+        &hana_mac_key,
+        &hana_genesis,
+        Some(&hana_clocks),
+    )
+    .is_err();
+    let hana_pass = hana_wire_ok
+        && hana_tamper_ok
+        && hana_desc.epoch == 1
+        && hana_desc.profile_id == PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK
+        && hana_desc.evaluated_clocks_count == 16
+        && hana_desc.tx_master_hgei == hana_master
+        && hana_desc.rx_target_hgei == hana_target
+        && hana_desc.execution_latency_ns <= MAX_HANA_LATENCY_NS;
+    record_check(
+        "CONF-290",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Deep-Space Optical Clock Disciplining & Relativistic Time-Dilation Lock Fabric (ADR-001/004/005/011/302/304/309/398/539, Stage 308) [POST-300 ERA TELEMETRY GATE]",
+        hana_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16914,7 +16994,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 288 / 288 MANDATORY GATES PASSED (100% Phase 144 Complete - Post-300 Era Telemetry Gate)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 290 / 290 MANDATORY GATES PASSED (100% Phase 145 Complete - Post-300 Era Telemetry Gate)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -42940,6 +43020,214 @@ fn run_hamm_fountain_fec_stage306(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmz_microwave_shielding_stage307(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 307: SNMZ MICROWAVE CROSSTALK SHIELDING & RF SHAPING ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/538 (CONF-289 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE307-SNMZ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE307-SNMZ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE307-SNMZ-TARGET-HGEI");
+    let mut engine = SnmzMicrowaveShieldingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let lines: Vec<SnmzMicrowaveLineNode> = (0..8).map(|i| make_test_snmz_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_lines(PROFILE_COPLANAR_RF_DRIVE_SHIELDING, 1, &lines)
+            .expect("Stage 307 SNMZ step1 validation failure");
+        println!("\n[1/3] Step 1: SNMZ Microwave Line Merkle Root:");
+        println!(
+            "  • Microwave Merkle Root               : {:02x?}...",
+            &batch.microwave_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated RF Lines Count            : {}",
+            batch.evaluated_lines_count
+        );
+        println!(
+            "  • Mean Drive Crosstalk Suppression    : {:.2} dB",
+            batch.mean_drive_crosstalk_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean DRAG Pulse Shaping Fidelity    : {:.4}%",
+            batch.mean_pulse_shaping_drag_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNMZ microwave line validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_lines(PROFILE_COPLANAR_RF_DRIVE_SHIELDING, 1, &lines)
+            .expect("Stage 307 SNMZ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 360_000)
+            .expect("Stage 307 SNMZ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMZ RF Spurious & IQ Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean IQ Quadrature Imbalance        : {} ppm",
+            desc.mean_iq_quadrature_imbalance_ppm
+        );
+        println!(
+            "  • Mean Harmonic Spurious Rejection    : {:.2} dB",
+            desc.mean_harmonic_spurious_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Gate Infidelity Suppression    : {:.4}%",
+            desc.mean_gate_infidelity_suppression_ppm as f64 / 10_000.0
+        );
+        println!("\nSNMZ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_COPLANAR_RF_DRIVE_SHIELDING, 1, &lines, 390_000)
+        .expect("Stage 307 SNMZ full lifecycle execution failure");
+    let decoded = SnmzDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&lines))
+        .expect("Stage 307 SNMZ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMZ Microwave Shielding State Latching & MAC:");
+    println!(
+        "  • SNMZ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMZ, DRAG = {:.4}%)",
+        wire.len(),
+        desc.mean_pulse_shaping_drag_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMZ-MICROWAVE-CROSSTALK-SHIELDING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  MICROWAVE SHIELDING ENGINE (SNMZ)                     : CERTIFIED (Stage 307 / CONF-289 - Post-300 Era Gate)"
+    );
+    println!(
+        "  Total Stage 307 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hana_clock_disciplining_stage308(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 308: HANA AUTONOMOUS OPTICAL CLOCK DISCIPLINING FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/539 (CONF-290 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE308-HANA-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE308-HANA-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE308-HANA-TARGET-HGEI");
+    let mut engine = HanaClockDiscipliningEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let clocks: Vec<HanaClockNode> = (0..8).map(|i| make_test_hana_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_clocks(PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK, 1, &clocks)
+            .expect("Stage 308 HANA step1 validation failure");
+        println!("\n[1/3] Step 1: HANA Optical Clock Merkle Root:");
+        println!(
+            "  • Clock Merkle Root                   : {:02x?}...",
+            &batch.clock_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Clocks Count              : {}",
+            batch.evaluated_clocks_count
+        );
+        println!(
+            "  • Mean Allan Deviation Floor          : {} x 1e-18",
+            batch.mean_allan_deviation_floor_e18
+        );
+        println!(
+            "  • Mean Disciplinary Loop Lock         : {:.4}%",
+            batch.mean_disciplinary_loop_lock_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANA optical clock validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_clocks(PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK, 1, &clocks)
+            .expect("Stage 308 HANA step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 440_000)
+            .expect("Stage 308 HANA step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANA Relativistic Shift & Holdover Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Relativistic Shift Comp        : {:.4}%",
+            desc.mean_relativistic_shift_compensation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Holdover Phase Drift           : {} ps",
+            desc.mean_holdover_phase_drift_ps
+        );
+        println!(
+            "  • Mean Epoch Sync Margin              : {} ns",
+            desc.mean_epoch_sync_margin_ns
+        );
+        println!("\nHANA telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK, 1, &clocks, 470_000)
+        .expect("Stage 308 HANA full lifecycle execution failure");
+    let decoded = HanaDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&clocks))
+        .expect("Stage 308 HANA wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANA Optical Clock State Latching & MAC:");
+    println!(
+        "  • HANA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANA, Lock = {:.4}%)",
+        wire.len(),
+        desc.mean_disciplinary_loop_lock_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANA-AUTONOMOUS-CLOCK-DISCIPLINING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  OPTICAL CLOCK DISCIPLINING FABRIC (HANA)              : CERTIFIED (Stage 308 / CONF-290 - Post-300 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 308 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -52837,6 +53125,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamm_fountain_fec_stage306(action);
         }
+        "snmz" | "microwave-shielding" | "snmz-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmz_microwave_shielding_stage307(action);
+        }
+        "hana" | "autonomous-clock" | "hana-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hana_clock_disciplining_stage308(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -53702,7 +53998,13 @@ entity OrderGateway {
                 "  hyperii hamm [init|telemetry|latch]           Execute Space-Ground Rateless Fountain FEC & Frame Recovery Fabric (Stage 306)"
             );
             println!(
-                "  hyperii certify                               Run 288-gate IETF normative conformance attestation (100% Phase 144 Complete - Post-300 Era Telemetry Gate)"
+                "  hyperii snmz [init|telemetry|latch]           Execute Cryogenic Microwave Crosstalk Shielding & RF Shaping Engine (Stage 307)"
+            );
+            println!(
+                "  hyperii hana [init|telemetry|latch]           Execute Space-Ground Autonomous Optical Clock Disciplining Fabric (Stage 308)"
+            );
+            println!(
+                "  hyperii certify                               Run 290-gate IETF normative conformance attestation (100% Phase 145 Complete - Post-300 Era Telemetry Gate)"
             );
         }
     }

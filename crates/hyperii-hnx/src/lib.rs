@@ -1762,6 +1762,19 @@ pub use space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fabric::{
     PROFILE_LT_FOUNTAIN_HYBRID_ARQ, PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_autonomous_clock_disciplining_fabric;
+pub use space_ground_cv_anyonic_interplanetary_autonomous_clock_disciplining_fabric::{
+    compute_hana_mac, derive_merkle_root_hana, derive_post_state_root_hana,
+    derive_telemetry_digest_hana, is_valid_hana_profile, make_test_hana_node,
+    HanaClockDiscipliningEngine, HanaClockNode, HanaDescriptor, HanaError, HanaValidatedBatch,
+    HANA_DEFAULT_FLAGS, HANA_DESCRIPTOR_BYTES, HANA_DOMAIN_CONTEXT, HANA_FLAG_CLOCK_DISCIPLINED,
+    HANA_FLAG_PQ_AUTHENTICATED, HANA_FLAG_REDSHIFT_COMPENSATED, HANA_FLAG_TWO_WAY_SYNCED,
+    HANA_MAGIC, HANA_WIRE_VERSION, MAX_HANA_ALLAN_FLOOR_E18, MAX_HANA_HOLDOVER_DRIFT_PS,
+    MAX_HANA_LATENCY_NS, MIN_HANA_LOCK_FIDELITY_PPM, MIN_HANA_SYNC_MARGIN_NS,
+    PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK, PROFILE_RELATIVISTIC_REDSHIFT_COMPENSATOR,
+    PROFILE_TWO_WAY_OPTICAL_EPOCH_DISCIPLINE,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

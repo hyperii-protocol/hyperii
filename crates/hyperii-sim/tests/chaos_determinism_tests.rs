@@ -32276,3 +32276,153 @@ fn integration_stage306_hamm_fountain_fec_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HammError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage307_snmz_microwave_shielding_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snmz_node, SnmzDescriptor, SnmzError, SnmzMicrowaveLineNode,
+        SnmzMicrowaveShieldingEngine, PROFILE_COPLANAR_RF_DRIVE_SHIELDING,
+        PROFILE_DRAG_PULSE_ENVELOPE_SHAPER, PROFILE_IQ_MUX_LEAKAGE_SUPPRESSION, SNMZ_DEFAULT_FLAGS,
+        SNMZ_DESCRIPTOR_BYTES, SNMZ_MAGIC, SNMZ_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE307-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE307-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE307-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnmzMicrowaveShieldingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnmzMicrowaveShieldingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_COPLANAR_RF_DRIVE_SHIELDING,
+        PROFILE_DRAG_PULSE_ENVELOPE_SHAPER,
+        PROFILE_IQ_MUX_LEAKAGE_SUPPRESSION,
+    ];
+    let mut last_wire = [0u8; SNMZ_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_lines: Vec<SnmzMicrowaveLineNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let lines: Vec<SnmzMicrowaveLineNode> =
+            (0..4).map(|i| make_test_snmz_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &lines, 320_000)
+            .expect("Chaos SNMZ execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &lines, 320_000)
+            .expect("Chaos SNMZ execution 2 failed");
+
+        assert_eq!(wire1.len(), SNMZ_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNMZ_MAGIC);
+        assert_eq!(desc1.version, SNMZ_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNMZ_DEFAULT_FLAGS);
+        assert!(SnmzDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&lines)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_lines = lines;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE307-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnmzDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_lines)),
+        Err(SnmzError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnmzDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_lines))
+                .is_err(),
+            "SNMZ chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_COPLANAR_RF_DRIVE_SHIELDING, 3, &last_lines, 320_000);
+    assert!(matches!(reg_res, Err(SnmzError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage308_hana_clock_disciplining_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hana_node, HanaClockDiscipliningEngine, HanaClockNode, HanaDescriptor, HanaError,
+        HANA_DEFAULT_FLAGS, HANA_DESCRIPTOR_BYTES, HANA_MAGIC, HANA_WIRE_VERSION,
+        PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK, PROFILE_RELATIVISTIC_REDSHIFT_COMPENSATOR,
+        PROFILE_TWO_WAY_OPTICAL_EPOCH_DISCIPLINE,
+    };
+
+    let mac_key = blake3_hash(b"STAGE308-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE308-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE308-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanaClockDiscipliningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanaClockDiscipliningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK,
+        PROFILE_RELATIVISTIC_REDSHIFT_COMPENSATOR,
+        PROFILE_TWO_WAY_OPTICAL_EPOCH_DISCIPLINE,
+    ];
+    let mut last_wire = [0u8; HANA_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_clocks: Vec<HanaClockNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let clocks: Vec<HanaClockNode> = (0..4).map(|i| make_test_hana_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &clocks, 405_000)
+            .expect("Chaos HANA execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &clocks, 405_000)
+            .expect("Chaos HANA execution 2 failed");
+
+        assert_eq!(wire1.len(), HANA_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANA_MAGIC);
+        assert_eq!(desc1.version, HANA_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANA_DEFAULT_FLAGS);
+        assert!(HanaDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&clocks)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_clocks = clocks;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE308-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanaDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_clocks)),
+        Err(HanaError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanaDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_clocks))
+                .is_err(),
+            "HANA chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK,
+        3,
+        &last_clocks,
+        405_000,
+    );
+    assert!(matches!(reg_res, Err(HanaError::NonMonotonicEpoch { .. })));
+}
