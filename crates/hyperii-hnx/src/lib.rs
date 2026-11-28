@@ -1788,6 +1788,19 @@ pub use space_ground_cv_anyonic_interplanetary_autonomous_link_handover_fabric::
     PROFILE_OCCULTATION_RELAY_POWER_ALLOCATOR,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_fabric;
+pub use space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_fabric::{
+    compute_hanc_mac, derive_merkle_root_hanc, derive_post_state_root_hanc,
+    derive_telemetry_digest_hanc, is_valid_hanc_profile, make_test_hanc_node,
+    HancCloudDiversityEngine, HancDescriptor, HancDiversitySiteNode, HancError, HancValidatedBatch,
+    HANC_DEFAULT_FLAGS, HANC_DESCRIPTOR_BYTES, HANC_DOMAIN_CONTEXT, HANC_FLAG_CLOUD_MAP_VERIFIED,
+    HANC_FLAG_DTN_CUSTODY_ACTIVE, HANC_FLAG_PQ_AUTHENTICATED, HANC_FLAG_SITE_DIVERSITY_LOCKED,
+    HANC_MAGIC, HANC_WIRE_VERSION, MAX_HANC_LATENCY_NS, MIN_HANC_CUSTODY_CONTINUITY_PPM,
+    MIN_HANC_DIVERSITY_GAIN_DB_X100, MIN_HANC_FADE_MARGIN_DB_X100, MIN_HANC_LOS_AVAILABILITY_PPM,
+    MIN_HANC_TRANSMITTANCE_PPM, PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
+    PROFILE_MULTI_SITE_APERTURE_DIVERSITY, PROFILE_ORBITAL_DTN_CUSTODY_REROUTE,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

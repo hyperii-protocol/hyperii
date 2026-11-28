@@ -32577,3 +32577,157 @@ fn integration_stage310_hanb_link_handover_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanbError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage311_snbp_burst_decoder_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snbp_node, SnbpBurstDecoderEngine, SnbpBurstNode, SnbpDescriptor,
+        SnbpError, PROFILE_BELIEF_PROPAGATION_OSD_BURST, PROFILE_COSMIC_RAY_BURST_ISOLATION,
+        PROFILE_DYNAMIC_CODE_DISTANCE_ADAPTER, SNBP_DEFAULT_FLAGS, SNBP_DESCRIPTOR_BYTES,
+        SNBP_MAGIC, SNBP_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE311-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE311-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE311-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnbpBurstDecoderEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnbpBurstDecoderEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_BELIEF_PROPAGATION_OSD_BURST,
+        PROFILE_COSMIC_RAY_BURST_ISOLATION,
+        PROFILE_DYNAMIC_CODE_DISTANCE_ADAPTER,
+    ];
+    let mut last_wire = [0u8; SNBP_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnbpBurstNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnbpBurstNode> = (0..4).map(|i| make_test_snbp_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 315_000)
+            .expect("Chaos SNBP execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 315_000)
+            .expect("Chaos SNBP execution 2 failed");
+
+        assert_eq!(wire1.len(), SNBP_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNBP_MAGIC);
+        assert_eq!(desc1.version, SNBP_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNBP_DEFAULT_FLAGS);
+        assert!(SnbpDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE311-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnbpDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnbpError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnbpDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNBP chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_BELIEF_PROPAGATION_OSD_BURST,
+        3,
+        &last_nodes,
+        315_000,
+    );
+    assert!(matches!(reg_res, Err(SnbpError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage312_hanc_cloud_diversity_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanc_node, HancCloudDiversityEngine, HancDescriptor, HancDiversitySiteNode,
+        HancError, HANC_DEFAULT_FLAGS, HANC_DESCRIPTOR_BYTES, HANC_MAGIC, HANC_WIRE_VERSION,
+        PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE, PROFILE_MULTI_SITE_APERTURE_DIVERSITY,
+        PROFILE_ORBITAL_DTN_CUSTODY_REROUTE,
+    };
+
+    let mac_key = blake3_hash(b"STAGE312-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE312-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE312-CHAOS-RX-HGEI");
+
+    let mut engine1 = HancCloudDiversityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HancCloudDiversityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
+        PROFILE_MULTI_SITE_APERTURE_DIVERSITY,
+        PROFILE_ORBITAL_DTN_CUSTODY_REROUTE,
+    ];
+    let mut last_wire = [0u8; HANC_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_sites: Vec<HancDiversitySiteNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let sites: Vec<HancDiversitySiteNode> =
+            (0..4).map(|i| make_test_hanc_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &sites, 385_000)
+            .expect("Chaos HANC execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &sites, 385_000)
+            .expect("Chaos HANC execution 2 failed");
+
+        assert_eq!(wire1.len(), HANC_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANC_MAGIC);
+        assert_eq!(desc1.version, HANC_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANC_DEFAULT_FLAGS);
+        assert!(HancDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&sites)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_sites = sites;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE312-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HancDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_sites)),
+        Err(HancError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HancDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_sites))
+                .is_err(),
+            "HANC chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
+        3,
+        &last_sites,
+        385_000,
+    );
+    assert!(matches!(reg_res, Err(HancError::NonMonotonicEpoch { .. })));
+}

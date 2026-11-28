@@ -1824,6 +1824,19 @@ pub use nanowire_topological_braiding_surface_code_syndrome_lattice::{
     SNMG_FLAG_SYNDROME_LATTICE_BUILT, SNMG_FLAG_THRESHOLD_VERIFIED, SNMG_MAGIC, SNMG_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_correlated_burst_decoder;
+pub use nanowire_topological_braiding_correlated_burst_decoder::{
+    compute_snbp_mac, derive_merkle_root_snbp, derive_post_state_root_snbp,
+    derive_telemetry_digest_snbp, is_valid_snbp_profile, make_test_snbp_node,
+    SnbpBurstDecoderEngine, SnbpBurstNode, SnbpDescriptor, SnbpError, SnbpValidatedBatch,
+    MAX_SNBP_LATENCY_NS, MIN_SNBP_BP_CONVERGENCE_PPM, MIN_SNBP_BURST_SUPPRESSION_PPM,
+    MIN_SNBP_CODE_DISTANCE_X100, MIN_SNBP_HOOK_REJECTION_PPM, PROFILE_BELIEF_PROPAGATION_OSD_BURST,
+    PROFILE_COSMIC_RAY_BURST_ISOLATION, PROFILE_DYNAMIC_CODE_DISTANCE_ADAPTER, SNBP_DEFAULT_FLAGS,
+    SNBP_DESCRIPTOR_BYTES, SNBP_DOMAIN_CONTEXT, SNBP_FLAG_BP_OSD_CONVERGED,
+    SNBP_FLAG_BURST_ISOLATED, SNBP_FLAG_DISTANCE_ADAPTED, SNBP_FLAG_PQ_AUTHENTICATED, SNBP_MAGIC,
+    SNBP_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

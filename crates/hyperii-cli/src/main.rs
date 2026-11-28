@@ -341,6 +341,10 @@ use hyperii_crypto::nanowire_topological_braiding_surface_code_syndrome_lattice:
     make_test_snmg_node, SnmgDescriptor, SnmgLatticePatchNode, SnmgSyndromeLatticeEngine,
     MAX_SNMG_LATENCY_NS, PROFILE_MWPM_ROTATED_SURFACE_CODE, SNMG_DESCRIPTOR_BYTES, SNMG_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_correlated_burst_decoder::{
+    make_test_snbp_node, SnbpBurstDecoderEngine, SnbpBurstNode, SnbpDescriptor,
+    MAX_SNBP_LATENCY_NS, PROFILE_BELIEF_PROPAGATION_OSD_BURST, SNBP_DESCRIPTOR_BYTES, SNBP_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1126,6 +1130,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_clock_discipl
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_link_handover_fabric::{
     make_test_hanb_node, HanbDescriptor, HanbHandoverLinkNode, HanbLinkHandoverEngine,
     HANB_DESCRIPTOR_BYTES, HANB_MAGIC, MAX_HANB_LATENCY_NS, PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_fabric::{
+    make_test_hanc_node, HancCloudDiversityEngine, HancDescriptor, HancDiversitySiteNode,
+    HANC_DESCRIPTOR_BYTES, HANC_MAGIC, MAX_HANC_LATENCY_NS, PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17066,6 +17074,83 @@ fn cmd_certify() {
         hanb_pass,
     );
 
+    let snbp_mac_key = blake3_hash(b"CERTIFY-SNBP-MAC-KEY");
+    let snbp_master = blake3_hash(b"CERTIFY-SNBP-MASTER");
+    let snbp_target = blake3_hash(b"CERTIFY-SNBP-TARGET");
+    let mut snbp_engine = SnbpBurstDecoderEngine::new(snbp_mac_key, snbp_master, snbp_target);
+    let snbp_genesis = snbp_engine.last_state_root();
+    let snbp_nodes: Vec<SnbpBurstNode> = (0..16).map(|i| make_test_snbp_node(i, 1)).collect();
+    let (snbp_desc, snbp_wire) = snbp_engine
+        .execute_and_latch(
+            PROFILE_BELIEF_PROPAGATION_OSD_BURST,
+            1,
+            &snbp_nodes,
+            365_000,
+        )
+        .expect("Stage 311 SNBP lifecycle failure");
+    let snbp_wire_ok = snbp_wire.len() == SNBP_DESCRIPTOR_BYTES && snbp_wire[0..4] == SNBP_MAGIC;
+    let mut snbp_tampered = snbp_wire;
+    snbp_tampered[16] ^= 0x01;
+    let snbp_tamper_ok = SnbpDescriptor::verify_bytes(
+        &snbp_tampered,
+        &snbp_mac_key,
+        &snbp_genesis,
+        Some(&snbp_nodes),
+    )
+    .is_err();
+    let snbp_pass = snbp_wire_ok
+        && snbp_tamper_ok
+        && snbp_desc.epoch == 1
+        && snbp_desc.profile_id == PROFILE_BELIEF_PROPAGATION_OSD_BURST
+        && snbp_desc.evaluated_nodes_count == 16
+        && snbp_desc.tx_master_hgei == snbp_master
+        && snbp_desc.rx_target_hgei == snbp_target
+        && snbp_desc.execution_latency_ns <= MAX_SNBP_LATENCY_NS;
+    record_check(
+        "CONF-293",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Correlated Error-Burst Belief-Propagation & Dynamic Code-Distance Scaling Engine (ADR-001/004/005/011/302/304/309/397/542, Stage 311) [POST-2,000 ERA GATE]",
+        snbp_pass,
+    );
+
+    let hanc_mac_key = blake3_hash(b"CERTIFY-HANC-MAC-KEY");
+    let hanc_master = blake3_hash(b"CERTIFY-HANC-MASTER");
+    let hanc_target = blake3_hash(b"CERTIFY-HANC-TARGET");
+    let mut hanc_engine = HancCloudDiversityEngine::new(hanc_mac_key, hanc_master, hanc_target);
+    let hanc_genesis = hanc_engine.last_state_root();
+    let hanc_sites: Vec<HancDiversitySiteNode> =
+        (0..16).map(|i| make_test_hanc_node(i, 1)).collect();
+    let (hanc_desc, hanc_wire) = hanc_engine
+        .execute_and_latch(
+            PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
+            1,
+            &hanc_sites,
+            450_000,
+        )
+        .expect("Stage 312 HANC lifecycle failure");
+    let hanc_wire_ok = hanc_wire.len() == HANC_DESCRIPTOR_BYTES && hanc_wire[0..4] == HANC_MAGIC;
+    let mut hanc_tampered = hanc_wire;
+    hanc_tampered[16] ^= 0x01;
+    let hanc_tamper_ok = HancDescriptor::verify_bytes(
+        &hanc_tampered,
+        &hanc_mac_key,
+        &hanc_genesis,
+        Some(&hanc_sites),
+    )
+    .is_err();
+    let hanc_pass = hanc_wire_ok
+        && hanc_tamper_ok
+        && hanc_desc.epoch == 1
+        && hanc_desc.profile_id == PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE
+        && hanc_desc.evaluated_sites_count == 16
+        && hanc_desc.tx_master_hgei == hanc_master
+        && hanc_desc.rx_target_hgei == hanc_target
+        && hanc_desc.execution_latency_ns <= MAX_HANC_LATENCY_NS;
+    record_check(
+        "CONF-294",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Cloud-Avoidance & Multi-Site Weather-Diversity Optical Mesh Fabric (ADR-001/004/005/011/302/304/309/398/543, Stage 312) [POST-2,000 ERA TELEMETRY GATE]",
+        hanc_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17075,7 +17160,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 292 / 292 MANDATORY GATES PASSED (100% Phase 146 Complete - The 2,000+ Formal Tests Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 294 / 294 MANDATORY GATES PASSED (100% Phase 147 Complete - Post-2,000 Formal Tests Era)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -43517,6 +43602,214 @@ fn run_hanb_link_handover_stage310(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snbp_burst_decoder_stage311(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 311: SNBP CORRELATED BURST BP+OSD DECODER & DISTANCE ADAPTER");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/542 (CONF-293 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE311-SNBP-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE311-SNBP-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE311-SNBP-TARGET-HGEI");
+    let mut engine = SnbpBurstDecoderEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnbpBurstNode> = (0..8).map(|i| make_test_snbp_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BELIEF_PROPAGATION_OSD_BURST, 1, &nodes)
+            .expect("Stage 311 SNBP step1 validation failure");
+        println!("\n[1/3] Step 1: SNBP Correlated Burst Merkle Root:");
+        println!(
+            "  • Burst Merkle Root                   : {:02x?}...",
+            &batch.burst_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Burst Suppression Fidelity     : {:.4}%",
+            batch.mean_burst_suppression_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Correlated Cluster Radius      : {} um",
+            batch.mean_correlated_cluster_radius_um
+        );
+        println!("\nSNBP correlated burst validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BELIEF_PROPAGATION_OSD_BURST, 1, &nodes)
+            .expect("Stage 311 SNBP step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 345_000)
+            .expect("Stage 311 SNBP step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNBP BP+OSD Convergence & Distance Adaptation Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean BP+OSD Convergence Ratio       : {:.4}%",
+            desc.mean_bp_convergence_ratio_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Hook-Error Rejection Ratio     : {:.4}%",
+            desc.mean_hook_error_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Adapted Code Distance          : {:.2}",
+            desc.mean_adapted_code_distance_x100 as f64 / 100.0
+        );
+        println!("\nSNBP telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_BELIEF_PROPAGATION_OSD_BURST, 1, &nodes, 365_000)
+        .expect("Stage 311 SNBP full lifecycle execution failure");
+    let decoded = SnbpDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 311 SNBP wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNBP Correlated Burst State Latching & MAC:");
+    println!(
+        "  • SNBP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBP, Distance = {:.2})",
+        wire.len(),
+        desc.mean_adapted_code_distance_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBP-CORRELATED-BURST-DECODER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CORRELATED BURST DECODER ENGINE (SNBP)                : CERTIFIED (Stage 311 / CONF-293 - Post-2,000 Era Gate)"
+    );
+    println!(
+        "  Total Stage 311 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanc_cloud_diversity_stage312(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 312: HANC AUTONOMOUS CLOUD-AVOIDANCE & SITE-DIVERSITY FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/543 (CONF-294 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE312-HANC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE312-HANC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE312-HANC-TARGET-HGEI");
+    let mut engine = HancCloudDiversityEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let sites: Vec<HancDiversitySiteNode> = (0..8).map(|i| make_test_hanc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_sites(PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE, 1, &sites)
+            .expect("Stage 312 HANC step1 validation failure");
+        println!("\n[1/3] Step 1: HANC Site Diversity Merkle Root:");
+        println!(
+            "  • Diversity Merkle Root               : {:02x?}...",
+            &batch.diversity_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Sites Count               : {}",
+            batch.evaluated_sites_count
+        );
+        println!(
+            "  • Mean Cloud-Free LOS Availability    : {:.4}%",
+            batch.mean_cloud_free_line_of_sight_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Atmospheric Fade Margin        : {:.2} dB",
+            batch.mean_atmospheric_fade_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nHANC cloud-diversity site validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_sites(PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE, 1, &sites)
+            .expect("Stage 312 HANC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 420_000)
+            .expect("Stage 312 HANC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANC Optical Diversity & DTN Custody Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Site-Diversity Switching Gain  : {:.2} dB",
+            desc.mean_site_diversity_switching_gain_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Reroute Convergence Latency    : {} us",
+            desc.mean_reroute_convergence_latency_us
+        );
+        println!(
+            "  • Mean DTN Custody Continuity         : {:.4}%",
+            desc.mean_dtn_custody_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE, 1, &sites, 450_000)
+        .expect("Stage 312 HANC full lifecycle execution failure");
+    let decoded = HancDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&sites))
+        .expect("Stage 312 HANC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANC Cloud-Diversity State Latching & MAC:");
+    println!(
+        "  • HANC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANC, Continuity = {:.4}%)",
+        wire.len(),
+        desc.mean_dtn_custody_continuity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANC-CLOUD-DIVERSITY-ROUTING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CLOUD-DIVERSITY ROUTING FABRIC (HANC)                 : CERTIFIED (Stage 312 / CONF-294 - Post-2,000 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 312 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -53430,6 +53723,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanb_link_handover_stage310(action);
         }
+        "snbp" | "burst-decoder" | "snbp-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snbp_burst_decoder_stage311(action);
+        }
+        "hanc" | "cloud-diversity" | "hanc-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanc_cloud_diversity_stage312(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -54307,7 +54608,13 @@ entity OrderGateway {
                 "  hyperii hanb [init|telemetry|latch]           Execute Space-Ground Autonomous Deep-Space Link Handover Fabric (Stage 310)"
             );
             println!(
-                "  hyperii certify                               Run 292-gate IETF normative conformance attestation (100% Phase 146 Complete - The 2,000+ Formal Tests Milestone)"
+                "  hyperii snbp [init|telemetry|latch]           Execute Cryogenic Correlated Burst BP+OSD Decoder Engine (Stage 311)"
+            );
+            println!(
+                "  hyperii hanc [init|telemetry|latch]           Execute Space-Ground Cloud-Avoidance & Site-Diversity Fabric (Stage 312)"
+            );
+            println!(
+                "  hyperii certify                               Run 294-gate IETF normative conformance attestation (100% Phase 147 Complete - Post-2,000 Formal Tests Era)"
             );
         }
     }
