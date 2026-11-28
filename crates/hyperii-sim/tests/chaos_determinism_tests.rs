@@ -31863,3 +31863,98 @@ fn integration_stage300_hamu_frequency_comb_chaos_invariants() {
         Err(HamuCombError::NonMonotonicEpoch { .. })
     ));
 }
+
+#[test]
+fn integration_stage301_snmv_pauli_calibration_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snmv_node, SnmvCalibrationNode, SnmvDescriptor, SnmvError,
+        SnmvPauliCalibrationEngine, PROFILE_MAJORANA_PAULI_FRAME_TRACKER, SNMV_DEFAULT_FLAGS,
+        SNMV_DESCRIPTOR_BYTES, SNMV_MAGIC, SNMV_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE301-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE301-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE301-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnmvPauliCalibrationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnmvPauliCalibrationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let nodes: Vec<SnmvCalibrationNode> = (0..4).map(|i| make_test_snmv_node(i, 1)).collect();
+    let (desc1, wire1) = engine1
+        .execute_and_latch(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes, 310_000)
+        .expect("Chaos SNMV execution 1 failed");
+    let (desc2, wire2) = engine2
+        .execute_and_latch(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes, 310_000)
+        .expect("Chaos SNMV execution 2 failed");
+
+    assert_eq!(wire1.len(), SNMV_DESCRIPTOR_BYTES);
+    assert_eq!(wire1, wire2);
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.magic, SNMV_MAGIC);
+    assert_eq!(desc1.version, SNMV_WIRE_VERSION);
+    assert_eq!(desc1.flags, SNMV_DEFAULT_FLAGS);
+    assert!(SnmvDescriptor::verify_bytes(&wire1, &mac_key, &genesis, Some(&nodes)).is_ok());
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnmvDescriptor::verify_bytes(&tampered, &mac_key, &genesis, Some(&nodes)).is_err(),
+            "SNMV chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes, 310_000);
+    assert!(matches!(reg_res, Err(SnmvError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage302_hamv_carrier_recovery_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hamv_node, HamvCarrierLinkNode, HamvCarrierRecoveryEngine, HamvDescriptor,
+        HamvError, HAMV_DEFAULT_FLAGS, HAMV_DESCRIPTOR_BYTES, HAMV_MAGIC, HAMV_WIRE_VERSION,
+        PROFILE_OPTICAL_COHERENT_COSTAS_LOOP,
+    };
+
+    let mac_key = blake3_hash(b"STAGE302-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE302-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE302-CHAOS-RX-HGEI");
+
+    let mut engine1 = HamvCarrierRecoveryEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HamvCarrierRecoveryEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let links: Vec<HamvCarrierLinkNode> = (0..4).map(|i| make_test_hamv_node(i, 1)).collect();
+    let (desc1, wire1) = engine1
+        .execute_and_latch(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links, 420_000)
+        .expect("Chaos HAMV execution 1 failed");
+    let (desc2, wire2) = engine2
+        .execute_and_latch(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links, 420_000)
+        .expect("Chaos HAMV execution 2 failed");
+
+    assert_eq!(wire1.len(), HAMV_DESCRIPTOR_BYTES);
+    assert_eq!(wire1, wire2);
+    assert_eq!(desc1, desc2);
+    assert_eq!(desc1.magic, HAMV_MAGIC);
+    assert_eq!(desc1.version, HAMV_WIRE_VERSION);
+    assert_eq!(desc1.flags, HAMV_DEFAULT_FLAGS);
+    assert!(HamvDescriptor::verify_bytes(&wire1, &mac_key, &genesis, Some(&links)).is_ok());
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = wire1;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HamvDescriptor::verify_bytes(&tampered, &mac_key, &genesis, Some(&links)).is_err(),
+            "HAMV chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links, 420_000);
+    assert!(matches!(reg_res, Err(HamvError::NonMonotonicEpoch { .. })));
+}

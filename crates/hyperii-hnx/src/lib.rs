@@ -1725,6 +1725,19 @@ pub use space_ground_cv_anyonic_interplanetary_frequency_comb_channelization_fab
     PROFILE_KERR_SOLITON_MICROCOMB_CHANNELIZATION,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recovery_fabric;
+pub use space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recovery_fabric::{
+    compute_hamv_mac, derive_merkle_root_hamv, derive_post_state_root_hamv,
+    derive_telemetry_digest_hamv, is_valid_hamv_profile, make_test_hamv_node, HamvCarrierLinkNode,
+    HamvCarrierRecoveryEngine, HamvDescriptor, HamvError, HamvValidatedBatch, HAMV_DEFAULT_FLAGS,
+    HAMV_DESCRIPTOR_BYTES, HAMV_DOMAIN_CONTEXT, HAMV_FLAG_CARRIER_LOCKED,
+    HAMV_FLAG_DOPPLER_COMPENSATED, HAMV_FLAG_POLARIZATION_TRACKED, HAMV_FLAG_PQ_AUTHENTICATED,
+    HAMV_MAGIC, HAMV_WIRE_VERSION, MAX_HAMV_LATENCY_NS, MIN_HAMV_LOCK_FIDELITY_PPM,
+    MIN_HAMV_POLARIZATION_DB_X100, MIN_HAMV_SNR_MARGIN_DB_X100,
+    PROFILE_INTERPLANETARY_DOPPLER_PILOT_AIDED, PROFILE_OPTICAL_COHERENT_COSTAS_LOOP,
+    PROFILE_STOKES_DUAL_POLARIZATION_DEMUX,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

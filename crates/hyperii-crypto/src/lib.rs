@@ -1760,6 +1760,18 @@ pub use nanowire_topological_braiding_universal_circuit_synthesis::{
     SNMU_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_pauli_frame_calibration;
+pub use nanowire_topological_braiding_pauli_frame_calibration::{
+    compute_snmv_mac, derive_merkle_root_snmv, derive_post_state_root_snmv,
+    derive_telemetry_digest_snmv, is_valid_snmv_profile, make_test_snmv_node, SnmvCalibrationNode,
+    SnmvDescriptor, SnmvError, SnmvPauliCalibrationEngine, SnmvValidatedBatch, MAX_SNMV_LATENCY_NS,
+    MIN_SNMV_CHERN_FIDELITY_PPM, MIN_SNMV_READOUT_FIDELITY_PPM,
+    PROFILE_CHERN_NONABELIAN_ERROR_MITIGATION, PROFILE_MAJORANA_PAULI_FRAME_TRACKER,
+    PROFILE_ZNE_DYNAMIC_DECOUPLING, SNMV_DEFAULT_FLAGS, SNMV_DESCRIPTOR_BYTES, SNMV_DOMAIN_CONTEXT,
+    SNMV_FLAG_CHERN_PARITY_VERIFIED, SNMV_FLAG_MITIGATION_ACTIVE, SNMV_FLAG_PAULI_FRAME_TRACKED,
+    SNMV_FLAG_PQ_AUTHENTICATED, SNMV_MAGIC, SNMV_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

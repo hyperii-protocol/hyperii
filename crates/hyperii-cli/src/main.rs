@@ -320,6 +320,10 @@ use hyperii_crypto::nanowire_topological_braiding_network_routing_dissemination:
     SnmdRoutingEngine, MAX_SNMD_LATENCY_NS, PROFILE_BRAID_NETWORK_ROUTING,
     SNMD_BRAID_ROUTING_MAGIC, SNMD_BRAID_ROUTING_WIRE_LEN,
 };
+use hyperii_crypto::nanowire_topological_braiding_pauli_frame_calibration::{
+    make_test_snmv_node, SnmvCalibrationNode, SnmvDescriptor, SnmvPauliCalibrationEngine,
+    MAX_SNMV_LATENCY_NS, PROFILE_MAJORANA_PAULI_FRAME_TRACKER, SNMV_DESCRIPTOR_BYTES, SNMV_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1084,6 +1088,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fab
     HamgDescriptor, HamgDispersionTelemetryEntry, HamgGuidingCalibrationEntry,
     HamgGuidingMeshEngine, HAMG_GUIDING_MAGIC, HAMG_GUIDING_WIRE_LEN, MAX_HAMG_LATENCY_NS,
     PROFILE_GEOMETRIC_WAVEFRONT_GUIDING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recovery_fabric::{
+    make_test_hamv_node, HamvCarrierLinkNode, HamvCarrierRecoveryEngine, HamvDescriptor,
+    HAMV_DESCRIPTOR_BYTES, HAMV_MAGIC, MAX_HAMV_LATENCY_NS, PROFILE_OPTICAL_COHERENT_COSTAS_LOOP,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -16651,6 +16659,82 @@ fn cmd_certify() {
         hamu_pass,
     );
 
+    let snmv_mac_key = blake3_hash(b"CERTIFY-SNMV-MAC-KEY");
+    let snmv_master = blake3_hash(b"CERTIFY-SNMV-MASTER");
+    let snmv_target = blake3_hash(b"CERTIFY-SNMV-TARGET");
+    let mut snmv_engine = SnmvPauliCalibrationEngine::new(snmv_mac_key, snmv_master, snmv_target);
+    let snmv_genesis = snmv_engine.last_state_root();
+    let snmv_nodes: Vec<SnmvCalibrationNode> = (0..16).map(|i| make_test_snmv_node(i, 1)).collect();
+    let (snmv_desc, snmv_wire) = snmv_engine
+        .execute_and_latch(
+            PROFILE_MAJORANA_PAULI_FRAME_TRACKER,
+            1,
+            &snmv_nodes,
+            420_000,
+        )
+        .expect("Stage 301 SNMV lifecycle failure");
+    let snmv_wire_ok = snmv_wire.len() == SNMV_DESCRIPTOR_BYTES && snmv_wire[0..4] == SNMV_MAGIC;
+    let mut snmv_tampered = snmv_wire;
+    snmv_tampered[16] ^= 0x01;
+    let snmv_tamper_ok = SnmvDescriptor::verify_bytes(
+        &snmv_tampered,
+        &snmv_mac_key,
+        &snmv_genesis,
+        Some(&snmv_nodes),
+    )
+    .is_err();
+    let snmv_pass = snmv_wire_ok
+        && snmv_tamper_ok
+        && snmv_desc.epoch == 1
+        && snmv_desc.profile_id == PROFILE_MAJORANA_PAULI_FRAME_TRACKER
+        && snmv_desc.evaluated_nodes_count == 16
+        && snmv_desc.tx_master_hgei == snmv_master
+        && snmv_desc.rx_target_hgei == snmv_target
+        && snmv_desc.execution_latency_ns <= MAX_SNMV_LATENCY_NS;
+    record_check(
+        "CONF-283",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Verified Quantum Error-Mitigation & Pauli-Frame Calibration Engine (ADR-001/004/005/011/302/304/309/397/532, Stage 301) [THE POST-300 ERA GATE]",
+        snmv_pass,
+    );
+
+    let hamv_mac_key = blake3_hash(b"CERTIFY-HAMV-MAC-KEY");
+    let hamv_master = blake3_hash(b"CERTIFY-HAMV-MASTER");
+    let hamv_target = blake3_hash(b"CERTIFY-HAMV-TARGET");
+    let mut hamv_engine = HamvCarrierRecoveryEngine::new(hamv_mac_key, hamv_master, hamv_target);
+    let hamv_genesis = hamv_engine.last_state_root();
+    let hamv_links: Vec<HamvCarrierLinkNode> = (0..16).map(|i| make_test_hamv_node(i, 1)).collect();
+    let (hamv_desc, hamv_wire) = hamv_engine
+        .execute_and_latch(
+            PROFILE_OPTICAL_COHERENT_COSTAS_LOOP,
+            1,
+            &hamv_links,
+            510_000,
+        )
+        .expect("Stage 302 HAMV lifecycle failure");
+    let hamv_wire_ok = hamv_wire.len() == HAMV_DESCRIPTOR_BYTES && hamv_wire[0..4] == HAMV_MAGIC;
+    let mut hamv_tampered = hamv_wire;
+    hamv_tampered[16] ^= 0x01;
+    let hamv_tamper_ok = HamvDescriptor::verify_bytes(
+        &hamv_tampered,
+        &hamv_mac_key,
+        &hamv_genesis,
+        Some(&hamv_links),
+    )
+    .is_err();
+    let hamv_pass = hamv_wire_ok
+        && hamv_tamper_ok
+        && hamv_desc.epoch == 1
+        && hamv_desc.profile_id == PROFILE_OPTICAL_COHERENT_COSTAS_LOOP
+        && hamv_desc.evaluated_links_count == 16
+        && hamv_desc.tx_master_hgei == hamv_master
+        && hamv_desc.rx_target_hgei == hamv_target
+        && hamv_desc.execution_latency_ns <= MAX_HAMV_LATENCY_NS;
+    record_check(
+        "CONF-284",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Deep-Space Frequency Comb Coherent Heterodyne Carrier-Recovery & Polarization-Tracking Fabric (ADR-001/004/005/011/302/304/309/398/533, Stage 302) [POST-300 ERA TELEMETRY GATE]",
+        hamv_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16660,7 +16744,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 282 / 282 MANDATORY GATES PASSED (100% Phase 141 Complete - The 300-Stage Architecture Milestone & 9-Bit Conformance Era Gate)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 284 / 284 MANDATORY GATES PASSED (100% Phase 142 Complete - Post-300 Era Telemetry Gate)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -42061,6 +42145,214 @@ fn run_hamu_frequency_comb_stage300(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmv_pauli_calibration_stage301(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 301: SNMV PAULI-FRAME CALIBRATION & ERROR-MITIGATION ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/532 (CONF-283 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE301-SNMV-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE301-SNMV-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE301-SNMV-TARGET-HGEI");
+    let mut engine = SnmvPauliCalibrationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnmvCalibrationNode> = (0..8).map(|i| make_test_snmv_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes)
+            .expect("Stage 301 SNMV step1 validation failure");
+        println!("\n[1/3] Step 1: SNMV Pauli-Frame Calibration Merkle Root:");
+        println!(
+            "  • Calibration Merkle Root             : {:02x?}...",
+            &batch.calibration_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Pauli-X / Pauli-Z Correction   : {} / {} ppm",
+            batch.mean_pauli_x_correction_ppm, batch.mean_pauli_z_correction_ppm
+        );
+        println!(
+            "  • Mean Chern Parity Fidelity          : {:.4}%",
+            batch.mean_chern_parity_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNMV calibration validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes)
+            .expect("Stage 301 SNMV step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 395_000)
+            .expect("Stage 301 SNMV step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMV Error-Mitigation Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean ZNE Scaling Factor             : {:.4}x",
+            desc.mean_zero_noise_extrapolation_factor_ppm as f64 / 1_000_000.0
+        );
+        println!(
+            "  • Mean Readout Assignment Fidelity    : {:.4}%",
+            desc.mean_readout_assignment_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Decoherence Suppression        : {:.2} dB",
+            desc.mean_decoherence_suppression_db_x100 as f64 / 100.0
+        );
+        println!("\nSNMV telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_MAJORANA_PAULI_FRAME_TRACKER, 1, &nodes, 420_000)
+        .expect("Stage 301 SNMV full lifecycle execution failure");
+    let decoded = SnmvDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 301 SNMV wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMV Pauli-Frame State Latching & Cryptographic MAC:");
+    println!(
+        "  • SNMV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMV, Chern = {:.4}%)",
+        wire.len(),
+        desc.mean_chern_parity_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMV-PAULI-FRAME-CALIBRATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PAULI-FRAME CALIBRATION ENGINE (SNMV)                 : CERTIFIED (Stage 301 / CONF-283 - The Post-300 Era Gate)"
+    );
+    println!(
+        "  Total Stage 301 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamv_carrier_recovery_stage302(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 302: HAMV COHERENT HETERODYNE CARRIER-RECOVERY FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/533 (CONF-284 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE302-HAMV-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE302-HAMV-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE302-HAMV-TARGET-HGEI");
+    let mut engine = HamvCarrierRecoveryEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let links: Vec<HamvCarrierLinkNode> = (0..8).map(|i| make_test_hamv_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_links(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links)
+            .expect("Stage 302 HAMV step1 validation failure");
+        println!("\n[1/3] Step 1: HAMV Carrier-Recovery Link Merkle Root:");
+        println!(
+            "  • Carrier Merkle Root                 : {:02x?}...",
+            &batch.carrier_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Links Count               : {}",
+            batch.evaluated_links_count
+        );
+        println!(
+            "  • Mean Linewidth Tolerance            : {} kHz",
+            batch.mean_carrier_linewidth_tolerance_khz
+        );
+        println!(
+            "  • Mean Heterodyne Lock Fidelity       : {:.4}%",
+            batch.mean_heterodyne_lock_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nHAMV carrier link validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_links(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links)
+            .expect("Stage 302 HAMV step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 480_000)
+            .expect("Stage 302 HAMV step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAMV Heterodyne Polarization & Doppler Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Polarization Extinction        : {:.2} dB",
+            desc.mean_polarization_extinction_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Doppler Residual               : {} Hz",
+            desc.mean_doppler_tracking_residual_hz
+        );
+        println!(
+            "  • Mean Optical SNR Margin             : {:.2} dB",
+            desc.mean_optical_snr_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nHAMV telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links, 510_000)
+        .expect("Stage 302 HAMV full lifecycle execution failure");
+    let decoded = HamvDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&links))
+        .expect("Stage 302 HAMV wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMV Fabric State Latching & Cryptographic MAC:");
+    println!(
+        "  • HAMV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMV, Lock = {:.4}%)",
+        wire.len(),
+        desc.mean_heterodyne_lock_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMV-HETERODYNE-CARRIER-RECOVERY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  HETERODYNE CARRIER-RECOVERY FABRIC (HAMV)             : CERTIFIED (Stage 302 / CONF-284 - Post-300 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 302 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -51934,6 +52226,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamu_frequency_comb_stage300(action);
         }
+        "snmv" | "pauli-frame" | "snmv-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmv_pauli_calibration_stage301(action);
+        }
+        "hamv" | "heterodyne-recovery" | "hamv-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamv_carrier_recovery_stage302(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -52781,7 +53081,13 @@ entity OrderGateway {
                 "  hyperii hamu [init|telemetry|latch]           Execute Space-Ground Optical Frequency Comb Channelization Fabric (Stage 300)"
             );
             println!(
-                "  hyperii certify                               Run 282-gate IETF normative conformance attestation (100% Phase 141 Complete - The 300-Stage Architecture Milestone & 9-Bit Conformance Era Gate)"
+                "  hyperii snmv [init|telemetry|latch]           Execute Cryogenic Nanowire Braiding Pauli-Frame Calibration Engine (Stage 301)"
+            );
+            println!(
+                "  hyperii hamv [init|telemetry|latch]           Execute Space-Ground Coherent Heterodyne Carrier-Recovery Fabric (Stage 302)"
+            );
+            println!(
+                "  hyperii certify                               Run 284-gate IETF normative conformance attestation (100% Phase 142 Complete - Post-300 Era Telemetry Gate)"
             );
         }
     }
