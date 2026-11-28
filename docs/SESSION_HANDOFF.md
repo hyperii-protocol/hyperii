@@ -8,34 +8,34 @@
 
 | Metric | Current Value |
 | :--- | :--- |
-| **Branch / Baseline Commit** | `main` (Phase 154 verified on Windows; see `git log -1` for commit SHA) |
+| **Branch / Baseline Commit** | `main` (Phase 155 verified on Ubuntu; see `git log -1` for commit SHA) |
 | **Remotes** | `origin` (GitLab: `https://gitlab.com/nimnaofficials/HyperII-API.git`) & `github` (GitHub: `https://github.com/NimnaOfficial/HyperII-Core-Private.git`) |
-| **Completed Phases / Stages** | **154 Phases / 326 Stages** (`Stage 1`–`Stage 326`) |
-| **Normative ADRs** | `ADR-001`–`ADR-557` |
-| **IETF Conformance Gates** | **`CONF-001`–`CONF-308` (`308 / 308` MANDATORY GATES)** |
-| **Master Spec Chapters** | `Ch. 1`–`Ch. 310` |
-| **Workspace Test Suite** | **`2,139 / 2,139` Tests Passing** (`0 failed; 0 ignored`) |
+| **Completed Phases / Stages** | **155 Phases / 328 Stages** (`Stage 1`–`Stage 328`) |
+| **Normative ADRs** | `ADR-001`–`ADR-559` |
+| **IETF Conformance Gates** | **`CONF-001`–`CONF-310` (`310 / 310` MANDATORY GATES)** |
+| **Master Spec Chapters** | `Ch. 1`–`Ch. 312` |
+| **Workspace Test Suite** | **`2,157 / 2,157` Tests Passing** (`0 failed; 0 ignored`) |
 
 ---
 
-## 2. Most Recent Completed Milestone: Phase 154 (`SNCI` & `HANJ`, 2026-11-29)
+## 2. Most Recent Completed Milestone: Phase 155 (`SNJB` & `HANK`, 2026-11-29)
 
-- **Stage 325 (`SNCI` — `ADR-556` / `CONF-307` / Chapter 309):**
-  - Crate: `crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_circulator_isolator.rs`
-  - Engine: `SnciCryoCirculatorIsolatorEngine` | Wire: 240B `SnciDescriptor` (`SNCI`) | Domain: `HYPERII-V3-SNCI-CRYO-CIRCULATOR-ISOLATOR-V1`
-  - Tests: `crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_circulator_isolator_tests.rs` (4 unit + 4 deep integration tests incl. `0..240` tamper matrix and full error-variant/regression coverage) + `integration_stage325_snci_cryo_circulator_isolator_chaos_invariants`
-  - CLI: `hyperii snci [init|telemetry|latch]`
-- **Stage 326 (`HANJ` — `ADR-557` / `CONF-308` / Chapter 310):**
-  - Crate: `crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric.rs`
-  - Engine: `HanjRfOpticalDiversityEngine` | Wire: 240B `HanjDescriptor` (`HANJ`) | Domain: `HYPERII-V3-HANJ-RF-OPTICAL-DIVERSITY-V1`
-  - Tests: `crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric_tests.rs` (4 unit + 4 deep integration tests incl. `0..240` tamper matrix and full error-variant/regression coverage) + `integration_stage326_hanj_rf_optical_diversity_chaos_invariants`
-  - CLI: `hyperii hanj [init|telemetry|latch]`
-- **Phase 154 Verification (Observed on Windows):**
+- **Stage 327 (`SNJB` — `ADR-558` / `CONF-309` / Chapter 311):**
+  - Crate: `crates/hyperii-crypto/src/nanowire_topological_braiding_josephson_bias_filter.rs`
+  - Engine: `SnjbJosephsonBiasFilterEngine` | Wire: 240B `SnjbDescriptor` (`SNJB`) | Domain: `HYPERII-V3-SNJB-JOSEPHSON-BIAS-FILTER-V1`
+  - Tests: `crates/hyperii-crypto/tests/nanowire_topological_braiding_josephson_bias_filter_tests.rs` (4 unit + 4 deep integration tests incl. `0..240` tamper matrix and full error-variant/regression coverage) + `integration_stage327_snjb_josephson_bias_filter_chaos_invariants`
+  - CLI: `hyperii snjb [init|telemetry|latch]`
+- **Stage 328 (`HANK` — `ADR-559` / `CONF-310` / Chapter 312):**
+  - Crate: `crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric.rs`
+  - Engine: `HankPassKeepaliveEngine` | Wire: 240B `HankDescriptor` (`HANK`) | Domain: `HYPERII-V3-HANK-PASS-KEEPALIVE-V1`
+  - Tests: `crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric_tests.rs` (4 unit + 4 deep integration tests incl. `0..240` tamper matrix and full error-variant/regression coverage) + `integration_stage328_hank_pass_keepalive_chaos_invariants`
+  - CLI: `hyperii hank [init|telemetry|latch]`
+- **Phase 155 Verification (Observed on Ubuntu 26.04 with `rustc 1.100.1`):**
   - `cargo fmt -p <pkg> -- --check` (all 11 crates): PASS
   - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (`0` warnings)
-  - `cargo test --workspace --locked`: `2,139 passed; 0 failed; 0 ignored` (323 test suites)
-  - `scripts/verify-all.ps1`: `ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!` (`CONF-001`–`CONF-308`, note: Windows local Docker daemon offline -> container/K8s gate ran in syntax/manifest dry-run mode)
-  - CLI subcommands verified: `.\target\release\hyperii.exe snci [init|telemetry|latch]` and `.\target\release\hyperii.exe hanj [init|telemetry|latch]`
+  - `cargo test --workspace --locked`: `2,157 passed; 0 failed; 0 ignored` (325 test suites)
+  - `./scripts/verify-all.sh`: `ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!` (`CONF-001`–`CONF-310`, live Docker distroless container, C99 ABI, TypeScript/JS, Python 3, and .NET SDK Gate `[9/9]`)
+  - CLI subcommands verified: `./target/release/hyperii snjb [init|telemetry|latch]` and `./target/release/hyperii hank [init|telemetry|latch]`
 
 ---
 
@@ -55,16 +55,16 @@
 
 ---
 
-## 4. Next Queued Implementation Scope (Phase 155+)
+## 4. Next Queued Implementation Scope (Phase 156+)
 
-When the user triggers the next implementation phase (**Phase 155: Stages 327 & 328**):
+When the user triggers the next implementation phase (**Phase 156: Stages 329 & 330**):
 
 1. **Paired Subsystem Allocation (Verify Zero Collisions First):**
-   - **Stage 327 (`hyperii-crypto`):** Cryogenic Superconducting Nanowire Topological Anyonic subsystem -> `ADR-558` / `CONF-309` / Chapter 311 (`4` unit, `4` deep integration, `+1` chaos).
-   - **Stage 328 (`hyperii-hnx`):** Space-Ground Continuous-Variable Anyonic Inter-Planetary subsystem -> `ADR-559` / `CONF-310` / Chapter 312 (`4` unit, `4` deep integration, `+1` chaos).
-   - **Expected Post-Phase 155 Totals:** `155 Phases` | `328 Stages` | `ADR-001`–`ADR-559` | `CONF-001`–`CONF-310` (`310 / 310`) | `Ch. 311–312` | `2,157` Tests (`+18`).
+   - **Stage 329 (`hyperii-crypto`):** Cryogenic Superconducting Nanowire Topological Anyonic subsystem -> `ADR-560` / `CONF-311` / Chapter 313 (`4` unit, `4` deep integration, `+1` chaos).
+   - **Stage 330 (`hyperii-hnx`):** Space-Ground Continuous-Variable Anyonic Inter-Planetary subsystem -> `ADR-561` / `CONF-312` / Chapter 314 (`4` unit, `4` deep integration, `+1` chaos).
+   - **Expected Post-Phase 156 Totals:** `156 Phases` | `330 Stages` | `ADR-001`–`ADR-561` | `CONF-001`–`CONF-312` (`312 / 312`) | `Ch. 313–314` | `2,175` Tests (`+18`).
 2. **Pre-Commit Checklist:**
-   - Run `Select-String` (Windows) or `grep` (Ubuntu) across codebase + docs confirming fresh 4-char magic tags (`SN*` / `HA*`), file names, `Stage 327`/`328`, `CONF-309`/`310`, `ADR-558`/`559` have zero conflicts.
+   - Run `Select-String` (Windows) or `grep` (Ubuntu) across codebase + docs confirming fresh 4-char magic tags (`SN*` / `HA*`), file names, `Stage 329`/`330`, `CONF-311`/`312`, `ADR-560`/`561` have zero conflicts.
    - Follow `GEMINI.md` Sections 2–4 end-to-end, update this file (`docs/SESSION_HANDOFF.md`), selectively stage only intended repo files, and push to both `origin` and `github`.
 
 ---

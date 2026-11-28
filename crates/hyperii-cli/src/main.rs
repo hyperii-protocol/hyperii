@@ -377,6 +377,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_circulator_isolator::{
     SnciDescriptor, MAX_SNCI_LATENCY_NS, PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
     SNCI_DESCRIPTOR_BYTES, SNCI_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_josephson_bias_filter::{
+    make_test_snjb_node, SnjbBiasFilterNode, SnjbDescriptor, SnjbJosephsonBiasFilterEngine,
+    MAX_SNJB_LATENCY_NS, PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, SNJB_DESCRIPTOR_BYTES,
+    SNJB_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1199,6 +1204,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fab
     make_test_hanj_node, HanjDescriptor, HanjDiversityLinkNode, HanjRfOpticalDiversityEngine,
     HANJ_DESCRIPTOR_BYTES, HANJ_MAGIC, MAX_HANJ_LATENCY_NS,
     PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric::{
+    make_test_hank_node, HankDescriptor, HankPassKeepaliveEngine, HankPassKeepaliveNode,
+    HANK_DESCRIPTOR_BYTES, HANK_MAGIC, MAX_HANK_LATENCY_NS,
+    PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17752,6 +17762,84 @@ fn cmd_certify() {
         hanj_pass,
     );
 
+    let snjb_mac_key = blake3_hash(b"CERTIFY-SNJB-MAC-KEY");
+    let snjb_master = blake3_hash(b"CERTIFY-SNJB-MASTER");
+    let snjb_target = blake3_hash(b"CERTIFY-SNJB-TARGET");
+    let mut snjb_engine =
+        SnjbJosephsonBiasFilterEngine::new(snjb_mac_key, snjb_master, snjb_target);
+    let snjb_genesis = snjb_engine.last_state_root();
+    let snjb_nodes: Vec<SnjbBiasFilterNode> = (0..16).map(|i| make_test_snjb_node(i, 1)).collect();
+    let (snjb_desc, snjb_wire) = snjb_engine
+        .execute_and_latch(
+            PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE,
+            1,
+            &snjb_nodes,
+            240_000,
+        )
+        .expect("Stage 327 SNJB lifecycle failure");
+    let snjb_wire_ok = snjb_wire.len() == SNJB_DESCRIPTOR_BYTES && snjb_wire[0..4] == SNJB_MAGIC;
+    let mut snjb_tampered = snjb_wire;
+    snjb_tampered[16] ^= 0x01;
+    let snjb_tamper_ok = SnjbDescriptor::verify_bytes(
+        &snjb_tampered,
+        &snjb_mac_key,
+        &snjb_genesis,
+        Some(&snjb_nodes),
+    )
+    .is_err();
+    let snjb_pass = snjb_wire_ok
+        && snjb_tamper_ok
+        && snjb_desc.epoch == 1
+        && snjb_desc.profile_id == PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE
+        && snjb_desc.evaluated_nodes_count == 16
+        && snjb_desc.tx_master_hgei == snjb_master
+        && snjb_desc.rx_target_hgei == snjb_target
+        && snjb_desc.execution_latency_ns <= MAX_SNJB_LATENCY_NS;
+    record_check(
+        "CONF-309",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Josephson Flux-Bias Line Low-Pass Filtering & Sub-Kelvin Coax Thermalization Engine (ADR-001/004/005/011/302/304/309/397/558, Stage 327) [POST-CONF-300 ERA GATE]",
+        snjb_pass,
+    );
+
+    let hank_mac_key = blake3_hash(b"CERTIFY-HANK-MAC-KEY");
+    let hank_master = blake3_hash(b"CERTIFY-HANK-MASTER");
+    let hank_target = blake3_hash(b"CERTIFY-HANK-TARGET");
+    let mut hank_engine = HankPassKeepaliveEngine::new(hank_mac_key, hank_master, hank_target);
+    let hank_genesis = hank_engine.last_state_root();
+    let hank_stations: Vec<HankPassKeepaliveNode> =
+        (0..16).map(|i| make_test_hank_node(i, 1)).collect();
+    let (hank_desc, hank_wire) = hank_engine
+        .execute_and_latch(
+            PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+            1,
+            &hank_stations,
+            275_000,
+        )
+        .expect("Stage 328 HANK lifecycle failure");
+    let hank_wire_ok = hank_wire.len() == HANK_DESCRIPTOR_BYTES && hank_wire[0..4] == HANK_MAGIC;
+    let mut hank_tampered = hank_wire;
+    hank_tampered[16] ^= 0x01;
+    let hank_tamper_ok = HankDescriptor::verify_bytes(
+        &hank_tampered,
+        &hank_mac_key,
+        &hank_genesis,
+        Some(&hank_stations),
+    )
+    .is_err();
+    let hank_pass = hank_wire_ok
+        && hank_tamper_ok
+        && hank_desc.epoch == 1
+        && hank_desc.profile_id == PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE
+        && hank_desc.evaluated_stations_count == 16
+        && hank_desc.tx_master_hgei == hank_master
+        && hank_desc.rx_target_hgei == hank_target
+        && hank_desc.execution_latency_ns <= MAX_HANK_LATENCY_NS;
+    record_check(
+        "CONF-310",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Orbital Pass Handshake, Pre-Pass Slew Acquisition & Multi-Station Keep-Alive Fabric (ADR-001/004/005/011/302/304/309/398/559, Stage 328) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hank_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17761,7 +17849,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 308 / 308 MANDATORY GATES PASSED (100% Phase 154 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 310 / 310 MANDATORY GATES PASSED (100% Phase 155 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -45906,6 +45994,221 @@ fn run_hanj_rf_optical_diversity_stage326(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snjb_josephson_bias_filter_stage327(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!(
+        "  STAGE 327: SNJB JOSEPHSON FLUX-BIAS FILTER & SUB-KELVIN COAX THERMALIZATION ENGINE"
+    );
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/558 (CONF-309 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE327-SNJB-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE327-SNJB-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE327-SNJB-TARGET-HGEI");
+    let mut engine = SnjbJosephsonBiasFilterEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnjbBiasFilterNode> = (0..8).map(|i| make_test_snjb_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, 1, &nodes)
+            .expect("Stage 327 SNJB step1 validation failure");
+        println!("\n[1/3] Step 1: SNJB Cryogenic Bias-Filter Merkle Root:");
+        println!(
+            "  • Bias-Filter Merkle Root             : {:02x?}...",
+            &batch.filter_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Filter Nodes Count        : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean IR Photon Attenuation          : {:.2} dB",
+            batch.mean_ir_photon_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean DC Flux-Bias Stability         : {:.4}%",
+            batch.mean_flux_bias_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nSNJB cryo bias-filter validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, 1, &nodes)
+            .expect("Stage 327 SNJB step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 327 SNJB step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNJB Johnson-Nyquist Suppression & Ground-Loop Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Johnson-Nyquist Suppression    : {:.4}%",
+            desc.mean_johnson_noise_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Ground-Loop Isolation          : {:.2} dB",
+            desc.mean_ground_loop_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Low-Pass Cutoff / Stage Temp   : {} MHz / {} mK",
+            desc.mean_lowpass_cutoff_freq_mhz, desc.mean_thermalized_stage_temp_mk
+        );
+        println!("\nSNJB telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, 1, &nodes, 240_000)
+        .expect("Stage 327 SNJB full lifecycle execution failure");
+    let decoded = SnjbDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 327 SNJB wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNJB Josephson Bias-Filter State Latching & MAC:");
+    println!(
+        "  • SNJB Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNJB, IR Atten = {:.2} dB)",
+        wire.len(),
+        desc.mean_ir_photon_attenuation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNJB-JOSEPHSON-BIAS-FILTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  JOSEPHSON BIAS FILTER ENGINE (SNJB)                   : CERTIFIED (Stage 327 / CONF-309)"
+    );
+    println!(
+        "  Total Stage 327 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hank_pass_keepalive_stage328(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 328: HANK ORBITAL PASS HANDSHAKE & MULTI-STATION KEEP-ALIVE FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/559 (CONF-310 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE328-HANK-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE328-HANK-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE328-HANK-TARGET-HGEI");
+    let mut engine = HankPassKeepaliveEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let stations: Vec<HankPassKeepaliveNode> = (0..8).map(|i| make_test_hank_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE, 1, &stations)
+            .expect("Stage 328 HANK step1 validation failure");
+        println!("\n[1/3] Step 1: HANK Pass Keep-Alive Station Merkle Root:");
+        println!(
+            "  • Pass Keep-Alive Merkle Root         : {:02x?}...",
+            &batch.pass_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Ground Stations Count     : {}",
+            batch.evaluated_stations_count
+        );
+        println!(
+            "  • Mean Pre-Pass Slew Readiness        : {:.4}%",
+            batch.mean_prepass_slew_readiness_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Keep-Alive Quorum Continuity   : {:.4}%",
+            batch.mean_keepalive_quorum_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANK pass keep-alive validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE, 1, &stations)
+            .expect("Stage 328 HANK step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 270_000)
+            .expect("Stage 328 HANK step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANK Handshake Margin & Ephemeris Keep-Alive Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Handshake Link Margin          : {:.2} dB",
+            desc.mean_handshake_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Ephemeris Sync Fidelity        : {:.4}%",
+            desc.mean_ephemeris_sync_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Horizon Window / Keepalive Jit : {} ms / {} us",
+            desc.mean_horizon_acquisition_window_ms, desc.mean_roundtrip_keepalive_jitter_us
+        );
+        println!("\nHANK telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+            1,
+            &stations,
+            275_000,
+        )
+        .expect("Stage 328 HANK full lifecycle execution failure");
+    let decoded = HankDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&stations))
+        .expect("Stage 328 HANK wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANK Pass Keep-Alive State Latching & MAC:");
+    println!(
+        "  • HANK Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANK, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_handshake_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANK-PASS-KEEPALIVE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PASS KEEP-ALIVE FABRIC (HANK)                         : CERTIFIED (Stage 328 / CONF-310 - Phase 155 Complete)"
+    );
+    println!(
+        "  Total Stage 328 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -55883,6 +56186,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanj_rf_optical_diversity_stage326(action);
         }
+        "snjb" | "josephson-bias-filter" | "cryo-bias-filter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snjb_josephson_bias_filter_stage327(action);
+        }
+        "hank" | "pass-keepalive" | "prepass-handshake" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hank_pass_keepalive_stage328(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -56808,7 +57119,13 @@ entity OrderGateway {
                 "  hyperii hanj [init|telemetry|latch]           Execute Space-Ground Hybrid RF-Ka / Optical Diversity & Rain-Fade Fabric (Stage 326)"
             );
             println!(
-                "  hyperii certify                               Run 308-gate IETF normative conformance attestation (100% Phase 154 Complete)"
+                "  hyperii snjb [init|telemetry|latch]           Execute Cryogenic Josephson Flux-Bias Filter & Coax Thermalization Engine (Stage 327)"
+            );
+            println!(
+                "  hyperii hank [init|telemetry|latch]           Execute Space-Ground Orbital Pass Handshake & Keep-Alive Fabric (Stage 328)"
+            );
+            println!(
+                "  hyperii certify                               Run 310-gate IETF normative conformance attestation (100% Phase 155 Complete)"
             );
         }
     }

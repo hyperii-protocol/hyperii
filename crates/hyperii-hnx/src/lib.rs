@@ -1894,6 +1894,19 @@ pub use space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric::{
     MIN_HANJ_SWITCHOVER_CONTINUITY_PPM, PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
     PROFILE_RAIN_FADE_ADAPTIVE_FAILOVER, PROFILE_TROPOSPHERIC_DUAL_BAND_HANDOVER,
 };
+pub mod space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric;
+pub use space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric::{
+    compute_hank_mac, derive_merkle_root_hank, derive_post_state_root_hank,
+    derive_telemetry_digest_hank, is_valid_hank_profile, make_test_hank_node, HankDescriptor,
+    HankError, HankPassKeepaliveEngine, HankPassKeepaliveNode, HankValidatedBatch,
+    HANK_DEFAULT_FLAGS, HANK_DESCRIPTOR_BYTES, HANK_DOMAIN_CONTEXT,
+    HANK_FLAG_EPHEMERIS_HANDSHAKE_SYNCED, HANK_FLAG_KEEPALIVE_QUORUM_ACTIVE,
+    HANK_FLAG_PQ_AUTHENTICATED, HANK_FLAG_PREPASS_SLEW_LOCKED, HANK_MAGIC, HANK_WIRE_VERSION,
+    MAX_HANK_LATENCY_NS, MIN_HANK_EPHEMERIS_SYNC_PPM, MIN_HANK_HANDSHAKE_MARGIN_DB_X100,
+    MIN_HANK_KEEPALIVE_QUORUM_PPM, MIN_HANK_SLEW_READINESS_PPM,
+    PROFILE_CONTINUOUS_HORIZON_HANDOFF_LOCK, PROFILE_MULTI_STATION_KEEPALIVE_QUORUM,
+    PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

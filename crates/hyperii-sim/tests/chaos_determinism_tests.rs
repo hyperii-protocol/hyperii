@@ -33835,3 +33835,169 @@ fn integration_stage326_hanj_rf_optical_diversity_chaos_invariants() {
         engine1.execute_and_latch(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 3, &last_links, 310_000);
     assert!(matches!(reg_res, Err(HanjError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage327_snjb_josephson_bias_filter_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_josephson_bias_filter::{
+        make_test_snjb_node, SnjbBiasFilterNode, SnjbDescriptor, SnjbError,
+        SnjbJosephsonBiasFilterEngine, PROFILE_GROUND_LOOP_ISOLATED_DC_BIAS_BUS,
+        PROFILE_JOSEPHSON_FLUX_BIAS_ECCOSORB_FILTER, PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE,
+        SNJB_DEFAULT_FLAGS, SNJB_DESCRIPTOR_BYTES, SNJB_MAGIC, SNJB_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE327-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE327-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE327-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnjbJosephsonBiasFilterEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnjbJosephsonBiasFilterEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE,
+        PROFILE_JOSEPHSON_FLUX_BIAS_ECCOSORB_FILTER,
+        PROFILE_GROUND_LOOP_ISOLATED_DC_BIAS_BUS,
+    ];
+    let mut last_wire = [0u8; SNJB_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnjbBiasFilterNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnjbBiasFilterNode> =
+            (0..4).map(|i| make_test_snjb_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 240_000)
+            .expect("Chaos SNJB execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 240_000)
+            .expect("Chaos SNJB execution 2 failed");
+
+        assert_eq!(wire1.len(), SNJB_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNJB_MAGIC);
+        assert_eq!(desc1.version, SNJB_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNJB_DEFAULT_FLAGS);
+        assert!(SnjbDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE327-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnjbDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnjbError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnjbDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNJB chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE,
+        3,
+        &last_nodes,
+        240_000,
+    );
+    assert!(matches!(reg_res, Err(SnjbError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage328_hank_pass_keepalive_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hank_node, HankDescriptor, HankError, HankPassKeepaliveEngine,
+        HankPassKeepaliveNode, HANK_DEFAULT_FLAGS, HANK_DESCRIPTOR_BYTES, HANK_MAGIC,
+        HANK_WIRE_VERSION, PROFILE_CONTINUOUS_HORIZON_HANDOFF_LOCK,
+        PROFILE_MULTI_STATION_KEEPALIVE_QUORUM, PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+    };
+
+    let mac_key = blake3_hash(b"STAGE328-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE328-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE328-CHAOS-RX-HGEI");
+
+    let mut engine1 = HankPassKeepaliveEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HankPassKeepaliveEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+        PROFILE_MULTI_STATION_KEEPALIVE_QUORUM,
+        PROFILE_CONTINUOUS_HORIZON_HANDOFF_LOCK,
+    ];
+    let mut last_wire = [0u8; HANK_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_stations: Vec<HankPassKeepaliveNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let stations: Vec<HankPassKeepaliveNode> =
+            (0..4).map(|i| make_test_hank_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &stations, 275_000)
+            .expect("Chaos HANK execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &stations, 275_000)
+            .expect("Chaos HANK execution 2 failed");
+
+        assert_eq!(wire1.len(), HANK_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANK_MAGIC);
+        assert_eq!(desc1.version, HANK_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANK_DEFAULT_FLAGS);
+        assert!(
+            HankDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&stations)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_stations = stations;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE328-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HankDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_stations)
+        ),
+        Err(HankError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HankDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_stations)
+            )
+            .is_err(),
+            "HANK chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+        3,
+        &last_stations,
+        275_000,
+    );
+    assert!(matches!(reg_res, Err(HankError::NonMonotonicEpoch { .. })));
+}

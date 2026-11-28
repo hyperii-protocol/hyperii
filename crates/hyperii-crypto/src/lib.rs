@@ -1926,6 +1926,18 @@ pub use nanowire_topological_braiding_cryo_circulator_isolator::{
     SNCI_FLAG_BACKREFLECTION_ISOLATED, SNCI_FLAG_FLUX_QUENCH_GUARDED,
     SNCI_FLAG_NON_RECIPROCAL_LOCKED, SNCI_FLAG_PQ_AUTHENTICATED, SNCI_MAGIC, SNCI_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_josephson_bias_filter;
+pub use nanowire_topological_braiding_josephson_bias_filter::{
+    compute_snjb_mac, derive_merkle_root_snjb, derive_post_state_root_snjb,
+    derive_telemetry_digest_snjb, is_valid_snjb_profile, make_test_snjb_node, SnjbBiasFilterNode,
+    SnjbDescriptor, SnjbError, SnjbJosephsonBiasFilterEngine, SnjbValidatedBatch,
+    MAX_SNJB_LATENCY_NS, MIN_SNJB_BIAS_STABILITY_PPM, MIN_SNJB_GROUND_ISOLATION_DB_X100,
+    MIN_SNJB_IR_ATTENUATION_DB_X100, MIN_SNJB_JOHNSON_SUPPRESSION_PPM,
+    PROFILE_GROUND_LOOP_ISOLATED_DC_BIAS_BUS, PROFILE_JOSEPHSON_FLUX_BIAS_ECCOSORB_FILTER,
+    PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, SNJB_DEFAULT_FLAGS, SNJB_DESCRIPTOR_BYTES,
+    SNJB_DOMAIN_CONTEXT, SNJB_FLAG_BIAS_LOWPASS_LOCKED, SNJB_FLAG_COAX_THERMALIZED,
+    SNJB_FLAG_JOHNSON_NOISE_SUPPRESSED, SNJB_FLAG_PQ_AUTHENTICATED, SNJB_MAGIC, SNJB_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
