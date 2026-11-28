@@ -1815,6 +1815,20 @@ pub use space_ground_cv_anyonic_interplanetary_blackout_relay_fabric::{
     PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_radiation_scrubbing_fabric;
+pub use space_ground_cv_anyonic_interplanetary_radiation_scrubbing_fabric::{
+    compute_hane_mac, derive_merkle_root_hane, derive_post_state_root_hane,
+    derive_telemetry_digest_hane, is_valid_hane_profile, make_test_hane_node, HaneDescriptor,
+    HaneError, HaneRadiationScrubbingEngine, HaneScrubbingBankNode, HaneValidatedBatch,
+    HANE_DEFAULT_FLAGS, HANE_DESCRIPTOR_BYTES, HANE_DOMAIN_CONTEXT, HANE_FLAG_KEY_ROTATED,
+    HANE_FLAG_PQ_AUTHENTICATED, HANE_FLAG_SEU_CORRECTED, HANE_FLAG_TMR_SCRUBBED, HANE_MAGIC,
+    HANE_WIRE_VERSION, MAX_HANE_LATENCY_NS, MIN_HANE_BUFFER_HEADROOM_PPM,
+    MIN_HANE_RADIATION_MARGIN_DB_X100, MIN_HANE_RATCHET_CONTINUITY_PPM,
+    MIN_HANE_SCRUB_INTEGRITY_PPM, MIN_HANE_SEU_CORRECTION_PPM,
+    PROFILE_RADIATION_STORM_KEY_ZEROIZATION, PROFILE_SEU_REED_SOLOMON_RECOVERY,
+    PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

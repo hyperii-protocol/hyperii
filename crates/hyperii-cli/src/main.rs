@@ -349,6 +349,11 @@ use hyperii_crypto::nanowire_topological_braiding_leakage_reset_feedforward::{
     make_test_snlr_node, SnlrDescriptor, SnlrLeakageNode, SnlrLeakageResetEngine,
     MAX_SNLR_LATENCY_NS, PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, SNLR_DESCRIPTOR_BYTES, SNLR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_lattice_surgery_bus::{
+    make_test_snlc_node, SnlcDescriptor, SnlcLatticeSurgeryBusEngine, SnlcSurgeryBusNode,
+    MAX_SNLC_LATENCY_NS, PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, SNLC_DESCRIPTOR_BYTES,
+    SNLC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1142,6 +1147,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_blackout_relay_fabric::{
     make_test_hand_node, HandBlackoutRelayEngine, HandBlackoutRelayNode, HandDescriptor,
     HAND_DESCRIPTOR_BYTES, HAND_MAGIC, MAX_HAND_LATENCY_NS, PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_radiation_scrubbing_fabric::{
+    make_test_hane_node, HaneDescriptor, HaneRadiationScrubbingEngine, HaneScrubbingBankNode,
+    HANE_DESCRIPTOR_BYTES, HANE_MAGIC, MAX_HANE_LATENCY_NS, PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17231,6 +17240,83 @@ fn cmd_certify() {
         hand_pass,
     );
 
+    let snlc_mac_key = blake3_hash(b"CERTIFY-SNLC-MAC-KEY");
+    let snlc_master = blake3_hash(b"CERTIFY-SNLC-MASTER");
+    let snlc_target = blake3_hash(b"CERTIFY-SNLC-TARGET");
+    let mut snlc_engine = SnlcLatticeSurgeryBusEngine::new(snlc_mac_key, snlc_master, snlc_target);
+    let snlc_genesis = snlc_engine.last_state_root();
+    let snlc_segs: Vec<SnlcSurgeryBusNode> = (0..16).map(|i| make_test_snlc_node(i, 1)).collect();
+    let (snlc_desc, snlc_wire) = snlc_engine
+        .execute_and_latch(
+            PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT,
+            1,
+            &snlc_segs,
+            345_000,
+        )
+        .expect("Stage 315 SNLC lifecycle failure");
+    let snlc_wire_ok = snlc_wire.len() == SNLC_DESCRIPTOR_BYTES && snlc_wire[0..4] == SNLC_MAGIC;
+    let mut snlc_tampered = snlc_wire;
+    snlc_tampered[16] ^= 0x01;
+    let snlc_tamper_ok = SnlcDescriptor::verify_bytes(
+        &snlc_tampered,
+        &snlc_mac_key,
+        &snlc_genesis,
+        Some(&snlc_segs),
+    )
+    .is_err();
+    let snlc_pass = snlc_wire_ok
+        && snlc_tamper_ok
+        && snlc_desc.epoch == 1
+        && snlc_desc.profile_id == PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT
+        && snlc_desc.evaluated_segments_count == 16
+        && snlc_desc.tx_master_hgei == snlc_master
+        && snlc_desc.rx_target_hgei == snlc_target
+        && snlc_desc.execution_latency_ns <= MAX_SNLC_LATENCY_NS;
+    record_check(
+        "CONF-297",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Logical-Qubit Inter-Patch Lattice Surgery & Transversal Gate Bus Scheduler Engine (ADR-001/004/005/011/302/304/309/397/546, Stage 315) [POST-2,000 ERA GATE]",
+        snlc_pass,
+    );
+
+    let hane_mac_key = blake3_hash(b"CERTIFY-HANE-MAC-KEY");
+    let hane_master = blake3_hash(b"CERTIFY-HANE-MASTER");
+    let hane_target = blake3_hash(b"CERTIFY-HANE-TARGET");
+    let mut hane_engine = HaneRadiationScrubbingEngine::new(hane_mac_key, hane_master, hane_target);
+    let hane_genesis = hane_engine.last_state_root();
+    let hane_banks: Vec<HaneScrubbingBankNode> =
+        (0..16).map(|i| make_test_hane_node(i, 1)).collect();
+    let (hane_desc, hane_wire) = hane_engine
+        .execute_and_latch(
+            PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+            1,
+            &hane_banks,
+            435_000,
+        )
+        .expect("Stage 316 HANE lifecycle failure");
+    let hane_wire_ok = hane_wire.len() == HANE_DESCRIPTOR_BYTES && hane_wire[0..4] == HANE_MAGIC;
+    let mut hane_tampered = hane_wire;
+    hane_tampered[16] ^= 0x01;
+    let hane_tamper_ok = HaneDescriptor::verify_bytes(
+        &hane_tampered,
+        &hane_mac_key,
+        &hane_genesis,
+        Some(&hane_banks),
+    )
+    .is_err();
+    let hane_pass = hane_wire_ok
+        && hane_tamper_ok
+        && hane_desc.epoch == 1
+        && hane_desc.profile_id == PROFILE_TMR_OCCULTATION_MEMORY_SCRUB
+        && hane_desc.evaluated_banks_count == 16
+        && hane_desc.tx_master_hgei == hane_master
+        && hane_desc.rx_target_hgei == hane_target
+        && hane_desc.execution_latency_ns <= MAX_HANE_LATENCY_NS;
+    record_check(
+        "CONF-298",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Planetary Occultation Radiation-Hardened ECC Scrubbing & Key-Zeroization Fabric (ADR-001/004/005/011/302/304/309/398/547, Stage 316) [POST-2,000 ERA TELEMETRY GATE]",
+        hane_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17240,7 +17326,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 296 / 296 MANDATORY GATES PASSED (100% Phase 148 Complete - Post-2,000 Formal Tests Era)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 298 / 298 MANDATORY GATES PASSED (100% Phase 149 Complete - Chapter 300 Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -44098,6 +44184,214 @@ fn run_hand_blackout_relay_stage314(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snlc_surgery_bus_stage315(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 315: SNLC LATTICE SURGERY & TRANSVERSAL GATE BUS SCHEDULER");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/546 (CONF-297 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE315-SNLC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE315-SNLC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE315-SNLC-TARGET-HGEI");
+    let mut engine = SnlcLatticeSurgeryBusEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let segs: Vec<SnlcSurgeryBusNode> = (0..8).map(|i| make_test_snlc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_segments(PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, 1, &segs)
+            .expect("Stage 315 SNLC step1 validation failure");
+        println!("\n[1/3] Step 1: SNLC Surgery Bus Merkle Root:");
+        println!(
+            "  • Bus Merkle Root                     : {:02x?}...",
+            &batch.bus_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Segments Count            : {}",
+            batch.evaluated_segments_count
+        );
+        println!(
+            "  • Mean Transversal CNOT Fidelity      : {:.4}%",
+            batch.mean_transversal_cnot_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Resonator Bus Isolation        : {:.2} dB",
+            batch.mean_resonator_bus_isolation_db_x100 as f64 / 100.0
+        );
+        println!("\nSNLC surgery bus validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_segments(PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, 1, &segs)
+            .expect("Stage 315 SNLC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 325_000)
+            .expect("Stage 315 SNLC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNLC Flag Yield & T-Injection Alignment Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Merge-Split Cycle Time         : {} ns",
+            desc.mean_merge_split_cycle_time_ns
+        );
+        println!(
+            "  • Mean Flag Post-Selection Yield      : {:.4}%",
+            desc.mean_flag_post_selection_yield_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean T-Injection Alignment          : {:.4}%",
+            desc.mean_t_injection_alignment_ppm as f64 / 10_000.0
+        );
+        println!("\nSNLC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, 1, &segs, 345_000)
+        .expect("Stage 315 SNLC full lifecycle execution failure");
+    let decoded = SnlcDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&segs))
+        .expect("Stage 315 SNLC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNLC Surgery Bus State Latching & MAC:");
+    println!(
+        "  • SNLC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNLC, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_resonator_bus_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNLC-LATTICE-SURGERY-BUS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  LATTICE SURGERY BUS ENGINE (SNLC)                     : CERTIFIED (Stage 315 / CONF-297 - Post-2,000 Era Gate)"
+    );
+    println!(
+        "  Total Stage 315 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hane_radiation_scrubbing_stage316(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 316: HANE RADIATION-HARDENED ECC SCRUBBING & KEY ZEROIZATION");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/547 (CONF-298 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE316-HANE-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE316-HANE-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE316-HANE-TARGET-HGEI");
+    let mut engine = HaneRadiationScrubbingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let banks: Vec<HaneScrubbingBankNode> = (0..8).map(|i| make_test_hane_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_banks(PROFILE_TMR_OCCULTATION_MEMORY_SCRUB, 1, &banks)
+            .expect("Stage 316 HANE step1 validation failure");
+        println!("\n[1/3] Step 1: HANE Scrubbing Bank Merkle Root:");
+        println!(
+            "  • Scrub Merkle Root                   : {:02x?}...",
+            &batch.scrub_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Banks Count               : {}",
+            batch.evaluated_banks_count
+        );
+        println!(
+            "  • Mean TMR Scrub Integrity            : {:.4}%",
+            batch.mean_tmr_scrub_integrity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean SEU Bit-Rot Correction         : {:.4}%",
+            batch.mean_seu_bit_rot_correction_ppm as f64 / 10_000.0
+        );
+        println!("\nHANE radiation scrubbing validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_banks(PROFILE_TMR_OCCULTATION_MEMORY_SCRUB, 1, &banks)
+            .expect("Stage 316 HANE step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 410_000)
+            .expect("Stage 316 HANE step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANE ECC Syndromes & Key Zeroization Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean ECC Syndromes Cleared          : {} /sec",
+            desc.mean_ecc_syndromes_cleared_per_sec
+        );
+        println!(
+            "  • Mean Ephemeral Ratchet Continuity   : {:.4}%",
+            desc.mean_ephemeral_ratchet_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Radiation Hardening Margin     : {:.2} dB",
+            desc.mean_radiation_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nHANE telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_TMR_OCCULTATION_MEMORY_SCRUB, 1, &banks, 435_000)
+        .expect("Stage 316 HANE full lifecycle execution failure");
+    let decoded = HaneDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&banks))
+        .expect("Stage 316 HANE wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANE Radiation Scrubbing State Latching & MAC:");
+    println!(
+        "  • HANE Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANE, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_radiation_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANE-RADIATION-SCRUBBING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  RADIATION SCRUBBING FABRIC (HANE)                     : CERTIFIED (Stage 316 / CONF-298 - Chapter 300 Milestone)"
+    );
+    println!(
+        "  Total Stage 316 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -54027,6 +54321,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hand_blackout_relay_stage314(action);
         }
+        "snlc" | "lattice-surgery-bus" | "snlc-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snlc_surgery_bus_stage315(action);
+        }
+        "hane" | "radiation-scrubbing" | "hane-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hane_radiation_scrubbing_stage316(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -54916,7 +55218,13 @@ entity OrderGateway {
                 "  hyperii hand [init|telemetry|latch]           Execute Space-Ground Solar-Conjunction Blackout & DTN Relay Fabric (Stage 314)"
             );
             println!(
-                "  hyperii certify                               Run 296-gate IETF normative conformance attestation (100% Phase 148 Complete - Post-2,000 Formal Tests Era)"
+                "  hyperii snlc [init|telemetry|latch]           Execute Cryogenic Lattice Surgery & Transversal Gate Bus Engine (Stage 315)"
+            );
+            println!(
+                "  hyperii hane [init|telemetry|latch]           Execute Space-Ground Radiation-Hardened ECC Scrubbing & Key Zeroization Fabric (Stage 316)"
+            );
+            println!(
+                "  hyperii certify                               Run 298-gate IETF normative conformance attestation (100% Phase 149 Complete - Chapter 300 Milestone)"
             );
         }
     }

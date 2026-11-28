@@ -1850,6 +1850,19 @@ pub use nanowire_topological_braiding_leakage_reset_feedforward::{
     SNLR_FLAG_PQ_AUTHENTICATED, SNLR_FLAG_RESET_FIDELITY_VERIFIED, SNLR_MAGIC, SNLR_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_lattice_surgery_bus;
+pub use nanowire_topological_braiding_lattice_surgery_bus::{
+    compute_snlc_mac, derive_merkle_root_snlc, derive_post_state_root_snlc,
+    derive_telemetry_digest_snlc, is_valid_snlc_profile, make_test_snlc_node, SnlcDescriptor,
+    SnlcError, SnlcLatticeSurgeryBusEngine, SnlcSurgeryBusNode, SnlcValidatedBatch,
+    MAX_SNLC_LATENCY_NS, MIN_SNLC_BUS_ISOLATION_DB_X100, MIN_SNLC_CNOT_FIDELITY_PPM,
+    MIN_SNLC_POST_SELECT_YIELD_PPM, MIN_SNLC_T_INJECTION_PPM, MIN_SNLC_XTALK_SUPPRESSION_DB_X100,
+    PROFILE_BELL_MEDIATED_TRANSVERSAL_BUS, PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT,
+    PROFILE_MAGIC_STATE_T_INJECTION_SCHEDULER, SNLC_DEFAULT_FLAGS, SNLC_DESCRIPTOR_BYTES,
+    SNLC_DOMAIN_CONTEXT, SNLC_FLAG_BUS_CONTENTION_FREE, SNLC_FLAG_PQ_AUTHENTICATED,
+    SNLC_FLAG_SURGERY_ROUTED, SNLC_FLAG_T_INJECTION_VERIFIED, SNLC_MAGIC, SNLC_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

@@ -32881,3 +32881,157 @@ fn integration_stage314_hand_blackout_relay_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HandError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage315_snlc_lattice_surgery_bus_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snlc_node, SnlcDescriptor, SnlcError, SnlcLatticeSurgeryBusEngine,
+        SnlcSurgeryBusNode, PROFILE_BELL_MEDIATED_TRANSVERSAL_BUS,
+        PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, PROFILE_MAGIC_STATE_T_INJECTION_SCHEDULER,
+        SNLC_DEFAULT_FLAGS, SNLC_DESCRIPTOR_BYTES, SNLC_MAGIC, SNLC_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE315-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE315-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE315-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnlcLatticeSurgeryBusEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnlcLatticeSurgeryBusEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT,
+        PROFILE_BELL_MEDIATED_TRANSVERSAL_BUS,
+        PROFILE_MAGIC_STATE_T_INJECTION_SCHEDULER,
+    ];
+    let mut last_wire = [0u8; SNLC_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_segs: Vec<SnlcSurgeryBusNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let segs: Vec<SnlcSurgeryBusNode> = (0..4).map(|i| make_test_snlc_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &segs, 305_000)
+            .expect("Chaos SNLC execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &segs, 305_000)
+            .expect("Chaos SNLC execution 2 failed");
+
+        assert_eq!(wire1.len(), SNLC_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNLC_MAGIC);
+        assert_eq!(desc1.version, SNLC_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNLC_DEFAULT_FLAGS);
+        assert!(SnlcDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&segs)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_segs = segs;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE315-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnlcDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_segs)),
+        Err(SnlcError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnlcDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_segs))
+                .is_err(),
+            "SNLC chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT,
+        3,
+        &last_segs,
+        305_000,
+    );
+    assert!(matches!(reg_res, Err(SnlcError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage316_hane_radiation_scrubbing_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hane_node, HaneDescriptor, HaneError, HaneRadiationScrubbingEngine,
+        HaneScrubbingBankNode, HANE_DEFAULT_FLAGS, HANE_DESCRIPTOR_BYTES, HANE_MAGIC,
+        HANE_WIRE_VERSION, PROFILE_RADIATION_STORM_KEY_ZEROIZATION,
+        PROFILE_SEU_REED_SOLOMON_RECOVERY, PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+    };
+
+    let mac_key = blake3_hash(b"STAGE316-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE316-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE316-CHAOS-RX-HGEI");
+
+    let mut engine1 = HaneRadiationScrubbingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HaneRadiationScrubbingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+        PROFILE_SEU_REED_SOLOMON_RECOVERY,
+        PROFILE_RADIATION_STORM_KEY_ZEROIZATION,
+    ];
+    let mut last_wire = [0u8; HANE_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_banks: Vec<HaneScrubbingBankNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let banks: Vec<HaneScrubbingBankNode> =
+            (0..4).map(|i| make_test_hane_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &banks, 375_000)
+            .expect("Chaos HANE execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &banks, 375_000)
+            .expect("Chaos HANE execution 2 failed");
+
+        assert_eq!(wire1.len(), HANE_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANE_MAGIC);
+        assert_eq!(desc1.version, HANE_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANE_DEFAULT_FLAGS);
+        assert!(HaneDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&banks)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_banks = banks;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE316-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HaneDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_banks)),
+        Err(HaneError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HaneDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_banks))
+                .is_err(),
+            "HANE chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+        3,
+        &last_banks,
+        375_000,
+    );
+    assert!(matches!(reg_res, Err(HaneError::NonMonotonicEpoch { .. })));
+}
