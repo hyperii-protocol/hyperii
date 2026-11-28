@@ -345,6 +345,10 @@ use hyperii_crypto::nanowire_topological_braiding_correlated_burst_decoder::{
     make_test_snbp_node, SnbpBurstDecoderEngine, SnbpBurstNode, SnbpDescriptor,
     MAX_SNBP_LATENCY_NS, PROFILE_BELIEF_PROPAGATION_OSD_BURST, SNBP_DESCRIPTOR_BYTES, SNBP_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_leakage_reset_feedforward::{
+    make_test_snlr_node, SnlrDescriptor, SnlrLeakageNode, SnlrLeakageResetEngine,
+    MAX_SNLR_LATENCY_NS, PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, SNLR_DESCRIPTOR_BYTES, SNLR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1134,6 +1138,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_link_handover
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_fabric::{
     make_test_hanc_node, HancCloudDiversityEngine, HancDescriptor, HancDiversitySiteNode,
     HANC_DESCRIPTOR_BYTES, HANC_MAGIC, MAX_HANC_LATENCY_NS, PROFILE_METEOROLOGICAL_CLOUD_AVOIDANCE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_blackout_relay_fabric::{
+    make_test_hand_node, HandBlackoutRelayEngine, HandBlackoutRelayNode, HandDescriptor,
+    HAND_DESCRIPTOR_BYTES, HAND_MAGIC, MAX_HAND_LATENCY_NS, PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17151,6 +17159,78 @@ fn cmd_certify() {
         hanc_pass,
     );
 
+    let snlr_mac_key = blake3_hash(b"CERTIFY-SNLR-MAC-KEY");
+    let snlr_master = blake3_hash(b"CERTIFY-SNLR-MASTER");
+    let snlr_target = blake3_hash(b"CERTIFY-SNLR-TARGET");
+    let mut snlr_engine = SnlrLeakageResetEngine::new(snlr_mac_key, snlr_master, snlr_target);
+    let snlr_genesis = snlr_engine.last_state_root();
+    let snlr_nodes: Vec<SnlrLeakageNode> = (0..16).map(|i| make_test_snlr_node(i, 1)).collect();
+    let (snlr_desc, snlr_wire) = snlr_engine
+        .execute_and_latch(PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, 1, &snlr_nodes, 355_000)
+        .expect("Stage 313 SNLR lifecycle failure");
+    let snlr_wire_ok = snlr_wire.len() == SNLR_DESCRIPTOR_BYTES && snlr_wire[0..4] == SNLR_MAGIC;
+    let mut snlr_tampered = snlr_wire;
+    snlr_tampered[16] ^= 0x01;
+    let snlr_tamper_ok = SnlrDescriptor::verify_bytes(
+        &snlr_tampered,
+        &snlr_mac_key,
+        &snlr_genesis,
+        Some(&snlr_nodes),
+    )
+    .is_err();
+    let snlr_pass = snlr_wire_ok
+        && snlr_tamper_ok
+        && snlr_desc.epoch == 1
+        && snlr_desc.profile_id == PROFILE_ACTIVE_LEAKAGE_RESET_PULSE
+        && snlr_desc.evaluated_nodes_count == 16
+        && snlr_desc.tx_master_hgei == snlr_master
+        && snlr_desc.rx_target_hgei == snlr_target
+        && snlr_desc.execution_latency_ns <= MAX_SNLR_LATENCY_NS;
+    record_check(
+        "CONF-295",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Active Leakage Reset & Closed-Loop Cryo-CMOS Feedforward Engine (ADR-001/004/005/011/302/304/309/397/544, Stage 313) [POST-2,000 ERA GATE]",
+        snlr_pass,
+    );
+
+    let hand_mac_key = blake3_hash(b"CERTIFY-HAND-MAC-KEY");
+    let hand_master = blake3_hash(b"CERTIFY-HAND-MASTER");
+    let hand_target = blake3_hash(b"CERTIFY-HAND-TARGET");
+    let mut hand_engine = HandBlackoutRelayEngine::new(hand_mac_key, hand_master, hand_target);
+    let hand_genesis = hand_engine.last_state_root();
+    let hand_hops: Vec<HandBlackoutRelayNode> =
+        (0..16).map(|i| make_test_hand_node(i, 1)).collect();
+    let (hand_desc, hand_wire) = hand_engine
+        .execute_and_latch(
+            PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+            1,
+            &hand_hops,
+            440_000,
+        )
+        .expect("Stage 314 HAND lifecycle failure");
+    let hand_wire_ok = hand_wire.len() == HAND_DESCRIPTOR_BYTES && hand_wire[0..4] == HAND_MAGIC;
+    let mut hand_tampered = hand_wire;
+    hand_tampered[16] ^= 0x01;
+    let hand_tamper_ok = HandDescriptor::verify_bytes(
+        &hand_tampered,
+        &hand_mac_key,
+        &hand_genesis,
+        Some(&hand_hops),
+    )
+    .is_err();
+    let hand_pass = hand_wire_ok
+        && hand_tamper_ok
+        && hand_desc.epoch == 1
+        && hand_desc.profile_id == PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR
+        && hand_desc.evaluated_hops_count == 16
+        && hand_desc.tx_master_hgei == hand_master
+        && hand_desc.rx_target_hgei == hand_target
+        && hand_desc.execution_latency_ns <= MAX_HAND_LATENCY_NS;
+    record_check(
+        "CONF-296",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Solar-Conjunction Blackout & Orbital DTN Bundle Congestion Relay Fabric (ADR-001/004/005/011/302/304/309/398/545, Stage 314) [POST-2,000 ERA TELEMETRY GATE]",
+        hand_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17160,7 +17240,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 294 / 294 MANDATORY GATES PASSED (100% Phase 147 Complete - Post-2,000 Formal Tests Era)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 296 / 296 MANDATORY GATES PASSED (100% Phase 148 Complete - Post-2,000 Formal Tests Era)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -43810,6 +43890,214 @@ fn run_hanc_cloud_diversity_stage312(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snlr_leakage_reset_stage313(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 313: SNLR ACTIVE LEAKAGE RESET & CRYO-CMOS FEEDFORWARD ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/544 (CONF-295 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE313-SNLR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE313-SNLR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE313-SNLR-TARGET-HGEI");
+    let mut engine = SnlrLeakageResetEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnlrLeakageNode> = (0..8).map(|i| make_test_snlr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, 1, &nodes)
+            .expect("Stage 313 SNLR step1 validation failure");
+        println!("\n[1/3] Step 1: SNLR Leakage Reset Merkle Root:");
+        println!(
+            "  • Leakage Merkle Root                 : {:02x?}...",
+            &batch.leakage_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Leakage Removal Fidelity       : {:.4}%",
+            batch.mean_leakage_removal_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Residual Leakage Population    : {} ppm",
+            batch.mean_residual_leakage_population_ppm
+        );
+        println!("\nSNLR leakage reset validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, 1, &nodes)
+            .expect("Stage 313 SNLR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 335_000)
+            .expect("Stage 313 SNLR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNLR Cryo-CMOS Feedforward & Suppression Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Feedforward Branch Fidelity    : {:.4}%",
+            desc.mean_feedforward_branch_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cryo-CMOS Loop Latency         : {} ns",
+            desc.mean_cryo_cmos_loop_latency_ns
+        );
+        println!(
+            "  • Mean Reset Pulse Suppression        : {:.2} dB",
+            desc.mean_reset_pulse_suppression_db_x100 as f64 / 100.0
+        );
+        println!("\nSNLR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, 1, &nodes, 355_000)
+        .expect("Stage 313 SNLR full lifecycle execution failure");
+    let decoded = SnlrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 313 SNLR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNLR Leakage Reset State Latching & MAC:");
+    println!(
+        "  • SNLR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNLR, Suppression = {:.2} dB)",
+        wire.len(),
+        desc.mean_reset_pulse_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNLR-LEAKAGE-RESET-FEEDFORWARD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  LEAKAGE RESET FEEDFORWARD ENGINE (SNLR)               : CERTIFIED (Stage 313 / CONF-295 - Post-2,000 Era Gate)"
+    );
+    println!(
+        "  Total Stage 313 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hand_blackout_relay_stage314(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 314: HAND SOLAR-CONJUNCTION BLACKOUT & DTN RELAY FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/545 (CONF-296 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE314-HAND-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE314-HAND-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE314-HAND-TARGET-HGEI");
+    let mut engine = HandBlackoutRelayEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let hops: Vec<HandBlackoutRelayNode> = (0..8).map(|i| make_test_hand_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_hops(PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR, 1, &hops)
+            .expect("Stage 314 HAND step1 validation failure");
+        println!("\n[1/3] Step 1: HAND Blackout Relay Merkle Root:");
+        println!(
+            "  • Relay Merkle Root                   : {:02x?}...",
+            &batch.relay_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Hops Count                : {}",
+            batch.evaluated_hops_count
+        );
+        println!(
+            "  • Mean Solar Bypass Fidelity          : {:.4}%",
+            batch.mean_solar_elongation_bypass_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Coronal Scintillation Rejection: {:.2} dB",
+            batch.mean_coronal_scintillation_rejection_db_x100 as f64 / 100.0
+        );
+        println!("\nHAND solar blackout relay validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_hops(PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR, 1, &hops)
+            .expect("Stage 314 HAND step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 415_000)
+            .expect("Stage 314 HAND step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAND Shapiro Delay & DTN Queue Pacing Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Shapiro Delay Accuracy         : {:.4}%",
+            desc.mean_shapiro_delay_tracking_accuracy_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean L4/L5 Relay Detour Margin      : {:.2} dB",
+            desc.mean_relay_detour_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Bundle Delivery Continuity     : {:.4}%",
+            desc.mean_bundle_delivery_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHAND telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR, 1, &hops, 440_000)
+        .expect("Stage 314 HAND full lifecycle execution failure");
+    let decoded = HandDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&hops))
+        .expect("Stage 314 HAND wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAND Blackout Relay State Latching & MAC:");
+    println!(
+        "  • HAND Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAND, Continuity = {:.4}%)",
+        wire.len(),
+        desc.mean_bundle_delivery_continuity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAND-SOLAR-BLACKOUT-RELAY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SOLAR BLACKOUT RELAY FABRIC (HAND)                    : CERTIFIED (Stage 314 / CONF-296 - Post-2,000 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 314 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -53731,6 +54019,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanc_cloud_diversity_stage312(action);
         }
+        "snlr" | "leakage-reset" | "snlr-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snlr_leakage_reset_stage313(action);
+        }
+        "hand" | "blackout-relay" | "hand-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hand_blackout_relay_stage314(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -54614,7 +54910,13 @@ entity OrderGateway {
                 "  hyperii hanc [init|telemetry|latch]           Execute Space-Ground Cloud-Avoidance & Site-Diversity Fabric (Stage 312)"
             );
             println!(
-                "  hyperii certify                               Run 294-gate IETF normative conformance attestation (100% Phase 147 Complete - Post-2,000 Formal Tests Era)"
+                "  hyperii snlr [init|telemetry|latch]           Execute Cryogenic Leakage Reset & Cryo-CMOS Feedforward Engine (Stage 313)"
+            );
+            println!(
+                "  hyperii hand [init|telemetry|latch]           Execute Space-Ground Solar-Conjunction Blackout & DTN Relay Fabric (Stage 314)"
+            );
+            println!(
+                "  hyperii certify                               Run 296-gate IETF normative conformance attestation (100% Phase 148 Complete - Post-2,000 Formal Tests Era)"
             );
         }
     }

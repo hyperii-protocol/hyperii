@@ -1837,6 +1837,19 @@ pub use nanowire_topological_braiding_correlated_burst_decoder::{
     SNBP_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_leakage_reset_feedforward;
+pub use nanowire_topological_braiding_leakage_reset_feedforward::{
+    compute_snlr_mac, derive_merkle_root_snlr, derive_post_state_root_snlr,
+    derive_telemetry_digest_snlr, is_valid_snlr_profile, make_test_snlr_node, SnlrDescriptor,
+    SnlrError, SnlrLeakageNode, SnlrLeakageResetEngine, SnlrValidatedBatch, MAX_SNLR_LATENCY_NS,
+    MIN_SNLR_FEEDFORWARD_FIDELITY_PPM, MIN_SNLR_LEAKAGE_REMOVAL_PPM,
+    MIN_SNLR_RESET_SUPPRESSION_DB_X100, MIN_SNLR_SUBSPACE_RETURN_PPM,
+    PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, PROFILE_CRYO_CMOS_CONDITIONAL_FEEDFORWARD,
+    PROFILE_TWO_LEVEL_SUBSPACE_PROJECTION, SNLR_DEFAULT_FLAGS, SNLR_DESCRIPTOR_BYTES,
+    SNLR_DOMAIN_CONTEXT, SNLR_FLAG_FEEDFORWARD_LOCKED, SNLR_FLAG_LEAKAGE_PURGED,
+    SNLR_FLAG_PQ_AUTHENTICATED, SNLR_FLAG_RESET_FIDELITY_VERIFIED, SNLR_MAGIC, SNLR_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

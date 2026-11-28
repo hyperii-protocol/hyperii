@@ -32731,3 +32731,153 @@ fn integration_stage312_hanc_cloud_diversity_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HancError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage313_snlr_leakage_reset_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snlr_node, SnlrDescriptor, SnlrError, SnlrLeakageNode,
+        SnlrLeakageResetEngine, PROFILE_ACTIVE_LEAKAGE_RESET_PULSE,
+        PROFILE_CRYO_CMOS_CONDITIONAL_FEEDFORWARD, PROFILE_TWO_LEVEL_SUBSPACE_PROJECTION,
+        SNLR_DEFAULT_FLAGS, SNLR_DESCRIPTOR_BYTES, SNLR_MAGIC, SNLR_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE313-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE313-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE313-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnlrLeakageResetEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnlrLeakageResetEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_ACTIVE_LEAKAGE_RESET_PULSE,
+        PROFILE_CRYO_CMOS_CONDITIONAL_FEEDFORWARD,
+        PROFILE_TWO_LEVEL_SUBSPACE_PROJECTION,
+    ];
+    let mut last_wire = [0u8; SNLR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnlrLeakageNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnlrLeakageNode> = (0..4).map(|i| make_test_snlr_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 310_000)
+            .expect("Chaos SNLR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 310_000)
+            .expect("Chaos SNLR execution 2 failed");
+
+        assert_eq!(wire1.len(), SNLR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNLR_MAGIC);
+        assert_eq!(desc1.version, SNLR_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNLR_DEFAULT_FLAGS);
+        assert!(SnlrDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE313-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnlrDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnlrError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnlrDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNLR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_ACTIVE_LEAKAGE_RESET_PULSE, 3, &last_nodes, 310_000);
+    assert!(matches!(reg_res, Err(SnlrError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage314_hand_blackout_relay_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hand_node, HandBlackoutRelayEngine, HandBlackoutRelayNode, HandDescriptor,
+        HandError, HAND_DEFAULT_FLAGS, HAND_DESCRIPTOR_BYTES, HAND_MAGIC, HAND_WIRE_VERSION,
+        PROFILE_DTN_BUNDLE_BACKPRESSURE_PACING, PROFILE_SHAPIRO_GRAVITATIONAL_DELAY_LOCK,
+        PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+    };
+
+    let mac_key = blake3_hash(b"STAGE314-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE314-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE314-CHAOS-RX-HGEI");
+
+    let mut engine1 = HandBlackoutRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HandBlackoutRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+        PROFILE_SHAPIRO_GRAVITATIONAL_DELAY_LOCK,
+        PROFILE_DTN_BUNDLE_BACKPRESSURE_PACING,
+    ];
+    let mut last_wire = [0u8; HAND_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_hops: Vec<HandBlackoutRelayNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let hops: Vec<HandBlackoutRelayNode> =
+            (0..4).map(|i| make_test_hand_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &hops, 390_000)
+            .expect("Chaos HAND execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &hops, 390_000)
+            .expect("Chaos HAND execution 2 failed");
+
+        assert_eq!(wire1.len(), HAND_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HAND_MAGIC);
+        assert_eq!(desc1.version, HAND_WIRE_VERSION);
+        assert_eq!(desc1.flags, HAND_DEFAULT_FLAGS);
+        assert!(HandDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&hops)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_hops = hops;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE314-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HandDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_hops)),
+        Err(HandError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HandDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_hops))
+                .is_err(),
+            "HAND chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+        3,
+        &last_hops,
+        390_000,
+    );
+    assert!(matches!(reg_res, Err(HandError::NonMonotonicEpoch { .. })));
+}

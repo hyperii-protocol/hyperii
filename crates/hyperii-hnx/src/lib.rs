@@ -1801,6 +1801,20 @@ pub use space_ground_cv_anyonic_interplanetary_cloud_diversity_routing_fabric::{
     PROFILE_MULTI_SITE_APERTURE_DIVERSITY, PROFILE_ORBITAL_DTN_CUSTODY_REROUTE,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_blackout_relay_fabric;
+pub use space_ground_cv_anyonic_interplanetary_blackout_relay_fabric::{
+    compute_hand_mac, derive_merkle_root_hand, derive_post_state_root_hand,
+    derive_telemetry_digest_hand, is_valid_hand_profile, make_test_hand_node,
+    HandBlackoutRelayEngine, HandBlackoutRelayNode, HandDescriptor, HandError, HandValidatedBatch,
+    HAND_DEFAULT_FLAGS, HAND_DESCRIPTOR_BYTES, HAND_DOMAIN_CONTEXT, HAND_FLAG_CONJUNCTION_BYPASSED,
+    HAND_FLAG_DTN_BACKPRESSURE_PACED, HAND_FLAG_PQ_AUTHENTICATED, HAND_FLAG_SHAPIRO_DELAY_LOCKED,
+    HAND_MAGIC, HAND_WIRE_VERSION, MAX_HAND_LATENCY_NS, MIN_HAND_BYPASS_FIDELITY_PPM,
+    MIN_HAND_DELIVERY_CONTINUITY_PPM, MIN_HAND_DETOUR_MARGIN_DB_X100, MIN_HAND_QUEUE_HEADROOM_PPM,
+    MIN_HAND_SCINTILLATION_REJECTION_DB_X100, MIN_HAND_SHAPIRO_ACCURACY_PPM,
+    PROFILE_DTN_BUNDLE_BACKPRESSURE_PACING, PROFILE_SHAPIRO_GRAVITATIONAL_DELAY_LOCK,
+    PROFILE_SOLAR_CONJUNCTION_L4_L5_DETOUR,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

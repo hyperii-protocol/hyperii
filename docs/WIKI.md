@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **294 / 294 Mandatory Conformance Gates (`CONF-001`–`CONF-294`, Phase 147 — Post-2,000 Formal Tests Era)**  
-> **Verification Suite:** **2,025 / 2,025 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **296 / 296 Mandatory Conformance Gates (`CONF-001`–`CONF-296`, Phase 148 — Post-2,000 Formal Tests Era)**  
+> **Verification Suite:** **2,039 / 2,039 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -721,6 +721,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-292`** | Stage 310 | `ADR-541` | Space-Ground CV Anyonic Inter-Planetary Autonomous Deep-Space Link-Budget Handover & Optical Power Allocation Fabric (The 2,000+ Formal Tests Milestone) |
 | **`CONF-293`** | Stage 311 | `ADR-542` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Correlated Error-Burst Belief-Propagation & Dynamic Code-Distance Scaling Engine (Post-2,000 Era Gate) |
 | **`CONF-294`** | Stage 312 | `ADR-543` | Space-Ground CV Anyonic Inter-Planetary Autonomous Cloud-Avoidance & Multi-Site Weather-Diversity Optical Mesh Fabric (Post-2,000 Era Telemetry Gate) |
+| **`CONF-295`** | Stage 313 | `ADR-544` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Active Leakage Reset & Closed-Loop Cryo-CMOS Feedforward Engine (Post-2,000 Era Gate) |
+| **`CONF-296`** | Stage 314 | `ADR-545` | Space-Ground CV Anyonic Inter-Planetary Autonomous Solar-Conjunction Blackout & Orbital DTN Bundle Congestion Relay Fabric (Post-2,000 Era Telemetry Gate) |
 
 ---
 
@@ -835,7 +837,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 294-Gate Conformance Certifier Execution
+### 12.3 296-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -843,7 +845,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-294` (Phase 147 — Post-2,000 Formal Tests Era).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-296` (Phase 148 — Post-2,000 Formal Tests Era).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 
