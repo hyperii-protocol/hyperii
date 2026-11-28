@@ -1,0 +1,83 @@
+# HyperII v3.0 — Cross-Laptop Session Handoff & Living Memory
+
+> **Purpose:** Single Git-tracked source of truth so work switches seamlessly between **Windows** and **Ubuntu** without manually copying `~/.gemini` conversation files. Always read this file at session start and update it before pushing at session end.
+
+---
+
+## 1. Current Verified Baseline
+
+| Metric | Current Value |
+| :--- | :--- |
+| **Branch / Baseline Commit** | `main` (Phase 150 at `f1efb00` + cross-OS sync & `GEMINI.md` setup) |
+| **Remotes** | `origin` (GitLab: `https://gitlab.com/nimnaofficials/HyperII-API.git`) & `github` (GitHub: `https://github.com/NimnaOfficial/HyperII-Core-Private.git`) |
+| **Completed Phases / Stages** | **150 Phases / 318 Stages** (`Stage 1`–`Stage 318`) |
+| **Normative ADRs** | `ADR-001`–`ADR-549` |
+| **IETF Conformance Gates** | **`CONF-001`–`CONF-300` (`300 / 300` MANDATORY GATES)** |
+| **Master Spec Chapters** | `Ch. 1`–`Ch. 302` |
+| **Workspace Test Suite** | **`2,067 / 2,067` Tests Passing** (`0 failed; 0 ignored`) |
+
+---
+
+## 2. Most Recent Completed Milestone: Phase 150 (`f1efb00`, 2026-11-28)
+
+- **Stage 317 (`SNQC` — `ADR-548` / `CONF-299` / Chapter 301):**
+  - Crate: `crates/hyperii-crypto/src/nanowire_topological_braiding_error_budget_governor.rs`
+  - Engine: `SnqcErrorBudgetGovernorEngine` | Wire: 240B `SnqcDescriptor` (`SNQC`) | Domain: `HYPERII-V3-SNQC-ERROR-BUDGET-GOVERNOR-V1`
+  - Tests: `crates/hyperii-crypto/tests/nanowire_topological_braiding_error_budget_governor_tests.rs` + `integration_stage317_snqc_error_budget_governor_chaos_invariants`
+  - CLI: `hyperii snqc [init|telemetry|latch]`
+- **Stage 318 (`HANF` — `ADR-549` / `CONF-300` / Chapter 302):**
+  - Crate: `crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric.rs`
+  - Engine: `HanfPolarizationQkdEngine` | Wire: 240B `HanfDescriptor` (`HANF`) | Domain: `HYPERII-V3-HANF-POLARIZATION-QKD-RELAY-V1`
+  - Tests: `crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric_tests.rs` + `integration_stage318_hanf_polarization_qkd_chaos_invariants`
+  - CLI: `hyperii hanf [init|telemetry|latch]`
+- **Phase 150 Verification (Observed on Windows):**
+  - `cargo fmt --check` (all 11 crates): PASS
+  - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings)
+  - `cargo test --workspace --locked`: `2,067 passed; 0 failed; 0 ignored`
+  - `scripts/verify-all.ps1`: `ALL 9 VERIFICATION GATES PASSED` (note: local Docker daemon offline -> container/K8s gate ran in syntax/manifest dry-run mode)
+
+---
+
+## 3. Dual-Laptop Workflow & Machine Notes
+
+- **Windows Laptop:**
+  - Repo path: `C:\Users\SANDANIMNE\Desktop\MyCodes\HyperII_API`
+  - Sync script: `powershell -ExecutionPolicy Bypass -File scripts/sync-repo.ps1 -Action status|pull|push`
+  - Full check: `powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1`
+- **Ubuntu Laptop:**
+  - Repo path: `/home/nima/projects/HyperII_API`
+  - Sync script: `./scripts/sync-repo.sh status|pull|push`
+  - Full check: `./scripts/verify-all.sh`
+- **Why Fresh Native Chats Work Best:**
+  - Copying `~/.gemini/antigravity-cli` across Windows <-> Ubuntu retains the original OS workspace root (`C:\...`) in migrated conversation metadata, causing `run_command` to fail on Linux (`C:\...: no such directory`).
+  - Instead, open a **fresh Antigravity chat inside the current laptop's native repo folder**. Antigravity auto-loads `GEMINI.md` and the agent reads `docs/SESSION_HANDOFF.md` to resume with full context.
+
+---
+
+## 4. Next Queued Implementation Scope (Phase 151+)
+
+When the user triggers the next implementation phase (**Phase 151: Stages 319 & 320**):
+
+1. **Paired Subsystem Allocation (Verify Zero Collisions First):**
+   - **Stage 319 (`hyperii-crypto`):** Cryogenic Superconducting Nanowire Topological Anyonic subsystem -> `ADR-550` / `CONF-301` / Chapter 303 (+3 unit, +3 integration, +1 chaos = `+7` tests).
+   - **Stage 320 (`hyperii-hnx`):** Space-Ground Continuous-Variable Anyonic Inter-Planetary subsystem -> `ADR-551` / `CONF-302` / Chapter 304 (+3 unit, +3 integration, +1 chaos = `+7` tests).
+   - **Expected Post-Phase 151 Totals:** `151 Phases` | `320 Stages` | `ADR-001`–`ADR-551` | `CONF-001`–`CONF-302` (`302 / 302`) | `Ch. 303–304` | `2,081 / 2,081` Tests (`+14`).
+2. **Pre-Commit Checklist:**
+   - Run `Select-String` (Windows) or `rg` (Ubuntu) across codebase + docs confirming fresh 4-char magic tags (`SN*` / `HA*`), file names, `Stage 319`/`320`, `CONF-301`/`302`, `ADR-550`/`551` have zero conflicts.
+   - Follow `GEMINI.md` Sections 2–4 end-to-end, update this file (`docs/SESSION_HANDOFF.md`), selectively stage only intended repo files, and push to both `origin` and `github`.
+
+---
+
+## 5. Private / Local Untracked Assets (Never Stage or Push)
+
+Keep the following local/private items out of Git commits unless explicitly instructed by the user:
+- `edu_doc/` (listed in `.gitignore`)
+- `HyperII_v3_Academic_Presentation.pptx`
+- `HyperII_v3_Comprehensive_Architecture_and_Roadmap_Report.pdf`
+- `HyperII_v3_Eraser_IO_Architecture_Diagram_Guide.txt`
+- `HyperII_v3_Visual_Demo_and_Studio_UI_Guide.pdf`
+- `docs/HyperII v3.0 (v3.0.0-FINAL) — Unified Identity-First Communication Architecture Diagrm.svg`
+- `docs/hyperii_digrm_code.txt`
+- `docs/hyperii_v3_architecture.drawio`
+- `scratch/`
+- `scripts/generate_report_pdf.py`

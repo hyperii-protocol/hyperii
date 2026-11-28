@@ -1,0 +1,30 @@
+# ==============================================================================
+# HyperII v3.0 — Cross-Platform Git Line-Ending Rules (Windows <-> Ubuntu)
+# ==============================================================================
+
+# Preserve auto text detection while forcing POSIX scripts & Dockerfiles to LF
+* text=auto
+
+# Shell scripts and container build files MUST stay LF even under Windows autocrlf
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+
+# Windows scripts -> CRLF for PowerShell 5.1 / cmd compatibility
+*.ps1       text eol=crlf
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+
+# Binary files
+*.png       binary
+*.jpg       binary
+*.pdf       binary
+*.docx      binary
+*.pptx      binary
+*.o         binary
+*.a         binary
+*.lib       binary
+*.dll       binary
+*.so        binary
+*.dylib     binary
+*.exe       binary
+*.wasm      binary
