@@ -358,6 +358,11 @@ use hyperii_crypto::nanowire_topological_braiding_error_budget_governor::{
     make_test_snqc_node, SnqcDescriptor, SnqcErrorBudgetGovernorEngine, SnqcGovernorDomainNode,
     MAX_SNQC_LATENCY_NS, PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, SNQC_DESCRIPTOR_BYTES, SNQC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_readout_multiplexer::{
+    make_test_snqr_node, SnqrDescriptor, SnqrReadoutMultiplexerEngine, SnqrReadoutNode,
+    MAX_SNQR_LATENCY_NS, PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, SNQR_DESCRIPTOR_BYTES,
+    SNQR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1160,6 +1165,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_f
     make_test_hanf_node, HanfDescriptor, HanfPolarizationQkdEngine, HanfPolarizationQkdNode,
     HANF_DESCRIPTOR_BYTES, HANF_MAGIC, MAX_HANF_LATENCY_NS,
     PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_adaptive_array_phasing_fabric::{
+    make_test_hang_node, HangApertureNode, HangArrayPhasingEngine, HangDescriptor,
+    HANG_DESCRIPTOR_BYTES, HANG_MAGIC, MAX_HANG_LATENCY_NS,
+    PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17405,6 +17415,84 @@ fn cmd_certify() {
         hanf_pass,
     );
 
+    let snqr_mac_key = blake3_hash(b"CERTIFY-SNQR-MAC-KEY");
+    let snqr_master = blake3_hash(b"CERTIFY-SNQR-MASTER");
+    let snqr_target = blake3_hash(b"CERTIFY-SNQR-TARGET");
+    let mut snqr_engine = SnqrReadoutMultiplexerEngine::new(snqr_mac_key, snqr_master, snqr_target);
+    let snqr_genesis = snqr_engine.last_state_root();
+    let snqr_resonators: Vec<SnqrReadoutNode> =
+        (0..16).map(|i| make_test_snqr_node(i, 1)).collect();
+    let (snqr_desc, snqr_wire) = snqr_engine
+        .execute_and_latch(
+            PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+            1,
+            &snqr_resonators,
+            295_000,
+        )
+        .expect("Stage 319 SNQR lifecycle failure");
+    let snqr_wire_ok = snqr_wire.len() == SNQR_DESCRIPTOR_BYTES && snqr_wire[0..4] == SNQR_MAGIC;
+    let mut snqr_tampered = snqr_wire;
+    snqr_tampered[16] ^= 0x01;
+    let snqr_tamper_ok = SnqrDescriptor::verify_bytes(
+        &snqr_tampered,
+        &snqr_mac_key,
+        &snqr_genesis,
+        Some(&snqr_resonators),
+    )
+    .is_err();
+    let snqr_pass = snqr_wire_ok
+        && snqr_tamper_ok
+        && snqr_desc.epoch == 1
+        && snqr_desc.profile_id == PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT
+        && snqr_desc.evaluated_resonators_count == 16
+        && snqr_desc.tx_master_hgei == snqr_master
+        && snqr_desc.rx_target_hgei == snqr_target
+        && snqr_desc.execution_latency_ns <= MAX_SNQR_LATENCY_NS;
+    record_check(
+        "CONF-301",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Quantum Readout Resonator Multiplexing & Josephson Parametric Gain Calibration Engine (ADR-001/004/005/011/302/304/309/397/550, Stage 319) [POST-CONF-300 ERA GATE]",
+        snqr_pass,
+    );
+
+    let hang_mac_key = blake3_hash(b"CERTIFY-HANG-MAC-KEY");
+    let hang_master = blake3_hash(b"CERTIFY-HANG-MASTER");
+    let hang_target = blake3_hash(b"CERTIFY-HANG-TARGET");
+    let mut hang_engine = HangArrayPhasingEngine::new(hang_mac_key, hang_master, hang_target);
+    let hang_genesis = hang_engine.last_state_root();
+    let hang_apertures: Vec<HangApertureNode> =
+        (0..16).map(|i| make_test_hang_node(i, 1)).collect();
+    let (hang_desc, hang_wire) = hang_engine
+        .execute_and_latch(
+            PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+            1,
+            &hang_apertures,
+            345_000,
+        )
+        .expect("Stage 320 HANG lifecycle failure");
+    let hang_wire_ok = hang_wire.len() == HANG_DESCRIPTOR_BYTES && hang_wire[0..4] == HANG_MAGIC;
+    let mut hang_tampered = hang_wire;
+    hang_tampered[16] ^= 0x01;
+    let hang_tamper_ok = HangDescriptor::verify_bytes(
+        &hang_tampered,
+        &hang_mac_key,
+        &hang_genesis,
+        Some(&hang_apertures),
+    )
+    .is_err();
+    let hang_pass = hang_wire_ok
+        && hang_tamper_ok
+        && hang_desc.epoch == 1
+        && hang_desc.profile_id == PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK
+        && hang_desc.evaluated_apertures_count == 16
+        && hang_desc.tx_master_hgei == hang_master
+        && hang_desc.rx_target_hgei == hang_target
+        && hang_desc.execution_latency_ns <= MAX_HANG_LATENCY_NS;
+    record_check(
+        "CONF-302",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Station Adaptive Array Phasing & Synthetic Aperture Coherent Combining Fabric (ADR-001/004/005/011/302/304/309/398/551, Stage 320) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hang_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17414,7 +17502,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 300 / 300 MANDATORY GATES PASSED (100% Phase 150 Complete - The CONF-300 & 150-Phase Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 302 / 302 MANDATORY GATES PASSED (100% Phase 151 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -44693,6 +44781,224 @@ fn run_hanf_polarization_qkd_stage318(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snqr_readout_multiplexer_stage319(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 319: SNQR QUANTUM READOUT RESONATOR MULTIPLEXER & JOSEPHSON PARAMETRIC GAIN");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/550 (CONF-301 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE319-SNQR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE319-SNQR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE319-SNQR-TARGET-HGEI");
+    let mut engine = SnqrReadoutMultiplexerEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let resonators: Vec<SnqrReadoutNode> = (0..8).map(|i| make_test_snqr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_resonators(PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, 1, &resonators)
+            .expect("Stage 319 SNQR step1 validation failure");
+        println!("\n[1/3] Step 1: SNQR Readout Resonator Merkle Root:");
+        println!(
+            "  • Resonator Merkle Root               : {:02x?}...",
+            &batch.resonator_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Resonators Count          : {}",
+            batch.evaluated_resonators_count
+        );
+        println!(
+            "  • Mean Resonator Readout Fidelity     : {:.4}%",
+            batch.mean_resonator_readout_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Quantum Efficiency             : {:.4}%",
+            batch.mean_quantum_efficiency_ppm as f64 / 10_000.0
+        );
+        println!("\nSNQR readout multiplexer validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_resonators(PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, 1, &resonators)
+            .expect("Stage 319 SNQR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 290_000)
+            .expect("Stage 319 SNQR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNQR Parametric Gain & Dispersive Readout Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Parametric Gain Margin         : {:.2} dB",
+            desc.mean_parametric_gain_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Frequency Mux Isolation        : {:.2} dB",
+            desc.mean_frequency_mux_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Dispersive Shift / Jitter      : {} kHz / {} ps",
+            desc.mean_dispersive_shift_khz, desc.mean_snspd_readout_jitter_ps
+        );
+        println!("\nSNQR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+            1,
+            &resonators,
+            295_000,
+        )
+        .expect("Stage 319 SNQR full lifecycle execution failure");
+    let decoded = SnqrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&resonators))
+        .expect("Stage 319 SNQR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNQR Readout Multiplexer State Latching & MAC:");
+    println!(
+        "  • SNQR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNQR, Gain = {:.2} dB)",
+        wire.len(),
+        desc.mean_parametric_gain_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNQR-READOUT-MULTIPLEXER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  READOUT MULTIPLEXER ENGINE (SNQR)                     : CERTIFIED (Stage 319 / CONF-301)"
+    );
+    println!(
+        "  Total Stage 319 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hang_array_phasing_stage320(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 320: HANG ADAPTIVE GROUND-STATION ARRAY PHASING & SYNTHETIC APERTURE FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/551 (CONF-302 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE320-HANG-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE320-HANG-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE320-HANG-TARGET-HGEI");
+    let mut engine = HangArrayPhasingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let apertures: Vec<HangApertureNode> = (0..8).map(|i| make_test_hang_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_apertures(PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, 1, &apertures)
+            .expect("Stage 320 HANG step1 validation failure");
+        println!("\n[1/3] Step 1: HANG Adaptive Array Aperture Merkle Root:");
+        println!(
+            "  • Aperture Merkle Root                : {:02x?}...",
+            &batch.aperture_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Apertures Count           : {}",
+            batch.evaluated_apertures_count
+        );
+        println!(
+            "  • Mean Co-Phasing Strehl Ratio        : {:.4}%",
+            batch.mean_co_phasing_strehl_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Piston Phase-Lock Stability    : {:.4}%",
+            batch.mean_piston_phase_lock_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nHANG adaptive array phasing validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_apertures(PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, 1, &apertures)
+            .expect("Stage 320 HANG step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 335_000)
+            .expect("Stage 320 HANG step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANG Array Combining Gain & Delay Tracking Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Array Combining Gain           : {:.2} dB",
+            desc.mean_array_combining_gain_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Residual Phase Jitter          : {} urad",
+            desc.mean_residual_phase_jitter_urad
+        );
+        println!(
+            "  • Mean Atmospheric Delay Tracking     : {:.4}%",
+            desc.mean_atmospheric_delay_tracking_ppm as f64 / 10_000.0
+        );
+        println!("\nHANG telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+            1,
+            &apertures,
+            345_000,
+        )
+        .expect("Stage 320 HANG full lifecycle execution failure");
+    let decoded = HangDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&apertures))
+        .expect("Stage 320 HANG wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANG Adaptive Array Phasing State Latching & MAC:");
+    println!(
+        "  • HANG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANG, Gain = {:.2} dB)",
+        wire.len(),
+        desc.mean_array_combining_gain_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANG-ADAPTIVE-ARRAY-PHASING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  ADAPTIVE ARRAY PHASING FABRIC (HANG)                  : CERTIFIED (Stage 320 / CONF-302 - Phase 151 Complete)"
+    );
+    println!(
+        "  Total Stage 320 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -54638,6 +54944,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanf_polarization_qkd_stage318(action);
         }
+        "snqr" | "readout-mux" | "snqr-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snqr_readout_multiplexer_stage319(action);
+        }
+        "hang" | "array-phasing" | "hang-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hang_array_phasing_stage320(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -55539,7 +55853,13 @@ entity OrderGateway {
                 "  hyperii hanf [init|telemetry|latch]           Execute Space-Ground Heliocentric Polarization-Tracking QKD Key-Relay Fabric (Stage 318)"
             );
             println!(
-                "  hyperii certify                               Run 300-gate IETF normative conformance attestation (100% Phase 150 Complete - The CONF-300 & 150-Phase Milestone)"
+                "  hyperii snqr [init|telemetry|latch]           Execute Cryogenic Readout Resonator Multiplexing & Parametric Gain Engine (Stage 319)"
+            );
+            println!(
+                "  hyperii hang [init|telemetry|latch]           Execute Space-Ground Adaptive Ground-Station Array Phasing Fabric (Stage 320)"
+            );
+            println!(
+                "  hyperii certify                               Run 302-gate IETF normative conformance attestation (100% Phase 151 Complete)"
             );
         }
     }

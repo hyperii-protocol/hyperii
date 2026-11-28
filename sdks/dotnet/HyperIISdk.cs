@@ -24,11 +24,16 @@ namespace HyperII.Sdk.V3
         private static IntPtr ResolveHyperIIFfi(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
         {
             if (libraryName != "hyperii_ffi") return IntPtr.Zero;
+            string libFile = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                ? "hyperii_ffi.dll"
+                : RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
+                    ? "libhyperii_ffi.dylib"
+                    : "libhyperii_ffi.so";
             string[] candidates = new[]
             {
-                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "target", "release", "hyperii_ffi.dll")),
-                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "target", "release", "hyperii_ffi.dll")),
-                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "target", "release", "hyperii_ffi.dll"))
+                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "target", "release", libFile)),
+                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "target", "release", libFile)),
+                Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "target", "release", libFile))
             };
             foreach (string path in candidates)
             {

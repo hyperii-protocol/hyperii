@@ -95,10 +95,10 @@ impl Tpm2PcrBank {
         preimage.extend_from_slice(b"HYPERII_PCR_COMPOSITE_V3\0");
         preimage.extend_from_slice(&selection_mask.to_le_bytes());
 
-        for i in 0..24 {
+        for (i, pcr) in self.pcrs.iter().enumerate() {
             if (selection_mask & (1 << i)) != 0 {
                 preimage.push(i as u8);
-                preimage.extend_from_slice(&self.pcrs[i]);
+                preimage.extend_from_slice(pcr);
             }
         }
 

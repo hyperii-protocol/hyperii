@@ -33188,3 +33188,181 @@ fn integration_stage318_hanf_polarization_qkd_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanfError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage319_snqr_readout_multiplexer_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snqr_node, SnqrDescriptor, SnqrError, SnqrReadoutMultiplexerEngine,
+        SnqrReadoutNode, PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+        PROFILE_FAST_DISPERSIVE_SYNDROME_DISCRIMINATION,
+        PROFILE_TWPA_QUANTUM_LIMITED_AMPLIFICATION, SNQR_DEFAULT_FLAGS, SNQR_DESCRIPTOR_BYTES,
+        SNQR_MAGIC, SNQR_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE319-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE319-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE319-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnqrReadoutMultiplexerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnqrReadoutMultiplexerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+        PROFILE_TWPA_QUANTUM_LIMITED_AMPLIFICATION,
+        PROFILE_FAST_DISPERSIVE_SYNDROME_DISCRIMINATION,
+    ];
+    let mut last_wire = [0u8; SNQR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_resonators: Vec<SnqrReadoutNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let resonators: Vec<SnqrReadoutNode> =
+            (0..4).map(|i| make_test_snqr_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &resonators, 295_000)
+            .expect("Chaos SNQR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &resonators, 295_000)
+            .expect("Chaos SNQR execution 2 failed");
+
+        assert_eq!(wire1.len(), SNQR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNQR_MAGIC);
+        assert_eq!(desc1.version, SNQR_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNQR_DEFAULT_FLAGS);
+        assert!(
+            SnqrDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&resonators)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_resonators = resonators;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE319-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnqrDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_resonators)
+        ),
+        Err(SnqrError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnqrDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_resonators)
+            )
+            .is_err(),
+            "SNQR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+        3,
+        &last_resonators,
+        295_000,
+    );
+    assert!(matches!(reg_res, Err(SnqrError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage320_hang_array_phasing_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hang_node, HangApertureNode, HangArrayPhasingEngine, HangDescriptor, HangError,
+        HANG_DEFAULT_FLAGS, HANG_DESCRIPTOR_BYTES, HANG_MAGIC, HANG_WIRE_VERSION,
+        PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING,
+        PROFILE_INTERPLANETARY_SYNTHETIC_APERTURE_ARRAY,
+    };
+
+    let mac_key = blake3_hash(b"STAGE320-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE320-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE320-CHAOS-RX-HGEI");
+
+    let mut engine1 = HangArrayPhasingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HangArrayPhasingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+        PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING,
+        PROFILE_INTERPLANETARY_SYNTHETIC_APERTURE_ARRAY,
+    ];
+    let mut last_wire = [0u8; HANG_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_apertures: Vec<HangApertureNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let apertures: Vec<HangApertureNode> =
+            (0..4).map(|i| make_test_hang_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &apertures, 345_000)
+            .expect("Chaos HANG execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &apertures, 345_000)
+            .expect("Chaos HANG execution 2 failed");
+
+        assert_eq!(wire1.len(), HANG_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANG_MAGIC);
+        assert_eq!(desc1.version, HANG_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANG_DEFAULT_FLAGS);
+        assert!(
+            HangDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&apertures)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_apertures = apertures;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE320-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HangDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_apertures)
+        ),
+        Err(HangError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HangDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_apertures)
+            )
+            .is_err(),
+            "HANG chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+        3,
+        &last_apertures,
+        345_000,
+    );
+    assert!(matches!(reg_res, Err(HangError::NonMonotonicEpoch { .. })));
+}

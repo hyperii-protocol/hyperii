@@ -41,8 +41,8 @@ fn integration_stage42_vectorized_batch_burst_boundary_invariants() {
     assert_eq!(result.actions.len(), 64);
 
     // Verify all sizes < 16 are safely dropped and never read out of bounds
-    for i in 0..16 {
-        match result.actions[i] {
+    for (i, action) in result.actions.iter().enumerate().take(16) {
+        match action {
             hyperii_xdp::XdpAction::Drop(_) => {}
             _ => panic!("Packet of size {} should have been dropped", i),
         }

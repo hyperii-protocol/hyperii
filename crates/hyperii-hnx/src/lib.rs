@@ -1842,6 +1842,19 @@ pub use space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric::{
     PROFILE_PQ_HYBRID_QKD_KEY_RELAY_MESH,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_adaptive_array_phasing_fabric;
+pub use space_ground_cv_anyonic_interplanetary_adaptive_array_phasing_fabric::{
+    compute_hang_mac, derive_merkle_root_hang, derive_post_state_root_hang,
+    derive_telemetry_digest_hang, is_valid_hang_profile, make_test_hang_node, HangApertureNode,
+    HangArrayPhasingEngine, HangDescriptor, HangError, HangValidatedBatch, HANG_DEFAULT_FLAGS,
+    HANG_DESCRIPTOR_BYTES, HANG_DOMAIN_CONTEXT, HANG_FLAG_APERTURE_COPHASED,
+    HANG_FLAG_DELAY_LINE_COMPENSATED, HANG_FLAG_PISTON_PHASE_LOCKED, HANG_FLAG_PQ_AUTHENTICATED,
+    HANG_MAGIC, HANG_WIRE_VERSION, MAX_HANG_LATENCY_NS, MIN_HANG_APERTURE_CONTINUITY_PPM,
+    MIN_HANG_ARRAY_GAIN_DB_X100, MIN_HANG_COPHASING_STREHL_PPM, MIN_HANG_DELAY_TRACKING_PPM,
+    MIN_HANG_PISTON_LOCK_PPM, PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+    PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING, PROFILE_INTERPLANETARY_SYNTHETIC_APERTURE_ARRAY,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

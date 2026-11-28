@@ -419,8 +419,8 @@ mod tests {
         assert_eq!(result.passed_count, 0);
 
         // Verify RSS distribution across all 4 queues
-        for q_id in 0..4 {
-            let count = engine.cluster.rx_counters[q_id].load(Ordering::Relaxed);
+        for (q_id, counter) in engine.cluster.rx_counters.iter().enumerate().take(4) {
+            let count = counter.load(Ordering::Relaxed);
             assert!(count > 0, "Queue {} should have received packets", q_id);
         }
     }

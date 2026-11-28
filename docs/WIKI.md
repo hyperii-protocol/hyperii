@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **300 / 300 Mandatory Conformance Gates (`CONF-001`–`CONF-300`, Phase 150 — The CONF-300 & 150-Phase Milestone)**  
-> **Verification Suite:** **2,067 / 2,067 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **302 / 302 Mandatory Conformance Gates (`CONF-001`–`CONF-302`, Phase 151 — Post-CONF-300 Era)**  
+> **Verification Suite:** **2,081 / 2,081 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -727,6 +727,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-298`** | Stage 316 | `ADR-547` | Space-Ground CV Anyonic Inter-Planetary Autonomous Planetary Occultation Radiation-Hardened ECC Scrubbing & Key-Zeroization Fabric (Chapter 300 Milestone) |
 | **`CONF-299`** | Stage 317 | `ADR-548` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Fault-Tolerant Cryo-Controller Quantum-Classical Error-Budget Governor & Telemetry Co-Processor Engine (CONF-300 / 150-Phase Milestone Prep) |
 | **`CONF-300`** | Stage 318 | `ADR-549` | Space-Ground CV Anyonic Inter-Planetary Autonomous Heliocentric Deep-Space QKD Key-Relay & Adaptive Polarization Tracking Fabric (The CONF-300 & 150-Phase Milestone) |
+| **`CONF-301`** | Stage 319 | `ADR-550` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Quantum Readout Resonator Multiplexing & Josephson Parametric Gain Calibration Engine (Post-CONF-300 Era Gate) |
+| **`CONF-302`** | Stage 320 | `ADR-551` | Space-Ground CV Anyonic Inter-Planetary Autonomous Ground-Station Adaptive Array Phasing & Synthetic Aperture Coherent Combining Fabric (Post-CONF-300 Era Telemetry Gate) |
 
 ---
 
@@ -841,7 +843,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 300-Gate Conformance Certifier Execution
+### 12.3 302-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -849,7 +851,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-300` (Phase 150 — The CONF-300 & 150-Phase Milestone).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-302` (Phase 151 — Post-CONF-300 Era).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

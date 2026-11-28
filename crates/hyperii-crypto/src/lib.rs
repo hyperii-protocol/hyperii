@@ -1875,6 +1875,20 @@ pub use nanowire_topological_braiding_error_budget_governor::{
     SNQC_FLAG_PQ_AUTHENTICATED, SNQC_FLAG_THERMAL_SLO_VERIFIED, SNQC_MAGIC, SNQC_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_readout_multiplexer;
+pub use nanowire_topological_braiding_readout_multiplexer::{
+    compute_snqr_mac, derive_merkle_root_snqr, derive_post_state_root_snqr,
+    derive_telemetry_digest_snqr, is_valid_snqr_profile, make_test_snqr_node, SnqrDescriptor,
+    SnqrError, SnqrReadoutMultiplexerEngine, SnqrReadoutNode, SnqrValidatedBatch,
+    MAX_SNQR_LATENCY_NS, MIN_SNQR_MUX_ISOLATION_DB_X100, MIN_SNQR_PARAMETRIC_GAIN_DB_X100,
+    MIN_SNQR_QUANTUM_EFFICIENCY_PPM, MIN_SNQR_READOUT_FIDELITY_PPM,
+    PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, PROFILE_FAST_DISPERSIVE_SYNDROME_DISCRIMINATION,
+    PROFILE_TWPA_QUANTUM_LIMITED_AMPLIFICATION, SNQR_DEFAULT_FLAGS, SNQR_DESCRIPTOR_BYTES,
+    SNQR_DOMAIN_CONTEXT, SNQR_FLAG_PQ_AUTHENTICATED, SNQR_FLAG_RESONATOR_LOCKED,
+    SNQR_FLAG_SYNDROME_DISCRIMINATED, SNQR_FLAG_TWPA_GAIN_CALIBRATED, SNQR_MAGIC,
+    SNQR_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
