@@ -1889,6 +1889,19 @@ pub use nanowire_topological_braiding_readout_multiplexer::{
     SNQR_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_cryo_fluxon_sequencer;
+pub use nanowire_topological_braiding_cryo_fluxon_sequencer::{
+    compute_snfr_mac, derive_merkle_root_snfr, derive_post_state_root_snfr,
+    derive_telemetry_digest_snfr, is_valid_snfr_profile, make_test_snfr_node, SnfrDescriptor,
+    SnfrError, SnfrFluxonLaneNode, SnfrFluxonSequencerEngine, SnfrValidatedBatch,
+    MAX_SNFR_LATENCY_NS, MIN_SNFR_BUS_ISOLATION_DB_X100, MIN_SNFR_PHASE_LOCK_PPM,
+    MIN_SNFR_PULSE_TIMING_PPM, MIN_SNFR_RESET_SUPPRESSION_DB_X100,
+    PROFILE_CRYO_BUS_FLUXON_ISOLATION_RESET, PROFILE_RSFQ_PHASE_SLIP_SYNCHRONIZATION,
+    PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING, SNFR_DEFAULT_FLAGS, SNFR_DESCRIPTOR_BYTES,
+    SNFR_DOMAIN_CONTEXT, SNFR_FLAG_CRYO_BUS_ISOLATED, SNFR_FLAG_FLUXON_RESET_ARMED,
+    SNFR_FLAG_PQ_AUTHENTICATED, SNFR_FLAG_SFQ_LOCKED, SNFR_MAGIC, SNFR_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

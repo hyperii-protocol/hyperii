@@ -3,6 +3,14 @@
 All notable changes to the HyperII Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-FINAL-P152] - 2026-11-28
+
+### Added & Verified
+- **11-Crate Zero-Unsafe Protocol Workspace (`#![forbid(unsafe_code)]` Core + Audited `hyperii-ffi` / `hyperii-xdp` Boundaries):** Expanded through **Phase 152 / Stage 322** (`ADR-001`–`ADR-553`, `Ch. 1`–`Ch. 306`, **304 / 304** IETF conformance gates `CONF-001`–`CONF-304`, and **2,103 / 2,103** passing workspace tests).
+- **Phase 151 Deep Hardening (`SNQR` Stage 319 & `HANG` Stage 320):** Added Merkle order-sensitivity/empty invariants, exhaustive bounds/wire-offset layout unit tests, and full `verify_bytes` error-variant & `step3` regression integration tests (`+4` tests).
+- **Phase 152 Implementation (`SNFR` Stage 321 & `HANH` Stage 322):** Added canonical 240-byte `SnfrDescriptor` (`Magic = SNFR`, `CONF-303`, `ADR-552`) and `HanhDescriptor` (`Magic = HANH`, `CONF-304`, `ADR-553`) with 3-step validation/synthesis/latching pipelines, 240-byte single-byte tamper sweeps, chaos determinism tests, and CLI/certify wiring (`+18` tests).
+- **Cross-OS & Repo Hygiene:** Fixed `.vscode/settings.json` (`cmake.sourceDirectory` portable path), added `.dockerignore`, removed unused Cargo workspace/crate dependencies, and added `.NET` `RollForward` + cross-OS shared library resolution in `sdks/dotnet`.
+
 ## [3.0.0-FINAL] - 2026-11-03
 
 ### Added

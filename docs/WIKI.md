@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **302 / 302 Mandatory Conformance Gates (`CONF-001`–`CONF-302`, Phase 151 — Post-CONF-300 Era)**  
-> **Verification Suite:** **2,081 / 2,081 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **304 / 304 Mandatory Conformance Gates (`CONF-001`–`CONF-304`, Phase 152 — Post-CONF-300 Era)**  
+> **Verification Suite:** **2,103 / 2,103 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -729,6 +729,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-300`** | Stage 318 | `ADR-549` | Space-Ground CV Anyonic Inter-Planetary Autonomous Heliocentric Deep-Space QKD Key-Relay & Adaptive Polarization Tracking Fabric (The CONF-300 & 150-Phase Milestone) |
 | **`CONF-301`** | Stage 319 | `ADR-550` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Quantum Readout Resonator Multiplexing & Josephson Parametric Gain Calibration Engine (Post-CONF-300 Era Gate) |
 | **`CONF-302`** | Stage 320 | `ADR-551` | Space-Ground CV Anyonic Inter-Planetary Autonomous Ground-Station Adaptive Array Phasing & Synthetic Aperture Coherent Combining Fabric (Post-CONF-300 Era Telemetry Gate) |
+| **`CONF-303`** | Stage 321 | `ADR-552` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryo-Fluxon Rapid-Reset & Single-Flux-Quantum (SFQ) Control Sequencer Engine (Post-CONF-300 Era Gate) |
+| **`CONF-304`** | Stage 322 | `ADR-553` | Space-Ground CV Anyonic Inter-Planetary Autonomous Optical Fine-Beam Pointing & Sub-Microradian Acquisition Tracking Mesh Fabric (Post-CONF-300 Era Telemetry Gate) |
 
 ---
 
@@ -816,7 +818,7 @@ The release binary (`target/release/hyperii`) exposes the complete operational t
 ```text
 Usage:
   hyperii verify-vectors                         Verify Golden Test Vectors TV-1..TV-4
-  hyperii certify                                Run 258-gate conformance attestation
+  hyperii certify                                Run 304-gate conformance attestation
   hyperii contract lint [contract.hcs]           Parse and lint an HCS v3 contract
   hyperii contract compile [contract.hcs]        Compile HCS v3 contract & manifest
   hyperii contract codegen [contract.hcs] [lang] Generate Rust/TS/Python/C#/C99 code
@@ -824,12 +826,10 @@ Usage:
   hyperii studio [bind_addr] [threads]           Start Tactical FUI Studio daemon
   hyperii client [target_addr]                   Run automated 13-endpoint diagnostic sweep
   hyperii bench-compare                          Execute micro-benchmark comparison suite
-  hyperii snap [init|telemetry|latch]            Run Stage 271 Non-Local Parity Engine
-  hyperii hamw [init|telemetry|latch]            Run Stage 272 Wavefront Reconstruction Fabric
-  hyperii snaz [init|telemetry|latch]            Run Stage 273 Parafermion Zero-Noise Braiding Engine
-  hyperii hamz [init|telemetry|latch]            Run Stage 274 Coherent Beam Combining Fabric
-  hyperii snba [init|telemetry|latch]            Run Stage 275 Braid-Phase Actuation Tomography Engine
-  hyperii hamb [init|telemetry|latch]            Run Stage 276 Multi-Beam Optical Crosslink Fabric
+  hyperii snqr [init|telemetry|latch]            Run Stage 319 Readout Resonator Multiplexer Engine
+  hyperii hang [init|telemetry|latch]            Run Stage 320 Adaptive Array Phasing Fabric
+  hyperii snfr [init|telemetry|latch]            Run Stage 321 Cryo-Fluxon Control Sequencer Engine
+  hyperii hanh [init|telemetry|latch]            Run Stage 322 Fine-Beam Acquisition Tracking Fabric
 ```
 
 ### 12.2 Golden Test Vectors (TV-1..TV-4) Verification
@@ -843,7 +843,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 302-Gate Conformance Certifier Execution
+### 12.3 304-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -851,7 +851,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-302` (Phase 151 — Post-CONF-300 Era).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-304` (Phase 152 — Post-CONF-300 Era).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

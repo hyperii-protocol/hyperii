@@ -1855,6 +1855,19 @@ pub use space_ground_cv_anyonic_interplanetary_adaptive_array_phasing_fabric::{
     PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING, PROFILE_INTERPLANETARY_SYNTHETIC_APERTURE_ARRAY,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_fine_beam_acquisition_fabric;
+pub use space_ground_cv_anyonic_interplanetary_fine_beam_acquisition_fabric::{
+    compute_hanh_mac, derive_merkle_root_hanh, derive_post_state_root_hanh,
+    derive_telemetry_digest_hanh, is_valid_hanh_profile, make_test_hanh_node, HanhBeamTerminalNode,
+    HanhDescriptor, HanhError, HanhFineBeamAcquisitionEngine, HanhValidatedBatch,
+    HANH_DEFAULT_FLAGS, HANH_DESCRIPTOR_BYTES, HANH_DOMAIN_CONTEXT, HANH_FLAG_BEACON_ACQUIRED,
+    HANH_FLAG_BEAM_POINTING_LOCKED, HANH_FLAG_POINT_AHEAD_COMPENSATED, HANH_FLAG_PQ_AUTHENTICATED,
+    HANH_MAGIC, HANH_WIRE_VERSION, MAX_HANH_LATENCY_NS, MIN_HANH_ACQUISITION_PROB_PPM,
+    MIN_HANH_LOOP_MARGIN_DB_X100, MIN_HANH_POINTING_STABILITY_PPM, MIN_HANH_POINT_AHEAD_PPM,
+    MIN_HANH_TRACK_HANDOFF_PPM, PROFILE_CLOSED_LOOP_FSM_POINTING_STABILIZATION,
+    PROFILE_INTERPLANETARY_BEACON_ACQUISITION_LOCK, PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

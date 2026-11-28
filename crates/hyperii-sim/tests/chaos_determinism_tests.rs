@@ -33366,3 +33366,169 @@ fn integration_stage320_hang_array_phasing_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HangError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage321_snfr_cryo_fluxon_sequencer_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_fluxon_sequencer::{
+        make_test_snfr_node, SnfrDescriptor, SnfrError, SnfrFluxonLaneNode,
+        SnfrFluxonSequencerEngine, PROFILE_CRYO_BUS_FLUXON_ISOLATION_RESET,
+        PROFILE_RSFQ_PHASE_SLIP_SYNCHRONIZATION, PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING,
+        SNFR_DEFAULT_FLAGS, SNFR_DESCRIPTOR_BYTES, SNFR_MAGIC, SNFR_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE321-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE321-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE321-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnfrFluxonSequencerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnfrFluxonSequencerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING,
+        PROFILE_RSFQ_PHASE_SLIP_SYNCHRONIZATION,
+        PROFILE_CRYO_BUS_FLUXON_ISOLATION_RESET,
+    ];
+    let mut last_wire = [0u8; SNFR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_lanes: Vec<SnfrFluxonLaneNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let lanes: Vec<SnfrFluxonLaneNode> =
+            (0..4).map(|i| make_test_snfr_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &lanes, 285_000)
+            .expect("Chaos SNFR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &lanes, 285_000)
+            .expect("Chaos SNFR execution 2 failed");
+
+        assert_eq!(wire1.len(), SNFR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNFR_MAGIC);
+        assert_eq!(desc1.version, SNFR_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNFR_DEFAULT_FLAGS);
+        assert!(SnfrDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&lanes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_lanes = lanes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE321-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnfrDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_lanes)),
+        Err(SnfrError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnfrDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_lanes))
+                .is_err(),
+            "SNFR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING,
+        3,
+        &last_lanes,
+        285_000,
+    );
+    assert!(matches!(reg_res, Err(SnfrError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage322_hanh_fine_beam_acquisition_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanh_node, HanhBeamTerminalNode, HanhDescriptor, HanhError,
+        HanhFineBeamAcquisitionEngine, HANH_DEFAULT_FLAGS, HANH_DESCRIPTOR_BYTES, HANH_MAGIC,
+        HANH_WIRE_VERSION, PROFILE_CLOSED_LOOP_FSM_POINTING_STABILIZATION,
+        PROFILE_INTERPLANETARY_BEACON_ACQUISITION_LOCK, PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+    };
+
+    let mac_key = blake3_hash(b"STAGE322-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE322-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE322-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanhFineBeamAcquisitionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanhFineBeamAcquisitionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+        PROFILE_INTERPLANETARY_BEACON_ACQUISITION_LOCK,
+        PROFILE_CLOSED_LOOP_FSM_POINTING_STABILIZATION,
+    ];
+    let mut last_wire = [0u8; HANH_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_terminals: Vec<HanhBeamTerminalNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let terminals: Vec<HanhBeamTerminalNode> =
+            (0..4).map(|i| make_test_hanh_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &terminals, 330_000)
+            .expect("Chaos HANH execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &terminals, 330_000)
+            .expect("Chaos HANH execution 2 failed");
+
+        assert_eq!(wire1.len(), HANH_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANH_MAGIC);
+        assert_eq!(desc1.version, HANH_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANH_DEFAULT_FLAGS);
+        assert!(
+            HanhDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&terminals)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_terminals = terminals;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE322-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanhDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_terminals)
+        ),
+        Err(HanhError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanhDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_terminals)
+            )
+            .is_err(),
+            "HANH chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+        3,
+        &last_terminals,
+        330_000,
+    );
+    assert!(matches!(reg_res, Err(HanhError::NonMonotonicEpoch { .. })));
+}

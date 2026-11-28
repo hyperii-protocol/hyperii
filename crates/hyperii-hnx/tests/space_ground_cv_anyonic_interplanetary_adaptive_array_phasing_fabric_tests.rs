@@ -157,3 +157,108 @@ fn integration_stage320_hang_exhaustive_240_byte_tamper_matrix() {
         );
     }
 }
+
+#[test]
+fn integration_stage320_hang_all_verify_error_variants_and_step3_regression() {
+    let mut engine = build_engine();
+    let genesis = engine.last_state_root();
+    let apertures: Vec<HangApertureNode> = (0..4).map(|i| make_test_hang_node(i, 1)).collect();
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+            1,
+            &apertures,
+            345_000,
+        )
+        .expect("epoch 1 latch");
+
+    assert_eq!(
+        HangDescriptor::verify_bytes(&wire[..239], &engine.mac_key(), &genesis, None),
+        Err(HangError::InvalidLength {
+            expected: 240,
+            actual: 239
+        })
+    );
+    let mut over = wire.to_vec();
+    over.push(0);
+    assert_eq!(
+        HangDescriptor::verify_bytes(&over, &engine.mac_key(), &genesis, None),
+        Err(HangError::InvalidLength {
+            expected: 240,
+            actual: 241
+        })
+    );
+
+    let mut bad_magic = wire;
+    bad_magic[0..4].copy_from_slice(b"SNQR");
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_magic, &engine.mac_key(), &genesis, None),
+        Err(HangError::InvalidMagic(*b"SNQR"))
+    );
+
+    let mut bad_ver = wire;
+    bad_ver[4] = 9;
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_ver, &engine.mac_key(), &genesis, None),
+        Err(HangError::UnsupportedVersion(9))
+    );
+
+    let mut bad_flags = wire;
+    bad_flags[5] = 0x02;
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_flags, &engine.mac_key(), &genesis, None),
+        Err(HangError::InvalidFlags(0x02))
+    );
+
+    let mut bad_prof = wire;
+    bad_prof[6..8].copy_from_slice(&0x9999u16.to_le_bytes());
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_prof, &engine.mac_key(), &genesis, None),
+        Err(HangError::UnknownProfile(0x9999))
+    );
+
+    let mut zero_cnt = wire;
+    zero_cnt[12..16].copy_from_slice(&0u32.to_le_bytes());
+    assert_eq!(
+        HangDescriptor::verify_bytes(&zero_cnt, &engine.mac_key(), &genesis, None),
+        Err(HangError::EmptyApertureArraySet)
+    );
+
+    let mut bad_lat = wire;
+    bad_lat[40..48].copy_from_slice(&(MAX_HANG_LATENCY_NS + 1).to_le_bytes());
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_lat, &engine.mac_key(), &genesis, None),
+        Err(HangError::LatencySloExceeded {
+            latency_ns: MAX_HANG_LATENCY_NS + 1,
+            max_ns: MAX_HANG_LATENCY_NS
+        })
+    );
+
+    assert_eq!(
+        HangDescriptor::verify_bytes(&wire, &engine.mac_key(), &genesis, Some(&apertures[..3])),
+        Err(HangError::InvalidMerkleRoot)
+    );
+    let wrong_root = blake3_hash(b"HANG-WRONG-PREV-ROOT");
+    assert_eq!(
+        HangDescriptor::verify_bytes(&wire, &engine.mac_key(), &wrong_root, Some(&apertures)),
+        Err(HangError::InvalidPostStateRoot)
+    );
+    let mut bad_tel = wire;
+    bad_tel[144] ^= 0xFF;
+    assert_eq!(
+        HangDescriptor::verify_bytes(&bad_tel, &engine.mac_key(), &genesis, Some(&apertures)),
+        Err(HangError::InvalidTelemetryDigest)
+    );
+
+    let snap_root = engine.last_state_root();
+    assert_eq!(
+        engine.step3_verify_and_latch(&desc, &apertures),
+        Err(HangError::NonMonotonicEpoch {
+            last_epoch: 1,
+            provided_epoch: 1
+        })
+    );
+    assert_eq!(engine.last_epoch(), 1);
+    assert_eq!(engine.last_state_root(), snap_root);
+    assert_eq!(engine.total_latched_frames(), 1);
+}

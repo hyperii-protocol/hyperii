@@ -1,0 +1,15 @@
+# Exclude build artifacts, git metadata, and private/local assets from Docker build context
+/target/
+/.git/
+/edu_doc/
+/scratch/
+/dist/
+/error_arch/
+*.pptx
+*.pdf
+*.svg
+*.drawio
+**/bin/
+**/obj/
+**/node_modules/
+**/__pycache__/

@@ -11,7 +11,6 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
 hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
-hyperii-hes = { version = "3.0.0", path = "../hyperii-hes" }
 hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
 
 [lints]

@@ -921,5 +921,169 @@ mod tests {
         assert_ne!(r5, derive_merkle_root_hang(&single));
         assert_ne!(r5, r8);
         assert_ne!(r8, [0u8; 32]);
+
+        let mut reversed = five.clone();
+        reversed.reverse();
+        assert_ne!(
+            derive_merkle_root_hang(&reversed),
+            r5,
+            "HANG Merkle root must be order-sensitive"
+        );
+        assert_eq!(
+            derive_merkle_root_hang(&[]),
+            blake3_hash(b"HANG-EMPTY-MERKLE")
+        );
+    }
+
+    #[test]
+    fn hang_exhaustive_all_fields_bounds_and_wire_offset_layout() {
+        let mut engine = test_engine();
+        let genesis = engine.last_state_root();
+
+        let mut n = make_test_hang_node(0, 1);
+        n.co_phasing_strehl_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_apertures(PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, 1, &[n]),
+            Err(HangError::ApertureOutOfBounds {
+                field: "co_phasing_strehl_ppm",
+                ..
+            })
+        ));
+
+        let mut n = make_test_hang_node(0, 1);
+        n.piston_phase_lock_stability_ppm = MIN_HANG_PISTON_LOCK_PPM - 1;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ThresholdBelowMinimum {
+                field: "piston_phase_lock_stability_ppm",
+                ..
+            })
+        ));
+        n.piston_phase_lock_stability_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ApertureOutOfBounds {
+                field: "piston_phase_lock_stability_ppm",
+                ..
+            })
+        ));
+
+        let mut n = make_test_hang_node(0, 1);
+        n.array_combining_gain_db_x100 = 4_501;
+        assert!(matches!(
+            engine.step1_validate_apertures(PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, 1, &[n]),
+            Err(HangError::ApertureOutOfBounds {
+                field: "array_combining_gain_db_x100",
+                ..
+            })
+        ));
+
+        let mut n = make_test_hang_node(0, 1);
+        n.residual_phase_jitter_urad = 9;
+        assert!(matches!(
+            engine.step1_validate_apertures(PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK, 1, &[n]),
+            Err(HangError::ApertureOutOfBounds {
+                field: "residual_phase_jitter_urad",
+                ..
+            })
+        ));
+
+        let mut n = make_test_hang_node(0, 1);
+        n.atmospheric_delay_tracking_ppm = MIN_HANG_DELAY_TRACKING_PPM - 1;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ThresholdBelowMinimum {
+                field: "atmospheric_delay_tracking_ppm",
+                ..
+            })
+        ));
+        n.atmospheric_delay_tracking_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ApertureOutOfBounds {
+                field: "atmospheric_delay_tracking_ppm",
+                ..
+            })
+        ));
+
+        let mut n = make_test_hang_node(0, 1);
+        n.synthetic_aperture_continuity_ppm = MIN_HANG_APERTURE_CONTINUITY_PPM - 1;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ThresholdBelowMinimum {
+                field: "synthetic_aperture_continuity_ppm",
+                ..
+            })
+        ));
+        n.synthetic_aperture_continuity_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_apertures(
+                PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(HangError::ApertureOutOfBounds {
+                field: "synthetic_aperture_continuity_ppm",
+                ..
+            })
+        ));
+
+        let aps = vec![make_test_hang_node(0, 1), make_test_hang_node(1, 1)];
+        let (desc, wire) = engine
+            .execute_and_latch(
+                PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING,
+                1,
+                &aps,
+                315_000,
+            )
+            .expect("valid latch");
+        assert_eq!(&wire[0..4], b"HANG");
+        assert_eq!(wire[4], HANG_WIRE_VERSION);
+        assert_eq!(wire[5], HANG_DEFAULT_FLAGS);
+        assert_eq!(
+            u16::from_le_bytes([wire[6], wire[7]]),
+            PROFILE_CLOSED_LOOP_PISTON_TIP_TILT_PHASING
+        );
+        assert_eq!(
+            u32::from_le_bytes([wire[8], wire[9], wire[10], wire[11]]),
+            1
+        );
+        assert_eq!(
+            u32::from_le_bytes([wire[12], wire[13], wire[14], wire[15]]),
+            2
+        );
+        assert_eq!(
+            u64::from_le_bytes(wire[40..48].try_into().unwrap()),
+            315_000
+        );
+        assert_eq!(&wire[112..144], &desc.aperture_merkle_root);
+        assert_eq!(&wire[144..176], &desc.telemetry_digest);
+        assert_eq!(&wire[176..208], &desc.latched_post_state_root);
+        assert_eq!(&wire[208..240], &desc.keyed_blake3_mac);
+        assert_eq!(
+            HangDescriptor::verify_bytes(&wire, &engine.mac_key(), &genesis, None)
+                .expect("verify_bytes without expected_apertures must succeed"),
+            desc
+        );
     }
 }

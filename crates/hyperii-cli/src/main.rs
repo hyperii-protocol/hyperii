@@ -363,6 +363,11 @@ use hyperii_crypto::nanowire_topological_braiding_readout_multiplexer::{
     MAX_SNQR_LATENCY_NS, PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, SNQR_DESCRIPTOR_BYTES,
     SNQR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_fluxon_sequencer::{
+    make_test_snfr_node, SnfrDescriptor, SnfrFluxonLaneNode, SnfrFluxonSequencerEngine,
+    MAX_SNFR_LATENCY_NS, PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING, SNFR_DESCRIPTOR_BYTES,
+    SNFR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1170,6 +1175,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_adaptive_array_phasing_f
     make_test_hang_node, HangApertureNode, HangArrayPhasingEngine, HangDescriptor,
     HANG_DESCRIPTOR_BYTES, HANG_MAGIC, MAX_HANG_LATENCY_NS,
     PROFILE_ADAPTIVE_OPTICAL_ARRAY_COHERENT_LOCK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_fine_beam_acquisition_fabric::{
+    make_test_hanh_node, HanhBeamTerminalNode, HanhDescriptor, HanhFineBeamAcquisitionEngine,
+    HANH_DESCRIPTOR_BYTES, HANH_MAGIC, MAX_HANH_LATENCY_NS,
+    PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17493,6 +17503,84 @@ fn cmd_certify() {
         hang_pass,
     );
 
+    let snfr_mac_key = blake3_hash(b"CERTIFY-SNFR-MAC-KEY");
+    let snfr_master = blake3_hash(b"CERTIFY-SNFR-MASTER");
+    let snfr_target = blake3_hash(b"CERTIFY-SNFR-TARGET");
+    let mut snfr_engine = SnfrFluxonSequencerEngine::new(snfr_mac_key, snfr_master, snfr_target);
+    let snfr_genesis = snfr_engine.last_state_root();
+    let snfr_lanes: Vec<SnfrFluxonLaneNode> = (0..16).map(|i| make_test_snfr_node(i, 1)).collect();
+    let (snfr_desc, snfr_wire) = snfr_engine
+        .execute_and_latch(
+            PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING,
+            1,
+            &snfr_lanes,
+            285_000,
+        )
+        .expect("Stage 321 SNFR lifecycle failure");
+    let snfr_wire_ok = snfr_wire.len() == SNFR_DESCRIPTOR_BYTES && snfr_wire[0..4] == SNFR_MAGIC;
+    let mut snfr_tampered = snfr_wire;
+    snfr_tampered[16] ^= 0x01;
+    let snfr_tamper_ok = SnfrDescriptor::verify_bytes(
+        &snfr_tampered,
+        &snfr_mac_key,
+        &snfr_genesis,
+        Some(&snfr_lanes),
+    )
+    .is_err();
+    let snfr_pass = snfr_wire_ok
+        && snfr_tamper_ok
+        && snfr_desc.epoch == 1
+        && snfr_desc.profile_id == PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING
+        && snfr_desc.evaluated_lanes_count == 16
+        && snfr_desc.tx_master_hgei == snfr_master
+        && snfr_desc.rx_target_hgei == snfr_target
+        && snfr_desc.execution_latency_ns <= MAX_SNFR_LATENCY_NS;
+    record_check(
+        "CONF-303",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryo-Fluxon Rapid-Reset & Single-Flux-Quantum (SFQ) Control Sequencer Engine (ADR-001/004/005/011/302/304/309/397/552, Stage 321) [POST-CONF-300 ERA GATE]",
+        snfr_pass,
+    );
+
+    let hanh_mac_key = blake3_hash(b"CERTIFY-HANH-MAC-KEY");
+    let hanh_master = blake3_hash(b"CERTIFY-HANH-MASTER");
+    let hanh_target = blake3_hash(b"CERTIFY-HANH-TARGET");
+    let mut hanh_engine =
+        HanhFineBeamAcquisitionEngine::new(hanh_mac_key, hanh_master, hanh_target);
+    let hanh_genesis = hanh_engine.last_state_root();
+    let hanh_terminals: Vec<HanhBeamTerminalNode> =
+        (0..16).map(|i| make_test_hanh_node(i, 1)).collect();
+    let (hanh_desc, hanh_wire) = hanh_engine
+        .execute_and_latch(
+            PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+            1,
+            &hanh_terminals,
+            330_000,
+        )
+        .expect("Stage 322 HANH lifecycle failure");
+    let hanh_wire_ok = hanh_wire.len() == HANH_DESCRIPTOR_BYTES && hanh_wire[0..4] == HANH_MAGIC;
+    let mut hanh_tampered = hanh_wire;
+    hanh_tampered[16] ^= 0x01;
+    let hanh_tamper_ok = HanhDescriptor::verify_bytes(
+        &hanh_tampered,
+        &hanh_mac_key,
+        &hanh_genesis,
+        Some(&hanh_terminals),
+    )
+    .is_err();
+    let hanh_pass = hanh_wire_ok
+        && hanh_tamper_ok
+        && hanh_desc.epoch == 1
+        && hanh_desc.profile_id == PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING
+        && hanh_desc.evaluated_terminals_count == 16
+        && hanh_desc.tx_master_hgei == hanh_master
+        && hanh_desc.rx_target_hgei == hanh_target
+        && hanh_desc.execution_latency_ns <= MAX_HANH_LATENCY_NS;
+    record_check(
+        "CONF-304",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Optical Fine-Beam Pointing & Sub-Microradian Acquisition Tracking Mesh Fabric (ADR-001/004/005/011/302/304/309/398/553, Stage 322) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanh_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17502,7 +17590,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 302 / 302 MANDATORY GATES PASSED (100% Phase 151 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 304 / 304 MANDATORY GATES PASSED (100% Phase 152 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -44999,6 +45087,225 @@ fn run_hang_array_phasing_stage320(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snfr_cryo_fluxon_sequencer_stage321(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 321: SNFR CRYO-FLUXON RAPID-RESET & SFQ CONTROL SEQUENCER ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/552 (CONF-303 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE321-SNFR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE321-SNFR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE321-SNFR-TARGET-HGEI");
+    let mut engine = SnfrFluxonSequencerEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let lanes: Vec<SnfrFluxonLaneNode> = (0..8).map(|i| make_test_snfr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_lanes(PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING, 1, &lanes)
+            .expect("Stage 321 SNFR step1 validation failure");
+        println!("\n[1/3] Step 1: SNFR Cryo-Fluxon Lane Merkle Root:");
+        println!(
+            "  • Fluxon Lane Merkle Root             : {:02x?}...",
+            &batch.lane_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Fluxon Lanes Count        : {}",
+            batch.evaluated_lanes_count
+        );
+        println!(
+            "  • Mean SFQ Pulse Timing Fidelity      : {:.4}%",
+            batch.mean_sfq_pulse_timing_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Josephson Phase-Lock Margin    : {:.4}%",
+            batch.mean_josephson_phase_lock_margin_ppm as f64 / 10_000.0
+        );
+        println!("\nSNFR cryo-fluxon sequencer validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_lanes(PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING, 1, &lanes)
+            .expect("Stage 321 SNFR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 280_000)
+            .expect("Stage 321 SNFR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNFR SFQ Rapid-Reset & Bus Isolation Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Fluxon Reset Suppression       : {:.2} dB",
+            desc.mean_fluxon_reset_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Cryo Bus Crosstalk Isolation   : {:.2} dB",
+            desc.mean_cryo_bus_crosstalk_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean SFQ Clock / Timing Jitter      : {} MHz / {} fs",
+            desc.mean_sfq_clock_frequency_mhz, desc.mean_fluxon_timing_jitter_fs
+        );
+        println!("\nSNFR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SFQ_FLUXON_RAPID_PULSE_SEQUENCING,
+            1,
+            &lanes,
+            285_000,
+        )
+        .expect("Stage 321 SNFR full lifecycle execution failure");
+    let decoded = SnfrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&lanes))
+        .expect("Stage 321 SNFR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNFR Cryo-Fluxon Sequencer State Latching & MAC:");
+    println!(
+        "  • SNFR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNFR, Reset = {:.2} dB)",
+        wire.len(),
+        desc.mean_fluxon_reset_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNFR-CRYO-FLUXON-SEQUENCER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO-FLUXON SEQUENCER ENGINE (SNFR)                   : CERTIFIED (Stage 321 / CONF-303)"
+    );
+    println!(
+        "  Total Stage 321 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanh_fine_beam_acquisition_stage322(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 322: HANH OPTICAL FINE-BEAM POINTING & SUB-MICRORADIAN ACQUISITION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/553 (CONF-304 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE322-HANH-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE322-HANH-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE322-HANH-TARGET-HGEI");
+    let mut engine = HanhFineBeamAcquisitionEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let terminals: Vec<HanhBeamTerminalNode> = (0..8).map(|i| make_test_hanh_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_terminals(PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING, 1, &terminals)
+            .expect("Stage 322 HANH step1 validation failure");
+        println!("\n[1/3] Step 1: HANH Beam Terminal Merkle Root:");
+        println!(
+            "  • Beam Terminal Merkle Root           : {:02x?}...",
+            &batch.terminal_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Terminals Count           : {}",
+            batch.evaluated_terminals_count
+        );
+        println!(
+            "  • Mean Pointing Lock Stability        : {:.4}%",
+            batch.mean_pointing_lock_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Beacon Acquisition Prob        : {:.4}%",
+            batch.mean_beacon_acquisition_probability_ppm as f64 / 10_000.0
+        );
+        println!("\nHANH fine-beam acquisition validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_terminals(PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING, 1, &terminals)
+            .expect("Stage 322 HANH step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 325_000)
+            .expect("Stage 322 HANH step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANH FSM Loop Margin & Point-Ahead Compensation Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Fine-Steering Loop Margin      : {:.2} dB",
+            desc.mean_fine_steering_loop_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Residual Pointing Jitter       : {} nrad",
+            desc.mean_residual_pointing_jitter_nrad
+        );
+        println!(
+            "  • Mean Point-Ahead / Track Handoff    : {:.4}% / {:.4}%",
+            desc.mean_point_ahead_compensation_ppm as f64 / 10_000.0,
+            desc.mean_continuous_track_handoff_ppm as f64 / 10_000.0
+        );
+        println!("\nHANH telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SUB_MICRORADIAN_FINE_BEAM_TRACKING,
+            1,
+            &terminals,
+            330_000,
+        )
+        .expect("Stage 322 HANH full lifecycle execution failure");
+    let decoded = HanhDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&terminals))
+        .expect("Stage 322 HANH wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANH Fine-Beam Acquisition State Latching & MAC:");
+    println!(
+        "  • HANH Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANH, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_fine_steering_loop_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANH-FINE-BEAM-ACQUISITION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  FINE-BEAM ACQUISITION FABRIC (HANH)                   : CERTIFIED (Stage 322 / CONF-304 - Phase 152 Complete)"
+    );
+    println!(
+        "  Total Stage 322 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -54952,6 +55259,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hang_array_phasing_stage320(action);
         }
+        "snfr" | "fluxon-sequencer" | "snfr-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snfr_cryo_fluxon_sequencer_stage321(action);
+        }
+        "hanh" | "fine-beam" | "hanh-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanh_fine_beam_acquisition_stage322(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -55859,7 +56174,13 @@ entity OrderGateway {
                 "  hyperii hang [init|telemetry|latch]           Execute Space-Ground Adaptive Ground-Station Array Phasing Fabric (Stage 320)"
             );
             println!(
-                "  hyperii certify                               Run 302-gate IETF normative conformance attestation (100% Phase 151 Complete)"
+                "  hyperii snfr [init|telemetry|latch]           Execute Cryogenic SFQ Cryo-Fluxon Control Sequencer Engine (Stage 321)"
+            );
+            println!(
+                "  hyperii hanh [init|telemetry|latch]           Execute Space-Ground Optical Fine-Beam Pointing & Acquisition Fabric (Stage 322)"
+            );
+            println!(
+                "  hyperii certify                               Run 304-gate IETF normative conformance attestation (100% Phase 152 Complete)"
             );
         }
     }

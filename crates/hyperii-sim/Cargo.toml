@@ -13,6 +13,8 @@ hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
 hyperii-hds-hnr = { version = "3.0.0", path = "../hyperii-hds-hnr" }
 hyperii-hcs = { version = "3.0.0", path = "../hyperii-hcs" }
 hyperii-xdp = { version = "3.0.0", path = "../hyperii-xdp" }
+
+[dev-dependencies]
 hyperii-wasm = { version = "3.0.0", path = "../hyperii-wasm" }
 hyperii-bridge = { version = "3.0.0", path = "../hyperii-bridge" }
 

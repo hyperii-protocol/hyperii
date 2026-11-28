@@ -921,5 +921,171 @@ mod tests {
         assert_ne!(r5, derive_merkle_root_snqr(&single));
         assert_ne!(r5, r8);
         assert_ne!(r8, [0u8; 32]);
+
+        let mut reversed = five.clone();
+        reversed.reverse();
+        assert_ne!(
+            derive_merkle_root_snqr(&reversed),
+            r5,
+            "SNQR Merkle root must be order-sensitive"
+        );
+        assert_eq!(
+            derive_merkle_root_snqr(&[]),
+            blake3_hash(b"SNQR-EMPTY-MERKLE")
+        );
+    }
+
+    #[test]
+    fn snqr_exhaustive_all_fields_bounds_and_wire_offset_layout() {
+        let mut engine = test_engine();
+        let genesis = engine.last_state_root();
+
+        // Check every single field's lower & upper bounds
+        let mut n = make_test_snqr_node(0, 1);
+        n.resonator_readout_fidelity_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_resonators(PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, 1, &[n]),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "resonator_readout_fidelity_ppm",
+                ..
+            })
+        ));
+
+        let mut n = make_test_snqr_node(0, 1);
+        n.parametric_gain_margin_db_x100 = 4_501;
+        assert!(matches!(
+            engine.step1_validate_resonators(PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, 1, &[n]),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "parametric_gain_margin_db_x100",
+                ..
+            })
+        ));
+
+        let mut n = make_test_snqr_node(0, 1);
+        n.frequency_mux_isolation_db_x100 = MIN_SNQR_MUX_ISOLATION_DB_X100 - 1;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ThresholdBelowMinimum {
+                field: "frequency_mux_isolation_db_x100",
+                ..
+            })
+        ));
+        n.frequency_mux_isolation_db_x100 = 6_001;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "frequency_mux_isolation_db_x100",
+                ..
+            })
+        ));
+
+        let mut n = make_test_snqr_node(0, 1);
+        n.quantum_efficiency_ppm = MIN_SNQR_QUANTUM_EFFICIENCY_PPM - 1;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ThresholdBelowMinimum {
+                field: "quantum_efficiency_ppm",
+                ..
+            })
+        ));
+        n.quantum_efficiency_ppm = 1_000_001;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "quantum_efficiency_ppm",
+                ..
+            })
+        ));
+
+        let mut n = make_test_snqr_node(0, 1);
+        n.dispersive_shift_khz = 499;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "dispersive_shift_khz",
+                ..
+            })
+        ));
+        n.dispersive_shift_khz = 15_001;
+        assert!(matches!(
+            engine.step1_validate_resonators(
+                PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT,
+                1,
+                core::slice::from_ref(&n)
+            ),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "dispersive_shift_khz",
+                ..
+            })
+        ));
+
+        let mut n = make_test_snqr_node(0, 1);
+        n.snspd_readout_jitter_ps = 4;
+        assert!(matches!(
+            engine.step1_validate_resonators(PROFILE_CRYO_FREQUENCY_MULTIPLEXED_READOUT, 1, &[n]),
+            Err(SnqrError::ResonatorOutOfBounds {
+                field: "snspd_readout_jitter_ps",
+                ..
+            })
+        ));
+
+        // Exact 240-byte wire layout check
+        let nodes = vec![make_test_snqr_node(0, 1), make_test_snqr_node(1, 1)];
+        let (desc, wire) = engine
+            .execute_and_latch(
+                PROFILE_TWPA_QUANTUM_LIMITED_AMPLIFICATION,
+                1,
+                &nodes,
+                250_000,
+            )
+            .expect("valid latch");
+        assert_eq!(&wire[0..4], b"SNQR");
+        assert_eq!(wire[4], SNQR_WIRE_VERSION);
+        assert_eq!(wire[5], SNQR_DEFAULT_FLAGS);
+        assert_eq!(
+            u16::from_le_bytes([wire[6], wire[7]]),
+            PROFILE_TWPA_QUANTUM_LIMITED_AMPLIFICATION
+        );
+        assert_eq!(
+            u32::from_le_bytes([wire[8], wire[9], wire[10], wire[11]]),
+            1
+        );
+        assert_eq!(
+            u32::from_le_bytes([wire[12], wire[13], wire[14], wire[15]]),
+            2
+        );
+        assert_eq!(
+            u64::from_le_bytes(wire[40..48].try_into().unwrap()),
+            250_000
+        );
+        assert_eq!(&wire[112..144], &desc.resonator_merkle_root);
+        assert_eq!(&wire[144..176], &desc.telemetry_digest);
+        assert_eq!(&wire[176..208], &desc.latched_post_state_root);
+        assert_eq!(&wire[208..240], &desc.keyed_blake3_mac);
+        assert_eq!(
+            SnqrDescriptor::verify_bytes(&wire, &engine.mac_key(), &genesis, None)
+                .expect("verify_bytes without expected_resonators must succeed"),
+            desc
+        );
     }
 }

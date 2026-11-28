@@ -18,7 +18,6 @@ version = "3.0.0"
 dependencies = [
  "hyperii-bridge",
  "hyperii-crypto",
- "hyperii-ffi",
  "hyperii-hcs",
  "hyperii-hds-hnr",
  "hyperii-hes",
@@ -37,7 +36,6 @@ name = "hyperii-ffi"
 version = "3.0.0"
 dependencies = [
  "hyperii-crypto",
- "hyperii-hes",
  "hyperii-hnx",
 ]
 
@@ -46,7 +44,6 @@ name = "hyperii-hcs"
 version = "3.0.0"
 dependencies = [
  "hyperii-crypto",
- "hyperii-hes",
  "hyperii-hnx",
 ]
 
@@ -67,7 +64,6 @@ name = "hyperii-hnx"
 version = "3.0.0"
 dependencies = [
  "hyperii-crypto",
- "hyperii-hes",
 ]
 
 [[package]]
@@ -98,5 +94,4 @@ name = "hyperii-xdp"
 version = "3.0.0"
 dependencies = [
  "hyperii-crypto",
- "hyperii-hnx",
 ]
