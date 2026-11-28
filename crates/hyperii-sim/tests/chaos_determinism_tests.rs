@@ -33685,3 +33685,153 @@ fn integration_stage324_hani_photonic_switching_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HaniError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage325_snci_cryo_circulator_isolator_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snci_node, SnciCirculatorIsolatorNode,
+        SnciCryoCirculatorIsolatorEngine, SnciDescriptor, SnciError,
+        PROFILE_FLUX_BIASED_BACKACTION_GUARD, PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+        PROFILE_THREE_PORT_NON_RECIPROCAL_ISOLATOR, SNCI_DEFAULT_FLAGS, SNCI_DESCRIPTOR_BYTES,
+        SNCI_MAGIC, SNCI_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE325-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE325-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE325-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnciCryoCirculatorIsolatorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnciCryoCirculatorIsolatorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+        PROFILE_THREE_PORT_NON_RECIPROCAL_ISOLATOR,
+        PROFILE_FLUX_BIASED_BACKACTION_GUARD,
+    ];
+    let mut last_wire = [0u8; SNCI_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnciCirculatorIsolatorNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnciCirculatorIsolatorNode> =
+            (0..4).map(|i| make_test_snci_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos SNCI execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos SNCI execution 2 failed");
+
+        assert_eq!(wire1.len(), SNCI_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNCI_MAGIC);
+        assert_eq!(desc1.version, SNCI_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNCI_DEFAULT_FLAGS);
+        assert!(SnciDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE325-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnciDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnciError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnciDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNCI chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+        3,
+        &last_nodes,
+        260_000,
+    );
+    assert!(matches!(reg_res, Err(SnciError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage326_hanj_rf_optical_diversity_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanj_node, HanjDescriptor, HanjDiversityLinkNode, HanjError,
+        HanjRfOpticalDiversityEngine, HANJ_DEFAULT_FLAGS, HANJ_DESCRIPTOR_BYTES, HANJ_MAGIC,
+        HANJ_WIRE_VERSION, PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
+        PROFILE_RAIN_FADE_ADAPTIVE_FAILOVER, PROFILE_TROPOSPHERIC_DUAL_BAND_HANDOVER,
+    };
+
+    let mac_key = blake3_hash(b"STAGE326-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE326-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE326-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanjRfOpticalDiversityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanjRfOpticalDiversityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
+        PROFILE_RAIN_FADE_ADAPTIVE_FAILOVER,
+        PROFILE_TROPOSPHERIC_DUAL_BAND_HANDOVER,
+    ];
+    let mut last_wire = [0u8; HANJ_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_links: Vec<HanjDiversityLinkNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let links: Vec<HanjDiversityLinkNode> =
+            (0..4).map(|i| make_test_hanj_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &links, 310_000)
+            .expect("Chaos HANJ execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &links, 310_000)
+            .expect("Chaos HANJ execution 2 failed");
+
+        assert_eq!(wire1.len(), HANJ_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANJ_MAGIC);
+        assert_eq!(desc1.version, HANJ_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANJ_DEFAULT_FLAGS);
+        assert!(HanjDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&links)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_links = links;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE326-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanjDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_links)),
+        Err(HanjError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanjDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_links))
+                .is_err(),
+            "HANJ chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 3, &last_links, 310_000);
+    assert!(matches!(reg_res, Err(HanjError::NonMonotonicEpoch { .. })));
+}

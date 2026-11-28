@@ -1881,6 +1881,19 @@ pub use space_ground_cv_anyonic_interplanetary_photonic_switching_fabric::{
     PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT, PROFILE_INTERPLANETARY_WAVELENGTH_BURST_MESH,
     PROFILE_QUANTUM_MEMORY_BUFFER_ARBITRATION,
 };
+pub mod space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric;
+pub use space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric::{
+    compute_hanj_mac, derive_merkle_root_hanj, derive_post_state_root_hanj,
+    derive_telemetry_digest_hanj, is_valid_hanj_profile, make_test_hanj_node, HanjDescriptor,
+    HanjDiversityLinkNode, HanjError, HanjRfOpticalDiversityEngine, HanjValidatedBatch,
+    HANJ_DEFAULT_FLAGS, HANJ_DESCRIPTOR_BYTES, HANJ_DOMAIN_CONTEXT,
+    HANJ_FLAG_DIVERSITY_MESH_LOCKED, HANJ_FLAG_KA_OPTICAL_COHERENT_SYNC,
+    HANJ_FLAG_PQ_AUTHENTICATED, HANJ_FLAG_RAIN_FADE_FAILOVER_ARMED, HANJ_MAGIC, HANJ_WIRE_VERSION,
+    MAX_HANJ_LATENCY_NS, MIN_HANJ_DIVERSITY_AVAILABILITY_PPM, MIN_HANJ_HYBRID_FRAME_SYNC_PPM,
+    MIN_HANJ_KA_OPTICAL_SNR_DB_X100, MIN_HANJ_RAIN_FADE_MARGIN_DB_X100,
+    MIN_HANJ_SWITCHOVER_CONTINUITY_PPM, PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
+    PROFILE_RAIN_FADE_ADAPTIVE_FAILOVER, PROFILE_TROPOSPHERIC_DUAL_BAND_HANDOVER,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

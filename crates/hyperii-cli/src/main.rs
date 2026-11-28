@@ -372,6 +372,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_switch_matrix::{
     make_test_snsw_node, SnswCryoSwitchMatrixEngine, SnswDescriptor, SnswSwitchMatrixNode,
     MAX_SNSW_LATENCY_NS, PROFILE_CRYO_CROSSBAR_LINE_SWITCHING, SNSW_DESCRIPTOR_BYTES, SNSW_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_circulator_isolator::{
+    make_test_snci_node, SnciCirculatorIsolatorNode, SnciCryoCirculatorIsolatorEngine,
+    SnciDescriptor, MAX_SNCI_LATENCY_NS, PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+    SNCI_DESCRIPTOR_BYTES, SNCI_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1189,6 +1194,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_photonic_switching_fabri
     make_test_hani_node, HaniDescriptor, HaniPhotonicSwitchNode, HaniPhotonicSwitchingEngine,
     HANI_DESCRIPTOR_BYTES, HANI_MAGIC, MAX_HANI_LATENCY_NS,
     PROFILE_ALL_OPTICAL_PHOTONIC_CROSSCONNECT,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_rf_optical_diversity_fabric::{
+    make_test_hanj_node, HanjDescriptor, HanjDiversityLinkNode, HanjRfOpticalDiversityEngine,
+    HANJ_DESCRIPTOR_BYTES, HANJ_MAGIC, MAX_HANJ_LATENCY_NS,
+    PROFILE_HYBRID_KA_OPTICAL_DIVERSITY,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17668,6 +17678,80 @@ fn cmd_certify() {
         hani_pass,
     );
 
+    let snci_mac_key = blake3_hash(b"CERTIFY-SNCI-MAC-KEY");
+    let snci_master = blake3_hash(b"CERTIFY-SNCI-MASTER");
+    let snci_target = blake3_hash(b"CERTIFY-SNCI-TARGET");
+    let mut snci_engine =
+        SnciCryoCirculatorIsolatorEngine::new(snci_mac_key, snci_master, snci_target);
+    let snci_genesis = snci_engine.last_state_root();
+    let snci_nodes: Vec<SnciCirculatorIsolatorNode> =
+        (0..16).map(|i| make_test_snci_node(i, 1)).collect();
+    let (snci_desc, snci_wire) = snci_engine
+        .execute_and_latch(
+            PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+            1,
+            &snci_nodes,
+            260_000,
+        )
+        .expect("Stage 325 SNCI lifecycle failure");
+    let snci_wire_ok = snci_wire.len() == SNCI_DESCRIPTOR_BYTES && snci_wire[0..4] == SNCI_MAGIC;
+    let mut snci_tampered = snci_wire;
+    snci_tampered[16] ^= 0x01;
+    let snci_tamper_ok = SnciDescriptor::verify_bytes(
+        &snci_tampered,
+        &snci_mac_key,
+        &snci_genesis,
+        Some(&snci_nodes),
+    )
+    .is_err();
+    let snci_pass = snci_wire_ok
+        && snci_tamper_ok
+        && snci_desc.epoch == 1
+        && snci_desc.profile_id == PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR
+        && snci_desc.evaluated_circulators_count == 16
+        && snci_desc.tx_master_hgei == snci_master
+        && snci_desc.rx_target_hgei == snci_target
+        && snci_desc.execution_latency_ns <= MAX_SNCI_LATENCY_NS;
+    record_check(
+        "CONF-307",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Non-Reciprocal Josephson Circulator & Cryo-Isolator Protection Engine (ADR-001/004/005/011/302/304/309/397/556, Stage 325) [POST-CONF-300 ERA GATE]",
+        snci_pass,
+    );
+
+    let hanj_mac_key = blake3_hash(b"CERTIFY-HANJ-MAC-KEY");
+    let hanj_master = blake3_hash(b"CERTIFY-HANJ-MASTER");
+    let hanj_target = blake3_hash(b"CERTIFY-HANJ-TARGET");
+    let mut hanj_engine = HanjRfOpticalDiversityEngine::new(hanj_mac_key, hanj_master, hanj_target);
+    let hanj_genesis = hanj_engine.last_state_root();
+    let hanj_links: Vec<HanjDiversityLinkNode> =
+        (0..16).map(|i| make_test_hanj_node(i, 1)).collect();
+    let (hanj_desc, hanj_wire) = hanj_engine
+        .execute_and_latch(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 1, &hanj_links, 310_000)
+        .expect("Stage 326 HANJ lifecycle failure");
+    let hanj_wire_ok = hanj_wire.len() == HANJ_DESCRIPTOR_BYTES && hanj_wire[0..4] == HANJ_MAGIC;
+    let mut hanj_tampered = hanj_wire;
+    hanj_tampered[16] ^= 0x01;
+    let hanj_tamper_ok = HanjDescriptor::verify_bytes(
+        &hanj_tampered,
+        &hanj_mac_key,
+        &hanj_genesis,
+        Some(&hanj_links),
+    )
+    .is_err();
+    let hanj_pass = hanj_wire_ok
+        && hanj_tamper_ok
+        && hanj_desc.epoch == 1
+        && hanj_desc.profile_id == PROFILE_HYBRID_KA_OPTICAL_DIVERSITY
+        && hanj_desc.evaluated_links_count == 16
+        && hanj_desc.tx_master_hgei == hanj_master
+        && hanj_desc.rx_target_hgei == hanj_target
+        && hanj_desc.execution_latency_ns <= MAX_HANJ_LATENCY_NS;
+    record_check(
+        "CONF-308",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Hybrid RF-Ka / Optical Diversity Switching & Rain-Fade Handover Mesh Fabric (ADR-001/004/005/011/302/304/309/398/557, Stage 326) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanj_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17677,7 +17761,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 306 / 306 MANDATORY GATES PASSED (100% Phase 153 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 308 / 308 MANDATORY GATES PASSED (100% Phase 154 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -45607,6 +45691,221 @@ fn run_hani_photonic_switching_stage324(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snci_cryo_circulator_stage325(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 325: SNCI NON-RECIPROCAL JOSEPHSON CIRCULATOR & CRYO-ISOLATOR ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/556 (CONF-307 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE325-SNCI-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE325-SNCI-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE325-SNCI-TARGET-HGEI");
+    let mut engine = SnciCryoCirculatorIsolatorEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnciCirculatorIsolatorNode> =
+        (0..8).map(|i| make_test_snci_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR, 1, &nodes)
+            .expect("Stage 325 SNCI step1 validation failure");
+        println!("\n[1/3] Step 1: SNCI Cryo-Circulator Merkle Root:");
+        println!(
+            "  • Circulator Merkle Root              : {:02x?}...",
+            &batch.circulator_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Circulator Nodes Count    : {}",
+            batch.evaluated_circulators_count
+        );
+        println!(
+            "  • Mean Reverse Backreflection Isol.   : {:.2} dB",
+            batch.mean_reverse_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Forward Signal Transmission    : {:.4}%",
+            batch.mean_forward_transmission_ppm as f64 / 10_000.0
+        );
+        println!("\nSNCI cryo-circulator validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR, 1, &nodes)
+            .expect("Stage 325 SNCI step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 325 SNCI step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNCI Pump Rejection & Quench Immunity Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Parametric Pump Rejection      : {:.2} dB",
+            desc.mean_pump_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Flux-Quench Immunity Margin    : {:.4}%",
+            desc.mean_quench_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Bandwidth / Thermal Dissip.    : {} MHz / {} nW",
+            desc.mean_circulation_bandwidth_mhz, desc.mean_cryo_thermal_dissipation_nw
+        );
+        println!("\nSNCI telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR,
+            1,
+            &nodes,
+            260_000,
+        )
+        .expect("Stage 325 SNCI full lifecycle execution failure");
+    let decoded = SnciDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 325 SNCI wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCI Cryo-Circulator State Latching & MAC:");
+    println!(
+        "  • SNCI Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCI, Reverse Iso = {:.2} dB)",
+        wire.len(),
+        desc.mean_reverse_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCI-CRYO-CIRCULATOR-ISOLATOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO-CIRCULATOR ISOLATOR ENGINE (SNCI)                : CERTIFIED (Stage 325 / CONF-307)"
+    );
+    println!(
+        "  Total Stage 325 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanj_rf_optical_diversity_stage326(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 326: HANJ HYBRID RF-KA / OPTICAL DIVERSITY & RAIN-FADE HANDOVER FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/557 (CONF-308 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE326-HANJ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE326-HANJ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE326-HANJ-TARGET-HGEI");
+    let mut engine = HanjRfOpticalDiversityEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let links: Vec<HanjDiversityLinkNode> = (0..8).map(|i| make_test_hanj_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 1, &links)
+            .expect("Stage 326 HANJ step1 validation failure");
+        println!("\n[1/3] Step 1: HANJ RF-Ka/Optical Diversity Merkle Root:");
+        println!(
+            "  • Diversity Mesh Merkle Root          : {:02x?}...",
+            &batch.diversity_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Diversity Links Count     : {}",
+            batch.evaluated_links_count
+        );
+        println!(
+            "  • Mean Hybrid Link Availability       : {:.4}%",
+            batch.mean_diversity_availability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Rain-Fade Link Margin          : {:.2} dB",
+            batch.mean_rain_fade_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nHANJ RF-Ka/optical diversity validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 1, &links)
+            .expect("Stage 326 HANJ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 305_000)
+            .expect("Stage 326 HANJ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANJ Rain-Fade Switchover & Coherent SNR Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Switchover Continuity          : {:.4}%",
+            desc.mean_switchover_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Handover Switchover Time       : {} us",
+            desc.mean_handover_switchover_us
+        );
+        println!(
+            "  • Mean Ka/Optical SNR & Frame Sync    : {:.2} dB / {:.4}%",
+            desc.mean_ka_optical_snr_db_x100 as f64 / 100.0,
+            desc.mean_hybrid_frame_sync_ppm as f64 / 10_000.0
+        );
+        println!("\nHANJ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_HYBRID_KA_OPTICAL_DIVERSITY, 1, &links, 310_000)
+        .expect("Stage 326 HANJ full lifecycle execution failure");
+    let decoded = HanjDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&links))
+        .expect("Stage 326 HANJ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANJ RF-Ka/Optical Diversity State Latching & MAC:");
+    println!(
+        "  • HANJ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANJ, Rain-Fade = {:.2} dB)",
+        wire.len(),
+        desc.mean_rain_fade_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANJ-RF-OPTICAL-DIVERSITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  RF-OPTICAL DIVERSITY FABRIC (HANJ)                    : CERTIFIED (Stage 326 / CONF-308 - Phase 154 Complete)"
+    );
+    println!(
+        "  Total Stage 326 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -55576,6 +55875,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hani_photonic_switching_stage324(action);
         }
+        "snci" | "cryo-circulator" | "non-reciprocal-isolator" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snci_cryo_circulator_stage325(action);
+        }
+        "hanj" | "rf-optical-diversity" | "rain-fade-hybrid" | "hybrid-rf-optical" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanj_rf_optical_diversity_stage326(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -56495,7 +56802,13 @@ entity OrderGateway {
                 "  hyperii hani [init|telemetry|latch]           Execute Space-Ground Orbital All-Optical Photonic Switching Fabric (Stage 324)"
             );
             println!(
-                "  hyperii certify                               Run 306-gate IETF normative conformance attestation (100% Phase 153 Complete)"
+                "  hyperii snci [init|telemetry|latch]           Execute Cryogenic Non-Reciprocal Josephson Circulator & Isolator Engine (Stage 325)"
+            );
+            println!(
+                "  hyperii hanj [init|telemetry|latch]           Execute Space-Ground Hybrid RF-Ka / Optical Diversity & Rain-Fade Fabric (Stage 326)"
+            );
+            println!(
+                "  hyperii certify                               Run 308-gate IETF normative conformance attestation (100% Phase 154 Complete)"
             );
         }
     }

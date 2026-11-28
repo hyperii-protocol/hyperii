@@ -1913,6 +1913,19 @@ pub use nanowire_topological_braiding_cryo_switch_matrix::{
     SNSW_DOMAIN_CONTEXT, SNSW_FLAG_CROSSBAR_LOCKED, SNSW_FLAG_FLUX_SHUTTLE_GUARDED,
     SNSW_FLAG_PORT_ISOLATED, SNSW_FLAG_PQ_AUTHENTICATED, SNSW_MAGIC, SNSW_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_circulator_isolator;
+pub use nanowire_topological_braiding_cryo_circulator_isolator::{
+    compute_snci_mac, derive_merkle_root_snci, derive_post_state_root_snci,
+    derive_telemetry_digest_snci, is_valid_snci_profile, make_test_snci_node,
+    SnciCirculatorIsolatorNode, SnciCryoCirculatorIsolatorEngine, SnciDescriptor, SnciError,
+    SnciValidatedBatch, MAX_SNCI_LATENCY_NS, MIN_SNCI_FORWARD_TRANSMISSION_PPM,
+    MIN_SNCI_PUMP_REJECTION_DB_X100, MIN_SNCI_QUENCH_IMMUNITY_PPM,
+    MIN_SNCI_REVERSE_ISOLATION_DB_X100, PROFILE_FLUX_BIASED_BACKACTION_GUARD,
+    PROFILE_JOSEPHSON_TRAVELLING_WAVE_CIRCULATOR, PROFILE_THREE_PORT_NON_RECIPROCAL_ISOLATOR,
+    SNCI_DEFAULT_FLAGS, SNCI_DESCRIPTOR_BYTES, SNCI_DOMAIN_CONTEXT,
+    SNCI_FLAG_BACKREFLECTION_ISOLATED, SNCI_FLAG_FLUX_QUENCH_GUARDED,
+    SNCI_FLAG_NON_RECIPROCAL_LOCKED, SNCI_FLAG_PQ_AUTHENTICATED, SNCI_MAGIC, SNCI_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
