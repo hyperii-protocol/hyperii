@@ -32426,3 +32426,154 @@ fn integration_stage308_hana_clock_disciplining_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanaError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage309_snmg_surface_code_lattice_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snmg_node, SnmgDescriptor, SnmgError, SnmgLatticePatchNode,
+        SnmgSyndromeLatticeEngine, PROFILE_FAULT_TOLERANT_PARITY_ROUND_COMPILER,
+        PROFILE_MWPM_ROTATED_SURFACE_CODE, PROFILE_STABILIZER_LATTICE_DECODING_GRAPH,
+        SNMG_DEFAULT_FLAGS, SNMG_DESCRIPTOR_BYTES, SNMG_MAGIC, SNMG_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE309-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE309-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE309-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnmgSyndromeLatticeEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnmgSyndromeLatticeEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_MWPM_ROTATED_SURFACE_CODE,
+        PROFILE_STABILIZER_LATTICE_DECODING_GRAPH,
+        PROFILE_FAULT_TOLERANT_PARITY_ROUND_COMPILER,
+    ];
+    let mut last_wire = [0u8; SNMG_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_patches: Vec<SnmgLatticePatchNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let patches: Vec<SnmgLatticePatchNode> =
+            (0..4).map(|i| make_test_snmg_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &patches, 310_000)
+            .expect("Chaos SNMG execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &patches, 310_000)
+            .expect("Chaos SNMG execution 2 failed");
+
+        assert_eq!(wire1.len(), SNMG_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNMG_MAGIC);
+        assert_eq!(desc1.version, SNMG_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNMG_DEFAULT_FLAGS);
+        assert!(SnmgDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&patches)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_patches = patches;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE309-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnmgDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_patches)),
+        Err(SnmgError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnmgDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_patches))
+                .is_err(),
+            "SNMG chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_MWPM_ROTATED_SURFACE_CODE, 3, &last_patches, 310_000);
+    assert!(matches!(reg_res, Err(SnmgError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage310_hanb_link_handover_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanb_node, HanbDescriptor, HanbError, HanbHandoverLinkNode,
+        HanbLinkHandoverEngine, HANB_DEFAULT_FLAGS, HANB_DESCRIPTOR_BYTES, HANB_MAGIC,
+        HANB_WIRE_VERSION, PROFILE_ATMOSPHERIC_FADE_ADAPTIVE_SLEW,
+        PROFILE_HITLESS_GROUND_SITE_DIVERSITY, PROFILE_OCCULTATION_RELAY_POWER_ALLOCATOR,
+    };
+
+    let mac_key = blake3_hash(b"STAGE310-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE310-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE310-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanbLinkHandoverEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanbLinkHandoverEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
+        PROFILE_OCCULTATION_RELAY_POWER_ALLOCATOR,
+        PROFILE_ATMOSPHERIC_FADE_ADAPTIVE_SLEW,
+    ];
+    let mut last_wire = [0u8; HANB_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_links: Vec<HanbHandoverLinkNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let links: Vec<HanbHandoverLinkNode> =
+            (0..4).map(|i| make_test_hanb_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &links, 395_000)
+            .expect("Chaos HANB execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &links, 395_000)
+            .expect("Chaos HANB execution 2 failed");
+
+        assert_eq!(wire1.len(), HANB_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANB_MAGIC);
+        assert_eq!(desc1.version, HANB_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANB_DEFAULT_FLAGS);
+        assert!(HanbDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&links)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_links = links;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE310-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanbDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_links)),
+        Err(HanbError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanbDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_links))
+                .is_err(),
+            "HANB chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
+        3,
+        &last_links,
+        395_000,
+    );
+    assert!(matches!(reg_res, Err(HanbError::NonMonotonicEpoch { .. })));
+}

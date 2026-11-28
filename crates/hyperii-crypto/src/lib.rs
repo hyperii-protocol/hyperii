@@ -1811,6 +1811,19 @@ pub use nanowire_topological_braiding_microwave_crosstalk_shielding::{
     SNMZ_FLAG_PQ_AUTHENTICATED, SNMZ_FLAG_RF_SHIELDED, SNMZ_MAGIC, SNMZ_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_surface_code_syndrome_lattice;
+pub use nanowire_topological_braiding_surface_code_syndrome_lattice::{
+    compute_snmg_mac, derive_merkle_root_snmg, derive_post_state_root_snmg,
+    derive_telemetry_digest_snmg, is_valid_snmg_profile, make_test_snmg_node, SnmgDescriptor,
+    SnmgError, SnmgLatticePatchNode, SnmgSyndromeLatticeEngine, SnmgValidatedBatch,
+    MAX_SNMG_LATENCY_NS, MIN_SNMG_CODE_DISTANCE_X100, MIN_SNMG_DEFECTS_PAIRED_PPM,
+    MIN_SNMG_LOGICAL_SUPPRESSION_PPM, MIN_SNMG_THRESHOLD_MARGIN_PPM,
+    PROFILE_FAULT_TOLERANT_PARITY_ROUND_COMPILER, PROFILE_MWPM_ROTATED_SURFACE_CODE,
+    PROFILE_STABILIZER_LATTICE_DECODING_GRAPH, SNMG_DEFAULT_FLAGS, SNMG_DESCRIPTOR_BYTES,
+    SNMG_DOMAIN_CONTEXT, SNMG_FLAG_MWPM_MATCHED, SNMG_FLAG_PQ_AUTHENTICATED,
+    SNMG_FLAG_SYNDROME_LATTICE_BUILT, SNMG_FLAG_THRESHOLD_VERIFIED, SNMG_MAGIC, SNMG_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

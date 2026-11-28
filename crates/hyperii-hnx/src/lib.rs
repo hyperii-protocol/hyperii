@@ -1775,6 +1775,19 @@ pub use space_ground_cv_anyonic_interplanetary_autonomous_clock_disciplining_fab
     PROFILE_TWO_WAY_OPTICAL_EPOCH_DISCIPLINE,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_autonomous_link_handover_fabric;
+pub use space_ground_cv_anyonic_interplanetary_autonomous_link_handover_fabric::{
+    compute_hanb_mac, derive_merkle_root_hanb, derive_post_state_root_hanb,
+    derive_telemetry_digest_hanb, is_valid_hanb_profile, make_test_hanb_node, HanbDescriptor,
+    HanbError, HanbHandoverLinkNode, HanbLinkHandoverEngine, HanbValidatedBatch,
+    HANB_DEFAULT_FLAGS, HANB_DESCRIPTOR_BYTES, HANB_DOMAIN_CONTEXT, HANB_FLAG_HANDOVER_READY,
+    HANB_FLAG_LINK_MARGIN_VERIFIED, HANB_FLAG_POWER_ALLOCATED, HANB_FLAG_PQ_AUTHENTICATED,
+    HANB_MAGIC, HANB_WIRE_VERSION, MAX_HANB_LATENCY_NS, MIN_HANB_AVAILABILITY_PPM,
+    MIN_HANB_CONTINUITY_PPM, MIN_HANB_MARGIN_DB_X100, MIN_HANB_SLEW_READINESS_PPM,
+    PROFILE_ATMOSPHERIC_FADE_ADAPTIVE_SLEW, PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
+    PROFILE_OCCULTATION_RELAY_POWER_ALLOCATOR,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

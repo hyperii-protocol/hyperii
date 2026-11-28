@@ -337,6 +337,10 @@ use hyperii_crypto::nanowire_topological_braiding_microwave_crosstalk_shielding:
     make_test_snmz_node, SnmzDescriptor, SnmzMicrowaveLineNode, SnmzMicrowaveShieldingEngine,
     MAX_SNMZ_LATENCY_NS, PROFILE_COPLANAR_RF_DRIVE_SHIELDING, SNMZ_DESCRIPTOR_BYTES, SNMZ_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_surface_code_syndrome_lattice::{
+    make_test_snmg_node, SnmgDescriptor, SnmgLatticePatchNode, SnmgSyndromeLatticeEngine,
+    MAX_SNMG_LATENCY_NS, PROFILE_MWPM_ROTATED_SURFACE_CODE, SNMG_DESCRIPTOR_BYTES, SNMG_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1118,6 +1122,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fa
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_clock_disciplining_fabric::{
     make_test_hana_node, HanaClockDiscipliningEngine, HanaClockNode, HanaDescriptor,
     HANA_DESCRIPTOR_BYTES, HANA_MAGIC, MAX_HANA_LATENCY_NS, PROFILE_OPTICAL_LATTICE_FLYWHEEL_LOCK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_autonomous_link_handover_fabric::{
+    make_test_hanb_node, HanbDescriptor, HanbHandoverLinkNode, HanbLinkHandoverEngine,
+    HANB_DESCRIPTOR_BYTES, HANB_MAGIC, MAX_HANB_LATENCY_NS, PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -16985,6 +16993,79 @@ fn cmd_certify() {
         hana_pass,
     );
 
+    let snmg_mac_key = blake3_hash(b"CERTIFY-SNMG-MAC-KEY");
+    let snmg_master = blake3_hash(b"CERTIFY-SNMG-MASTER");
+    let snmg_target = blake3_hash(b"CERTIFY-SNMG-TARGET");
+    let mut snmg_engine = SnmgSyndromeLatticeEngine::new(snmg_mac_key, snmg_master, snmg_target);
+    let snmg_genesis = snmg_engine.last_state_root();
+    let snmg_patches: Vec<SnmgLatticePatchNode> =
+        (0..16).map(|i| make_test_snmg_node(i, 1)).collect();
+    let (snmg_desc, snmg_wire) = snmg_engine
+        .execute_and_latch(PROFILE_MWPM_ROTATED_SURFACE_CODE, 1, &snmg_patches, 375_000)
+        .expect("Stage 309 SNMG lifecycle failure");
+    let snmg_wire_ok = snmg_wire.len() == SNMG_DESCRIPTOR_BYTES && snmg_wire[0..4] == SNMG_MAGIC;
+    let mut snmg_tampered = snmg_wire;
+    snmg_tampered[16] ^= 0x01;
+    let snmg_tamper_ok = SnmgDescriptor::verify_bytes(
+        &snmg_tampered,
+        &snmg_mac_key,
+        &snmg_genesis,
+        Some(&snmg_patches),
+    )
+    .is_err();
+    let snmg_pass = snmg_wire_ok
+        && snmg_tamper_ok
+        && snmg_desc.epoch == 1
+        && snmg_desc.profile_id == PROFILE_MWPM_ROTATED_SURFACE_CODE
+        && snmg_desc.evaluated_patches_count == 16
+        && snmg_desc.tx_master_hgei == snmg_master
+        && snmg_desc.rx_target_hgei == snmg_target
+        && snmg_desc.execution_latency_ns <= MAX_SNMG_LATENCY_NS;
+    record_check(
+        "CONF-291",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Surface-Code Stabilizer Syndrome Lattice Compilation & MWPM Graph Engine (ADR-001/004/005/011/302/304/309/397/540, Stage 309) [THE 2,000+ FORMAL TESTS MILESTONE]",
+        snmg_pass,
+    );
+
+    let hanb_mac_key = blake3_hash(b"CERTIFY-HANB-MAC-KEY");
+    let hanb_master = blake3_hash(b"CERTIFY-HANB-MASTER");
+    let hanb_target = blake3_hash(b"CERTIFY-HANB-TARGET");
+    let mut hanb_engine = HanbLinkHandoverEngine::new(hanb_mac_key, hanb_master, hanb_target);
+    let hanb_genesis = hanb_engine.last_state_root();
+    let hanb_links: Vec<HanbHandoverLinkNode> =
+        (0..16).map(|i| make_test_hanb_node(i, 1)).collect();
+    let (hanb_desc, hanb_wire) = hanb_engine
+        .execute_and_latch(
+            PROFILE_HITLESS_GROUND_SITE_DIVERSITY,
+            1,
+            &hanb_links,
+            460_000,
+        )
+        .expect("Stage 310 HANB lifecycle failure");
+    let hanb_wire_ok = hanb_wire.len() == HANB_DESCRIPTOR_BYTES && hanb_wire[0..4] == HANB_MAGIC;
+    let mut hanb_tampered = hanb_wire;
+    hanb_tampered[16] ^= 0x01;
+    let hanb_tamper_ok = HanbDescriptor::verify_bytes(
+        &hanb_tampered,
+        &hanb_mac_key,
+        &hanb_genesis,
+        Some(&hanb_links),
+    )
+    .is_err();
+    let hanb_pass = hanb_wire_ok
+        && hanb_tamper_ok
+        && hanb_desc.epoch == 1
+        && hanb_desc.profile_id == PROFILE_HITLESS_GROUND_SITE_DIVERSITY
+        && hanb_desc.evaluated_links_count == 16
+        && hanb_desc.tx_master_hgei == hanb_master
+        && hanb_desc.rx_target_hgei == hanb_target
+        && hanb_desc.execution_latency_ns <= MAX_HANB_LATENCY_NS;
+    record_check(
+        "CONF-292",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Deep-Space Link-Budget Handover & Optical Power Allocation Fabric (ADR-001/004/005/011/302/304/309/398/541, Stage 310) [2,000+ FORMAL TESTS MILESTONE]",
+        hanb_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16994,7 +17075,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 290 / 290 MANDATORY GATES PASSED (100% Phase 145 Complete - Post-300 Era Telemetry Gate)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 292 / 292 MANDATORY GATES PASSED (100% Phase 146 Complete - The 2,000+ Formal Tests Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -43228,6 +43309,214 @@ fn run_hana_clock_disciplining_stage308(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmg_surface_code_lattice_stage309(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 309: SNMG SURFACE-CODE SYNDROME LATTICE & MWPM GRAPH ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/540 (CONF-291 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE309-SNMG-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE309-SNMG-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE309-SNMG-TARGET-HGEI");
+    let mut engine = SnmgSyndromeLatticeEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let patches: Vec<SnmgLatticePatchNode> = (0..8).map(|i| make_test_snmg_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_patches(PROFILE_MWPM_ROTATED_SURFACE_CODE, 1, &patches)
+            .expect("Stage 309 SNMG step1 validation failure");
+        println!("\n[1/3] Step 1: SNMG Syndrome Lattice Merkle Root:");
+        println!(
+            "  • Lattice Merkle Root                 : {:02x?}...",
+            &batch.lattice_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Patches Count             : {}",
+            batch.evaluated_patches_count
+        );
+        println!(
+            "  • Mean Syndrome Graph Weight          : {} ppm",
+            batch.mean_syndrome_graph_weight_ppm
+        );
+        println!(
+            "  • Mean Logical Error Suppression      : {:.4}%",
+            batch.mean_logical_error_suppression_ppm as f64 / 10_000.0
+        );
+        println!("\nSNMG stabilizer lattice validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_patches(PROFILE_MWPM_ROTATED_SURFACE_CODE, 1, &patches)
+            .expect("Stage 309 SNMG step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 350_000)
+            .expect("Stage 309 SNMG step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMG MWPM Pairing & Code Distance Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Stabilizer Cycle Time          : {} ns",
+            desc.mean_stabilizer_cycle_time_ns
+        );
+        println!(
+            "  • Mean MWPM Defects Paired Ratio      : {:.4}%",
+            desc.mean_defects_paired_ratio_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Effective Code Distance        : {:.2}",
+            desc.mean_code_distance_margin_x100 as f64 / 100.0
+        );
+        println!("\nSNMG telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_MWPM_ROTATED_SURFACE_CODE, 1, &patches, 375_000)
+        .expect("Stage 309 SNMG full lifecycle execution failure");
+    let decoded = SnmgDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&patches))
+        .expect("Stage 309 SNMG wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMG Lattice State Latching & MAC:");
+    println!(
+        "  • SNMG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMG, Distance = {:.2})",
+        wire.len(),
+        desc.mean_code_distance_margin_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMG-SURFACE-CODE-SYNDROME-LATTICE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SURFACE-CODE LATTICE ENGINE (SNMG)                    : CERTIFIED (Stage 309 / CONF-291 - The 2,000+ Formal Tests Milestone)"
+    );
+    println!(
+        "  Total Stage 309 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanb_link_handover_stage310(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 310: HANB AUTONOMOUS DEEP-SPACE LINK HANDOVER FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/541 (CONF-292 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE310-HANB-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE310-HANB-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE310-HANB-TARGET-HGEI");
+    let mut engine = HanbLinkHandoverEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let links: Vec<HanbHandoverLinkNode> = (0..8).map(|i| make_test_hanb_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HITLESS_GROUND_SITE_DIVERSITY, 1, &links)
+            .expect("Stage 310 HANB step1 validation failure");
+        println!("\n[1/3] Step 1: HANB Handover Link Merkle Root:");
+        println!(
+            "  • Handover Merkle Root                : {:02x?}...",
+            &batch.handover_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Links Count               : {}",
+            batch.evaluated_links_count
+        );
+        println!(
+            "  • Mean Link-Budget Margin             : {:.2} dB",
+            batch.mean_link_budget_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Slew Readiness                 : {:.4}%",
+            batch.mean_handover_slew_readiness_ppm as f64 / 10_000.0
+        );
+        println!("\nHANB handover link validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HITLESS_GROUND_SITE_DIVERSITY, 1, &links)
+            .expect("Stage 310 HANB step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 435_000)
+            .expect("Stage 310 HANB step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANB Power Allocation & Switchover Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Optical TX Power Allocation    : {} mW",
+            desc.mean_tx_optical_power_allocation_mw
+        );
+        println!(
+            "  • Mean Availability SLO Fidelity      : {:.4}%",
+            desc.mean_availability_slo_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Hitless Switchover Continuity  : {:.4}%",
+            desc.mean_hitless_switchover_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANB telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_HITLESS_GROUND_SITE_DIVERSITY, 1, &links, 460_000)
+        .expect("Stage 310 HANB full lifecycle execution failure");
+    let decoded = HanbDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&links))
+        .expect("Stage 310 HANB wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANB Handover Fabric State Latching & MAC:");
+    println!(
+        "  • HANB Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANB, Continuity = {:.4}%)",
+        wire.len(),
+        desc.mean_hitless_switchover_continuity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANB-AUTONOMOUS-LINK-HANDOVER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  AUTONOMOUS LINK HANDOVER FABRIC (HANB)                : CERTIFIED (Stage 310 / CONF-292 - The 2,000+ Formal Tests Milestone)"
+    );
+    println!(
+        "  Total Stage 310 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -53133,6 +53422,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hana_clock_disciplining_stage308(action);
         }
+        "snmg" | "surface-code-lattice" | "snmg-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmg_surface_code_lattice_stage309(action);
+        }
+        "hanb" | "link-handover" | "hanb-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanb_link_handover_stage310(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -54004,7 +54301,13 @@ entity OrderGateway {
                 "  hyperii hana [init|telemetry|latch]           Execute Space-Ground Autonomous Optical Clock Disciplining Fabric (Stage 308)"
             );
             println!(
-                "  hyperii certify                               Run 290-gate IETF normative conformance attestation (100% Phase 145 Complete - Post-300 Era Telemetry Gate)"
+                "  hyperii snmg [init|telemetry|latch]           Execute Cryogenic Surface-Code Stabilizer Syndrome Lattice Engine (Stage 309)"
+            );
+            println!(
+                "  hyperii hanb [init|telemetry|latch]           Execute Space-Ground Autonomous Deep-Space Link Handover Fabric (Stage 310)"
+            );
+            println!(
+                "  hyperii certify                               Run 292-gate IETF normative conformance attestation (100% Phase 146 Complete - The 2,000+ Formal Tests Milestone)"
             );
         }
     }
