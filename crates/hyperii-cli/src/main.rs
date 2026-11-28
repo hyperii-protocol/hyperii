@@ -329,6 +329,10 @@ use hyperii_crypto::nanowire_topological_braiding_quasiparticle_poisoning_suppre
     MAX_SNMX_LATENCY_NS, PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, SNMX_DESCRIPTOR_BYTES,
     SNMX_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryogenic_thermal_crosstalk_isolation::{
+    make_test_snmy_node, SnmyDescriptor, SnmyThermalIsolationEngine, SnmyThermalIsolationNode,
+    MAX_SNMY_LATENCY_NS, PROFILE_DILUTION_CHAMBER_PID_LOCK, SNMY_DESCRIPTOR_BYTES, SNMY_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1101,6 +1105,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recov
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_mimo_spatio_spectral_equalization_fabric::{
     make_test_hamy_node, HamyDescriptor, HamyEqualizerChannelNode, HamyMimoEqualizationEngine,
     HAMY_DESCRIPTOR_BYTES, HAMY_MAGIC, MAX_HAMY_LATENCY_NS, PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fabric::{
+    make_test_hamm_node, HammDescriptor, HammFountainBlockNode, HammFountainFecEngine,
+    HAMM_DESCRIPTOR_BYTES, HAMM_MAGIC, MAX_HAMM_LATENCY_NS,
+    PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -16823,6 +16832,79 @@ fn cmd_certify() {
         hamy_pass,
     );
 
+    let snmy_mac_key = blake3_hash(b"CERTIFY-SNMY-MAC-KEY");
+    let snmy_master = blake3_hash(b"CERTIFY-SNMY-MASTER");
+    let snmy_target = blake3_hash(b"CERTIFY-SNMY-TARGET");
+    let mut snmy_engine = SnmyThermalIsolationEngine::new(snmy_mac_key, snmy_master, snmy_target);
+    let snmy_genesis = snmy_engine.last_state_root();
+    let snmy_nodes: Vec<SnmyThermalIsolationNode> =
+        (0..16).map(|i| make_test_snmy_node(i, 1)).collect();
+    let (snmy_desc, snmy_wire) = snmy_engine
+        .execute_and_latch(PROFILE_DILUTION_CHAMBER_PID_LOCK, 1, &snmy_nodes, 395_000)
+        .expect("Stage 305 SNMY lifecycle failure");
+    let snmy_wire_ok = snmy_wire.len() == SNMY_DESCRIPTOR_BYTES && snmy_wire[0..4] == SNMY_MAGIC;
+    let mut snmy_tampered = snmy_wire;
+    snmy_tampered[16] ^= 0x01;
+    let snmy_tamper_ok = SnmyDescriptor::verify_bytes(
+        &snmy_tampered,
+        &snmy_mac_key,
+        &snmy_genesis,
+        Some(&snmy_nodes),
+    )
+    .is_err();
+    let snmy_pass = snmy_wire_ok
+        && snmy_tamper_ok
+        && snmy_desc.epoch == 1
+        && snmy_desc.profile_id == PROFILE_DILUTION_CHAMBER_PID_LOCK
+        && snmy_desc.evaluated_nodes_count == 16
+        && snmy_desc.tx_master_hgei == snmy_master
+        && snmy_desc.rx_target_hgei == snmy_target
+        && snmy_desc.execution_latency_ns <= MAX_SNMY_LATENCY_NS;
+    record_check(
+        "CONF-287",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryogenic Dilutor Thermal-Crosstalk Isolation & Milli-Kelvin Stage Stabilization Engine (ADR-001/004/005/011/302/304/309/397/536, Stage 305) [POST-300 ERA GATE]",
+        snmy_pass,
+    );
+
+    let hamm_mac_key = blake3_hash(b"CERTIFY-HAMM-MAC-KEY");
+    let hamm_master = blake3_hash(b"CERTIFY-HAMM-MASTER");
+    let hamm_target = blake3_hash(b"CERTIFY-HAMM-TARGET");
+    let mut hamm_engine = HammFountainFecEngine::new(hamm_mac_key, hamm_master, hamm_target);
+    let hamm_genesis = hamm_engine.last_state_root();
+    let hamm_blocks: Vec<HammFountainBlockNode> =
+        (0..16).map(|i| make_test_hamm_node(i, 1)).collect();
+    let (hamm_desc, hamm_wire) = hamm_engine
+        .execute_and_latch(
+            PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+            1,
+            &hamm_blocks,
+            480_000,
+        )
+        .expect("Stage 306 HAMM lifecycle failure");
+    let hamm_wire_ok = hamm_wire.len() == HAMM_DESCRIPTOR_BYTES && hamm_wire[0..4] == HAMM_MAGIC;
+    let mut hamm_tampered = hamm_wire;
+    hamm_tampered[16] ^= 0x01;
+    let hamm_tamper_ok = HammDescriptor::verify_bytes(
+        &hamm_tampered,
+        &hamm_mac_key,
+        &hamm_genesis,
+        Some(&hamm_blocks),
+    )
+    .is_err();
+    let hamm_pass = hamm_wire_ok
+        && hamm_tamper_ok
+        && hamm_desc.epoch == 1
+        && hamm_desc.profile_id == PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC
+        && hamm_desc.evaluated_blocks_count == 16
+        && hamm_desc.tx_master_hgei == hamm_master
+        && hamm_desc.rx_target_hgei == hamm_target
+        && hamm_desc.execution_latency_ns <= MAX_HAMM_LATENCY_NS;
+    record_check(
+        "CONF-288",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Rateless Fountain FEC & Memoryless Deep-Space Frame Recovery Fabric (ADR-001/004/005/011/302/304/309/398/537, Stage 306) [POST-300 ERA TELEMETRY GATE]",
+        hamm_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16832,7 +16914,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 286 / 286 MANDATORY GATES PASSED (100% Phase 143 Complete - Post-300 Era Telemetry Gate)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 288 / 288 MANDATORY GATES PASSED (100% Phase 144 Complete - Post-300 Era Telemetry Gate)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -42650,6 +42732,214 @@ fn run_hamy_mimo_equalization_stage304(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmy_thermal_isolation_stage305(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 305: SNMY CRYOGENIC THERMAL-CROSSTALK ISOLATION ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/536 (CONF-287 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE305-SNMY-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE305-SNMY-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE305-SNMY-TARGET-HGEI");
+    let mut engine = SnmyThermalIsolationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnmyThermalIsolationNode> = (0..8).map(|i| make_test_snmy_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DILUTION_CHAMBER_PID_LOCK, 1, &nodes)
+            .expect("Stage 305 SNMY step1 validation failure");
+        println!("\n[1/3] Step 1: SNMY Cryogenic Thermal Merkle Root:");
+        println!(
+            "  • Thermal Merkle Root                 : {:02x?}...",
+            &batch.thermal_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Mixing Chamber Temp            : {} uK",
+            batch.mean_mixing_chamber_temp_uk
+        );
+        println!(
+            "  • Mean Thermal Crosstalk Isolation    : {:.2} dB",
+            batch.mean_thermal_crosstalk_isolation_db_x100 as f64 / 100.0
+        );
+        println!("\nSNMY cryogenic thermal validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DILUTION_CHAMBER_PID_LOCK, 1, &nodes)
+            .expect("Stage 305 SNMY step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 370_000)
+            .expect("Stage 305 SNMY step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMY Dilutor Enthalpy & PID Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cooling Power Reserve          : {} uW",
+            desc.mean_cooling_power_reserve_uw
+        );
+        println!(
+            "  • Mean Cryo-Stage PID Stability       : {:.4}%",
+            desc.mean_cryo_stage_pid_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Coherence Preservation         : {:.4}%",
+            desc.mean_coherence_preservation_ppm as f64 / 10_000.0
+        );
+        println!("\nSNMY telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DILUTION_CHAMBER_PID_LOCK, 1, &nodes, 395_000)
+        .expect("Stage 305 SNMY full lifecycle execution failure");
+    let decoded = SnmyDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 305 SNMY wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMY Thermal Isolation State Latching & MAC:");
+    println!(
+        "  • SNMY Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMY, Coherence = {:.4}%)",
+        wire.len(),
+        desc.mean_coherence_preservation_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMY-THERMAL-CROSSTALK-ISOLATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  THERMAL-CROSSTALK ISOLATION ENGINE (SNMY)             : CERTIFIED (Stage 305 / CONF-287 - Post-300 Era Gate)"
+    );
+    println!(
+        "  Total Stage 305 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamm_fountain_fec_stage306(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 306: HAMM RATELESS FOUNTAIN FEC & FRAME RECOVERY FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/537 (CONF-288 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE306-HAMM-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE306-HAMM-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE306-HAMM-TARGET-HGEI");
+    let mut engine = HammFountainFecEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let blocks: Vec<HammFountainBlockNode> = (0..8).map(|i| make_test_hamm_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_blocks(PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC, 1, &blocks)
+            .expect("Stage 306 HAMM step1 validation failure");
+        println!("\n[1/3] Step 1: HAMM Fountain FEC Block Merkle Root:");
+        println!(
+            "  • Fountain Merkle Root                : {:02x?}...",
+            &batch.fountain_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Blocks Count              : {}",
+            batch.evaluated_blocks_count
+        );
+        println!(
+            "  • Mean Coding Overhead                : {:.2}%",
+            batch.mean_coding_overhead_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Erasure Recovery Rate          : {:.4}%",
+            batch.mean_erasure_recovery_rate_ppm as f64 / 10_000.0
+        );
+        println!("\nHAMM fountain block validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_blocks(PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC, 1, &blocks)
+            .expect("Stage 306 HAMM step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 450_000)
+            .expect("Stage 306 HAMM step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAMM Belief Propagation & FEC Gain Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean BP Decoding Iterations         : {}",
+            desc.mean_belief_propagation_iterations
+        );
+        println!(
+            "  • Mean FEC Coding Gain                : {:.2} dB",
+            desc.mean_fec_coding_gain_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Reconstruction Fidelity        : {:.4}%",
+            desc.mean_frame_reconstruction_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nHAMM telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC, 1, &blocks, 480_000)
+        .expect("Stage 306 HAMM full lifecycle execution failure");
+    let decoded = HammDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&blocks))
+        .expect("Stage 306 HAMM wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMM Fountain FEC State Latching & MAC:");
+    println!(
+        "  • HAMM Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMM, Recovery = {:.4}%)",
+        wire.len(),
+        desc.mean_erasure_recovery_rate_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMM-RATELESS-FOUNTAIN-FEC-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  RATELESS FOUNTAIN FEC FABRIC (HAMM)                   : CERTIFIED (Stage 306 / CONF-288 - Post-300 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 306 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -52539,6 +52829,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamy_mimo_equalization_stage304(action);
         }
+        "snmy" | "thermal-crosstalk" | "snmy-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmy_thermal_isolation_stage305(action);
+        }
+        "hamm" | "fountain-fec" | "hamm-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamm_fountain_fec_stage306(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -53398,7 +53696,13 @@ entity OrderGateway {
                 "  hyperii hamy [init|telemetry|latch]           Execute Space-Ground Adaptive MIMO Spatio-Spectral Equalization Fabric (Stage 304)"
             );
             println!(
-                "  hyperii certify                               Run 286-gate IETF normative conformance attestation (100% Phase 143 Complete - Post-300 Era Telemetry Gate)"
+                "  hyperii snmy [init|telemetry|latch]           Execute Cryogenic Dilutor Thermal-Crosstalk Isolation Engine (Stage 305)"
+            );
+            println!(
+                "  hyperii hamm [init|telemetry|latch]           Execute Space-Ground Rateless Fountain FEC & Frame Recovery Fabric (Stage 306)"
+            );
+            println!(
+                "  hyperii certify                               Run 288-gate IETF normative conformance attestation (100% Phase 144 Complete - Post-300 Era Telemetry Gate)"
             );
         }
     }

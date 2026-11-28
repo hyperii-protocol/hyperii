@@ -1750,6 +1750,18 @@ pub use space_ground_cv_anyonic_interplanetary_mimo_spatio_spectral_equalization
     PROFILE_SPATIO_SPECTRAL_MMSE_FILTER, PROFILE_VOLTERRA_NONLINEAR_COMPENSATOR,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fabric;
+pub use space_ground_cv_anyonic_interplanetary_rateless_fountain_fec_fabric::{
+    compute_hamm_mac, derive_merkle_root_hamm, derive_post_state_root_hamm,
+    derive_telemetry_digest_hamm, is_valid_hamm_profile, make_test_hamm_node, HammDescriptor,
+    HammError, HammFountainBlockNode, HammFountainFecEngine, HammValidatedBatch,
+    HAMM_DEFAULT_FLAGS, HAMM_DESCRIPTOR_BYTES, HAMM_DOMAIN_CONTEXT, HAMM_FLAG_ERASURE_BOUNDED,
+    HAMM_FLAG_FEC_VERIFIED, HAMM_FLAG_FOUNTAIN_LOCKED, HAMM_FLAG_PQ_AUTHENTICATED, HAMM_MAGIC,
+    HAMM_WIRE_VERSION, MAX_HAMM_LATENCY_NS, MIN_HAMM_CODING_GAIN_DB_X100,
+    MIN_HAMM_RECONSTRUCTION_PPM, MIN_HAMM_RECOVERY_RATE_PPM, PROFILE_ERASURE_DEEP_SPACE_RECOVERY,
+    PROFILE_LT_FOUNTAIN_HYBRID_ARQ, PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

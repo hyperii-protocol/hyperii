@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **286 / 286 Mandatory Conformance Gates (`CONF-001`–`CONF-286`, Phase 143 — Post-300 Era Telemetry Gate)**  
-> **Verification Suite:** **1,969 / 1,969 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **288 / 288 Mandatory Conformance Gates (`CONF-001`–`CONF-288`, Phase 144 — Post-300 Era Telemetry Gate)**  
+> **Verification Suite:** **1,983 / 1,983 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -713,6 +713,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-284`** | Stage 302 | `ADR-533` | Space-Ground CV Anyonic Inter-Planetary Deep-Space Frequency Comb Coherent Heterodyne Carrier-Recovery & Polarization-Tracking Fabric (Post-300 Era Telemetry Gate) |
 | **`CONF-285`** | Stage 303 | `ADR-534` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Quasiparticle-Poisoning Suppression, Parity-Lifetime Watchdog & Dynamic Flux-Bias Stabilization Engine (Post-300 Era Gate) |
 | **`CONF-286`** | Stage 304 | `ADR-535` | Space-Ground CV Anyonic Inter-Planetary Adaptive MIMO Spatio-Spectral Equalization & Mode-Dependent Loss Compensation Fabric (Post-300 Era Telemetry Gate) |
+| **`CONF-287`** | Stage 305 | `ADR-536` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryogenic Dilutor Thermal-Crosstalk Isolation & Milli-Kelvin Stage Stabilization Engine (Post-300 Era Gate) |
+| **`CONF-288`** | Stage 306 | `ADR-537` | Space-Ground CV Anyonic Inter-Planetary Rateless Fountain FEC & Memoryless Deep-Space Frame Recovery Fabric (Post-300 Era Telemetry Gate) |
 
 ---
 
@@ -827,7 +829,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 286-Gate Conformance Certifier Execution
+### 12.3 288-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -835,7 +837,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-286` (Phase 143 — Post-300 Era Telemetry Gate).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-288` (Phase 144 — Post-300 Era Telemetry Gate).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

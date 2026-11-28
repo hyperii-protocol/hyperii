@@ -32125,3 +32125,154 @@ fn integration_stage304_hamy_mimo_equalization_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HamyError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage305_snmy_thermal_isolation_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snmy_node, SnmyDescriptor, SnmyError, SnmyThermalIsolationEngine,
+        SnmyThermalIsolationNode, PROFILE_DILUTION_CHAMBER_PID_LOCK,
+        PROFILE_MILLIKELVIN_ENTHALPY_BALANCER, PROFILE_SHIELD_THERMAL_CROSSTALK_GUARD,
+        SNMY_DEFAULT_FLAGS, SNMY_DESCRIPTOR_BYTES, SNMY_MAGIC, SNMY_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE305-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE305-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE305-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnmyThermalIsolationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnmyThermalIsolationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_DILUTION_CHAMBER_PID_LOCK,
+        PROFILE_SHIELD_THERMAL_CROSSTALK_GUARD,
+        PROFILE_MILLIKELVIN_ENTHALPY_BALANCER,
+    ];
+    let mut last_wire = [0u8; SNMY_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnmyThermalIsolationNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnmyThermalIsolationNode> =
+            (0..4).map(|i| make_test_snmy_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 330_000)
+            .expect("Chaos SNMY execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 330_000)
+            .expect("Chaos SNMY execution 2 failed");
+
+        assert_eq!(wire1.len(), SNMY_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNMY_MAGIC);
+        assert_eq!(desc1.version, SNMY_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNMY_DEFAULT_FLAGS);
+        assert!(SnmyDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE305-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnmyDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnmyError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnmyDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNMY chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_DILUTION_CHAMBER_PID_LOCK, 3, &last_nodes, 330_000);
+    assert!(matches!(reg_res, Err(SnmyError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage306_hamm_fountain_fec_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hamm_node, HammDescriptor, HammError, HammFountainBlockNode,
+        HammFountainFecEngine, HAMM_DEFAULT_FLAGS, HAMM_DESCRIPTOR_BYTES, HAMM_MAGIC,
+        HAMM_WIRE_VERSION, PROFILE_ERASURE_DEEP_SPACE_RECOVERY, PROFILE_LT_FOUNTAIN_HYBRID_ARQ,
+        PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+    };
+
+    let mac_key = blake3_hash(b"STAGE306-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE306-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE306-CHAOS-RX-HGEI");
+
+    let mut engine1 = HammFountainFecEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HammFountainFecEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+        PROFILE_LT_FOUNTAIN_HYBRID_ARQ,
+        PROFILE_ERASURE_DEEP_SPACE_RECOVERY,
+    ];
+    let mut last_wire = [0u8; HAMM_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_blocks: Vec<HammFountainBlockNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let blocks: Vec<HammFountainBlockNode> =
+            (0..4).map(|i| make_test_hamm_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &blocks, 415_000)
+            .expect("Chaos HAMM execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &blocks, 415_000)
+            .expect("Chaos HAMM execution 2 failed");
+
+        assert_eq!(wire1.len(), HAMM_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HAMM_MAGIC);
+        assert_eq!(desc1.version, HAMM_WIRE_VERSION);
+        assert_eq!(desc1.flags, HAMM_DEFAULT_FLAGS);
+        assert!(HammDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&blocks)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_blocks = blocks;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE306-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HammDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_blocks)),
+        Err(HammError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HammDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_blocks))
+                .is_err(),
+            "HAMM chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_RAPTORQ_CONTINUOUS_VARIABLE_FEC,
+        3,
+        &last_blocks,
+        415_000,
+    );
+    assert!(matches!(reg_res, Err(HammError::NonMonotonicEpoch { .. })));
+}

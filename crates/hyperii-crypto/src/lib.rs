@@ -1785,6 +1785,19 @@ pub use nanowire_topological_braiding_quasiparticle_poisoning_suppression::{
     SNMX_MAGIC, SNMX_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_cryogenic_thermal_crosstalk_isolation;
+pub use nanowire_topological_braiding_cryogenic_thermal_crosstalk_isolation::{
+    compute_snmy_mac, derive_merkle_root_snmy, derive_post_state_root_snmy,
+    derive_telemetry_digest_snmy, is_valid_snmy_profile, make_test_snmy_node, SnmyDescriptor,
+    SnmyError, SnmyThermalIsolationEngine, SnmyThermalIsolationNode, SnmyValidatedBatch,
+    MAX_SNMY_CHAMBER_TEMP_UK, MAX_SNMY_LATENCY_NS, MIN_SNMY_COHERENCE_PPM,
+    MIN_SNMY_COOLING_RESERVE_UW, MIN_SNMY_PID_STABILITY_PPM, MIN_SNMY_THERMAL_ISOLATION_DB_X100,
+    PROFILE_DILUTION_CHAMBER_PID_LOCK, PROFILE_MILLIKELVIN_ENTHALPY_BALANCER,
+    PROFILE_SHIELD_THERMAL_CROSSTALK_GUARD, SNMY_DEFAULT_FLAGS, SNMY_DESCRIPTOR_BYTES,
+    SNMY_DOMAIN_CONTEXT, SNMY_FLAG_CROSSTALK_SUPPRESSED, SNMY_FLAG_MILLIKELVIN_LOCKED,
+    SNMY_FLAG_PQ_AUTHENTICATED, SNMY_FLAG_THERMAL_ISOLATED, SNMY_MAGIC, SNMY_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================
