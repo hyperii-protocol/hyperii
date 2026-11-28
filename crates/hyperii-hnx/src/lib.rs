@@ -1738,6 +1738,18 @@ pub use space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recovery_fabri
     PROFILE_STOKES_DUAL_POLARIZATION_DEMUX,
 };
 
+pub mod space_ground_cv_anyonic_interplanetary_mimo_spatio_spectral_equalization_fabric;
+pub use space_ground_cv_anyonic_interplanetary_mimo_spatio_spectral_equalization_fabric::{
+    compute_hamy_mac, derive_merkle_root_hamy, derive_post_state_root_hamy,
+    derive_telemetry_digest_hamy, is_valid_hamy_profile, make_test_hamy_node, HamyDescriptor,
+    HamyEqualizerChannelNode, HamyError, HamyMimoEqualizationEngine, HamyValidatedBatch,
+    HAMY_DEFAULT_FLAGS, HAMY_DESCRIPTOR_BYTES, HAMY_DOMAIN_CONTEXT, HAMY_FLAG_MDL_COMPENSATED,
+    HAMY_FLAG_MIMO_CONVERGED, HAMY_FLAG_PQ_AUTHENTICATED, HAMY_FLAG_SPECTRAL_ALIGNED, HAMY_MAGIC,
+    HAMY_WIRE_VERSION, MAX_HAMY_LATENCY_NS, MIN_HAMY_MDL_MARGIN_DB_X100, MIN_HAMY_OAM_PURITY_PPM,
+    MIN_HAMY_XTALK_SUPPRESSION_DB_X100, PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+    PROFILE_SPATIO_SPECTRAL_MMSE_FILTER, PROFILE_VOLTERRA_NONLINEAR_COMPENSATOR,
+};
+
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
 // ============================================================================

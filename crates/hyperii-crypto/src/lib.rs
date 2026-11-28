@@ -1772,6 +1772,19 @@ pub use nanowire_topological_braiding_pauli_frame_calibration::{
     SNMV_FLAG_PQ_AUTHENTICATED, SNMV_MAGIC, SNMV_WIRE_VERSION,
 };
 
+pub mod nanowire_topological_braiding_quasiparticle_poisoning_suppression;
+pub use nanowire_topological_braiding_quasiparticle_poisoning_suppression::{
+    compute_snmx_mac, derive_merkle_root_snmx, derive_post_state_root_snmx,
+    derive_telemetry_digest_snmx, is_valid_snmx_profile, make_test_snmx_node, SnmxDescriptor,
+    SnmxError, SnmxPoisoningGuardNode, SnmxPoisoningSuppressionEngine, SnmxValidatedBatch,
+    MAX_SNMX_LATENCY_NS, MIN_SNMX_FLUX_STABILITY_PPM, MIN_SNMX_PARITY_LIFETIME_US,
+    MIN_SNMX_RETENTION_FIDELITY_PPM, PROFILE_PARITY_LIFETIME_FLUX_LOCK,
+    PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, PROFILE_SUBGAP_CONDUCTION_SUPPRESSION,
+    SNMX_DEFAULT_FLAGS, SNMX_DESCRIPTOR_BYTES, SNMX_DOMAIN_CONTEXT, SNMX_FLAG_FLUX_BIAS_LOCKED,
+    SNMX_FLAG_PARITY_WATCHDOG_ACTIVE, SNMX_FLAG_PQ_AUTHENTICATED, SNMX_FLAG_QUASIPARTICLE_SHIELDED,
+    SNMX_MAGIC, SNMX_WIRE_VERSION,
+};
+
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
 // ============================================================================

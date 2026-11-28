@@ -31958,3 +31958,170 @@ fn integration_stage302_hamv_carrier_recovery_chaos_invariants() {
         engine1.execute_and_latch(PROFILE_OPTICAL_COHERENT_COSTAS_LOOP, 1, &links, 420_000);
     assert!(matches!(reg_res, Err(HamvError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage303_snmx_quasiparticle_suppression_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snmx_node, SnmxDescriptor, SnmxError, SnmxPoisoningGuardNode,
+        SnmxPoisoningSuppressionEngine, PROFILE_PARITY_LIFETIME_FLUX_LOCK,
+        PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, PROFILE_SUBGAP_CONDUCTION_SUPPRESSION,
+        SNMX_DEFAULT_FLAGS, SNMX_DESCRIPTOR_BYTES, SNMX_MAGIC, SNMX_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE303-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE303-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE303-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnmxPoisoningSuppressionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnmxPoisoningSuppressionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD,
+        PROFILE_PARITY_LIFETIME_FLUX_LOCK,
+        PROFILE_SUBGAP_CONDUCTION_SUPPRESSION,
+    ];
+    let mut last_wire = [0u8; SNMX_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnmxPoisoningGuardNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnmxPoisoningGuardNode> =
+            (0..4).map(|i| make_test_snmx_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 340_000)
+            .expect("Chaos SNMX execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 340_000)
+            .expect("Chaos SNMX execution 2 failed");
+
+        assert_eq!(wire1.len(), SNMX_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNMX_MAGIC);
+        assert_eq!(desc1.version, SNMX_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNMX_DEFAULT_FLAGS);
+        assert!(SnmxDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE303-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnmxDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnmxError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnmxDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNMX chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD,
+        3,
+        &last_nodes,
+        340_000,
+    );
+    assert!(matches!(reg_res, Err(SnmxError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage304_hamy_mimo_equalization_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hamy_node, HamyDescriptor, HamyEqualizerChannelNode, HamyError,
+        HamyMimoEqualizationEngine, HAMY_DEFAULT_FLAGS, HAMY_DESCRIPTOR_BYTES, HAMY_MAGIC,
+        HAMY_WIRE_VERSION, PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+        PROFILE_SPATIO_SPECTRAL_MMSE_FILTER, PROFILE_VOLTERRA_NONLINEAR_COMPENSATOR,
+    };
+
+    let mac_key = blake3_hash(b"STAGE304-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE304-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE304-CHAOS-RX-HGEI");
+
+    let mut engine1 = HamyMimoEqualizationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HamyMimoEqualizationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+        PROFILE_VOLTERRA_NONLINEAR_COMPENSATOR,
+        PROFILE_SPATIO_SPECTRAL_MMSE_FILTER,
+    ];
+    let mut last_wire = [0u8; HAMY_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_channels: Vec<HamyEqualizerChannelNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let channels: Vec<HamyEqualizerChannelNode> =
+            (0..4).map(|i| make_test_hamy_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &channels, 430_000)
+            .expect("Chaos HAMY execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &channels, 430_000)
+            .expect("Chaos HAMY execution 2 failed");
+
+        assert_eq!(wire1.len(), HAMY_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HAMY_MAGIC);
+        assert_eq!(desc1.version, HAMY_WIRE_VERSION);
+        assert_eq!(desc1.flags, HAMY_DEFAULT_FLAGS);
+        assert!(
+            HamyDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&channels)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_channels = channels;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE304-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HamyDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_channels)
+        ),
+        Err(HamyError::InvalidMac)
+    );
+
+    let tamper_offsets = [0, 4, 5, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 80, 208];
+    for &offset in &tamper_offsets {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HamyDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_channels)
+            )
+            .is_err(),
+            "HAMY chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+        3,
+        &last_channels,
+        430_000,
+    );
+    assert!(matches!(reg_res, Err(HamyError::NonMonotonicEpoch { .. })));
+}

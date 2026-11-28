@@ -30,7 +30,7 @@ else
 fi
 
 echo ""
-echo "[4/9] Running All 1955 Workspace Unit and Integration Tests..."
+echo "[4/9] Running All 1969 Workspace Unit and Integration Tests..."
 cargo test --workspace --locked
 
 echo ""
@@ -294,6 +294,8 @@ cargo run --example full_stack_8_paradigms --locked
 ./target/release/hyperii hamu latch
 ./target/release/hyperii snmv latch
 ./target/release/hyperii hamv latch
+./target/release/hyperii snmx latch
+./target/release/hyperii hamy latch
 ./target/release/hyperii studio 127.0.0.1:8080 13 > /dev/null 2>&1 &
 STUDIO_PID=$!
 sleep 0.6

@@ -324,6 +324,11 @@ use hyperii_crypto::nanowire_topological_braiding_pauli_frame_calibration::{
     make_test_snmv_node, SnmvCalibrationNode, SnmvDescriptor, SnmvPauliCalibrationEngine,
     MAX_SNMV_LATENCY_NS, PROFILE_MAJORANA_PAULI_FRAME_TRACKER, SNMV_DESCRIPTOR_BYTES, SNMV_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_quasiparticle_poisoning_suppression::{
+    make_test_snmx_node, SnmxDescriptor, SnmxPoisoningGuardNode, SnmxPoisoningSuppressionEngine,
+    MAX_SNMX_LATENCY_NS, PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, SNMX_DESCRIPTOR_BYTES,
+    SNMX_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1092,6 +1097,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_geometric_dispersion_fab
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_heterodyne_carrier_recovery_fabric::{
     make_test_hamv_node, HamvCarrierLinkNode, HamvCarrierRecoveryEngine, HamvDescriptor,
     HAMV_DESCRIPTOR_BYTES, HAMV_MAGIC, MAX_HAMV_LATENCY_NS, PROFILE_OPTICAL_COHERENT_COSTAS_LOOP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_mimo_spatio_spectral_equalization_fabric::{
+    make_test_hamy_node, HamyDescriptor, HamyEqualizerChannelNode, HamyMimoEqualizationEngine,
+    HAMY_DESCRIPTOR_BYTES, HAMY_MAGIC, MAX_HAMY_LATENCY_NS, PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -16735,6 +16744,85 @@ fn cmd_certify() {
         hamv_pass,
     );
 
+    let snmx_mac_key = blake3_hash(b"CERTIFY-SNMX-MAC-KEY");
+    let snmx_master = blake3_hash(b"CERTIFY-SNMX-MASTER");
+    let snmx_target = blake3_hash(b"CERTIFY-SNMX-TARGET");
+    let mut snmx_engine =
+        SnmxPoisoningSuppressionEngine::new(snmx_mac_key, snmx_master, snmx_target);
+    let snmx_genesis = snmx_engine.last_state_root();
+    let snmx_nodes: Vec<SnmxPoisoningGuardNode> =
+        (0..16).map(|i| make_test_snmx_node(i, 1)).collect();
+    let (snmx_desc, snmx_wire) = snmx_engine
+        .execute_and_latch(
+            PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD,
+            1,
+            &snmx_nodes,
+            410_000,
+        )
+        .expect("Stage 303 SNMX lifecycle failure");
+    let snmx_wire_ok = snmx_wire.len() == SNMX_DESCRIPTOR_BYTES && snmx_wire[0..4] == SNMX_MAGIC;
+    let mut snmx_tampered = snmx_wire;
+    snmx_tampered[16] ^= 0x01;
+    let snmx_tamper_ok = SnmxDescriptor::verify_bytes(
+        &snmx_tampered,
+        &snmx_mac_key,
+        &snmx_genesis,
+        Some(&snmx_nodes),
+    )
+    .is_err();
+    let snmx_pass = snmx_wire_ok
+        && snmx_tamper_ok
+        && snmx_desc.epoch == 1
+        && snmx_desc.profile_id == PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD
+        && snmx_desc.evaluated_nodes_count == 16
+        && snmx_desc.tx_master_hgei == snmx_master
+        && snmx_desc.rx_target_hgei == snmx_target
+        && snmx_desc.execution_latency_ns <= MAX_SNMX_LATENCY_NS;
+    record_check(
+        "CONF-285",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Quasiparticle-Poisoning Suppression, Parity-Lifetime Watchdog & Dynamic Flux-Bias Stabilization Engine (ADR-001/004/005/011/302/304/309/397/534, Stage 303) [THE POST-300 ERA GATE]",
+        snmx_pass,
+    );
+
+    let hamy_mac_key = blake3_hash(b"CERTIFY-HAMY-MAC-KEY");
+    let hamy_master = blake3_hash(b"CERTIFY-HAMY-MASTER");
+    let hamy_target = blake3_hash(b"CERTIFY-HAMY-TARGET");
+    let mut hamy_engine = HamyMimoEqualizationEngine::new(hamy_mac_key, hamy_master, hamy_target);
+    let hamy_genesis = hamy_engine.last_state_root();
+    let hamy_channels: Vec<HamyEqualizerChannelNode> =
+        (0..16).map(|i| make_test_hamy_node(i, 1)).collect();
+    let (hamy_desc, hamy_wire) = hamy_engine
+        .execute_and_latch(
+            PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER,
+            1,
+            &hamy_channels,
+            495_000,
+        )
+        .expect("Stage 304 HAMY lifecycle failure");
+    let hamy_wire_ok = hamy_wire.len() == HAMY_DESCRIPTOR_BYTES && hamy_wire[0..4] == HAMY_MAGIC;
+    let mut hamy_tampered = hamy_wire;
+    hamy_tampered[16] ^= 0x01;
+    let hamy_tamper_ok = HamyDescriptor::verify_bytes(
+        &hamy_tampered,
+        &hamy_mac_key,
+        &hamy_genesis,
+        Some(&hamy_channels),
+    )
+    .is_err();
+    let hamy_pass = hamy_wire_ok
+        && hamy_tamper_ok
+        && hamy_desc.epoch == 1
+        && hamy_desc.profile_id == PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER
+        && hamy_desc.evaluated_channels_count == 16
+        && hamy_desc.tx_master_hgei == hamy_master
+        && hamy_desc.rx_target_hgei == hamy_target
+        && hamy_desc.execution_latency_ns <= MAX_HAMY_LATENCY_NS;
+    record_check(
+        "CONF-286",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Adaptive MIMO Spatio-Spectral Equalization & Mode-Dependent Loss Compensation Fabric (ADR-001/004/005/011/302/304/309/398/535, Stage 304) [POST-300 ERA TELEMETRY GATE]",
+        hamy_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -16744,7 +16832,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 284 / 284 MANDATORY GATES PASSED (100% Phase 142 Complete - Post-300 Era Telemetry Gate)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 286 / 286 MANDATORY GATES PASSED (100% Phase 143 Complete - Post-300 Era Telemetry Gate)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -42353,6 +42441,215 @@ fn run_hamv_carrier_recovery_stage302(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmx_quasiparticle_suppression_stage303(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 303: SNMX QUASIPARTICLE-POISONING SUPPRESSION & FLUX-BIAS ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/534 (CONF-285 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE303-SNMX-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE303-SNMX-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE303-SNMX-TARGET-HGEI");
+    let mut engine = SnmxPoisoningSuppressionEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnmxPoisoningGuardNode> = (0..8).map(|i| make_test_snmx_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, 1, &nodes)
+            .expect("Stage 303 SNMX step1 validation failure");
+        println!("\n[1/3] Step 1: SNMX Quasiparticle Watchdog Merkle Root:");
+        println!(
+            "  • Watchdog Merkle Root                : {:02x?}...",
+            &batch.watchdog_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Nodes Count               : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Quasiparticle Poisoning Rate   : {} Hz",
+            batch.mean_poisoning_rate_hz
+        );
+        println!(
+            "  • Mean Parity Lifetime                : {} us",
+            batch.mean_parity_lifetime_us
+        );
+        println!("\nSNMX quasiparticle watchdog validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, 1, &nodes)
+            .expect("Stage 303 SNMX step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 385_000)
+            .expect("Stage 303 SNMX step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMX Phonon Trap & Flux-Bias Telemetry Resolution:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Flux-Bias Stability            : {:.4}%",
+            desc.mean_flux_bias_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Phonon Trap Attenuation        : {:.2} dB",
+            desc.mean_phonon_trap_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Subgap Suppression             : {:.2} dB",
+            desc.mean_subgap_conductance_suppression_db_x100 as f64 / 100.0
+        );
+        println!("\nSNMX telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_QUASIPARTICLE_PHONON_TRAP_SHIELD, 1, &nodes, 410_000)
+        .expect("Stage 303 SNMX full lifecycle execution failure");
+    let decoded = SnmxDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 303 SNMX wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMX Quasiparticle Suppression State Latching & MAC:");
+    println!(
+        "  • SNMX Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMX, Retention = {:.4}%)",
+        wire.len(),
+        desc.mean_braid_retention_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMX-QUASIPARTICLE-POISONING-SUPPRESSION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  QUASIPARTICLE-POISONING ENGINE (SNMX)                 : CERTIFIED (Stage 303 / CONF-285 - Post-300 Era Gate)"
+    );
+    println!(
+        "  Total Stage 303 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hamy_mimo_equalization_stage304(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 304: HAMY ADAPTIVE MIMO SPATIO-SPECTRAL EQUALIZATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/535 (CONF-286 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE304-HAMY-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE304-HAMY-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE304-HAMY-TARGET-HGEI");
+    let mut engine = HamyMimoEqualizationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let channels: Vec<HamyEqualizerChannelNode> =
+        (0..8).map(|i| make_test_hamy_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_channels(PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER, 1, &channels)
+            .expect("Stage 304 HAMY step1 validation failure");
+        println!("\n[1/3] Step 1: HAMY MIMO Equalizer Channel Merkle Root:");
+        println!(
+            "  • Equalizer Merkle Root               : {:02x?}...",
+            &batch.equalizer_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Channels Count            : {}",
+            batch.evaluated_channels_count
+        );
+        println!(
+            "  • Mean Modal Crosstalk Suppression    : {:.2} dB",
+            batch.mean_modal_crosstalk_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean OAM Channel Purity             : {:.4}%",
+            batch.mean_oam_channel_purity_ppm as f64 / 10_000.0
+        );
+        println!("\nHAMY MIMO channel validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_channels(PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER, 1, &channels)
+            .expect("Stage 304 HAMY step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 465_000)
+            .expect("Stage 304 HAMY step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAMY Spatio-Spectral & MDL Equalization Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean MDL Equalization Margin        : {:.2} dB",
+            desc.mean_mdl_equalization_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Tap Convergence Residual       : {} ppm",
+            desc.mean_tap_convergence_residual_ppm
+        );
+        println!(
+            "  • Mean Equalized Constellation EVM    : {:.2} dB",
+            desc.mean_equalized_constellation_evm_db_x100 as f64 / 100.0
+        );
+        println!("\nHAMY telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ADAPTIVE_OAM_MIMO_EQUALIZER, 1, &channels, 495_000)
+        .expect("Stage 304 HAMY full lifecycle execution failure");
+    let decoded = HamyDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&channels))
+        .expect("Stage 304 HAMY wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAMY Equalizer Fabric State Latching & MAC:");
+    println!(
+        "  • HAMY Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAMY, Purity = {:.4}%)",
+        wire.len(),
+        desc.mean_oam_channel_purity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAMY-MIMO-SPATIO-SPECTRAL-EQUALIZATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  MIMO SPATIO-SPECTRAL FABRIC (HAMY)                    : CERTIFIED (Stage 304 / CONF-286 - Post-300 Era Telemetry Gate)"
+    );
+    println!(
+        "  Total Stage 304 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -52234,6 +52531,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hamv_carrier_recovery_stage302(action);
         }
+        "snmx" | "quasiparticle-suppression" | "snmx-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmx_quasiparticle_suppression_stage303(action);
+        }
+        "hamy" | "mimo-equalization" | "hamy-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hamy_mimo_equalization_stage304(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -53087,7 +53392,13 @@ entity OrderGateway {
                 "  hyperii hamv [init|telemetry|latch]           Execute Space-Ground Coherent Heterodyne Carrier-Recovery Fabric (Stage 302)"
             );
             println!(
-                "  hyperii certify                               Run 284-gate IETF normative conformance attestation (100% Phase 142 Complete - Post-300 Era Telemetry Gate)"
+                "  hyperii snmx [init|telemetry|latch]           Execute Cryogenic Nanowire Quasiparticle-Poisoning Suppression Engine (Stage 303)"
+            );
+            println!(
+                "  hyperii hamy [init|telemetry|latch]           Execute Space-Ground Adaptive MIMO Spatio-Spectral Equalization Fabric (Stage 304)"
+            );
+            println!(
+                "  hyperii certify                               Run 286-gate IETF normative conformance attestation (100% Phase 143 Complete - Post-300 Era Telemetry Gate)"
             );
         }
     }
