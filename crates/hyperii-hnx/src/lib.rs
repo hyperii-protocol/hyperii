@@ -1828,6 +1828,19 @@ pub use space_ground_cv_anyonic_interplanetary_radiation_scrubbing_fabric::{
     PROFILE_RADIATION_STORM_KEY_ZEROIZATION, PROFILE_SEU_REED_SOLOMON_RECOVERY,
     PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
 };
+pub mod space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric;
+pub use space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric::{
+    compute_hanf_mac, derive_merkle_root_hanf, derive_post_state_root_hanf,
+    derive_telemetry_digest_hanf, is_valid_hanf_profile, make_test_hanf_node, HanfDescriptor,
+    HanfError, HanfPolarizationQkdEngine, HanfPolarizationQkdNode, HanfValidatedBatch,
+    HANF_DEFAULT_FLAGS, HANF_DESCRIPTOR_BYTES, HANF_DOMAIN_CONTEXT, HANF_FLAG_KEY_DISTILLED,
+    HANF_FLAG_POLARIZATION_TRACKED, HANF_FLAG_PQ_AUTHENTICATED, HANF_FLAG_QBER_SUPPRESSED,
+    HANF_MAGIC, HANF_WIRE_VERSION, MAX_HANF_LATENCY_NS, MIN_HANF_ABERRATION_COMP_PPM,
+    MIN_HANF_EXTINCTION_MARGIN_DB_X100, MIN_HANF_POLARIZATION_STABILITY_PPM,
+    MIN_HANF_QBER_SUPPRESSION_PPM, MIN_HANF_RELAY_CONTINUITY_PPM,
+    PROFILE_DECOY_STATE_QBER_DISTILLATION, PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+    PROFILE_PQ_HYBRID_QKD_KEY_RELAY_MESH,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

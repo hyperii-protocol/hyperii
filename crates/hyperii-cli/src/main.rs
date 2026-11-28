@@ -354,6 +354,10 @@ use hyperii_crypto::nanowire_topological_braiding_lattice_surgery_bus::{
     MAX_SNLC_LATENCY_NS, PROFILE_INTER_PATCH_LATTICE_SURGERY_CNOT, SNLC_DESCRIPTOR_BYTES,
     SNLC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_error_budget_governor::{
+    make_test_snqc_node, SnqcDescriptor, SnqcErrorBudgetGovernorEngine, SnqcGovernorDomainNode,
+    MAX_SNQC_LATENCY_NS, PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, SNQC_DESCRIPTOR_BYTES, SNQC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1151,6 +1155,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_blackout_relay_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_radiation_scrubbing_fabric::{
     make_test_hane_node, HaneDescriptor, HaneRadiationScrubbingEngine, HaneScrubbingBankNode,
     HANE_DESCRIPTOR_BYTES, HANE_MAGIC, MAX_HANE_LATENCY_NS, PROFILE_TMR_OCCULTATION_MEMORY_SCRUB,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_polarization_qkd_relay_fabric::{
+    make_test_hanf_node, HanfDescriptor, HanfPolarizationQkdEngine, HanfPolarizationQkdNode,
+    HANF_DESCRIPTOR_BYTES, HANF_MAGIC, MAX_HANF_LATENCY_NS,
+    PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17317,6 +17326,85 @@ fn cmd_certify() {
         hane_pass,
     );
 
+    let snqc_mac_key = blake3_hash(b"CERTIFY-SNQC-MAC-KEY");
+    let snqc_master = blake3_hash(b"CERTIFY-SNQC-MASTER");
+    let snqc_target = blake3_hash(b"CERTIFY-SNQC-TARGET");
+    let mut snqc_engine =
+        SnqcErrorBudgetGovernorEngine::new(snqc_mac_key, snqc_master, snqc_target);
+    let snqc_genesis = snqc_engine.last_state_root();
+    let snqc_domains: Vec<SnqcGovernorDomainNode> =
+        (0..16).map(|i| make_test_snqc_node(i, 1)).collect();
+    let (snqc_desc, snqc_wire) = snqc_engine
+        .execute_and_latch(
+            PROFILE_CRYO_ERROR_BUDGET_ARBITRATION,
+            1,
+            &snqc_domains,
+            310_000,
+        )
+        .expect("Stage 317 SNQC lifecycle failure");
+    let snqc_wire_ok = snqc_wire.len() == SNQC_DESCRIPTOR_BYTES && snqc_wire[0..4] == SNQC_MAGIC;
+    let mut snqc_tampered = snqc_wire;
+    snqc_tampered[16] ^= 0x01;
+    let snqc_tamper_ok = SnqcDescriptor::verify_bytes(
+        &snqc_tampered,
+        &snqc_mac_key,
+        &snqc_genesis,
+        Some(&snqc_domains),
+    )
+    .is_err();
+    let snqc_pass = snqc_wire_ok
+        && snqc_tamper_ok
+        && snqc_desc.epoch == 1
+        && snqc_desc.profile_id == PROFILE_CRYO_ERROR_BUDGET_ARBITRATION
+        && snqc_desc.evaluated_domains_count == 16
+        && snqc_desc.tx_master_hgei == snqc_master
+        && snqc_desc.rx_target_hgei == snqc_target
+        && snqc_desc.execution_latency_ns <= MAX_SNQC_LATENCY_NS;
+    record_check(
+        "CONF-299",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Fault-Tolerant Cryo-Controller Quantum-Classical Error-Budget Governor & Telemetry Co-Processor Engine (ADR-001/004/005/011/302/304/309/397/548, Stage 317) [CONF-300 / 150-PHASE MILESTONE PREP]",
+        snqc_pass,
+    );
+
+    let hanf_mac_key = blake3_hash(b"CERTIFY-HANF-MAC-KEY");
+    let hanf_master = blake3_hash(b"CERTIFY-HANF-MASTER");
+    let hanf_target = blake3_hash(b"CERTIFY-HANF-TARGET");
+    let mut hanf_engine = HanfPolarizationQkdEngine::new(hanf_mac_key, hanf_master, hanf_target);
+    let hanf_genesis = hanf_engine.last_state_root();
+    let hanf_links: Vec<HanfPolarizationQkdNode> =
+        (0..16).map(|i| make_test_hanf_node(i, 1)).collect();
+    let (hanf_desc, hanf_wire) = hanf_engine
+        .execute_and_latch(
+            PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+            1,
+            &hanf_links,
+            385_000,
+        )
+        .expect("Stage 318 HANF lifecycle failure");
+    let hanf_wire_ok = hanf_wire.len() == HANF_DESCRIPTOR_BYTES && hanf_wire[0..4] == HANF_MAGIC;
+    let mut hanf_tampered = hanf_wire;
+    hanf_tampered[16] ^= 0x01;
+    let hanf_tamper_ok = HanfDescriptor::verify_bytes(
+        &hanf_tampered,
+        &hanf_mac_key,
+        &hanf_genesis,
+        Some(&hanf_links),
+    )
+    .is_err();
+    let hanf_pass = hanf_wire_ok
+        && hanf_tamper_ok
+        && hanf_desc.epoch == 1
+        && hanf_desc.profile_id == PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK
+        && hanf_desc.evaluated_links_count == 16
+        && hanf_desc.tx_master_hgei == hanf_master
+        && hanf_desc.rx_target_hgei == hanf_target
+        && hanf_desc.execution_latency_ns <= MAX_HANF_LATENCY_NS;
+    record_check(
+        "CONF-300",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Heliocentric Deep-Space QKD Key-Relay & Adaptive Polarization Tracking Fabric (ADR-001/004/005/011/302/304/309/398/549, Stage 318) [THE CONF-300 & 150-PHASE MILESTONE]",
+        hanf_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17326,7 +17414,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 298 / 298 MANDATORY GATES PASSED (100% Phase 149 Complete - Chapter 300 Milestone)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 300 / 300 MANDATORY GATES PASSED (100% Phase 150 Complete - The CONF-300 & 150-Phase Milestone)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -44392,6 +44480,219 @@ fn run_hane_radiation_scrubbing_stage316(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snqc_error_budget_governor_stage317(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 317: SNQC QUANTUM-CLASSICAL ERROR-BUDGET GOVERNOR & TELEMETRY COPROCESSOR");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/548 (CONF-299 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE317-SNQC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE317-SNQC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE317-SNQC-TARGET-HGEI");
+    let mut engine = SnqcErrorBudgetGovernorEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let domains: Vec<SnqcGovernorDomainNode> = (0..8).map(|i| make_test_snqc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_domains(PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, 1, &domains)
+            .expect("Stage 317 SNQC step1 validation failure");
+        println!("\n[1/3] Step 1: SNQC Governor Domain Merkle Root:");
+        println!(
+            "  • Governor Merkle Root                : {:02x?}...",
+            &batch.governor_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Domains Count             : {}",
+            batch.evaluated_domains_count
+        );
+        println!(
+            "  • Mean Error-Budget Headroom          : {:.4}%",
+            batch.mean_error_budget_headroom_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Logical Fidelity Compliance    : {:.4}%",
+            batch.mean_logical_fidelity_compliance_ppm as f64 / 10_000.0
+        );
+        println!("\nSNQC error-budget governor validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_domains(PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, 1, &domains)
+            .expect("Stage 317 SNQC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 305_000)
+            .expect("Stage 317 SNQC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNQC DMA Syndrome Telemetry & Cryo Thermal Margin:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean DMA Telemetry Throughput       : {} Mbps",
+            desc.mean_dma_telemetry_throughput_mbps
+        );
+        println!(
+            "  • Mean Syndrome Queue Safety          : {:.4}%",
+            desc.mean_syndrome_queue_depth_ratio_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cryo Thermal Margin            : {:.2} dB",
+            desc.mean_cryo_thermal_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nSNQC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, 1, &domains, 310_000)
+        .expect("Stage 317 SNQC full lifecycle execution failure");
+    let decoded = SnqcDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&domains))
+        .expect("Stage 317 SNQC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNQC Error-Budget Governor State Latching & MAC:");
+    println!(
+        "  • SNQC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNQC, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_cryo_thermal_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNQC-ERROR-BUDGET-GOVERNOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  ERROR-BUDGET GOVERNOR ENGINE (SNQC)                   : CERTIFIED (Stage 317 / CONF-299)"
+    );
+    println!(
+        "  Total Stage 317 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanf_polarization_qkd_stage318(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 318: HANF HELIOCENTRIC POLARIZATION-TRACKING QKD KEY-RELAY FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/549 (CONF-300 Milestone)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE318-HANF-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE318-HANF-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE318-HANF-TARGET-HGEI");
+    let mut engine = HanfPolarizationQkdEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let links: Vec<HanfPolarizationQkdNode> = (0..8).map(|i| make_test_hanf_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK, 1, &links)
+            .expect("Stage 318 HANF step1 validation failure");
+        println!("\n[1/3] Step 1: HANF Polarization QKD Relay Merkle Root:");
+        println!(
+            "  • QKD Relay Merkle Root               : {:02x?}...",
+            &batch.qkd_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Links Count               : {}",
+            batch.evaluated_links_count
+        );
+        println!(
+            "  • Mean Polarization Basis Stability   : {:.4}%",
+            batch.mean_polarization_basis_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Solar-Flux QBER Suppression    : {:.4}%",
+            batch.mean_solar_flux_qber_suppression_ppm as f64 / 10_000.0
+        );
+        println!("\nHANF polarization QKD validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_links(PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK, 1, &links)
+            .expect("Stage 318 HANF step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 365_000)
+            .expect("Stage 318 HANF step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANF Distilled Secret Key Rate & Extinction Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Distilled Secret Key Rate      : {} bps",
+            desc.mean_distilled_secret_key_rate_bps
+        );
+        println!(
+            "  • Mean Relativistic Aberration Comp   : {:.4}%",
+            desc.mean_relativistic_aberration_comp_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Polarization Extinction Margin : {:.2} dB",
+            desc.mean_extinction_ratio_margin_db_x100 as f64 / 100.0
+        );
+        println!("\nHANF telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+            1,
+            &links,
+            385_000,
+        )
+        .expect("Stage 318 HANF full lifecycle execution failure");
+    let decoded = HanfDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&links))
+        .expect("Stage 318 HANF wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANF Polarization QKD Relay State Latching & MAC:");
+    println!(
+        "  • HANF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANF, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_extinction_ratio_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANF-POLARIZATION-QKD-RELAY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  POLARIZATION QKD RELAY FABRIC (HANF)                  : CERTIFIED (Stage 318 / CONF-300 - The 150-Phase Milestone)"
+    );
+    println!(
+        "  Total Stage 318 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -54329,6 +54630,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hane_radiation_scrubbing_stage316(action);
         }
+        "snqc" | "error-budget" | "snqc-engine" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snqc_error_budget_governor_stage317(action);
+        }
+        "hanf" | "polarization-qkd" | "hanf-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanf_polarization_qkd_stage318(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -55224,7 +55533,13 @@ entity OrderGateway {
                 "  hyperii hane [init|telemetry|latch]           Execute Space-Ground Radiation-Hardened ECC Scrubbing & Key Zeroization Fabric (Stage 316)"
             );
             println!(
-                "  hyperii certify                               Run 298-gate IETF normative conformance attestation (100% Phase 149 Complete - Chapter 300 Milestone)"
+                "  hyperii snqc [init|telemetry|latch]           Execute Cryogenic Error-Budget Governor & Telemetry Co-Processor Engine (Stage 317)"
+            );
+            println!(
+                "  hyperii hanf [init|telemetry|latch]           Execute Space-Ground Heliocentric Polarization-Tracking QKD Key-Relay Fabric (Stage 318)"
+            );
+            println!(
+                "  hyperii certify                               Run 300-gate IETF normative conformance attestation (100% Phase 150 Complete - The CONF-300 & 150-Phase Milestone)"
             );
         }
     }

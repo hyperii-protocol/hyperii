@@ -1862,6 +1862,18 @@ pub use nanowire_topological_braiding_lattice_surgery_bus::{
     SNLC_DOMAIN_CONTEXT, SNLC_FLAG_BUS_CONTENTION_FREE, SNLC_FLAG_PQ_AUTHENTICATED,
     SNLC_FLAG_SURGERY_ROUTED, SNLC_FLAG_T_INJECTION_VERIFIED, SNLC_MAGIC, SNLC_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_error_budget_governor;
+pub use nanowire_topological_braiding_error_budget_governor::{
+    compute_snqc_mac, derive_merkle_root_snqc, derive_post_state_root_snqc,
+    derive_telemetry_digest_snqc, is_valid_snqc_profile, make_test_snqc_node, SnqcDescriptor,
+    SnqcError, SnqcErrorBudgetGovernorEngine, SnqcGovernorDomainNode, SnqcValidatedBatch,
+    MAX_SNQC_LATENCY_NS, MIN_SNQC_BUDGET_HEADROOM_PPM, MIN_SNQC_FIDELITY_COMPLIANCE_PPM,
+    MIN_SNQC_QUEUE_SAFETY_PPM, MIN_SNQC_THERMAL_MARGIN_DB_X100,
+    PROFILE_ADAPTIVE_FIDELITY_THERMAL_GOVERNOR, PROFILE_CRYO_ERROR_BUDGET_ARBITRATION,
+    PROFILE_DMA_SYNDROME_TELEMETRY_COPROCESSOR, SNQC_DEFAULT_FLAGS, SNQC_DESCRIPTOR_BYTES,
+    SNQC_DOMAIN_CONTEXT, SNQC_FLAG_BUDGET_ALLOCATED, SNQC_FLAG_DMA_TELEMETRY_SYNCED,
+    SNQC_FLAG_PQ_AUTHENTICATED, SNQC_FLAG_THERMAL_SLO_VERIFIED, SNQC_MAGIC, SNQC_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

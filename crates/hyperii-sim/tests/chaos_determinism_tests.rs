@@ -33035,3 +33035,156 @@ fn integration_stage316_hane_radiation_scrubbing_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HaneError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage317_snqc_error_budget_governor_chaos_invariants() {
+    use hyperii_crypto::{
+        blake3_hash, make_test_snqc_node, SnqcDescriptor, SnqcError, SnqcErrorBudgetGovernorEngine,
+        SnqcGovernorDomainNode, PROFILE_ADAPTIVE_FIDELITY_THERMAL_GOVERNOR,
+        PROFILE_CRYO_ERROR_BUDGET_ARBITRATION, PROFILE_DMA_SYNDROME_TELEMETRY_COPROCESSOR,
+        SNQC_DEFAULT_FLAGS, SNQC_DESCRIPTOR_BYTES, SNQC_MAGIC, SNQC_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE317-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE317-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE317-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnqcErrorBudgetGovernorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnqcErrorBudgetGovernorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_CRYO_ERROR_BUDGET_ARBITRATION,
+        PROFILE_DMA_SYNDROME_TELEMETRY_COPROCESSOR,
+        PROFILE_ADAPTIVE_FIDELITY_THERMAL_GOVERNOR,
+    ];
+    let mut last_wire = [0u8; SNQC_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_domains: Vec<SnqcGovernorDomainNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let domains: Vec<SnqcGovernorDomainNode> =
+            (0..4).map(|i| make_test_snqc_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &domains, 310_000)
+            .expect("Chaos SNQC execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &domains, 310_000)
+            .expect("Chaos SNQC execution 2 failed");
+
+        assert_eq!(wire1.len(), SNQC_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNQC_MAGIC);
+        assert_eq!(desc1.version, SNQC_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNQC_DEFAULT_FLAGS);
+        assert!(SnqcDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&domains)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_domains = domains;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE317-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnqcDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_domains)),
+        Err(SnqcError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnqcDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_domains))
+                .is_err(),
+            "SNQC chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_CRYO_ERROR_BUDGET_ARBITRATION,
+        3,
+        &last_domains,
+        310_000,
+    );
+    assert!(matches!(reg_res, Err(SnqcError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage318_hanf_polarization_qkd_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanf_node, HanfDescriptor, HanfError, HanfPolarizationQkdEngine,
+        HanfPolarizationQkdNode, HANF_DEFAULT_FLAGS, HANF_DESCRIPTOR_BYTES, HANF_MAGIC,
+        HANF_WIRE_VERSION, PROFILE_DECOY_STATE_QBER_DISTILLATION,
+        PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK, PROFILE_PQ_HYBRID_QKD_KEY_RELAY_MESH,
+    };
+
+    let mac_key = blake3_hash(b"STAGE318-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE318-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE318-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanfPolarizationQkdEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanfPolarizationQkdEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+        PROFILE_DECOY_STATE_QBER_DISTILLATION,
+        PROFILE_PQ_HYBRID_QKD_KEY_RELAY_MESH,
+    ];
+    let mut last_wire = [0u8; HANF_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_links: Vec<HanfPolarizationQkdNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let links: Vec<HanfPolarizationQkdNode> =
+            (0..4).map(|i| make_test_hanf_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &links, 385_000)
+            .expect("Chaos HANF execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &links, 385_000)
+            .expect("Chaos HANF execution 2 failed");
+
+        assert_eq!(wire1.len(), HANF_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANF_MAGIC);
+        assert_eq!(desc1.version, HANF_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANF_DEFAULT_FLAGS);
+        assert!(HanfDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&links)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_links = links;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE318-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanfDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_links)),
+        Err(HanfError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanfDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_links))
+                .is_err(),
+            "HANF chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_HELIOCENTRIC_POLARIZATION_BASIS_LOCK,
+        3,
+        &last_links,
+        385_000,
+    );
+    assert!(matches!(reg_res, Err(HanfError::NonMonotonicEpoch { .. })));
+}
