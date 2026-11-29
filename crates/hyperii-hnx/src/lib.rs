@@ -2080,6 +2080,18 @@ pub use space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric::{
     PROFILE_ECLIPTIC_ZODIACAL_NULLING, PROFILE_GEGENSCHEIN_SPATIAL_FILTER,
     PROFILE_SOLAR_GLINT_EXCLUSION_CONE,
 };
+pub mod space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric;
+pub use space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric::{
+    compute_haoa_mac, derive_merkle_root_haoa, derive_post_state_root_haoa,
+    derive_telemetry_digest_haoa, is_valid_haoa_profile, make_test_haoa_node, HaoaDescriptor,
+    HaoaError, HaoaSodiumMcaoEngine, HaoaSodiumMcaoNode, HaoaValidatedBatch, HAOA_DEFAULT_FLAGS,
+    HAOA_DESCRIPTOR_BYTES, HAOA_DOMAIN_CONTEXT, HAOA_FLAG_MCAO_TOMOGRAPHY_ACTIVE,
+    HAOA_FLAG_PQ_AUTHENTICATED, HAOA_FLAG_RAYLEIGH_GATED, HAOA_FLAG_SODIUM_BEACON_LOCKED,
+    HAOA_MAGIC, HAOA_WIRE_VERSION, MAX_HAOA_LATENCY_NS, MIN_HAOA_BEACON_CENTROID_STABILITY_PPM,
+    MIN_HAOA_RAYLEIGH_GATING_PPM, MIN_HAOA_STREHL_TOMOGRAPHY_PPM,
+    MIN_HAOA_WAVEFRONT_LINK_MARGIN_DB_X100, PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON,
+    PROFILE_MULTI_CONJUGATE_LAYER_TOMOGRAPHY, PROFILE_RAYLEIGH_FRATRICIDE_GATED_UPLINK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

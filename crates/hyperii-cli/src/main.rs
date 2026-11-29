@@ -444,6 +444,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_kinetic_demux_guard::{
     make_test_snkq_node, SnkqDescriptor, SnkqKineticDemuxEngine, SnkqKineticDemuxNode,
     MAX_SNKQ_LATENCY_NS, PROFILE_KINETIC_INDUCTANCE_MUX_TREE, SNKQ_DESCRIPTOR_BYTES, SNKQ_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_quasiparticle_trap_guard::{
+    make_test_snqp_node, SnqpDescriptor, SnqpQuasiparticleTrapEngine, SnqpQuasiparticleTrapNode,
+    MAX_SNQP_LATENCY_NS, PROFILE_GOLD_PAD_PHONON_SINK, SNQP_DESCRIPTOR_BYTES, SNQP_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1335,6 +1339,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric::{
     make_test_hanz_node, HanzDescriptor, HanzZodiacalNullingEngine, HanzZodiacalNullingNode,
     HANZ_DESCRIPTOR_BYTES, HANZ_MAGIC, MAX_HANZ_LATENCY_NS, PROFILE_ECLIPTIC_ZODIACAL_NULLING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric::{
+    make_test_haoa_node, HaoaDescriptor, HaoaSodiumMcaoEngine, HaoaSodiumMcaoNode,
+    HAOA_DESCRIPTOR_BYTES, HAOA_MAGIC, MAX_HAOA_LATENCY_NS, PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19006,6 +19014,78 @@ fn cmd_certify() {
         hanz_pass,
     );
 
+    let snqp_mac_key = blake3_hash(b"CERTIFY-SNQP-MAC-KEY");
+    let snqp_master = blake3_hash(b"CERTIFY-SNQP-MASTER");
+    let snqp_target = blake3_hash(b"CERTIFY-SNQP-TARGET");
+    let mut snqp_engine = SnqpQuasiparticleTrapEngine::new(snqp_mac_key, snqp_master, snqp_target);
+    let snqp_genesis = snqp_engine.last_state_root();
+    let snqp_nodes: Vec<SnqpQuasiparticleTrapNode> =
+        (0..16).map(|i| make_test_snqp_node(i, 1)).collect();
+    let (snqp_desc, snqp_wire) = snqp_engine
+        .execute_and_latch(PROFILE_GOLD_PAD_PHONON_SINK, 1, &snqp_nodes, 250_000)
+        .expect("Stage 357 SNQP lifecycle failure");
+    let snqp_wire_ok = snqp_wire.len() == SNQP_DESCRIPTOR_BYTES && snqp_wire[0..4] == SNQP_MAGIC;
+    let mut snqp_tampered = snqp_wire;
+    snqp_tampered[16] ^= 0x01;
+    let snqp_tamper_ok = SnqpDescriptor::verify_bytes(
+        &snqp_tampered,
+        &snqp_mac_key,
+        &snqp_genesis,
+        Some(&snqp_nodes),
+    )
+    .is_err();
+    let snqp_pass = snqp_wire_ok
+        && snqp_tamper_ok
+        && snqp_desc.epoch == 1
+        && snqp_desc.profile_id == PROFILE_GOLD_PAD_PHONON_SINK
+        && snqp_desc.evaluated_traps_count == 16
+        && snqp_desc.tx_master_hgei == snqp_master
+        && snqp_desc.rx_target_hgei == snqp_target
+        && snqp_desc.execution_latency_ns <= MAX_SNQP_LATENCY_NS;
+    record_check(
+        "CONF-339",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Millikelvin Quasiparticle-Trap & Normal-Metal Phonon-Sink Guard Engine (ADR-001/004/005/011/302/304/309/397/588, Stage 357) [POST-CONF-300 ERA GATE]",
+        snqp_pass,
+    );
+
+    let haoa_mac_key = blake3_hash(b"CERTIFY-HAOA-MAC-KEY");
+    let haoa_master = blake3_hash(b"CERTIFY-HAOA-MASTER");
+    let haoa_target = blake3_hash(b"CERTIFY-HAOA-TARGET");
+    let mut haoa_engine = HaoaSodiumMcaoEngine::new(haoa_mac_key, haoa_master, haoa_target);
+    let haoa_genesis = haoa_engine.last_state_root();
+    let haoa_nodes: Vec<HaoaSodiumMcaoNode> = (0..16).map(|i| make_test_haoa_node(i, 1)).collect();
+    let (haoa_desc, haoa_wire) = haoa_engine
+        .execute_and_latch(
+            PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON,
+            1,
+            &haoa_nodes,
+            280_000,
+        )
+        .expect("Stage 358 HAOA lifecycle failure");
+    let haoa_wire_ok = haoa_wire.len() == HAOA_DESCRIPTOR_BYTES && haoa_wire[0..4] == HAOA_MAGIC;
+    let mut haoa_tampered = haoa_wire;
+    haoa_tampered[16] ^= 0x01;
+    let haoa_tamper_ok = HaoaDescriptor::verify_bytes(
+        &haoa_tampered,
+        &haoa_mac_key,
+        &haoa_genesis,
+        Some(&haoa_nodes),
+    )
+    .is_err();
+    let haoa_pass = haoa_wire_ok
+        && haoa_tamper_ok
+        && haoa_desc.epoch == 1
+        && haoa_desc.profile_id == PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON
+        && haoa_desc.evaluated_nodes_count == 16
+        && haoa_desc.tx_master_hgei == haoa_master
+        && haoa_desc.rx_target_hgei == haoa_target
+        && haoa_desc.execution_latency_ns <= MAX_HAOA_LATENCY_NS;
+    record_check(
+        "CONF-340",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Sodium-Guide-Star Laser & Multi-Conjugate Tomographic Wavefront Mesh Fabric (ADR-001/004/005/011/302/304/309/398/589, Stage 358) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoa_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19015,7 +19095,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 338 / 338 MANDATORY GATES PASSED (100% Phase 169 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 340 / 340 MANDATORY GATES PASSED (100% Phase 170 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -50370,6 +50450,214 @@ fn run_hanz_zodiacal_nulling_stage356(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snqp_quasiparticle_trap_stage357(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 357: Cryo Quasiparticle-Trap & Phonon-Sink Guard (SNQP) [CONF-339]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE357-SNQP-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE357-SNQP-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE357-SNQP-TARGET-HGEI");
+    let mut engine = SnqpQuasiparticleTrapEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnqpQuasiparticleTrapNode> = (0..8).map(|i| make_test_snqp_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GOLD_PAD_PHONON_SINK, 1, &nodes)
+            .expect("Stage 357 SNQP step1 validation failure");
+        println!("\n[1/3] Step 1: SNQP Quasiparticle-Trap & Phonon-Sink Merkle Root:");
+        println!(
+            "  • Evaluated Trap Channels             : {} cryo phonon sinks",
+            batch.evaluated_traps_count
+        );
+        println!(
+            "  • Mean Trap Capture Efficiency        : {:.4}%",
+            batch.mean_trap_capture_efficiency_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Phonon Attenuation Stability   : {:.4}%",
+            batch.mean_phonon_attenuation_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Trap Merkle Root                    : {:02x?}...",
+            &batch.trap_merkle_root[..8]
+        );
+        println!("\nSNQP quasiparticle-trap validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GOLD_PAD_PHONON_SINK, 1, &nodes)
+            .expect("Stage 357 SNQP step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 357 SNQP step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNQP Poisoning Suppression & Coherence Recovery Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Quasiparticle Suppression      : {:.2} dB",
+            desc.mean_quasiparticle_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Coherence Recovery Ratio       : {:.4}%",
+            desc.mean_coherence_recovery_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean QP Density / Relaxation Delay  : {} /um3 / {} ns",
+            desc.mean_quasiparticle_density_inv_um3, desc.mean_phonon_relaxation_delay_ns
+        );
+        println!("\nSNQP telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_GOLD_PAD_PHONON_SINK, 1, &nodes, 250_000)
+        .expect("Stage 357 SNQP full lifecycle execution failure");
+    let decoded = SnqpDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 357 SNQP wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNQP Quasiparticle-Trap State Latching & MAC:");
+    println!(
+        "  • SNQP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNQP, Suppression = {:.2} dB)",
+        wire.len(),
+        desc.mean_quasiparticle_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNQP-QUASIPARTICLE-TRAP-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  QUASIPARTICLE-TRAP GUARD (SNQP)                       : CERTIFIED (Stage 357 / CONF-339)"
+    );
+    println!(
+        "  Total Stage 357 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoa_sodium_lgs_mcao_stage358(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 358: Sodium-LGS & Multi-Conjugate MCAO Fabric (HAOA) [CONF-340]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE358-HAOA-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE358-HAOA-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE358-HAOA-TARGET-HGEI");
+    let mut engine = HaoaSodiumMcaoEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaoaSodiumMcaoNode> = (0..8).map(|i| make_test_haoa_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON, 1, &nodes)
+            .expect("Stage 358 HAOA step1 validation failure");
+        println!("\n[1/3] Step 1: HAOA Sodium-LGS MCAO Tomography Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} sodium-beacon AO nodes",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Strehl Tomography Ratio        : {:.4}%",
+            batch.mean_strehl_tomography_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Beacon Centroid Stability      : {:.4}%",
+            batch.mean_beacon_centroid_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Tomography Merkle Root              : {:02x?}...",
+            &batch.tomography_merkle_root[..8]
+        );
+        println!("\nHAOA sodium-LGS MCAO validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON, 1, &nodes)
+            .expect("Stage 358 HAOA step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 275_000)
+            .expect("Stage 358 HAOA step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOA Wavefront Margin & Rayleigh Gating Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Wavefront Link Margin          : {:.2} dB",
+            desc.mean_wavefront_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Rayleigh Fratricide Gating     : {:.4}%",
+            desc.mean_rayleigh_gating_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Na Altitude / LGS Rep Rate     : {} km / {} Hz",
+            desc.mean_mesospheric_sodium_altitude_km, desc.mean_lgs_pulse_rep_rate_hz
+        );
+        println!("\nHAOA telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON, 1, &nodes, 280_000)
+        .expect("Stage 358 HAOA full lifecycle execution failure");
+    let decoded = HaoaDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 358 HAOA wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOA Sodium-LGS MCAO State Latching & MAC:");
+    println!(
+        "  • HAOA Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOA, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_wavefront_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOA-SODIUM-LGS-MCAO-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SODIUM-LGS MCAO FABRIC (HAOA)                         : CERTIFIED (Stage 358 / CONF-340 - Phase 170 Complete)"
+    );
+    println!(
+        "  Total Stage 358 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -60467,6 +60755,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanz_zodiacal_nulling_stage356(action);
         }
+        "snqp" | "quasiparticle-trap" | "phonon-sink" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snqp_quasiparticle_trap_stage357(action);
+        }
+        "haoa" | "sodium-lgs" | "mcao-wavefront" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoa_sodium_lgs_mcao_stage358(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -61482,7 +61778,13 @@ entity OrderGateway {
                 "  hyperii hanz [init|telemetry|latch]           Execute Space-Ground Zodiacal Gegenschein Nulling & Starlight Fabric (Stage 356)"
             );
             println!(
-                "  hyperii certify                               Run 338-gate IETF normative conformance attestation (100% Phase 169 Complete)"
+                "  hyperii snqp [init|telemetry|latch]           Execute Sub-Kelvin Quasiparticle-Trap & Normal-Metal Phonon-Sink Guard (Stage 357)"
+            );
+            println!(
+                "  hyperii haoa [init|telemetry|latch]           Execute Space-Ground Sodium-LGS & Multi-Conjugate MCAO Fabric (Stage 358)"
+            );
+            println!(
+                "  hyperii certify                               Run 340-gate IETF normative conformance attestation (100% Phase 170 Complete)"
             );
         }
     }

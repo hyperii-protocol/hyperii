@@ -2111,6 +2111,19 @@ pub use nanowire_topological_braiding_cryo_kinetic_demux_guard::{
     SNKQ_FLAG_CROSSTALK_GUARDED, SNKQ_FLAG_DEMUX_LINEARITY_LOCKED, SNKQ_FLAG_KINETIC_TUNING_ACTIVE,
     SNKQ_FLAG_PQ_AUTHENTICATED, SNKQ_MAGIC, SNKQ_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_quasiparticle_trap_guard;
+pub use nanowire_topological_braiding_cryo_quasiparticle_trap_guard::{
+    compute_snqp_mac, derive_merkle_root_snqp, derive_post_state_root_snqp,
+    derive_telemetry_digest_snqp, is_valid_snqp_profile, make_test_snqp_node, SnqpDescriptor,
+    SnqpError, SnqpQuasiparticleTrapEngine, SnqpQuasiparticleTrapNode, SnqpValidatedBatch,
+    MAX_SNQP_LATENCY_NS, MIN_SNQP_COHERENCE_RECOVERY_PPM,
+    MIN_SNQP_PHONON_ATTENUATION_STABILITY_PPM, MIN_SNQP_QUASIPARTICLE_SUPPRESSION_DB_X100,
+    MIN_SNQP_TRAP_CAPTURE_EFFICIENCY_PPM, PROFILE_GOLD_PAD_PHONON_SINK,
+    PROFILE_SUBSTRATE_PHONON_TRENCH, PROFILE_VORTEX_PINNED_GAP_TRAP, SNQP_DEFAULT_FLAGS,
+    SNQP_DESCRIPTOR_BYTES, SNQP_DOMAIN_CONTEXT, SNQP_FLAG_GAP_BARRIER_GUARDED,
+    SNQP_FLAG_PHONON_SINK_ACTIVE, SNQP_FLAG_PQ_AUTHENTICATED, SNQP_FLAG_TRAP_DRAIN_LOCKED,
+    SNQP_MAGIC, SNQP_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
