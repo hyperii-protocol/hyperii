@@ -405,6 +405,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_stripline_attenuator_load
     MAX_SNSL_LATENCY_NS, PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD, SNSL_DESCRIPTOR_BYTES,
     SNSL_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_purcell_filter_cavity::{
+    make_test_snpc_node, SnpcDescriptor, SnpcPurcellFilterCavityEngine, SnpcPurcellCavityNode,
+    MAX_SNPC_LATENCY_NS, PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER, SNPC_DESCRIPTOR_BYTES,
+    SNPC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1256,6 +1261,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_outer_planet_optical_tru
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_periapsis_optical_dump_fabric::{
     make_test_hanp_node, HanpDescriptor, HanpPeriapsisDumpEngine, HanpPeriapsisDumpNode,
     HANP_DESCRIPTOR_BYTES, HANP_MAGIC, MAX_HANP_LATENCY_NS, PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_lunar_surface_relay_fabric::{
+    make_test_hanr_node, HanrDescriptor, HanrLunarRelayNode, HanrLunarSurfaceRelayEngine,
+    HANR_DESCRIPTOR_BYTES, HANR_MAGIC, MAX_HANR_LATENCY_NS,
+    PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18275,6 +18285,84 @@ fn cmd_certify() {
         hanp_pass,
     );
 
+    let snpc_mac_key = blake3_hash(b"CERTIFY-SNPC-MAC-KEY");
+    let snpc_master = blake3_hash(b"CERTIFY-SNPC-MASTER");
+    let snpc_target = blake3_hash(b"CERTIFY-SNPC-TARGET");
+    let mut snpc_engine =
+        SnpcPurcellFilterCavityEngine::new(snpc_mac_key, snpc_master, snpc_target);
+    let snpc_genesis = snpc_engine.last_state_root();
+    let snpc_nodes: Vec<SnpcPurcellCavityNode> =
+        (0..16).map(|i| make_test_snpc_node(i, 1)).collect();
+    let (snpc_desc, snpc_wire) = snpc_engine
+        .execute_and_latch(
+            PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER,
+            1,
+            &snpc_nodes,
+            245_000,
+        )
+        .expect("Stage 339 SNPC lifecycle failure");
+    let snpc_wire_ok = snpc_wire.len() == SNPC_DESCRIPTOR_BYTES && snpc_wire[0..4] == SNPC_MAGIC;
+    let mut snpc_tampered = snpc_wire;
+    snpc_tampered[16] ^= 0x01;
+    let snpc_tamper_ok = SnpcDescriptor::verify_bytes(
+        &snpc_tampered,
+        &snpc_mac_key,
+        &snpc_genesis,
+        Some(&snpc_nodes),
+    )
+    .is_err();
+    let snpc_pass = snpc_wire_ok
+        && snpc_tamper_ok
+        && snpc_desc.epoch == 1
+        && snpc_desc.profile_id == PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER
+        && snpc_desc.evaluated_cavities_count == 16
+        && snpc_desc.tx_master_hgei == snpc_master
+        && snpc_desc.rx_target_hgei == snpc_target
+        && snpc_desc.execution_latency_ns <= MAX_SNPC_LATENCY_NS;
+    record_check(
+        "CONF-321",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sub-Kelvin Purcell-Filter Cavity & Fast Qubit-Reset Discrimination Engine (ADR-001/004/005/011/302/304/309/397/570, Stage 339) [POST-CONF-300 ERA GATE]",
+        snpc_pass,
+    );
+
+    let hanr_mac_key = blake3_hash(b"CERTIFY-HANR-MAC-KEY");
+    let hanr_master = blake3_hash(b"CERTIFY-HANR-MASTER");
+    let hanr_target = blake3_hash(b"CERTIFY-HANR-TARGET");
+    let mut hanr_engine = HanrLunarSurfaceRelayEngine::new(hanr_mac_key, hanr_master, hanr_target);
+    let hanr_genesis = hanr_engine.last_state_root();
+    let hanr_nodes: Vec<HanrLunarRelayNode> = (0..16).map(|i| make_test_hanr_node(i, 1)).collect();
+    let (hanr_desc, hanr_wire) = hanr_engine
+        .execute_and_latch(
+            PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+            1,
+            &hanr_nodes,
+            275_000,
+        )
+        .expect("Stage 340 HANR lifecycle failure");
+    let hanr_wire_ok = hanr_wire.len() == HANR_DESCRIPTOR_BYTES && hanr_wire[0..4] == HANR_MAGIC;
+    let mut hanr_tampered = hanr_wire;
+    hanr_tampered[16] ^= 0x01;
+    let hanr_tamper_ok = HanrDescriptor::verify_bytes(
+        &hanr_tampered,
+        &hanr_mac_key,
+        &hanr_genesis,
+        Some(&hanr_nodes),
+    )
+    .is_err();
+    let hanr_pass = hanr_wire_ok
+        && hanr_tamper_ok
+        && hanr_desc.epoch == 1
+        && hanr_desc.profile_id == PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP
+        && hanr_desc.evaluated_relays_count == 16
+        && hanr_desc.tx_master_hgei == hanr_master
+        && hanr_desc.rx_target_hgei == hanr_target
+        && hanr_desc.execution_latency_ns <= MAX_HANR_LATENCY_NS;
+    record_check(
+        "CONF-322",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Lunar-Surface Regolith Optical Surface-Hop Relay & Crater-Rim Line-of-Sight Mesh Fabric (ADR-001/004/005/011/302/304/309/398/571, Stage 340) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanr_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18284,7 +18372,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 320 / 320 MANDATORY GATES PASSED (100% Phase 160 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 322 / 322 MANDATORY GATES PASSED (100% Phase 161 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -47718,6 +47806,228 @@ fn run_hanp_periapsis_dump_stage338(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snpc_purcell_cavity_stage339(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 339: Sub-Kelvin Purcell-Filter Cavity & Fast Qubit-Reset Engine (SNPC) [CONF-321]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE339-SNPC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE339-SNPC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE339-SNPC-TARGET-HGEI");
+    let mut engine = SnpcPurcellFilterCavityEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnpcPurcellCavityNode> = (0..8).map(|i| make_test_snpc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER, 1, &nodes)
+            .expect("Stage 339 SNPC step1 validation failure");
+        println!("\n[1/3] Step 1: SNPC Purcell-Filter Cavity Merkle Root:");
+        println!(
+            "  • Purcell Cavity Merkle Root          : {:02x?}...",
+            &batch.cavity_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Cavity Nodes Count        : {}",
+            batch.evaluated_cavities_count
+        );
+        println!(
+            "  • Mean Purcell Decay Suppression      : {:.2} dB",
+            batch.mean_purcell_decay_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Unconditional Fast Reset       : {:.4}%",
+            batch.mean_fast_reset_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNPC Purcell-filter cavity validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER, 1, &nodes)
+            .expect("Stage 339 SNPC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 240_000)
+            .expect("Stage 339 SNPC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNPC Readout Discrimination & Cavity Q Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Readout Discrimination Lock    : {:.4}%",
+            desc.mean_readout_discrimination_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cavity Q Stability             : {:.4}%",
+            desc.mean_cavity_q_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Filter Passband / Reset Time   : {} MHz / {} ns",
+            desc.mean_filter_passband_mhz, desc.mean_depletion_reset_time_ns
+        );
+        println!("\nSNPC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER,
+            1,
+            &nodes,
+            245_000,
+        )
+        .expect("Stage 339 SNPC full lifecycle execution failure");
+    let decoded = SnpcDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 339 SNPC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNPC Purcell-Filter Cavity State Latching & MAC:");
+    println!(
+        "  • SNPC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNPC, Suppression = {:.2} dB)",
+        wire.len(),
+        desc.mean_purcell_decay_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNPC-PURCELL-FILTER-CAVITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PURCELL-FILTER CAVITY ENGINE (SNPC)                   : CERTIFIED (Stage 339 / CONF-321)"
+    );
+    println!(
+        "  Total Stage 339 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanr_lunar_relay_stage340(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 340: Lunar-Surface Regolith Optical Surface-Hop Relay & Crater Mesh Fabric (HANR) [CONF-322]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE340-HANR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE340-HANR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE340-HANR-TARGET-HGEI");
+    let mut engine = HanrLunarSurfaceRelayEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanrLunarRelayNode> = (0..8).map(|i| make_test_hanr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP, 1, &nodes)
+            .expect("Stage 340 HANR step1 validation failure");
+        println!("\n[1/3] Step 1: HANR Lunar Relay Merkle Root:");
+        println!(
+            "  • Lunar Relay Merkle Root             : {:02x?}...",
+            &batch.relay_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Relay Nodes Count         : {}",
+            batch.evaluated_relays_count
+        );
+        println!(
+            "  • Mean Surface-Hop Optical Fidelity   : {:.4}%",
+            batch.mean_surface_hop_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Crater-Rim LoS Continuity      : {:.4}%",
+            batch.mean_crater_rim_los_continuity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANR lunar-surface optical relay validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP, 1, &nodes)
+            .expect("Stage 340 HANR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 270_000)
+            .expect("Stage 340 HANR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANR Lunar Link Margin & Dust Mitigation Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Lunar Optical Link Margin      : {:.2} dB",
+            desc.mean_lunar_relay_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Regolith Dust Mitigation       : {:.4}%",
+            desc.mean_dust_scatter_mitigation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Crater Span / Thermal Drift    : {} m / {} mK",
+            desc.mean_crater_span_range_m, desc.mean_terminator_thermal_drift_mk
+        );
+        println!("\nHANR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+            1,
+            &nodes,
+            275_000,
+        )
+        .expect("Stage 340 HANR full lifecycle execution failure");
+    let decoded = HanrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 340 HANR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANR Lunar-Surface Relay State Latching & MAC:");
+    println!(
+        "  • HANR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANR, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_lunar_relay_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANR-LUNAR-SURFACE-RELAY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  LUNAR-SURFACE RELAY FABRIC (HANR)                     : CERTIFIED (Stage 340 / CONF-322 - Phase 161 Complete)"
+    );
+    println!(
+        "  Total Stage 340 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -57743,6 +58053,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanp_periapsis_dump_stage338(action);
         }
+        "snpc" | "purcell-cavity" | "purcell-filter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snpc_purcell_cavity_stage339(action);
+        }
+        "hanr" | "lunar-relay" | "regolith-relay" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanr_lunar_relay_stage340(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -58704,7 +59022,13 @@ entity OrderGateway {
                 "  hyperii hanp [init|telemetry|latch]           Execute Space-Ground Planetary Periapsis Optical Burst Dump Fabric (Stage 338)"
             );
             println!(
-                "  hyperii certify                               Run 320-gate IETF normative conformance attestation (100% Phase 160 Complete)"
+                "  hyperii snpc [init|telemetry|latch]           Execute Sub-Kelvin Purcell-Filter Cavity & Fast Qubit-Reset Engine (Stage 339)"
+            );
+            println!(
+                "  hyperii hanr [init|telemetry|latch]           Execute Space-Ground Lunar-Surface Optical Hop Relay Fabric (Stage 340)"
+            );
+            println!(
+                "  hyperii certify                               Run 322-gate IETF normative conformance attestation (100% Phase 161 Complete)"
             );
         }
     }

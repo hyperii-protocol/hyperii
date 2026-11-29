@@ -34791,3 +34791,169 @@ fn integration_stage338_hanp_periapsis_optical_dump_chaos_invariants() {
         engine1.execute_and_latch(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 3, &last_dumps, 260_000);
     assert!(matches!(reg_res, Err(HanpError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage339_snpc_purcell_filter_cavity_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_purcell_filter_cavity::{
+        make_test_snpc_node, SnpcDescriptor, SnpcError, SnpcPurcellCavityNode,
+        SnpcPurcellFilterCavityEngine, PROFILE_MULTI_MODE_QUBIT_DETUNED_CAVITY,
+        PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER, PROFILE_UNCONDITIONAL_FAST_RESET_RESONATOR,
+        SNPC_DEFAULT_FLAGS, SNPC_DESCRIPTOR_BYTES, SNPC_MAGIC, SNPC_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE339-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE339-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE339-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnpcPurcellFilterCavityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnpcPurcellFilterCavityEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER,
+        PROFILE_MULTI_MODE_QUBIT_DETUNED_CAVITY,
+        PROFILE_UNCONDITIONAL_FAST_RESET_RESONATOR,
+    ];
+    let mut last_wire = [0u8; SNPC_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_cavities: Vec<SnpcPurcellCavityNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let cavities: Vec<SnpcPurcellCavityNode> =
+            (0..4).map(|i| make_test_snpc_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &cavities, 225_000)
+            .expect("Chaos SNPC execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &cavities, 225_000)
+            .expect("Chaos SNPC execution 2 failed");
+
+        assert_eq!(wire1.len(), SNPC_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNPC_MAGIC);
+        assert_eq!(desc1.version, SNPC_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNPC_DEFAULT_FLAGS);
+        assert!(
+            SnpcDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&cavities)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_cavities = cavities;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE339-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnpcDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_cavities)
+        ),
+        Err(SnpcError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnpcDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_cavities)
+            )
+            .is_err(),
+            "SNPC chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER,
+        3,
+        &last_cavities,
+        225_000,
+    );
+    assert!(matches!(reg_res, Err(SnpcError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage340_hanr_lunar_surface_relay_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanr_node, HanrDescriptor, HanrError, HanrLunarRelayNode,
+        HanrLunarSurfaceRelayEngine, HANR_DEFAULT_FLAGS, HANR_DESCRIPTOR_BYTES, HANR_MAGIC,
+        HANR_WIRE_VERSION, PROFILE_ELECTROSTATIC_REGOLITH_DUST_BYPASS,
+        PROFILE_MARE_LUNAR_SURFACE_ROVER_MESH, PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+    };
+
+    let mac_key = blake3_hash(b"STAGE340-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE340-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE340-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanrLunarSurfaceRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanrLunarSurfaceRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+        PROFILE_MARE_LUNAR_SURFACE_ROVER_MESH,
+        PROFILE_ELECTROSTATIC_REGOLITH_DUST_BYPASS,
+    ];
+    let mut last_wire = [0u8; HANR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_relays: Vec<HanrLunarRelayNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let relays: Vec<HanrLunarRelayNode> =
+            (0..4).map(|i| make_test_hanr_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &relays, 255_000)
+            .expect("Chaos HANR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &relays, 255_000)
+            .expect("Chaos HANR execution 2 failed");
+
+        assert_eq!(wire1.len(), HANR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANR_MAGIC);
+        assert_eq!(desc1.version, HANR_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANR_DEFAULT_FLAGS);
+        assert!(HanrDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&relays)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_relays = relays;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE340-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanrDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_relays)),
+        Err(HanrError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanrDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_relays))
+                .is_err(),
+            "HANR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+        3,
+        &last_relays,
+        255_000,
+    );
+    assert!(matches!(reg_res, Err(HanrError::NonMonotonicEpoch { .. })));
+}

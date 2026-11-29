@@ -2001,6 +2001,19 @@ pub use nanowire_topological_braiding_cryo_stripline_attenuator_load::{
     SNSL_FLAG_PQ_AUTHENTICATED, SNSL_FLAG_STRIPLINE_IMPEDANCE_LOCKED, SNSL_MAGIC,
     SNSL_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_purcell_filter_cavity;
+pub use nanowire_topological_braiding_cryo_purcell_filter_cavity::{
+    compute_snpc_mac, derive_merkle_root_snpc, derive_post_state_root_snpc,
+    derive_telemetry_digest_snpc, is_valid_snpc_profile, make_test_snpc_node, SnpcDescriptor,
+    SnpcError, SnpcPurcellCavityNode, SnpcPurcellFilterCavityEngine, SnpcValidatedBatch,
+    MAX_SNPC_LATENCY_NS, MIN_SNPC_CAVITY_Q_STABILITY_PPM, MIN_SNPC_FAST_RESET_FIDELITY_PPM,
+    MIN_SNPC_PURCELL_SUPPRESSION_DB_X100, MIN_SNPC_READOUT_DISCRIMINATION_PPM,
+    PROFILE_MULTI_MODE_QUBIT_DETUNED_CAVITY, PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER,
+    PROFILE_UNCONDITIONAL_FAST_RESET_RESONATOR, SNPC_DEFAULT_FLAGS, SNPC_DESCRIPTOR_BYTES,
+    SNPC_DOMAIN_CONTEXT, SNPC_FLAG_FAST_RESET_ENABLED, SNPC_FLAG_PQ_AUTHENTICATED,
+    SNPC_FLAG_PURCELL_CAVITY_LOCKED, SNPC_FLAG_SPONTANEOUS_DECAY_SUPPRESSED, SNPC_MAGIC,
+    SNPC_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

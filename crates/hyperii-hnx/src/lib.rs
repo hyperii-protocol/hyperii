@@ -1970,6 +1970,18 @@ pub use space_ground_cv_anyonic_interplanetary_periapsis_optical_dump_fabric::{
     MIN_HANP_DUMP_FIDELITY_PPM, MIN_HANP_LINK_MARGIN_DB_X100, PROFILE_HIGH_FLUX_DOPPLER_TRACK_LOCK,
     PROFILE_ORBITAL_APOAPSIS_DOWNLINK_FLUSH, PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
 };
+pub mod space_ground_cv_anyonic_interplanetary_lunar_surface_relay_fabric;
+pub use space_ground_cv_anyonic_interplanetary_lunar_surface_relay_fabric::{
+    compute_hanr_mac, derive_merkle_root_hanr, derive_post_state_root_hanr,
+    derive_telemetry_digest_hanr, is_valid_hanr_profile, make_test_hanr_node, HanrDescriptor,
+    HanrError, HanrLunarRelayNode, HanrLunarSurfaceRelayEngine, HanrValidatedBatch,
+    HANR_DEFAULT_FLAGS, HANR_DESCRIPTOR_BYTES, HANR_DOMAIN_CONTEXT, HANR_FLAG_CRATER_LOS_TRACKED,
+    HANR_FLAG_DUST_SCATTER_COMPENSATED, HANR_FLAG_PQ_AUTHENTICATED, HANR_FLAG_SURFACE_HOP_LOCKED,
+    HANR_MAGIC, HANR_WIRE_VERSION, MAX_HANR_LATENCY_NS, MIN_HANR_CRATER_LOS_CONTINUITY_PPM,
+    MIN_HANR_DUST_MITIGATION_PPM, MIN_HANR_LINK_MARGIN_DB_X100, MIN_HANR_SURFACE_HOP_FIDELITY_PPM,
+    PROFILE_ELECTROSTATIC_REGOLITH_DUST_BYPASS, PROFILE_MARE_LUNAR_SURFACE_ROVER_MESH,
+    PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
