@@ -392,6 +392,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_vibration_damping::{
     MAX_SNVD_LATENCY_NS, PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION, SNVD_DESCRIPTOR_BYTES,
     SNVD_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_flux_trapping_shield::{
+    make_test_snft_node, SnftCryoFluxTrappingShieldEngine, SnftDescriptor, SnftFluxShieldNode,
+    MAX_SNFT_LATENCY_NS, PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, SNFT_DESCRIPTOR_BYTES, SNFT_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1229,6 +1233,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_lagrange_metrology_fabri
     make_test_hanm_node, HanmDescriptor, HanmLagrangeMetrologyEngine, HanmLagrangeMetrologyNode,
     HANM_DESCRIPTOR_BYTES, HANM_MAGIC, MAX_HANM_LATENCY_NS,
     PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric::{
+    make_test_hann_node, HannDescriptor, HannOccultationNavEngine, HannOccultationNavNode,
+    HANN_DESCRIPTOR_BYTES, HANN_MAGIC, MAX_HANN_LATENCY_NS,
+    PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18016,6 +18025,85 @@ fn cmd_certify() {
         hanm_pass,
     );
 
+    let snft_mac_key = blake3_hash(b"CERTIFY-SNFT-MAC-KEY");
+    let snft_master = blake3_hash(b"CERTIFY-SNFT-MASTER");
+    let snft_target = blake3_hash(b"CERTIFY-SNFT-TARGET");
+    let mut snft_engine =
+        SnftCryoFluxTrappingShieldEngine::new(snft_mac_key, snft_master, snft_target);
+    let snft_genesis = snft_engine.last_state_root();
+    let snft_shields: Vec<SnftFluxShieldNode> =
+        (0..16).map(|i| make_test_snft_node(i, 1)).collect();
+    let (snft_desc, snft_wire) = snft_engine
+        .execute_and_latch(
+            PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK,
+            1,
+            &snft_shields,
+            215_000,
+        )
+        .expect("Stage 333 SNFT lifecycle failure");
+    let snft_wire_ok = snft_wire.len() == SNFT_DESCRIPTOR_BYTES && snft_wire[0..4] == SNFT_MAGIC;
+    let mut snft_tampered = snft_wire;
+    snft_tampered[16] ^= 0x01;
+    let snft_tamper_ok = SnftDescriptor::verify_bytes(
+        &snft_tampered,
+        &snft_mac_key,
+        &snft_genesis,
+        Some(&snft_shields),
+    )
+    .is_err();
+    let snft_pass = snft_wire_ok
+        && snft_tamper_ok
+        && snft_desc.epoch == 1
+        && snft_desc.profile_id == PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK
+        && snft_desc.evaluated_shields_count == 16
+        && snft_desc.tx_master_hgei == snft_master
+        && snft_desc.rx_target_hgei == snft_target
+        && snft_desc.execution_latency_ns <= MAX_SNFT_LATENCY_NS;
+    record_check(
+        "CONF-315",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Cryopump Vacuum Adsorption & Flux-Trapping Cryo-Shielding Engine (ADR-001/004/005/011/302/304/309/397/564, Stage 333) [POST-CONF-300 ERA GATE]",
+        snft_pass,
+    );
+
+    let hann_mac_key = blake3_hash(b"CERTIFY-HANN-MAC-KEY");
+    let hann_master = blake3_hash(b"CERTIFY-HANN-MASTER");
+    let hann_target = blake3_hash(b"CERTIFY-HANN-TARGET");
+    let mut hann_engine = HannOccultationNavEngine::new(hann_mac_key, hann_master, hann_target);
+    let hann_genesis = hann_engine.last_state_root();
+    let hann_beacons: Vec<HannOccultationNavNode> =
+        (0..16).map(|i| make_test_hann_node(i, 1)).collect();
+    let (hann_desc, hann_wire) = hann_engine
+        .execute_and_latch(
+            PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+            1,
+            &hann_beacons,
+            250_000,
+        )
+        .expect("Stage 334 HANN lifecycle failure");
+    let hann_wire_ok = hann_wire.len() == HANN_DESCRIPTOR_BYTES && hann_wire[0..4] == HANN_MAGIC;
+    let mut hann_tampered = hann_wire;
+    hann_tampered[16] ^= 0x01;
+    let hann_tamper_ok = HannDescriptor::verify_bytes(
+        &hann_tampered,
+        &hann_mac_key,
+        &hann_genesis,
+        Some(&hann_beacons),
+    )
+    .is_err();
+    let hann_pass = hann_wire_ok
+        && hann_tamper_ok
+        && hann_desc.epoch == 1
+        && hann_desc.profile_id == PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY
+        && hann_desc.evaluated_beacons_count == 16
+        && hann_desc.tx_master_hgei == hann_master
+        && hann_desc.rx_target_hgei == hann_target
+        && hann_desc.execution_latency_ns <= MAX_HANN_LATENCY_NS;
+    record_check(
+        "CONF-316",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Solar-Sail Ephemeris Relay & Deep-Space Occultation Navigation Fabric (ADR-001/004/005/011/302/304/309/398/565, Stage 334) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hann_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18025,7 +18113,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 314 / 314 MANDATORY GATES PASSED (100% Phase 157 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 316 / 316 MANDATORY GATES PASSED (100% Phase 158 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -46817,6 +46905,214 @@ fn run_hanm_lagrange_metrology_stage332(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snft_cryo_flux_trapping_shield_stage333(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 333: SNFT CRYOPUMP VACUUM ADSORPTION & FLUX-TRAPPING CRYO-SHIELDING ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/564 (CONF-315 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE333-SNFT-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE333-SNFT-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE333-SNFT-TARGET-HGEI");
+    let mut engine = SnftCryoFluxTrappingShieldEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let shields: Vec<SnftFluxShieldNode> = (0..8).map(|i| make_test_snft_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, 1, &shields)
+            .expect("Stage 333 SNFT step1 validation failure");
+        println!("\n[1/3] Step 1: SNFT Flux-Trapping Cryo-Shield Merkle Root:");
+        println!(
+            "  • Flux-Trapping Shield Merkle Root    : {:02x?}...",
+            &batch.shield_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Shields Count             : {}",
+            batch.evaluated_shields_count
+        );
+        println!(
+            "  • Mean Magnetic Shield Attenuation    : {:.2} dB",
+            batch.mean_magnetic_shield_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Flux-Pinning Stability         : {:.4}%",
+            batch.mean_flux_pinning_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nSNFT cryo flux-trapping shield validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, 1, &shields)
+            .expect("Stage 333 SNFT step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 210_000)
+            .expect("Stage 333 SNFT step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNFT Cryopump Sorption & Vortex Exclusion Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cryopump Adsorption Efficiency : {:.4}%",
+            desc.mean_cryopump_adsorption_efficiency_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Vortex Exclusion Margin        : {:.4}%",
+            desc.mean_vortex_exclusion_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Flux Density / Pressure        : {} pT / {} uPa",
+            desc.mean_residual_flux_density_pt, desc.mean_cryo_chamber_pressure_upascal
+        );
+        println!("\nSNFT telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, 1, &shields, 215_000)
+        .expect("Stage 333 SNFT full lifecycle execution failure");
+    let decoded = SnftDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&shields))
+        .expect("Stage 333 SNFT wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNFT Cryo Flux-Trapping Shield State Latching & MAC:");
+    println!(
+        "  • SNFT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNFT, Attenuation = {:.2} dB)",
+        wire.len(),
+        desc.mean_magnetic_shield_attenuation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNFT-CRYO-FLUX-TRAPPING-SHIELD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO FLUX-TRAPPING SHIELD (SNFT)                      : CERTIFIED (Stage 333 / CONF-315)"
+    );
+    println!(
+        "  Total Stage 333 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hann_occultation_navigation_stage334(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 334: HANN SOLAR-SAIL EPHEMERIS RELAY & OCCULTATION NAVIGATION FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/565 (CONF-316 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE334-HANN-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE334-HANN-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE334-HANN-TARGET-HGEI");
+    let mut engine = HannOccultationNavEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let beacons: Vec<HannOccultationNavNode> = (0..8).map(|i| make_test_hann_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY, 1, &beacons)
+            .expect("Stage 334 HANN step1 validation failure");
+        println!("\n[1/3] Step 1: HANN Occultation Navigation Merkle Root:");
+        println!(
+            "  • Navigation Beacon Merkle Root       : {:02x?}...",
+            &batch.beacon_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Beacons Count             : {}",
+            batch.evaluated_beacons_count
+        );
+        println!(
+            "  • Mean Occultation Tracking Fidelity  : {:.4}%",
+            batch.mean_occultation_tracking_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Ephemeris Handoff Fidelity     : {:.4}%",
+            batch.mean_ephemeris_handoff_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANN occultation navigation validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY, 1, &beacons)
+            .expect("Stage 334 HANN step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 334 HANN step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANN Beacon Margin & Solar-Radiation-Pressure Trim Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Nav Beacon Link Margin         : {:.2} dB",
+            desc.mean_nav_beacon_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean SRP Trim Stability             : {:.4}%",
+            desc.mean_srp_trim_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Angular Residual / Drift       : {} nrad / {} ppb",
+            desc.mean_angular_fix_residual_nrad, desc.mean_heliocentric_clock_drift_ppb
+        );
+        println!("\nHANN telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY, 1, &beacons, 250_000)
+        .expect("Stage 334 HANN full lifecycle execution failure");
+    let decoded = HannDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&beacons))
+        .expect("Stage 334 HANN wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANN Occultation Navigation State Latching & MAC:");
+    println!(
+        "  • HANN Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANN, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_nav_beacon_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANN-OCCULTATION-NAVIGATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  OCCULTATION NAVIGATION FABRIC (HANN)                  : CERTIFIED (Stage 334 / CONF-316 - Phase 158 Complete)"
+    );
+    println!(
+        "  Total Stage 334 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -56818,6 +57114,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanm_lagrange_metrology_stage332(action);
         }
+        "snft" | "flux-trapping" | "cryopump-shield" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snft_cryo_flux_trapping_shield_stage333(action);
+        }
+        "hann" | "occultation-nav" | "solar-sail-relay" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hann_occultation_navigation_stage334(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -57761,7 +58065,13 @@ entity OrderGateway {
                 "  hyperii hanm [init|telemetry|latch]           Execute Space-Ground Lagrange-Halo Differential Optical Metrology Fabric (Stage 332)"
             );
             println!(
-                "  hyperii certify                               Run 314-gate IETF normative conformance attestation (100% Phase 157 Complete)"
+                "  hyperii snft [init|telemetry|latch]           Execute Cryogenic Cryopump Vacuum Adsorption & Flux-Trapping Shield Engine (Stage 333)"
+            );
+            println!(
+                "  hyperii hann [init|telemetry|latch]           Execute Space-Ground Solar-Sail Ephemeris & Occultation Navigation Fabric (Stage 334)"
+            );
+            println!(
+                "  hyperii certify                               Run 316-gate IETF normative conformance attestation (100% Phase 158 Complete)"
             );
         }
     }

@@ -1963,6 +1963,19 @@ pub use nanowire_topological_braiding_cryo_vibration_damping::{
     SNVD_FLAG_ACTUATOR_FEEDBACK_LOCKED, SNVD_FLAG_MICROPHONIC_DAMPED, SNVD_FLAG_PQ_AUTHENTICATED,
     SNVD_FLAG_VIBRATION_ISOLATED, SNVD_MAGIC, SNVD_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_flux_trapping_shield;
+pub use nanowire_topological_braiding_cryo_flux_trapping_shield::{
+    compute_snft_mac, derive_merkle_root_snft, derive_post_state_root_snft,
+    derive_telemetry_digest_snft, is_valid_snft_profile, make_test_snft_node,
+    SnftCryoFluxTrappingShieldEngine, SnftDescriptor, SnftError, SnftFluxShieldNode,
+    SnftValidatedBatch, MAX_SNFT_LATENCY_NS, MIN_SNFT_CRYOPUMP_ADSORPTION_EFFICIENCY_PPM,
+    MIN_SNFT_FLUX_PINNING_STABILITY_PPM, MIN_SNFT_MAGNETIC_SHIELD_ATTENUATION_DB_X100,
+    MIN_SNFT_VORTEX_EXCLUSION_MARGIN_PPM, PROFILE_ABRIKOSOV_MOAT_VORTEX_PINNING,
+    PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, PROFILE_MUMETAL_MEISSNER_FLUX_SHIELD,
+    SNFT_DEFAULT_FLAGS, SNFT_DESCRIPTOR_BYTES, SNFT_DOMAIN_CONTEXT, SNFT_FLAG_CRYO_VACUUM_SEALED,
+    SNFT_FLAG_MEISSNER_SHIELD_LOCKED, SNFT_FLAG_PQ_AUTHENTICATED, SNFT_FLAG_VORTEX_PINNING_ACTIVE,
+    SNFT_MAGIC, SNFT_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

@@ -34321,3 +34321,157 @@ fn integration_stage332_hanm_lagrange_metrology_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanmError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage333_snft_cryo_flux_trapping_shield_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_flux_trapping_shield::{
+        make_test_snft_node, SnftCryoFluxTrappingShieldEngine, SnftDescriptor, SnftError,
+        SnftFluxShieldNode, PROFILE_ABRIKOSOV_MOAT_VORTEX_PINNING,
+        PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, PROFILE_MUMETAL_MEISSNER_FLUX_SHIELD,
+        SNFT_DEFAULT_FLAGS, SNFT_DESCRIPTOR_BYTES, SNFT_MAGIC, SNFT_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE333-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE333-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE333-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnftCryoFluxTrappingShieldEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnftCryoFluxTrappingShieldEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK,
+        PROFILE_MUMETAL_MEISSNER_FLUX_SHIELD,
+        PROFILE_ABRIKOSOV_MOAT_VORTEX_PINNING,
+    ];
+    let mut last_wire = [0u8; SNFT_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_shields: Vec<SnftFluxShieldNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let shields: Vec<SnftFluxShieldNode> =
+            (0..4).map(|i| make_test_snft_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &shields, 215_000)
+            .expect("Chaos SNFT execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &shields, 215_000)
+            .expect("Chaos SNFT execution 2 failed");
+
+        assert_eq!(wire1.len(), SNFT_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNFT_MAGIC);
+        assert_eq!(desc1.version, SNFT_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNFT_DEFAULT_FLAGS);
+        assert!(SnftDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&shields)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_shields = shields;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE333-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnftDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_shields)),
+        Err(SnftError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnftDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_shields))
+                .is_err(),
+            "SNFT chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK,
+        3,
+        &last_shields,
+        215_000,
+    );
+    assert!(matches!(reg_res, Err(SnftError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage334_hann_occultation_navigation_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hann_node, HannDescriptor, HannError, HannOccultationNavEngine,
+        HannOccultationNavNode, HANN_DEFAULT_FLAGS, HANN_DESCRIPTOR_BYTES, HANN_MAGIC,
+        HANN_WIRE_VERSION, PROFILE_GRAVITY_ASSIST_OCCULTATION_FIX,
+        PROFILE_OPTICAL_PULSAR_EPHEMERIS_SYNC, PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+    };
+
+    let mac_key = blake3_hash(b"STAGE334-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE334-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE334-CHAOS-RX-HGEI");
+
+    let mut engine1 = HannOccultationNavEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HannOccultationNavEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+        PROFILE_GRAVITY_ASSIST_OCCULTATION_FIX,
+        PROFILE_OPTICAL_PULSAR_EPHEMERIS_SYNC,
+    ];
+    let mut last_wire = [0u8; HANN_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_beacons: Vec<HannOccultationNavNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let beacons: Vec<HannOccultationNavNode> =
+            (0..4).map(|i| make_test_hann_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &beacons, 250_000)
+            .expect("Chaos HANN execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &beacons, 250_000)
+            .expect("Chaos HANN execution 2 failed");
+
+        assert_eq!(wire1.len(), HANN_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANN_MAGIC);
+        assert_eq!(desc1.version, HANN_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANN_DEFAULT_FLAGS);
+        assert!(HannDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&beacons)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_beacons = beacons;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE334-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HannDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_beacons)),
+        Err(HannError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HannDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_beacons))
+                .is_err(),
+            "HANN chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+        3,
+        &last_beacons,
+        250_000,
+    );
+    assert!(matches!(reg_res, Err(HannError::NonMonotonicEpoch { .. })));
+}

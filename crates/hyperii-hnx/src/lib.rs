@@ -1932,6 +1932,19 @@ pub use space_ground_cv_anyonic_interplanetary_lagrange_metrology_fabric::{
     PROFILE_EML1_L2_ASTRO_TRUNK_SYNCHRONIZER, PROFILE_HELIOCENTRIC_BASELINE_INTERFEROMETER,
     PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
 };
+pub mod space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric;
+pub use space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric::{
+    compute_hann_mac, derive_merkle_root_hann, derive_post_state_root_hann,
+    derive_telemetry_digest_hann, is_valid_hann_profile, make_test_hann_node, HannDescriptor,
+    HannError, HannOccultationNavEngine, HannOccultationNavNode, HannValidatedBatch,
+    HANN_DEFAULT_FLAGS, HANN_DESCRIPTOR_BYTES, HANN_DOMAIN_CONTEXT,
+    HANN_FLAG_EPHEMERIS_RELAY_SYNCED, HANN_FLAG_OCCULTATION_NAV_LOCKED, HANN_FLAG_PQ_AUTHENTICATED,
+    HANN_FLAG_SOLAR_PRESSURE_COMPENSATED, HANN_MAGIC, HANN_WIRE_VERSION, MAX_HANN_LATENCY_NS,
+    MIN_HANN_EPHEMERIS_HANDOFF_FIDELITY_PPM, MIN_HANN_NAV_BEACON_MARGIN_DB_X100,
+    MIN_HANN_OCCULTATION_TRACKING_PPM, MIN_HANN_SRP_TRIM_STABILITY_PPM,
+    PROFILE_GRAVITY_ASSIST_OCCULTATION_FIX, PROFILE_OPTICAL_PULSAR_EPHEMERIS_SYNC,
+    PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
