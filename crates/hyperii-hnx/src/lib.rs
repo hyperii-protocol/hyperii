@@ -1982,6 +1982,19 @@ pub use space_ground_cv_anyonic_interplanetary_lunar_surface_relay_fabric::{
     PROFILE_ELECTROSTATIC_REGOLITH_DUST_BYPASS, PROFILE_MARE_LUNAR_SURFACE_ROVER_MESH,
     PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
 };
+pub mod space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fabric;
+pub use space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fabric::{
+    compute_hans_mac, derive_merkle_root_hans, derive_post_state_root_hans,
+    derive_telemetry_digest_hans, is_valid_hans_profile, make_test_hans_node, HansDescriptor,
+    HansError, HansSolarWindDispersionEngine, HansSolarWindNode, HansValidatedBatch,
+    HANS_DEFAULT_FLAGS, HANS_DESCRIPTOR_BYTES, HANS_DOMAIN_CONTEXT,
+    HANS_FLAG_HELIOSPHERIC_TEC_TRACKED, HANS_FLAG_PLASMA_PHASE_LOCKED, HANS_FLAG_PQ_AUTHENTICATED,
+    HANS_FLAG_SOLAR_WIND_SCINTILLATION_COMPENSATED, HANS_MAGIC, HANS_WIRE_VERSION,
+    MAX_HANS_LATENCY_NS, MIN_HANS_DISPERSION_EQUALIZATION_PPM, MIN_HANS_LINK_MARGIN_DB_X100,
+    MIN_HANS_PLASMA_PHASE_STABILITY_PPM, MIN_HANS_SCINTILLATION_SUPPRESSION_PPM,
+    PROFILE_CORONAL_STREAMER_DISPERSION_COMP, PROFILE_HELIOSPHERIC_CME_STORM_MITIGATION,
+    PROFILE_SOLAR_WIND_TURBULENCE_ADAPTIVE_LOCK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

@@ -34957,3 +34957,156 @@ fn integration_stage340_hanr_lunar_surface_relay_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanrError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage341_snir_ir_baffle_shield_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_ir_baffle_shield::{
+        make_test_snir_node, SnirDescriptor, SnirError, SnirIrBaffleNode, SnirIrBaffleShieldEngine,
+        PROFILE_LIGHT_TIGHT_INDIUM_SEAL_CAVITY, PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE,
+        PROFILE_SILICON_CARBIDE_ABSORBER_SHROUD, SNIR_DEFAULT_FLAGS, SNIR_DESCRIPTOR_BYTES,
+        SNIR_MAGIC, SNIR_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE341-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE341-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE341-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnirIrBaffleShieldEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnirIrBaffleShieldEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE,
+        PROFILE_SILICON_CARBIDE_ABSORBER_SHROUD,
+        PROFILE_LIGHT_TIGHT_INDIUM_SEAL_CAVITY,
+    ];
+    let mut last_wire = [0u8; SNIR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_baffles: Vec<SnirIrBaffleNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let baffles: Vec<SnirIrBaffleNode> =
+            (0..4).map(|i| make_test_snir_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &baffles, 230_000)
+            .expect("Chaos SNIR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &baffles, 230_000)
+            .expect("Chaos SNIR execution 2 failed");
+
+        assert_eq!(wire1.len(), SNIR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNIR_MAGIC);
+        assert_eq!(desc1.version, SNIR_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNIR_DEFAULT_FLAGS);
+        assert!(SnirDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&baffles)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_baffles = baffles;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE341-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnirDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_baffles)),
+        Err(SnirError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnirDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_baffles))
+                .is_err(),
+            "SNIR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE,
+        3,
+        &last_baffles,
+        230_000,
+    );
+    assert!(matches!(reg_res, Err(SnirError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage342_hans_solar_wind_dispersion_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hans_node, HansDescriptor, HansError, HansSolarWindDispersionEngine,
+        HansSolarWindNode, HANS_DEFAULT_FLAGS, HANS_DESCRIPTOR_BYTES, HANS_MAGIC,
+        HANS_WIRE_VERSION, PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
+        PROFILE_HELIOSPHERIC_CME_STORM_MITIGATION, PROFILE_SOLAR_WIND_TURBULENCE_ADAPTIVE_LOCK,
+    };
+
+    let mac_key = blake3_hash(b"STAGE342-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE342-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE342-CHAOS-RX-HGEI");
+
+    let mut engine1 = HansSolarWindDispersionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HansSolarWindDispersionEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
+        PROFILE_SOLAR_WIND_TURBULENCE_ADAPTIVE_LOCK,
+        PROFILE_HELIOSPHERIC_CME_STORM_MITIGATION,
+    ];
+    let mut last_wire = [0u8; HANS_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HansSolarWindNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HansSolarWindNode> = (0..4).map(|i| make_test_hans_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos HANS execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos HANS execution 2 failed");
+
+        assert_eq!(wire1.len(), HANS_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANS_MAGIC);
+        assert_eq!(desc1.version, HANS_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANS_DEFAULT_FLAGS);
+        assert!(HansDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE342-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HansDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HansError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HansDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HANS chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
+        3,
+        &last_nodes,
+        260_000,
+    );
+    assert!(matches!(reg_res, Err(HansError::NonMonotonicEpoch { .. })));
+}

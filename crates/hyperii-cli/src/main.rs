@@ -410,6 +410,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_purcell_filter_cavity::{
     MAX_SNPC_LATENCY_NS, PROFILE_QUARTER_WAVE_BANDPASS_PURCELL_FILTER, SNPC_DESCRIPTOR_BYTES,
     SNPC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_ir_baffle_shield::{
+    make_test_snir_node, SnirDescriptor, SnirIrBaffleNode, SnirIrBaffleShieldEngine,
+    MAX_SNIR_LATENCY_NS, PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE, SNIR_DESCRIPTOR_BYTES, SNIR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1266,6 +1270,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_lunar_surface_relay_fabr
     make_test_hanr_node, HanrDescriptor, HanrLunarRelayNode, HanrLunarSurfaceRelayEngine,
     HANR_DESCRIPTOR_BYTES, HANR_MAGIC, MAX_HANR_LATENCY_NS,
     PROFILE_SHACKLETON_CRATER_RIM_OPTICAL_HOP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fabric::{
+    make_test_hans_node, HansDescriptor, HansSolarWindDispersionEngine, HansSolarWindNode,
+    HANS_DESCRIPTOR_BYTES, HANS_MAGIC, MAX_HANS_LATENCY_NS,
+    PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18363,6 +18372,83 @@ fn cmd_certify() {
         hanr_pass,
     );
 
+    let snir_mac_key = blake3_hash(b"CERTIFY-SNIR-MAC-KEY");
+    let snir_master = blake3_hash(b"CERTIFY-SNIR-MASTER");
+    let snir_target = blake3_hash(b"CERTIFY-SNIR-TARGET");
+    let mut snir_engine = SnirIrBaffleShieldEngine::new(snir_mac_key, snir_master, snir_target);
+    let snir_genesis = snir_engine.last_state_root();
+    let snir_nodes: Vec<SnirIrBaffleNode> = (0..16).map(|i| make_test_snir_node(i, 1)).collect();
+    let (snir_desc, snir_wire) = snir_engine
+        .execute_and_latch(
+            PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE,
+            1,
+            &snir_nodes,
+            250_000,
+        )
+        .expect("Stage 341 SNIR lifecycle failure");
+    let snir_wire_ok = snir_wire.len() == SNIR_DESCRIPTOR_BYTES && snir_wire[0..4] == SNIR_MAGIC;
+    let mut snir_tampered = snir_wire;
+    snir_tampered[16] ^= 0x01;
+    let snir_tamper_ok = SnirDescriptor::verify_bytes(
+        &snir_tampered,
+        &snir_mac_key,
+        &snir_genesis,
+        Some(&snir_nodes),
+    )
+    .is_err();
+    let snir_pass = snir_wire_ok
+        && snir_tamper_ok
+        && snir_desc.epoch == 1
+        && snir_desc.profile_id == PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE
+        && snir_desc.evaluated_baffles_count == 16
+        && snir_desc.tx_master_hgei == snir_master
+        && snir_desc.rx_target_hgei == snir_target
+        && snir_desc.execution_latency_ns <= MAX_SNIR_LATENCY_NS;
+    record_check(
+        "CONF-323",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sub-Kelvin Light-Tight Infrared-Absorber Baffle & Blackbody Cavity-Shielding Engine (ADR-001/004/005/011/302/304/309/397/572, Stage 341) [POST-CONF-300 ERA GATE]",
+        snir_pass,
+    );
+
+    let hans_mac_key = blake3_hash(b"CERTIFY-HANS-MAC-KEY");
+    let hans_master = blake3_hash(b"CERTIFY-HANS-MASTER");
+    let hans_target = blake3_hash(b"CERTIFY-HANS-TARGET");
+    let mut hans_engine =
+        HansSolarWindDispersionEngine::new(hans_mac_key, hans_master, hans_target);
+    let hans_genesis = hans_engine.last_state_root();
+    let hans_nodes: Vec<HansSolarWindNode> = (0..16).map(|i| make_test_hans_node(i, 1)).collect();
+    let (hans_desc, hans_wire) = hans_engine
+        .execute_and_latch(
+            PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
+            1,
+            &hans_nodes,
+            280_000,
+        )
+        .expect("Stage 342 HANS lifecycle failure");
+    let hans_wire_ok = hans_wire.len() == HANS_DESCRIPTOR_BYTES && hans_wire[0..4] == HANS_MAGIC;
+    let mut hans_tampered = hans_wire;
+    hans_tampered[16] ^= 0x01;
+    let hans_tamper_ok = HansDescriptor::verify_bytes(
+        &hans_tampered,
+        &hans_mac_key,
+        &hans_genesis,
+        Some(&hans_nodes),
+    )
+    .is_err();
+    let hans_pass = hans_wire_ok
+        && hans_tamper_ok
+        && hans_desc.epoch == 1
+        && hans_desc.profile_id == PROFILE_CORONAL_STREAMER_DISPERSION_COMP
+        && hans_desc.evaluated_nodes_count == 16
+        && hans_desc.tx_master_hgei == hans_master
+        && hans_desc.rx_target_hgei == hans_target
+        && hans_desc.execution_latency_ns <= MAX_HANS_LATENCY_NS;
+    record_check(
+        "CONF-324",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Solar-Wind Plasma Scintillation & Heliospheric Dispersion Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/398/573, Stage 342) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hans_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18372,7 +18458,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 322 / 322 MANDATORY GATES PASSED (100% Phase 161 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 324 / 324 MANDATORY GATES PASSED (100% Phase 162 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -48028,6 +48114,218 @@ fn run_hanr_lunar_relay_stage340(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snir_ir_baffle_stage341(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 341: Sub-Kelvin Light-Tight IR-Absorber Baffle & Cavity Shielding Engine (SNIR) [CONF-323]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE341-SNIR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE341-SNIR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE341-SNIR-TARGET-HGEI");
+    let mut engine = SnirIrBaffleShieldEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnirIrBaffleNode> = (0..8).map(|i| make_test_snir_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE, 1, &nodes)
+            .expect("Stage 341 SNIR step1 validation failure");
+        println!("\n[1/3] Step 1: SNIR IR-Baffle Merkle Root:");
+        println!(
+            "  • IR-Baffle Merkle Root               : {:02x?}...",
+            &batch.baffle_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Baffle Nodes Count        : {}",
+            batch.evaluated_baffles_count
+        );
+        println!(
+            "  • Mean Stray IR Photon Rejection      : {:.2} dB",
+            batch.mean_ir_photon_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Blackbody Absorptivity         : {:.4}%",
+            batch.mean_blackbody_absorptivity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNIR IR-baffle validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE, 1, &nodes)
+            .expect("Stage 341 SNIR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 341 SNIR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNIR Light-Tightness & Quasiparticle Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Indium-Seal Light-Tightness    : {:.4}%",
+            desc.mean_indium_seal_light_tightness_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Stray Quasiparticle Suppression: {:.4}%",
+            desc.mean_stray_quasiparticle_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cutoff Wavelength / Stage Temp : {} um / {} mK",
+            desc.mean_cutout_cutoff_wavelength_um, desc.mean_baffle_stage_temp_mk
+        );
+        println!("\nSNIR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE, 1, &nodes, 250_000)
+        .expect("Stage 341 SNIR full lifecycle execution failure");
+    let decoded = SnirDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 341 SNIR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNIR IR-Baffle State Latching & MAC:");
+    println!(
+        "  • SNIR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNIR, Rejection = {:.2} dB)",
+        wire.len(),
+        desc.mean_ir_photon_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNIR-CRYO-IR-BAFFLE-SHIELD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO IR-BAFFLE SHIELD ENGINE (SNIR)                   : CERTIFIED (Stage 341 / CONF-323)"
+    );
+    println!(
+        "  Total Stage 341 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hans_solar_wind_stage342(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 342: Solar-Wind Plasma Scintillation & Heliospheric Dispersion Fabric (HANS) [CONF-324]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE342-HANS-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE342-HANS-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE342-HANS-TARGET-HGEI");
+    let mut engine = HansSolarWindDispersionEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HansSolarWindNode> = (0..8).map(|i| make_test_hans_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CORONAL_STREAMER_DISPERSION_COMP, 1, &nodes)
+            .expect("Stage 342 HANS step1 validation failure");
+        println!("\n[1/3] Step 1: HANS Heliospheric Merkle Root:");
+        println!(
+            "  • Heliospheric Merkle Root            : {:02x?}...",
+            &batch.heliospheric_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Solar-Wind Nodes Count    : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Plasma Phase Stability         : {:.4}%",
+            batch.mean_plasma_phase_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Scintillation Suppression      : {:.4}%",
+            batch.mean_scintillation_suppression_ppm as f64 / 10_000.0
+        );
+        println!("\nHANS solar-wind validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CORONAL_STREAMER_DISPERSION_COMP, 1, &nodes)
+            .expect("Stage 342 HANS step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 275_000)
+            .expect("Stage 342 HANS step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANS Heliospheric Link Margin & TEC Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Heliospheric Link Margin       : {:.2} dB",
+            desc.mean_heliospheric_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean TEC Dispersion Equalization    : {:.4}%",
+            desc.mean_dispersion_equalization_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Solar Wind Velocity / TEC      : {} km/s / {} TECU",
+            desc.mean_solar_wind_velocity_km_s, desc.mean_tec_column_density_tecu
+        );
+        println!("\nHANS telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CORONAL_STREAMER_DISPERSION_COMP, 1, &nodes, 280_000)
+        .expect("Stage 342 HANS full lifecycle execution failure");
+    let decoded = HansDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 342 HANS wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANS Solar-Wind Dispersion State Latching & MAC:");
+    println!(
+        "  • HANS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANS, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_heliospheric_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANS-SOLAR-WIND-DISPERSION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SOLAR-WIND DISPERSION FABRIC (HANS)                   : CERTIFIED (Stage 342 / CONF-324 - Phase 162 Complete)"
+    );
+    println!(
+        "  Total Stage 342 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -58061,6 +58359,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanr_lunar_relay_stage340(action);
         }
+        "snir" | "ir-baffle" | "blackbody-shield" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snir_ir_baffle_stage341(action);
+        }
+        "hans" | "solar-wind" | "heliospheric-dispersion" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hans_solar_wind_stage342(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -59028,7 +59334,13 @@ entity OrderGateway {
                 "  hyperii hanr [init|telemetry|latch]           Execute Space-Ground Lunar-Surface Optical Hop Relay Fabric (Stage 340)"
             );
             println!(
-                "  hyperii certify                               Run 322-gate IETF normative conformance attestation (100% Phase 161 Complete)"
+                "  hyperii snir [init|telemetry|latch]           Execute Sub-Kelvin Light-Tight IR-Absorber Baffle Shield Engine (Stage 341)"
+            );
+            println!(
+                "  hyperii hans [init|telemetry|latch]           Execute Space-Ground Solar-Wind Plasma Dispersion Fabric (Stage 342)"
+            );
+            println!(
+                "  hyperii certify                               Run 324-gate IETF normative conformance attestation (100% Phase 162 Complete)"
             );
         }
     }

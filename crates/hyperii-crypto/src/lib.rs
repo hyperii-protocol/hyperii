@@ -2014,6 +2014,18 @@ pub use nanowire_topological_braiding_cryo_purcell_filter_cavity::{
     SNPC_FLAG_PURCELL_CAVITY_LOCKED, SNPC_FLAG_SPONTANEOUS_DECAY_SUPPRESSED, SNPC_MAGIC,
     SNPC_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_ir_baffle_shield;
+pub use nanowire_topological_braiding_cryo_ir_baffle_shield::{
+    compute_snir_mac, derive_merkle_root_snir, derive_post_state_root_snir,
+    derive_telemetry_digest_snir, is_valid_snir_profile, make_test_snir_node, SnirDescriptor,
+    SnirError, SnirIrBaffleNode, SnirIrBaffleShieldEngine, SnirValidatedBatch, MAX_SNIR_LATENCY_NS,
+    MIN_SNIR_BLACKBODY_ABSORPTIVITY_PPM, MIN_SNIR_IR_REJECTION_DB_X100,
+    MIN_SNIR_LIGHT_TIGHTNESS_PPM, MIN_SNIR_QUASIPARTICLE_SUPPRESSION_PPM,
+    PROFILE_LIGHT_TIGHT_INDIUM_SEAL_CAVITY, PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE,
+    PROFILE_SILICON_CARBIDE_ABSORBER_SHROUD, SNIR_DEFAULT_FLAGS, SNIR_DESCRIPTOR_BYTES,
+    SNIR_DOMAIN_CONTEXT, SNIR_FLAG_BAFFLE_LIGHT_TIGHT, SNIR_FLAG_BLACKBODY_ABSORBER_ACTIVE,
+    SNIR_FLAG_PHOTON_LEAK_SUPPRESSED, SNIR_FLAG_PQ_AUTHENTICATED, SNIR_MAGIC, SNIR_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

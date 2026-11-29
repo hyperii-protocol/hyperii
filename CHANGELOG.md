@@ -3,6 +3,12 @@
 All notable changes to the HyperII Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-FINAL-P162] - 2026-11-29
+
+### Added & Verified
+- **11-Crate Zero-Unsafe Protocol Workspace (`#![forbid(unsafe_code)]` Core + Audited `hyperii-ffi` / `hyperii-xdp` Boundaries):** Expanded through **Phase 162 / Stage 342** (`ADR-001`–`ADR-573`, `Ch. 1`–`Ch. 326`, **324 / 324** IETF conformance gates `CONF-001`–`CONF-324`, and **2,313 / 2,313** passing workspace tests across 339 test suites; **Stage 400 Horizon:** `342 / 400` = `85.50%` complete, `58 / 400` stages / `29` phases = `14.50%` remaining).
+- **Phase 162 Implementation (`SNIR` Stage 341 & `HANS` Stage 342):** Added canonical 240-byte `SnirDescriptor` (`Magic = SNIR`, `CONF-323`, `ADR-572`) and `HansDescriptor` (`Magic = HANS`, `CONF-324`, `ADR-573`) with 3-step validation/synthesis/latching pipelines, 5 unit + 5 deep integration tests per stage (including exact min/max boundary acceptance & mean aggregation, `0..240` tamper sweeps, all `verify_bytes` error variants including all-zero/all-`0xFF` frame rejection, HGEI-binding & endpoint-swap + MAC-isolation zero-mutation guards), chaos determinism tests, and CLI/certify wiring (`+22` tests).
+
 ## [3.0.0-FINAL-P161] - 2026-11-29
 
 ### Added & Verified
