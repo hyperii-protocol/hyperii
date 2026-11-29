@@ -2075,6 +2075,18 @@ pub use nanowire_topological_braiding_cryo_phase_slip_fluxoid_guard::{
     SNPF_DOMAIN_CONTEXT, SNPF_FLAG_FLUXOID_QUENCH_LOCKED, SNPF_FLAG_PHASE_SLIP_COHERENT,
     SNPF_FLAG_PQ_AUTHENTICATED, SNPF_FLAG_RECOVERY_TIMING_GUARDED, SNPF_MAGIC, SNPF_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_squid_fll_guard;
+pub use nanowire_topological_braiding_cryo_squid_fll_guard::{
+    compute_snsq_mac, derive_merkle_root_snsq, derive_post_state_root_snsq,
+    derive_telemetry_digest_snsq, is_valid_snsq_profile, make_test_snsq_node, SnsqDescriptor,
+    SnsqError, SnsqSquidFllEngine, SnsqSquidFllNode, SnsqValidatedBatch, MAX_SNSQ_LATENCY_NS,
+    MIN_SNSQ_FLL_LOCK_STABILITY_PPM, MIN_SNSQ_FLUX_TRANSFER_LINEARITY_PPM,
+    MIN_SNSQ_LOOP_BANDWIDTH_MARGIN_PPM, MIN_SNSQ_SHUNT_ISOLATION_DB_X100,
+    PROFILE_DC_SQUID_SERIES_ARRAY_FLL, PROFILE_RESISTIVELY_SHUNTED_JJ_READOUT,
+    PROFILE_SLUG_CRYOGENIC_FLUX_SENSOR, SNSQ_DEFAULT_FLAGS, SNSQ_DESCRIPTOR_BYTES,
+    SNSQ_DOMAIN_CONTEXT, SNSQ_FLAG_FLL_LOCKED, SNSQ_FLAG_FLUX_NOISE_CLAMPED,
+    SNSQ_FLAG_PQ_AUTHENTICATED, SNSQ_FLAG_SHUNT_STABILIZED, SNSQ_MAGIC, SNSQ_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

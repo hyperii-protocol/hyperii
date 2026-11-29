@@ -35780,3 +35780,185 @@ fn integration_stage350_hanw_site_diversity_chaos_invariants() {
         engine1.execute_and_latch(PROFILE_ZERO_OUTAGE_DIVERSITY_MESH, 3, &last_nodes, 285_000);
     assert!(matches!(reg_res, Err(HanwError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage351_snsq_squid_fll_guard_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_squid_fll_guard::{
+        make_test_snsq_node, SnsqDescriptor, SnsqError, SnsqSquidFllEngine, SnsqSquidFllNode,
+        MAX_SNSQ_LATENCY_NS, PROFILE_DC_SQUID_SERIES_ARRAY_FLL,
+        PROFILE_RESISTIVELY_SHUNTED_JJ_READOUT, PROFILE_SLUG_CRYOGENIC_FLUX_SENSOR,
+        SNSQ_DEFAULT_FLAGS, SNSQ_DESCRIPTOR_BYTES, SNSQ_MAGIC, SNSQ_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE351-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE351-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE351-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnsqSquidFllEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnsqSquidFllEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_DC_SQUID_SERIES_ARRAY_FLL,
+        PROFILE_RESISTIVELY_SHUNTED_JJ_READOUT,
+        PROFILE_SLUG_CRYOGENIC_FLUX_SENSOR,
+    ];
+    let mut last_wire = [0u8; SNSQ_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnsqSquidFllNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnsqSquidFllNode> = (0u32..4)
+            .map(|i| make_test_snsq_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 255_000)
+            .expect("Chaos SNSQ execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 255_000)
+            .expect("Chaos SNSQ execution 2 failed");
+
+        assert_eq!(wire1.len(), SNSQ_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNSQ_MAGIC);
+        assert_eq!(desc1.version, SNSQ_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNSQ_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(SnsqDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE351-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnsqDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnsqError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnsqDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNSQ chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_SLUG_CRYOGENIC_FLUX_SENSOR,
+        4,
+        &last_nodes,
+        MAX_SNSQ_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(SnsqError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_SLUG_CRYOGENIC_FLUX_SENSOR, 3, &last_nodes, 255_000);
+    assert!(matches!(reg_res, Err(SnsqError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage352_hanx_ejecta_retro_optics_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric::{
+        make_test_hanx_node, HanxDescriptor, HanxEjectaRetroEngine, HanxEjectaRetroNode, HanxError,
+        HANX_DEFAULT_FLAGS, HANX_DESCRIPTOR_BYTES, HANX_MAGIC, HANX_WIRE_VERSION,
+        MAX_HANX_LATENCY_NS, PROFILE_CORNER_CUBE_RETRO_CALIBRATION,
+        PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
+    };
+
+    let mac_key = blake3_hash(b"STAGE352-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE352-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE352-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanxEjectaRetroEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanxEjectaRetroEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_LUNAR_LANDER_EJECTA_MITIGATION,
+        PROFILE_CORNER_CUBE_RETRO_CALIBRATION,
+        PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
+    ];
+    let mut last_wire = [0u8; HANX_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HanxEjectaRetroNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HanxEjectaRetroNode> = (0u32..4)
+            .map(|i| make_test_hanx_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 285_000)
+            .expect("Chaos HANX execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 285_000)
+            .expect("Chaos HANX execution 2 failed");
+
+        assert_eq!(wire1.len(), HANX_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANX_MAGIC);
+        assert_eq!(desc1.version, HANX_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANX_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(HanxDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE352-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanxDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HanxError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanxDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HANX chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
+        4,
+        &last_nodes,
+        MAX_HANX_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(HanxError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
+        3,
+        &last_nodes,
+        285_000,
+    );
+    assert!(matches!(reg_res, Err(HanxError::NonMonotonicEpoch { .. })));
+}

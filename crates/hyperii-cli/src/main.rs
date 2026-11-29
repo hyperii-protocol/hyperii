@@ -432,6 +432,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_phase_slip_fluxoid_guard:
     MAX_SNPF_LATENCY_NS, PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP, SNPF_DESCRIPTOR_BYTES,
     SNPF_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_squid_fll_guard::{
+    make_test_snsq_node, SnsqDescriptor, SnsqSquidFllEngine, SnsqSquidFllNode,
+    MAX_SNSQ_LATENCY_NS, PROFILE_DC_SQUID_SERIES_ARRAY_FLL, SNSQ_DESCRIPTOR_BYTES, SNSQ_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1311,6 +1315,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabr
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fabric::{
     make_test_hanw_node, HanwDescriptor, HanwSiteDiversityEngine, HanwSiteDiversityNode,
     HANW_DESCRIPTOR_BYTES, HANW_MAGIC, MAX_HANW_LATENCY_NS, PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric::{
+    make_test_hanx_node, HanxDescriptor, HanxEjectaRetroEngine, HanxEjectaRetroNode,
+    HANX_DESCRIPTOR_BYTES, HANX_MAGIC, MAX_HANX_LATENCY_NS, PROFILE_LUNAR_LANDER_EJECTA_MITIGATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18771,6 +18779,77 @@ fn cmd_certify() {
         hanw_pass,
     );
 
+    let snsq_mac_key = blake3_hash(b"CERTIFY-SNSQ-MAC-KEY");
+    let snsq_master = blake3_hash(b"CERTIFY-SNSQ-MASTER");
+    let snsq_target = blake3_hash(b"CERTIFY-SNSQ-TARGET");
+    let mut snsq_engine = SnsqSquidFllEngine::new(snsq_mac_key, snsq_master, snsq_target);
+    let snsq_genesis = snsq_engine.last_state_root();
+    let snsq_nodes: Vec<SnsqSquidFllNode> = (0..16).map(|i| make_test_snsq_node(i, 1)).collect();
+    let (snsq_desc, snsq_wire) = snsq_engine
+        .execute_and_latch(PROFILE_DC_SQUID_SERIES_ARRAY_FLL, 1, &snsq_nodes, 265_000)
+        .expect("Stage 351 SNSQ lifecycle failure");
+    let snsq_wire_ok = snsq_wire.len() == SNSQ_DESCRIPTOR_BYTES && snsq_wire[0..4] == SNSQ_MAGIC;
+    let mut snsq_tampered = snsq_wire;
+    snsq_tampered[16] ^= 0x01;
+    let snsq_tamper_ok = SnsqDescriptor::verify_bytes(
+        &snsq_tampered,
+        &snsq_mac_key,
+        &snsq_genesis,
+        Some(&snsq_nodes),
+    )
+    .is_err();
+    let snsq_pass = snsq_wire_ok
+        && snsq_tamper_ok
+        && snsq_desc.epoch == 1
+        && snsq_desc.profile_id == PROFILE_DC_SQUID_SERIES_ARRAY_FLL
+        && snsq_desc.evaluated_squids_count == 16
+        && snsq_desc.tx_master_hgei == snsq_master
+        && snsq_desc.rx_target_hgei == snsq_target
+        && snsq_desc.execution_latency_ns <= MAX_SNSQ_LATENCY_NS;
+    record_check(
+        "CONF-333",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding DC-SQUID Magnetometer Readout & Flux-Locked Loop Shunt Guard Engine (ADR-001/004/005/011/302/304/309/397/582, Stage 351) [POST-CONF-300 ERA GATE]",
+        snsq_pass,
+    );
+
+    let hanx_mac_key = blake3_hash(b"CERTIFY-HANX-MAC-KEY");
+    let hanx_master = blake3_hash(b"CERTIFY-HANX-MASTER");
+    let hanx_target = blake3_hash(b"CERTIFY-HANX-TARGET");
+    let mut hanx_engine = HanxEjectaRetroEngine::new(hanx_mac_key, hanx_master, hanx_target);
+    let hanx_genesis = hanx_engine.last_state_root();
+    let hanx_nodes: Vec<HanxEjectaRetroNode> = (0..16).map(|i| make_test_hanx_node(i, 1)).collect();
+    let (hanx_desc, hanx_wire) = hanx_engine
+        .execute_and_latch(
+            PROFILE_LUNAR_LANDER_EJECTA_MITIGATION,
+            1,
+            &hanx_nodes,
+            295_000,
+        )
+        .expect("Stage 352 HANX lifecycle failure");
+    let hanx_wire_ok = hanx_wire.len() == HANX_DESCRIPTOR_BYTES && hanx_wire[0..4] == HANX_MAGIC;
+    let mut hanx_tampered = hanx_wire;
+    hanx_tampered[16] ^= 0x01;
+    let hanx_tamper_ok = HanxDescriptor::verify_bytes(
+        &hanx_tampered,
+        &hanx_mac_key,
+        &hanx_genesis,
+        Some(&hanx_nodes),
+    )
+    .is_err();
+    let hanx_pass = hanx_wire_ok
+        && hanx_tamper_ok
+        && hanx_desc.epoch == 1
+        && hanx_desc.profile_id == PROFILE_LUNAR_LANDER_EJECTA_MITIGATION
+        && hanx_desc.evaluated_nodes_count == 16
+        && hanx_desc.tx_master_hgei == hanx_master
+        && hanx_desc.rx_target_hgei == hanx_target
+        && hanx_desc.execution_latency_ns <= MAX_HANX_LATENCY_NS;
+    record_check(
+        "CONF-334",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Lunar-Ejecta Dust Plume Optical Extinction & Retro-Reflector Calibration Mesh Fabric (ADR-001/004/005/011/302/304/309/398/583, Stage 352) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanx_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18780,7 +18859,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 332 / 332 MANDATORY GATES PASSED (100% Phase 166 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 334 / 334 MANDATORY GATES PASSED (100% Phase 167 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -49501,6 +49580,218 @@ fn run_hanw_site_diversity_stage350(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snsq_squid_fll_stage351(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 351: DC-SQUID Readout & Flux-Locked Loop Shunt Guard (SNSQ) [CONF-333]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE351-SNSQ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE351-SNSQ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE351-SNSQ-TARGET-HGEI");
+    let mut engine = SnsqSquidFllEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnsqSquidFllNode> = (0..8).map(|i| make_test_snsq_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DC_SQUID_SERIES_ARRAY_FLL, 1, &nodes)
+            .expect("Stage 351 SNSQ step1 validation failure");
+        println!("\n[1/3] Step 1: SNSQ DC-SQUID Magnetometer Merkle Root:");
+        println!(
+            "  • SQUID Magnetometer Merkle Root      : {:02x?}...",
+            &batch.squid_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated SQUID Nodes Count         : {}",
+            batch.evaluated_squids_count
+        );
+        println!(
+            "  • Mean FLL Lock Stability             : {:.4}%",
+            batch.mean_fll_lock_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Flux Transfer Linearity        : {:.4}%",
+            batch.mean_flux_transfer_linearity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNSQ SQUID FLL validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DC_SQUID_SERIES_ARRAY_FLL, 1, &nodes)
+            .expect("Stage 351 SNSQ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 351 SNSQ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNSQ Shunt Isolation & Flux Noise Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Shunt Backaction Isolation     : {:.2} dB",
+            desc.mean_shunt_backaction_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Loop Bandwidth Margin          : {:.4}%",
+            desc.mean_loop_bandwidth_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Flux Noise / FLL Slew          : {} nPhi0/rtHz / {} kHz",
+            desc.mean_flux_noise_floor_nphi0_rt_hz, desc.mean_fll_feedback_slew_khz
+        );
+        println!("\nSNSQ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DC_SQUID_SERIES_ARRAY_FLL, 1, &nodes, 265_000)
+        .expect("Stage 351 SNSQ full lifecycle execution failure");
+    let decoded = SnsqDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 351 SNSQ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNSQ SQUID FLL State Latching & MAC:");
+    println!(
+        "  • SNSQ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNSQ, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_shunt_backaction_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSQ-SQUID-FLL-GUARD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DC-SQUID FLL SHUNT GUARD (SNSQ)                       : CERTIFIED (Stage 351 / CONF-333)"
+    );
+    println!(
+        "  Total Stage 351 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanx_ejecta_retro_stage352(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 352: Lunar-Ejecta Extinction & Retro-Reflector Fabric (HANX) [CONF-334]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE352-HANX-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE352-HANX-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE352-HANX-TARGET-HGEI");
+    let mut engine = HanxEjectaRetroEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanxEjectaRetroNode> = (0..8).map(|i| make_test_hanx_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, 1, &nodes)
+            .expect("Stage 352 HANX step1 validation failure");
+        println!("\n[1/3] Step 1: HANX Ejecta & Retro-Reflector Merkle Root:");
+        println!(
+            "  • Retro-Optics Merkle Root            : {:02x?}...",
+            &batch.retro_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Retro Nodes Count         : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Plume Transmittance Stability  : {:.4}%",
+            batch.mean_plume_transmittance_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Retro Pointing Calibration     : {:.4}%",
+            batch.mean_retro_pointing_calibration_ppm as f64 / 10_000.0
+        );
+        println!("\nHANX ejecta retro-optics validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, 1, &nodes)
+            .expect("Stage 352 HANX step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 290_000)
+            .expect("Stage 352 HANX step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANX Ejecta Scatter & Dust Repulsion Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Ejecta Scatter Margin          : {:.2} dB",
+            desc.mean_ejecta_scatter_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Electrostatic Dust Repulsion   : {:.4}%",
+            desc.mean_dust_electrostatic_repulsion_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Plume Density / Return Delay   : {} ug/m2 / {} ps",
+            desc.mean_plume_column_density_ug_m2, desc.mean_retro_return_delay_ps
+        );
+        println!("\nHANX telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, 1, &nodes, 295_000)
+        .expect("Stage 352 HANX full lifecycle execution failure");
+    let decoded = HanxDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 352 HANX wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANX Ejecta Retro-Optics State Latching & MAC:");
+    println!(
+        "  • HANX Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANX, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_ejecta_scatter_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANX-EJECTA-RETRO-OPTICS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  EJECTA RETRO-OPTICS FABRIC (HANX)                     : CERTIFIED (Stage 352 / CONF-334 - Phase 167 Complete)"
+    );
+    println!(
+        "  Total Stage 352 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -59574,6 +59865,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanw_site_diversity_stage350(action);
         }
+        "snsq" | "squid-fll" | "shunt-guard" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snsq_squid_fll_stage351(action);
+        }
+        "hanx" | "ejecta-retro" | "retro-optics" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanx_ejecta_retro_stage352(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -60571,7 +60870,13 @@ entity OrderGateway {
                 "  hyperii hanw [init|telemetry|latch]           Execute Space-Ground Cloud-Hole Diversity & Site Handover Fabric (Stage 350)"
             );
             println!(
-                "  hyperii certify                               Run 332-gate IETF normative conformance attestation (100% Phase 166 Complete)"
+                "  hyperii snsq [init|telemetry|latch]           Execute Sub-Kelvin DC-SQUID Readout & FLL Shunt Guard Engine (Stage 351)"
+            );
+            println!(
+                "  hyperii hanx [init|telemetry|latch]           Execute Space-Ground Lunar-Ejecta Extinction & Retro-Optics Fabric (Stage 352)"
+            );
+            println!(
+                "  hyperii certify                               Run 334-gate IETF normative conformance attestation (100% Phase 167 Complete)"
             );
         }
     }

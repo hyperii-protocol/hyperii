@@ -2044,6 +2044,18 @@ pub use space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fabric::{
     PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, PROFILE_MULTI_SITE_PHASE_HANDOVER,
     PROFILE_ZERO_OUTAGE_DIVERSITY_MESH,
 };
+pub mod space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric;
+pub use space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric::{
+    compute_hanx_mac, derive_merkle_root_hanx, derive_post_state_root_hanx,
+    derive_telemetry_digest_hanx, is_valid_hanx_profile, make_test_hanx_node, HanxDescriptor,
+    HanxEjectaRetroEngine, HanxEjectaRetroNode, HanxError, HanxValidatedBatch, HANX_DEFAULT_FLAGS,
+    HANX_DESCRIPTOR_BYTES, HANX_DOMAIN_CONTEXT, HANX_FLAG_EJECTA_EXTINCTION_GUARDED,
+    HANX_FLAG_PQ_AUTHENTICATED, HANX_FLAG_RETRO_ARRAY_CALIBRATED, HANX_FLAG_SCATTER_COMPENSATED,
+    HANX_MAGIC, HANX_WIRE_VERSION, MAX_HANX_LATENCY_NS, MIN_HANX_DUST_REPULSION_PPM,
+    MIN_HANX_PLUME_TRANSMITTANCE_PPM, MIN_HANX_RETRO_CALIBRATION_PPM,
+    MIN_HANX_SCATTER_MARGIN_DB_X100, PROFILE_CORNER_CUBE_RETRO_CALIBRATION,
+    PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
