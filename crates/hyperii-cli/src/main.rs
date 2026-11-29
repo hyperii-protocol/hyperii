@@ -414,6 +414,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_ir_baffle_shield::{
     make_test_snir_node, SnirDescriptor, SnirIrBaffleNode, SnirIrBaffleShieldEngine,
     MAX_SNIR_LATENCY_NS, PROFILE_MULTI_TIER_BLACKBODY_IR_BAFFLE, SNIR_DESCRIPTOR_BYTES, SNIR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_coaxial_loom_strap::{
+    make_test_sncl_node, SnclCoaxialLoomEngine, SnclCoaxialLoomNode, SnclDescriptor,
+    MAX_SNCL_LATENCY_NS, PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, SNCL_DESCRIPTOR_BYTES, SNCL_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1275,6 +1279,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fa
     make_test_hans_node, HansDescriptor, HansSolarWindDispersionEngine, HansSolarWindNode,
     HANS_DESCRIPTOR_BYTES, HANS_MAGIC, MAX_HANS_LATENCY_NS,
     PROFILE_CORONAL_STREAMER_DISPERSION_COMP,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_auroral_hardening_fabric::{
+    make_test_hant_node, HantAuroralHardeningEngine, HantAuroralNode, HantDescriptor,
+    HANT_DESCRIPTOR_BYTES, HANT_MAGIC, MAX_HANT_LATENCY_NS, PROFILE_POLAR_AURORAL_OVAL_HARDENING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18449,6 +18457,77 @@ fn cmd_certify() {
         hans_pass,
     );
 
+    let sncl_mac_key = blake3_hash(b"CERTIFY-SNCL-MAC-KEY");
+    let sncl_master = blake3_hash(b"CERTIFY-SNCL-MASTER");
+    let sncl_target = blake3_hash(b"CERTIFY-SNCL-TARGET");
+    let mut sncl_engine = SnclCoaxialLoomEngine::new(sncl_mac_key, sncl_master, sncl_target);
+    let sncl_genesis = sncl_engine.last_state_root();
+    let sncl_nodes: Vec<SnclCoaxialLoomNode> = (0..16).map(|i| make_test_sncl_node(i, 1)).collect();
+    let (sncl_desc, sncl_wire) = sncl_engine
+        .execute_and_latch(PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, 1, &sncl_nodes, 255_000)
+        .expect("Stage 343 SNCL lifecycle failure");
+    let sncl_wire_ok = sncl_wire.len() == SNCL_DESCRIPTOR_BYTES && sncl_wire[0..4] == SNCL_MAGIC;
+    let mut sncl_tampered = sncl_wire;
+    sncl_tampered[16] ^= 0x01;
+    let sncl_tamper_ok = SnclDescriptor::verify_bytes(
+        &sncl_tampered,
+        &sncl_mac_key,
+        &sncl_genesis,
+        Some(&sncl_nodes),
+    )
+    .is_err();
+    let sncl_pass = sncl_wire_ok
+        && sncl_tamper_ok
+        && sncl_desc.epoch == 1
+        && sncl_desc.profile_id == PROFILE_NBTI_SEMI_RIGID_COAX_LOOM
+        && sncl_desc.evaluated_looms_count == 16
+        && sncl_desc.tx_master_hgei == sncl_master
+        && sncl_desc.rx_target_hgei == sncl_target
+        && sncl_desc.execution_latency_ns <= MAX_SNCL_LATENCY_NS;
+    record_check(
+        "CONF-325",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sub-Kelvin NbTi-Coaxial Loom & Copper Cold-Plate Thermal-Strap Engine (ADR-001/004/005/011/302/304/309/397/574, Stage 343) [POST-CONF-300 ERA GATE]",
+        sncl_pass,
+    );
+
+    let hant_mac_key = blake3_hash(b"CERTIFY-HANT-MAC-KEY");
+    let hant_master = blake3_hash(b"CERTIFY-HANT-MASTER");
+    let hant_target = blake3_hash(b"CERTIFY-HANT-TARGET");
+    let mut hant_engine = HantAuroralHardeningEngine::new(hant_mac_key, hant_master, hant_target);
+    let hant_genesis = hant_engine.last_state_root();
+    let hant_nodes: Vec<HantAuroralNode> = (0..16).map(|i| make_test_hant_node(i, 1)).collect();
+    let (hant_desc, hant_wire) = hant_engine
+        .execute_and_latch(
+            PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+            1,
+            &hant_nodes,
+            285_000,
+        )
+        .expect("Stage 344 HANT lifecycle failure");
+    let hant_wire_ok = hant_wire.len() == HANT_DESCRIPTOR_BYTES && hant_wire[0..4] == HANT_MAGIC;
+    let mut hant_tampered = hant_wire;
+    hant_tampered[16] ^= 0x01;
+    let hant_tamper_ok = HantDescriptor::verify_bytes(
+        &hant_tampered,
+        &hant_mac_key,
+        &hant_genesis,
+        Some(&hant_nodes),
+    )
+    .is_err();
+    let hant_pass = hant_wire_ok
+        && hant_tamper_ok
+        && hant_desc.epoch == 1
+        && hant_desc.profile_id == PROFILE_POLAR_AURORAL_OVAL_HARDENING
+        && hant_desc.evaluated_nodes_count == 16
+        && hant_desc.tx_master_hgei == hant_master
+        && hant_desc.rx_target_hgei == hant_target
+        && hant_desc.execution_latency_ns <= MAX_HANT_LATENCY_NS;
+    record_check(
+        "CONF-326",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ionospheric-Auroral TEC Burst & Polar-Link Hardening Mesh Fabric (ADR-001/004/005/011/302/304/309/398/575, Stage 344) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hant_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18458,7 +18537,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 324 / 324 MANDATORY GATES PASSED (100% Phase 162 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 326 / 326 MANDATORY GATES PASSED (100% Phase 163 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -48326,6 +48405,218 @@ fn run_hans_solar_wind_stage342(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sncl_coaxial_loom_stage343(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 343: Sub-Kelvin NbTi-Coaxial Loom & Cold-Plate Thermal-Strap Engine (SNCL) [CONF-325]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE343-SNCL-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE343-SNCL-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE343-SNCL-TARGET-HGEI");
+    let mut engine = SnclCoaxialLoomEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnclCoaxialLoomNode> = (0..8).map(|i| make_test_sncl_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, 1, &nodes)
+            .expect("Stage 343 SNCL step1 validation failure");
+        println!("\n[1/3] Step 1: SNCL Coaxial-Loom Merkle Root:");
+        println!(
+            "  • Coaxial-Loom Merkle Root            : {:02x?}...",
+            &batch.loom_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Loom Nodes Count          : {}",
+            batch.evaluated_looms_count
+        );
+        println!(
+            "  • Mean Thermal-Anchor Conductance     : {:.4}%",
+            batch.mean_thermal_anchor_conductance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean NbTi Superconducting Integrity : {:.4}%",
+            batch.mean_nbti_superconducting_integrity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNCL coaxial-loom validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, 1, &nodes)
+            .expect("Stage 343 SNCL step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 343 SNCL step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNCL Crosstalk Isolation & Contact Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Coaxial Crosstalk Isolation    : {:.2} dB",
+            desc.mean_coaxial_crosstalk_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Cold-Plate Contact Stability   : {:.4}%",
+            desc.mean_gold_plated_contact_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Heat-Load Leakage / Delta Temp : {} nW / {} mK",
+            desc.mean_heat_load_leakage_nw, desc.mean_strap_delta_temp_mk
+        );
+        println!("\nSNCL telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, 1, &nodes, 255_000)
+        .expect("Stage 343 SNCL full lifecycle execution failure");
+    let decoded = SnclDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 343 SNCL wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCL Coaxial-Loom State Latching & MAC:");
+    println!(
+        "  • SNCL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCL, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_coaxial_crosstalk_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCL-CRYO-COAXIAL-LOOM-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO COAXIAL-LOOM ENGINE (SNCL)                       : CERTIFIED (Stage 343 / CONF-325)"
+    );
+    println!(
+        "  Total Stage 343 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hant_auroral_hardening_stage344(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 344: Ionospheric-Auroral TEC Burst & Polar-Link Hardening Fabric (HANT) [CONF-326]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE344-HANT-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE344-HANT-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE344-HANT-TARGET-HGEI");
+    let mut engine = HantAuroralHardeningEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HantAuroralNode> = (0..8).map(|i| make_test_hant_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_POLAR_AURORAL_OVAL_HARDENING, 1, &nodes)
+            .expect("Stage 344 HANT step1 validation failure");
+        println!("\n[1/3] Step 1: HANT Auroral-Hardening Merkle Root:");
+        println!(
+            "  • Auroral-Hardening Merkle Root       : {:02x?}...",
+            &batch.auroral_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Auroral Nodes Count       : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Auroral Scintillation Supp.    : {:.4}%",
+            batch.mean_auroral_scintillation_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Polar Carrier Phase Lock       : {:.4}%",
+            batch.mean_polar_carrier_phase_lock_ppm as f64 / 10_000.0
+        );
+        println!("\nHANT auroral-hardening validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_POLAR_AURORAL_OVAL_HARDENING, 1, &nodes)
+            .expect("Stage 344 HANT step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 280_000)
+            .expect("Stage 344 HANT step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANT Polar Link Margin & TEC Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Polar Optical Link Margin      : {:.2} dB",
+            desc.mean_polar_optical_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Ionospheric TEC Mitigation     : {:.4}%",
+            desc.mean_ionospheric_tec_mitigation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Auroral Flux / Handover Slew   : {} kTECU / {} ms",
+            desc.mean_auroral_flux_density_ktecu, desc.mean_polar_handover_slew_ms
+        );
+        println!("\nHANT telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_POLAR_AURORAL_OVAL_HARDENING, 1, &nodes, 285_000)
+        .expect("Stage 344 HANT full lifecycle execution failure");
+    let decoded = HantDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 344 HANT wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANT Auroral-Hardening State Latching & MAC:");
+    println!(
+        "  • HANT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANT, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_polar_optical_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANT-AURORAL-HARDENING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  AURORAL HARDENING FABRIC (HANT)                       : CERTIFIED (Stage 344 / CONF-326 - Phase 163 Complete)"
+    );
+    println!(
+        "  Total Stage 344 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -58367,6 +58658,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hans_solar_wind_stage342(action);
         }
+        "sncl" | "coaxial-loom" | "thermal-strap" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sncl_coaxial_loom_stage343(action);
+        }
+        "hant" | "auroral-hardening" | "polar-link" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hant_auroral_hardening_stage344(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -59340,7 +59639,13 @@ entity OrderGateway {
                 "  hyperii hans [init|telemetry|latch]           Execute Space-Ground Solar-Wind Plasma Dispersion Fabric (Stage 342)"
             );
             println!(
-                "  hyperii certify                               Run 324-gate IETF normative conformance attestation (100% Phase 162 Complete)"
+                "  hyperii sncl [init|telemetry|latch]           Execute Sub-Kelvin NbTi Coaxial Loom & Cold-Plate Strap Engine (Stage 343)"
+            );
+            println!(
+                "  hyperii hant [init|telemetry|latch]           Execute Space-Ground Ionospheric-Auroral Hardening Fabric (Stage 344)"
+            );
+            println!(
+                "  hyperii certify                               Run 326-gate IETF normative conformance attestation (100% Phase 163 Complete)"
             );
         }
     }

@@ -35110,3 +35110,152 @@ fn integration_stage342_hans_solar_wind_dispersion_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HansError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage343_sncl_coaxial_loom_strap_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_coaxial_loom_strap::{
+        make_test_sncl_node, SnclCoaxialLoomEngine, SnclCoaxialLoomNode, SnclDescriptor, SnclError,
+        PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, PROFILE_OFHC_COPPER_COLD_PLATE_STRAP,
+        PROFILE_SUPERCONDUCTING_WOVEN_RIBBON_BUS, SNCL_DEFAULT_FLAGS, SNCL_DESCRIPTOR_BYTES,
+        SNCL_MAGIC, SNCL_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE343-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE343-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE343-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnclCoaxialLoomEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnclCoaxialLoomEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_NBTI_SEMI_RIGID_COAX_LOOM,
+        PROFILE_OFHC_COPPER_COLD_PLATE_STRAP,
+        PROFILE_SUPERCONDUCTING_WOVEN_RIBBON_BUS,
+    ];
+    let mut last_wire = [0u8; SNCL_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_looms: Vec<SnclCoaxialLoomNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let looms: Vec<SnclCoaxialLoomNode> =
+            (0..4).map(|i| make_test_sncl_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &looms, 235_000)
+            .expect("Chaos SNCL execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &looms, 235_000)
+            .expect("Chaos SNCL execution 2 failed");
+
+        assert_eq!(wire1.len(), SNCL_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNCL_MAGIC);
+        assert_eq!(desc1.version, SNCL_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNCL_DEFAULT_FLAGS);
+        assert!(SnclDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&looms)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_looms = looms;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE343-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnclDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_looms)),
+        Err(SnclError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnclDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_looms))
+                .is_err(),
+            "SNCL chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, 3, &last_looms, 235_000);
+    assert!(matches!(reg_res, Err(SnclError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage344_hant_auroral_hardening_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hant_node, HantAuroralHardeningEngine, HantAuroralNode, HantDescriptor,
+        HantError, HANT_DEFAULT_FLAGS, HANT_DESCRIPTOR_BYTES, HANT_MAGIC, HANT_WIRE_VERSION,
+        PROFILE_HIGH_LATITUDE_OPTICAL_CARRIER_SYNC, PROFILE_IONOSPHERIC_TEC_BURST_ADAPTATION,
+        PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+    };
+
+    let mac_key = blake3_hash(b"STAGE344-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE344-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE344-CHAOS-RX-HGEI");
+
+    let mut engine1 = HantAuroralHardeningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HantAuroralHardeningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+        PROFILE_IONOSPHERIC_TEC_BURST_ADAPTATION,
+        PROFILE_HIGH_LATITUDE_OPTICAL_CARRIER_SYNC,
+    ];
+    let mut last_wire = [0u8; HANT_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HantAuroralNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HantAuroralNode> = (0..4).map(|i| make_test_hant_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 265_000)
+            .expect("Chaos HANT execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 265_000)
+            .expect("Chaos HANT execution 2 failed");
+
+        assert_eq!(wire1.len(), HANT_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANT_MAGIC);
+        assert_eq!(desc1.version, HANT_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANT_DEFAULT_FLAGS);
+        assert!(HantDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE344-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HantDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HantError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HantDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HANT chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+        3,
+        &last_nodes,
+        265_000,
+    );
+    assert!(matches!(reg_res, Err(HantError::NonMonotonicEpoch { .. })));
+}

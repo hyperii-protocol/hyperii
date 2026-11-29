@@ -1995,6 +1995,19 @@ pub use space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fabric::{
     PROFILE_CORONAL_STREAMER_DISPERSION_COMP, PROFILE_HELIOSPHERIC_CME_STORM_MITIGATION,
     PROFILE_SOLAR_WIND_TURBULENCE_ADAPTIVE_LOCK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_auroral_hardening_fabric;
+pub use space_ground_cv_anyonic_interplanetary_auroral_hardening_fabric::{
+    compute_hant_mac, derive_merkle_root_hant, derive_post_state_root_hant,
+    derive_telemetry_digest_hant, is_valid_hant_profile, make_test_hant_node,
+    HantAuroralHardeningEngine, HantAuroralNode, HantDescriptor, HantError, HantValidatedBatch,
+    HANT_DEFAULT_FLAGS, HANT_DESCRIPTOR_BYTES, HANT_DOMAIN_CONTEXT,
+    HANT_FLAG_AURORAL_OVAL_BYPASS_ACTIVE, HANT_FLAG_IONOSPHERIC_BURST_COMPENSATED,
+    HANT_FLAG_POLAR_CARRIER_LOCKED, HANT_FLAG_PQ_AUTHENTICATED, HANT_MAGIC, HANT_WIRE_VERSION,
+    MAX_HANT_LATENCY_NS, MIN_HANT_AURORAL_SUPPRESSION_PPM, MIN_HANT_LINK_MARGIN_DB_X100,
+    MIN_HANT_POLAR_CARRIER_LOCK_PPM, MIN_HANT_TEC_MITIGATION_PPM,
+    PROFILE_HIGH_LATITUDE_OPTICAL_CARRIER_SYNC, PROFILE_IONOSPHERIC_TEC_BURST_ADAPTATION,
+    PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

@@ -2026,6 +2026,18 @@ pub use nanowire_topological_braiding_cryo_ir_baffle_shield::{
     SNIR_DOMAIN_CONTEXT, SNIR_FLAG_BAFFLE_LIGHT_TIGHT, SNIR_FLAG_BLACKBODY_ABSORBER_ACTIVE,
     SNIR_FLAG_PHOTON_LEAK_SUPPRESSED, SNIR_FLAG_PQ_AUTHENTICATED, SNIR_MAGIC, SNIR_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_coaxial_loom_strap;
+pub use nanowire_topological_braiding_cryo_coaxial_loom_strap::{
+    compute_sncl_mac, derive_merkle_root_sncl, derive_post_state_root_sncl,
+    derive_telemetry_digest_sncl, is_valid_sncl_profile, make_test_sncl_node,
+    SnclCoaxialLoomEngine, SnclCoaxialLoomNode, SnclDescriptor, SnclError, SnclValidatedBatch,
+    MAX_SNCL_LATENCY_NS, MIN_SNCL_CONTACT_STABILITY_PPM, MIN_SNCL_CROSSTALK_ISOLATION_DB_X100,
+    MIN_SNCL_NBTI_INTEGRITY_PPM, MIN_SNCL_THERMAL_CONDUCTANCE_PPM,
+    PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, PROFILE_OFHC_COPPER_COLD_PLATE_STRAP,
+    PROFILE_SUPERCONDUCTING_WOVEN_RIBBON_BUS, SNCL_DEFAULT_FLAGS, SNCL_DESCRIPTOR_BYTES,
+    SNCL_DOMAIN_CONTEXT, SNCL_FLAG_COLD_PLATE_CLAMPED, SNCL_FLAG_LOOM_SUPERCONDUCTING,
+    SNCL_FLAG_PQ_AUTHENTICATED, SNCL_FLAG_THERMAL_ANCHOR_LOCKED, SNCL_MAGIC, SNCL_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
