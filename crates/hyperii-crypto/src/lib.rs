@@ -1950,6 +1950,19 @@ pub use nanowire_topological_braiding_cryo_thermometry_monitor::{
     SNTD_DOMAIN_CONTEXT, SNTD_FLAG_DRIFT_COMP_ACTIVE, SNTD_FLAG_MIXING_STAGE_LOCKED,
     SNTD_FLAG_PQ_AUTHENTICATED, SNTD_FLAG_THERMOMETRY_CALIBRATED, SNTD_MAGIC, SNTD_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_vibration_damping;
+pub use nanowire_topological_braiding_cryo_vibration_damping::{
+    compute_snvd_mac, derive_merkle_root_snvd, derive_post_state_root_snvd,
+    derive_telemetry_digest_snvd, is_valid_snvd_profile, make_test_snvd_node,
+    SnvdCryoVibrationDampingEngine, SnvdDescriptor, SnvdError, SnvdValidatedBatch,
+    SnvdVibrationNode, MAX_SNVD_LATENCY_NS, MIN_SNVD_ISOLATION_ATTENUATION_DB_X100,
+    MIN_SNVD_MICROPHONIC_REJECTION_PPM, MIN_SNVD_PHASE_NOISE_FLOOR_MARGIN_PPM,
+    MIN_SNVD_PIEZO_DAMPING_FIDELITY_PPM, PROFILE_MASS_SPRING_CRYOSTAT_DAMPER,
+    PROFILE_MICROPHONIC_COAX_PHASE_CANCEL, PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+    SNVD_DEFAULT_FLAGS, SNVD_DESCRIPTOR_BYTES, SNVD_DOMAIN_CONTEXT,
+    SNVD_FLAG_ACTUATOR_FEEDBACK_LOCKED, SNVD_FLAG_MICROPHONIC_DAMPED, SNVD_FLAG_PQ_AUTHENTICATED,
+    SNVD_FLAG_VIBRATION_ISOLATED, SNVD_MAGIC, SNVD_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

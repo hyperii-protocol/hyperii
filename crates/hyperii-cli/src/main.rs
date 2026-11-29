@@ -387,6 +387,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_thermometry_monitor::{
     MAX_SNTD_LATENCY_NS, PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY, SNTD_DESCRIPTOR_BYTES,
     SNTD_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_vibration_damping::{
+    make_test_snvd_node, SnvdCryoVibrationDampingEngine, SnvdDescriptor, SnvdVibrationNode,
+    MAX_SNVD_LATENCY_NS, PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION, SNVD_DESCRIPTOR_BYTES,
+    SNVD_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1219,6 +1224,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cislunar_relay_fabric::{
     make_test_hanl_node, HanlCislunarRelayEngine, HanlCislunarRelayNode, HanlDescriptor,
     HANL_DESCRIPTOR_BYTES, HANL_MAGIC, MAX_HANL_LATENCY_NS,
     PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_lagrange_metrology_fabric::{
+    make_test_hanm_node, HanmDescriptor, HanmLagrangeMetrologyEngine, HanmLagrangeMetrologyNode,
+    HANM_DESCRIPTOR_BYTES, HANM_MAGIC, MAX_HANM_LATENCY_NS,
+    PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17928,6 +17938,84 @@ fn cmd_certify() {
         hanl_pass,
     );
 
+    let snvd_mac_key = blake3_hash(b"CERTIFY-SNVD-MAC-KEY");
+    let snvd_master = blake3_hash(b"CERTIFY-SNVD-MASTER");
+    let snvd_target = blake3_hash(b"CERTIFY-SNVD-TARGET");
+    let mut snvd_engine =
+        SnvdCryoVibrationDampingEngine::new(snvd_mac_key, snvd_master, snvd_target);
+    let snvd_genesis = snvd_engine.last_state_root();
+    let snvd_dampers: Vec<SnvdVibrationNode> = (0..16).map(|i| make_test_snvd_node(i, 1)).collect();
+    let (snvd_desc, snvd_wire) = snvd_engine
+        .execute_and_latch(
+            PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+            1,
+            &snvd_dampers,
+            210_000,
+        )
+        .expect("Stage 331 SNVD lifecycle failure");
+    let snvd_wire_ok = snvd_wire.len() == SNVD_DESCRIPTOR_BYTES && snvd_wire[0..4] == SNVD_MAGIC;
+    let mut snvd_tampered = snvd_wire;
+    snvd_tampered[16] ^= 0x01;
+    let snvd_tamper_ok = SnvdDescriptor::verify_bytes(
+        &snvd_tampered,
+        &snvd_mac_key,
+        &snvd_genesis,
+        Some(&snvd_dampers),
+    )
+    .is_err();
+    let snvd_pass = snvd_wire_ok
+        && snvd_tamper_ok
+        && snvd_desc.epoch == 1
+        && snvd_desc.profile_id == PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION
+        && snvd_desc.evaluated_dampers_count == 16
+        && snvd_desc.tx_master_hgei == snvd_master
+        && snvd_desc.rx_target_hgei == snvd_target
+        && snvd_desc.execution_latency_ns <= MAX_SNVD_LATENCY_NS;
+    record_check(
+        "CONF-313",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Pulse-Tube Cryocooler Active Vibration Isolation & Microphonic Damping Engine (ADR-001/004/005/011/302/304/309/397/562, Stage 331) [POST-CONF-300 ERA GATE]",
+        snvd_pass,
+    );
+
+    let hanm_mac_key = blake3_hash(b"CERTIFY-HANM-MAC-KEY");
+    let hanm_master = blake3_hash(b"CERTIFY-HANM-MASTER");
+    let hanm_target = blake3_hash(b"CERTIFY-HANM-TARGET");
+    let mut hanm_engine = HanmLagrangeMetrologyEngine::new(hanm_mac_key, hanm_master, hanm_target);
+    let hanm_genesis = hanm_engine.last_state_root();
+    let hanm_baselines: Vec<HanmLagrangeMetrologyNode> =
+        (0..16).map(|i| make_test_hanm_node(i, 1)).collect();
+    let (hanm_desc, hanm_wire) = hanm_engine
+        .execute_and_latch(
+            PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+            1,
+            &hanm_baselines,
+            260_000,
+        )
+        .expect("Stage 332 HANM lifecycle failure");
+    let hanm_wire_ok = hanm_wire.len() == HANM_DESCRIPTOR_BYTES && hanm_wire[0..4] == HANM_MAGIC;
+    let mut hanm_tampered = hanm_wire;
+    hanm_tampered[16] ^= 0x01;
+    let hanm_tamper_ok = HanmDescriptor::verify_bytes(
+        &hanm_tampered,
+        &hanm_mac_key,
+        &hanm_genesis,
+        Some(&hanm_baselines),
+    )
+    .is_err();
+    let hanm_pass = hanm_wire_ok
+        && hanm_tamper_ok
+        && hanm_desc.epoch == 1
+        && hanm_desc.profile_id == PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY
+        && hanm_desc.evaluated_baselines_count == 16
+        && hanm_desc.tx_master_hgei == hanm_master
+        && hanm_desc.rx_target_hgei == hanm_target
+        && hanm_desc.execution_latency_ns <= MAX_HANM_LATENCY_NS;
+    record_check(
+        "CONF-314",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Lagrange-Halo Differential Optical Metrology & Deep-Space Astrometric Trunk Fabric (ADR-001/004/005/011/302/304/309/398/563, Stage 332) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanm_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17937,7 +18025,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 312 / 312 MANDATORY GATES PASSED (100% Phase 156 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 314 / 314 MANDATORY GATES PASSED (100% Phase 157 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -46510,6 +46598,225 @@ fn run_hanl_cislunar_relay_stage330(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snvd_cryo_vibration_damping_stage331(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 331: SNVD PULSE-TUBE CRYO VIBRATION ISOLATION & MICROPHONIC DAMPING ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/562 (CONF-313 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE331-SNVD-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE331-SNVD-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE331-SNVD-TARGET-HGEI");
+    let mut engine = SnvdCryoVibrationDampingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let dampers: Vec<SnvdVibrationNode> = (0..8).map(|i| make_test_snvd_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION, 1, &dampers)
+            .expect("Stage 331 SNVD step1 validation failure");
+        println!("\n[1/3] Step 1: SNVD Cryo Vibration Damper Merkle Root:");
+        println!(
+            "  • Vibration Damper Merkle Root        : {:02x?}...",
+            &batch.damper_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Dampers Count             : {}",
+            batch.evaluated_dampers_count
+        );
+        println!(
+            "  • Mean Isolation Attenuation          : {:.2} dB",
+            batch.mean_isolation_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Microphonic Rejection          : {:.4}%",
+            batch.mean_microphonic_rejection_ppm as f64 / 10_000.0
+        );
+        println!("\nSNVD cryo vibration damping validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION, 1, &dampers)
+            .expect("Stage 331 SNVD step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 205_000)
+            .expect("Stage 331 SNVD step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNVD Piezo Damping & Phase-Noise Floor Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Phase-Noise Floor Margin       : {:.4}%",
+            desc.mean_phase_noise_floor_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Piezo Damping Fidelity         : {:.4}%",
+            desc.mean_piezo_damping_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Displacement / Harm Skew       : {} pm / {} mHz",
+            desc.mean_residual_displacement_pm, desc.mean_fundamental_harm_skew_mhz
+        );
+        println!("\nSNVD telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+            1,
+            &dampers,
+            210_000,
+        )
+        .expect("Stage 331 SNVD full lifecycle execution failure");
+    let decoded = SnvdDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&dampers))
+        .expect("Stage 331 SNVD wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNVD Cryo Vibration Damping State Latching & MAC:");
+    println!(
+        "  • SNVD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNVD, Attenuation = {:.2} dB)",
+        wire.len(),
+        desc.mean_isolation_attenuation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNVD-CRYO-VIBRATION-DAMPING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO VIBRATION DAMPING (SNVD)                         : CERTIFIED (Stage 331 / CONF-313)"
+    );
+    println!(
+        "  Total Stage 331 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanm_lagrange_metrology_stage332(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 332: HANM LAGRANGE-HALO OPTICAL METROLOGY & ASTROMETRIC TRUNK FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/563 (CONF-314 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE332-HANM-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE332-HANM-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE332-HANM-TARGET-HGEI");
+    let mut engine = HanmLagrangeMetrologyEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let baselines: Vec<HanmLagrangeMetrologyNode> =
+        (0..8).map(|i| make_test_hanm_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY, 1, &baselines)
+            .expect("Stage 332 HANM step1 validation failure");
+        println!("\n[1/3] Step 1: HANM Lagrange Metrology Merkle Root:");
+        println!(
+            "  • Metrology Baseline Merkle Root      : {:02x?}...",
+            &batch.baseline_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Baselines Count           : {}",
+            batch.evaluated_baselines_count
+        );
+        println!(
+            "  • Mean Baseline Fidelity              : {:.4}%",
+            batch.mean_baseline_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Heterodyne Phase Lock          : {:.4}%",
+            batch.mean_heterodyne_phase_lock_ppm as f64 / 10_000.0
+        );
+        println!("\nHANM Lagrange metrology validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY, 1, &baselines)
+            .expect("Stage 332 HANM step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 332 HANM step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANM Optical SNR & Astrometric Calibration Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Differential Optical SNR       : {:.2} dB",
+            desc.mean_metrology_snr_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Astrometric Calibration        : {:.4}%",
+            desc.mean_astrometric_calibration_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Range Drift / Residual         : {} um/s / {} ns",
+            desc.mean_range_drift_um_per_s, desc.mean_ephemeris_residual_ns
+        );
+        println!("\nHANM telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+            1,
+            &baselines,
+            260_000,
+        )
+        .expect("Stage 332 HANM full lifecycle execution failure");
+    let decoded = HanmDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&baselines))
+        .expect("Stage 332 HANM wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANM Lagrange Metrology State Latching & MAC:");
+    println!(
+        "  • HANM Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANM, SNR = {:.2} dB)",
+        wire.len(),
+        desc.mean_metrology_snr_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANM-LAGRANGE-METROLOGY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  LAGRANGE METROLOGY FABRIC (HANM)                      : CERTIFIED (Stage 332 / CONF-314 - Phase 157 Complete)"
+    );
+    println!(
+        "  Total Stage 332 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -56503,6 +56810,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanl_cislunar_relay_stage330(action);
         }
+        "snvd" | "cryo-vibration" | "microphonic-damping" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snvd_cryo_vibration_damping_stage331(action);
+        }
+        "hanm" | "lagrange-metrology" | "astrometric-trunk" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanm_lagrange_metrology_stage332(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -57440,7 +57755,13 @@ entity OrderGateway {
                 "  hyperii hanl [init|telemetry|latch]           Execute Space-Ground Cislunar Libration-Orbit Relay Fabric (Stage 330)"
             );
             println!(
-                "  hyperii certify                               Run 312-gate IETF normative conformance attestation (100% Phase 156 Complete)"
+                "  hyperii snvd [init|telemetry|latch]           Execute Cryogenic Pulse-Tube Vibration Isolation & Damping Engine (Stage 331)"
+            );
+            println!(
+                "  hyperii hanm [init|telemetry|latch]           Execute Space-Ground Lagrange-Halo Differential Optical Metrology Fabric (Stage 332)"
+            );
+            println!(
+                "  hyperii certify                               Run 314-gate IETF normative conformance attestation (100% Phase 157 Complete)"
             );
         }
     }

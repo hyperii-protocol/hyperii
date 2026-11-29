@@ -34155,3 +34155,169 @@ fn integration_stage330_hanl_cislunar_relay_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanlError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage331_snvd_cryo_vibration_damping_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_vibration_damping::{
+        make_test_snvd_node, SnvdCryoVibrationDampingEngine, SnvdDescriptor, SnvdError,
+        SnvdVibrationNode, PROFILE_MASS_SPRING_CRYOSTAT_DAMPER,
+        PROFILE_MICROPHONIC_COAX_PHASE_CANCEL, PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+        SNVD_DEFAULT_FLAGS, SNVD_DESCRIPTOR_BYTES, SNVD_MAGIC, SNVD_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE331-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE331-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE331-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnvdCryoVibrationDampingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnvdCryoVibrationDampingEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+        PROFILE_MASS_SPRING_CRYOSTAT_DAMPER,
+        PROFILE_MICROPHONIC_COAX_PHASE_CANCEL,
+    ];
+    let mut last_wire = [0u8; SNVD_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_dampers: Vec<SnvdVibrationNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let dampers: Vec<SnvdVibrationNode> =
+            (0..4).map(|i| make_test_snvd_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &dampers, 210_000)
+            .expect("Chaos SNVD execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &dampers, 210_000)
+            .expect("Chaos SNVD execution 2 failed");
+
+        assert_eq!(wire1.len(), SNVD_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNVD_MAGIC);
+        assert_eq!(desc1.version, SNVD_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNVD_DEFAULT_FLAGS);
+        assert!(SnvdDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&dampers)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_dampers = dampers;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE331-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnvdDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_dampers)),
+        Err(SnvdError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnvdDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_dampers))
+                .is_err(),
+            "SNVD chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_PULSE_TUBE_ACTIVE_PIEZO_ISOLATION,
+        3,
+        &last_dampers,
+        210_000,
+    );
+    assert!(matches!(reg_res, Err(SnvdError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage332_hanm_lagrange_metrology_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanm_node, HanmDescriptor, HanmError, HanmLagrangeMetrologyEngine,
+        HanmLagrangeMetrologyNode, HANM_DEFAULT_FLAGS, HANM_DESCRIPTOR_BYTES, HANM_MAGIC,
+        HANM_WIRE_VERSION, PROFILE_EML1_L2_ASTRO_TRUNK_SYNCHRONIZER,
+        PROFILE_HELIOCENTRIC_BASELINE_INTERFEROMETER, PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+    };
+
+    let mac_key = blake3_hash(b"STAGE332-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE332-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE332-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanmLagrangeMetrologyEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanmLagrangeMetrologyEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+        PROFILE_EML1_L2_ASTRO_TRUNK_SYNCHRONIZER,
+        PROFILE_HELIOCENTRIC_BASELINE_INTERFEROMETER,
+    ];
+    let mut last_wire = [0u8; HANM_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_baselines: Vec<HanmLagrangeMetrologyNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let baselines: Vec<HanmLagrangeMetrologyNode> =
+            (0..4).map(|i| make_test_hanm_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &baselines, 260_000)
+            .expect("Chaos HANM execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &baselines, 260_000)
+            .expect("Chaos HANM execution 2 failed");
+
+        assert_eq!(wire1.len(), HANM_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANM_MAGIC);
+        assert_eq!(desc1.version, HANM_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANM_DEFAULT_FLAGS);
+        assert!(
+            HanmDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&baselines)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_baselines = baselines;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE332-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanmDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_baselines)
+        ),
+        Err(HanmError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanmDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_baselines)
+            )
+            .is_err(),
+            "HANM chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+        3,
+        &last_baselines,
+        260_000,
+    );
+    assert!(matches!(reg_res, Err(HanmError::NonMonotonicEpoch { .. })));
+}

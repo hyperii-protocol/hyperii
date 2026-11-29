@@ -1919,6 +1919,19 @@ pub use space_ground_cv_anyonic_interplanetary_cislunar_relay_fabric::{
     MIN_HANL_TRUNK_FIDELITY_PPM, PROFILE_CISLUNAR_DUAL_HOP_RELAY_MESH,
     PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK, PROFILE_LUNAR_SOUTH_POLE_COHERENT_FEEDER,
 };
+pub mod space_ground_cv_anyonic_interplanetary_lagrange_metrology_fabric;
+pub use space_ground_cv_anyonic_interplanetary_lagrange_metrology_fabric::{
+    compute_hanm_mac, derive_merkle_root_hanm, derive_post_state_root_hanm,
+    derive_telemetry_digest_hanm, is_valid_hanm_profile, make_test_hanm_node, HanmDescriptor,
+    HanmError, HanmLagrangeMetrologyEngine, HanmLagrangeMetrologyNode, HanmValidatedBatch,
+    HANM_DEFAULT_FLAGS, HANM_DESCRIPTOR_BYTES, HANM_DOMAIN_CONTEXT,
+    HANM_FLAG_ASTROMETRIC_TRUNK_ACTIVE, HANM_FLAG_HALO_BASELINE_LOCKED,
+    HANM_FLAG_LASER_METROLOGY_SYNCED, HANM_FLAG_PQ_AUTHENTICATED, HANM_MAGIC, HANM_WIRE_VERSION,
+    MAX_HANM_LATENCY_NS, MIN_HANM_ASTROMETRIC_CALIBRATION_PPM, MIN_HANM_BASELINE_FIDELITY_PPM,
+    MIN_HANM_HETERODYNE_PHASE_LOCK_PPM, MIN_HANM_METROLOGY_SNR_DB_X100,
+    PROFILE_EML1_L2_ASTRO_TRUNK_SYNCHRONIZER, PROFILE_HELIOCENTRIC_BASELINE_INTERFEROMETER,
+    PROFILE_SEL2_HALO_DIFFERENTIAL_METROLOGY,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
