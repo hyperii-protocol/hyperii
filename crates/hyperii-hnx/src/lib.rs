@@ -2032,6 +2032,18 @@ pub use space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabric::{
     PROFILE_INNER_PROTON_BELT_CROSSING, PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC,
     PROFILE_OUTER_ELECTRON_BELT_FEC_HARDENING,
 };
+pub mod space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fabric;
+pub use space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fabric::{
+    compute_hanw_mac, derive_merkle_root_hanw, derive_post_state_root_hanw,
+    derive_telemetry_digest_hanw, is_valid_hanw_profile, make_test_hanw_node, HanwDescriptor,
+    HanwError, HanwSiteDiversityEngine, HanwSiteDiversityNode, HanwValidatedBatch,
+    HANW_DEFAULT_FLAGS, HANW_DESCRIPTOR_BYTES, HANW_DOMAIN_CONTEXT, HANW_FLAG_CLOUD_HOLE_ROUTED,
+    HANW_FLAG_HANDOVER_PHASE_LOCKED, HANW_FLAG_MULTI_SITE_SYNCHRONIZED, HANW_FLAG_PQ_AUTHENTICATED,
+    HANW_MAGIC, HANW_WIRE_VERSION, MAX_HANW_LATENCY_NS, MIN_HANW_CLOUD_FREE_PATH_PPM,
+    MIN_HANW_DIVERSITY_MARGIN_DB_X100, MIN_HANW_PHASE_HANDOVER_PPM, MIN_HANW_SEEING_STABILITY_PPM,
+    PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, PROFILE_MULTI_SITE_PHASE_HANDOVER,
+    PROFILE_ZERO_OUTAGE_DIVERSITY_MESH,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

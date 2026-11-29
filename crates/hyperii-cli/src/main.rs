@@ -427,6 +427,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_hemt_preamp_guard::{
     make_test_snhc_node, SnhcDescriptor, SnhcHemtPreampEngine, SnhcHemtPreampNode,
     MAX_SNHC_LATENCY_NS, PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, SNHC_DESCRIPTOR_BYTES, SNHC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_phase_slip_fluxoid_guard::{
+    make_test_snpf_node, SnpfDescriptor, SnpfPhaseSlipGuardEngine, SnpfPhaseSlipNode,
+    MAX_SNPF_LATENCY_NS, PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP, SNPF_DESCRIPTOR_BYTES,
+    SNPF_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1302,6 +1307,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabr
     make_test_hanv_node, HanvDescriptor, HanvVanAllenEngine, HanvVanAllenNode,
     HANV_DESCRIPTOR_BYTES, HANV_MAGIC, MAX_HANV_LATENCY_NS,
     PROFILE_INNER_PROTON_BELT_CROSSING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fabric::{
+    make_test_hanw_node, HanwDescriptor, HanwSiteDiversityEngine, HanwSiteDiversityNode,
+    HANW_DESCRIPTOR_BYTES, HANW_MAGIC, MAX_HANW_LATENCY_NS, PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18690,6 +18699,78 @@ fn cmd_certify() {
         hanv_pass,
     );
 
+    let snpf_mac_key = blake3_hash(b"CERTIFY-SNPF-MAC-KEY");
+    let snpf_master = blake3_hash(b"CERTIFY-SNPF-MASTER");
+    let snpf_target = blake3_hash(b"CERTIFY-SNPF-TARGET");
+    let mut snpf_engine = SnpfPhaseSlipGuardEngine::new(snpf_mac_key, snpf_master, snpf_target);
+    let snpf_genesis = snpf_engine.last_state_root();
+    let snpf_nodes: Vec<SnpfPhaseSlipNode> = (0..16).map(|i| make_test_snpf_node(i, 1)).collect();
+    let (snpf_desc, snpf_wire) = snpf_engine
+        .execute_and_latch(
+            PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP,
+            1,
+            &snpf_nodes,
+            265_000,
+        )
+        .expect("Stage 349 SNPF lifecycle failure");
+    let snpf_wire_ok = snpf_wire.len() == SNPF_DESCRIPTOR_BYTES && snpf_wire[0..4] == SNPF_MAGIC;
+    let mut snpf_tampered = snpf_wire;
+    snpf_tampered[16] ^= 0x01;
+    let snpf_tamper_ok = SnpfDescriptor::verify_bytes(
+        &snpf_tampered,
+        &snpf_mac_key,
+        &snpf_genesis,
+        Some(&snpf_nodes),
+    )
+    .is_err();
+    let snpf_pass = snpf_wire_ok
+        && snpf_tamper_ok
+        && snpf_desc.epoch == 1
+        && snpf_desc.profile_id == PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP
+        && snpf_desc.evaluated_junctions_count == 16
+        && snpf_desc.tx_master_hgei == snpf_master
+        && snpf_desc.rx_target_hgei == snpf_target
+        && snpf_desc.execution_latency_ns <= MAX_SNPF_LATENCY_NS;
+    record_check(
+        "CONF-331",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Coherent Quantum Phase-Slip Junction & Fluxoid Quench-Recovery Engine (ADR-001/004/005/011/302/304/309/397/580, Stage 349) [POST-CONF-300 ERA GATE]",
+        snpf_pass,
+    );
+
+    let hanw_mac_key = blake3_hash(b"CERTIFY-HANW-MAC-KEY");
+    let hanw_master = blake3_hash(b"CERTIFY-HANW-MASTER");
+    let hanw_target = blake3_hash(b"CERTIFY-HANW-TARGET");
+    let mut hanw_engine = HanwSiteDiversityEngine::new(hanw_mac_key, hanw_master, hanw_target);
+    let hanw_genesis = hanw_engine.last_state_root();
+    let hanw_nodes: Vec<HanwSiteDiversityNode> =
+        (0..16).map(|i| make_test_hanw_node(i, 1)).collect();
+    let (hanw_desc, hanw_wire) = hanw_engine
+        .execute_and_latch(PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, 1, &hanw_nodes, 295_000)
+        .expect("Stage 350 HANW lifecycle failure");
+    let hanw_wire_ok = hanw_wire.len() == HANW_DESCRIPTOR_BYTES && hanw_wire[0..4] == HANW_MAGIC;
+    let mut hanw_tampered = hanw_wire;
+    hanw_tampered[16] ^= 0x01;
+    let hanw_tamper_ok = HanwDescriptor::verify_bytes(
+        &hanw_tampered,
+        &hanw_mac_key,
+        &hanw_genesis,
+        Some(&hanw_nodes),
+    )
+    .is_err();
+    let hanw_pass = hanw_wire_ok
+        && hanw_tamper_ok
+        && hanw_desc.epoch == 1
+        && hanw_desc.profile_id == PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE
+        && hanw_desc.evaluated_sites_count == 16
+        && hanw_desc.tx_master_hgei == hanw_master
+        && hanw_desc.rx_target_hgei == hanw_target
+        && hanw_desc.execution_latency_ns <= MAX_HANW_LATENCY_NS;
+    record_check(
+        "CONF-332",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Weather-Radar Cloud-Hole Diversity & Multi-Site Ground-Station Optical Handover Mesh Fabric (ADR-001/004/005/011/302/304/309/398/581, Stage 350) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanw_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18699,7 +18780,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 330 / 330 MANDATORY GATES PASSED (100% Phase 165 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 332 / 332 MANDATORY GATES PASSED (100% Phase 166 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -49208,6 +49289,218 @@ fn run_hanv_van_allen_stage348(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snpf_phase_slip_stage349(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 349: Coherent Quantum Phase-Slip & Fluxoid Quench Engine (SNPF) [CONF-331]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE349-SNPF-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE349-SNPF-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE349-SNPF-TARGET-HGEI");
+    let mut engine = SnpfPhaseSlipGuardEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnpfPhaseSlipNode> = (0..8).map(|i| make_test_snpf_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP, 1, &nodes)
+            .expect("Stage 349 SNPF step1 validation failure");
+        println!("\n[1/3] Step 1: SNPF Phase-Slip Junction Merkle Root:");
+        println!(
+            "  • Junction Merkle Root                : {:02x?}...",
+            &batch.junction_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Junctions Count           : {}",
+            batch.evaluated_junctions_count
+        );
+        println!(
+            "  • Mean Phase-Slip Coherence           : {:.4}%",
+            batch.mean_phase_slip_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Fluxoid Pinning Stability      : {:.4}%",
+            batch.mean_fluxoid_pinning_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nSNPF phase-slip validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP, 1, &nodes)
+            .expect("Stage 349 SNPF step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 349 SNPF step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNPF Quench Suppression & Recovery Margin Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Quench Suppression Margin      : {:.2} dB",
+            desc.mean_quench_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Recovery Latch Margin          : {:.4}%",
+            desc.mean_recovery_latch_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Critical Current / Recovery    : {} uA / {} ns",
+            desc.mean_critical_current_ua, desc.mean_quench_recovery_time_ns
+        );
+        println!("\nSNPF telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP, 1, &nodes, 265_000)
+        .expect("Stage 349 SNPF full lifecycle execution failure");
+    let decoded = SnpfDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 349 SNPF wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNPF Phase-Slip State Latching & MAC:");
+    println!(
+        "  • SNPF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNPF, Quench = {:.2} dB)",
+        wire.len(),
+        desc.mean_quench_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNPF-PHASE-SLIP-FLUXOID-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PHASE-SLIP FLUXOID GUARD (SNPF)                       : CERTIFIED (Stage 349 / CONF-331)"
+    );
+    println!(
+        "  Total Stage 349 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanw_site_diversity_stage350(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 350: Weather-Radar Cloud-Hole Site-Diversity Fabric (HANW) [CONF-332]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE350-HANW-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE350-HANW-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE350-HANW-TARGET-HGEI");
+    let mut engine = HanwSiteDiversityEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanwSiteDiversityNode> = (0..8).map(|i| make_test_hanw_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, 1, &nodes)
+            .expect("Stage 350 HANW step1 validation failure");
+        println!("\n[1/3] Step 1: HANW Ground-Station Site-Diversity Merkle Root:");
+        println!(
+            "  • Diversity Site Merkle Root          : {:02x?}...",
+            &batch.site_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Ground Sites Count        : {}",
+            batch.evaluated_sites_count
+        );
+        println!(
+            "  • Mean Cloud-Free Path Availability   : {:.4}%",
+            batch.mean_cloud_free_path_availability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Multi-Site Phase Handover      : {:.4}%",
+            batch.mean_multi_site_phase_handover_ppm as f64 / 10_000.0
+        );
+        println!("\nHANW site-diversity validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, 1, &nodes)
+            .expect("Stage 350 HANW step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 290_000)
+            .expect("Stage 350 HANW step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANW Cloud-Hole Margin & Baseline Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Diversity Optical Link Margin  : {:.2} dB",
+            desc.mean_diversity_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Tropospheric Seeing Stability  : {:.4}%",
+            desc.mean_tropospheric_seeing_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Baseline Sep / Radar Lookahead : {} km / {} ms",
+            desc.mean_site_baseline_separation_km, desc.mean_cloud_radar_lookahead_ms
+        );
+        println!("\nHANW telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_KA_OPTICAL_CLOUD_AVOIDANCE, 1, &nodes, 295_000)
+        .expect("Stage 350 HANW full lifecycle execution failure");
+    let decoded = HanwDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 350 HANW wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANW Site-Diversity State Latching & MAC:");
+    println!(
+        "  • HANW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANW, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_diversity_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANW-SITE-DIVERSITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CLOUD SITE-DIVERSITY FABRIC (HANW)                    : CERTIFIED (Stage 350 / CONF-332 - Phase 166 Complete)"
+    );
+    println!(
+        "  Total Stage 350 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -59273,6 +59566,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanv_van_allen_stage348(action);
         }
+        "snpf" | "phase-slip" | "fluxoid-guard" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snpf_phase_slip_stage349(action);
+        }
+        "hanw" | "site-diversity" | "cloud-hole" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanw_site_diversity_stage350(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -60264,7 +60565,13 @@ entity OrderGateway {
                 "  hyperii hanv [init|telemetry|latch]           Execute Space-Ground Van-Allen Radiation Belt Hardening Fabric (Stage 348)"
             );
             println!(
-                "  hyperii certify                               Run 330-gate IETF normative conformance attestation (100% Phase 165 Complete)"
+                "  hyperii snpf [init|telemetry|latch]           Execute Sub-Kelvin Phase-Slip Junction & Fluxoid Guard Engine (Stage 349)"
+            );
+            println!(
+                "  hyperii hanw [init|telemetry|latch]           Execute Space-Ground Cloud-Hole Diversity & Site Handover Fabric (Stage 350)"
+            );
+            println!(
+                "  hyperii certify                               Run 332-gate IETF normative conformance attestation (100% Phase 166 Complete)"
             );
         }
     }

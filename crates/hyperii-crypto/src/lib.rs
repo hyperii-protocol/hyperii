@@ -2063,6 +2063,18 @@ pub use nanowire_topological_braiding_cryo_hemt_preamp_guard::{
     SNHC_FLAG_HEMT_BIAS_STABILIZED, SNHC_FLAG_PQ_AUTHENTICATED,
     SNHC_FLAG_THERMAL_DISSIPATION_CAPPED, SNHC_MAGIC, SNHC_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_phase_slip_fluxoid_guard;
+pub use nanowire_topological_braiding_cryo_phase_slip_fluxoid_guard::{
+    compute_snpf_mac, derive_merkle_root_snpf, derive_post_state_root_snpf,
+    derive_telemetry_digest_snpf, is_valid_snpf_profile, make_test_snpf_node, SnpfDescriptor,
+    SnpfError, SnpfPhaseSlipGuardEngine, SnpfPhaseSlipNode, SnpfValidatedBatch,
+    MAX_SNPF_LATENCY_NS, MIN_SNPF_FLUXOID_PINNING_PPM, MIN_SNPF_PHASE_SLIP_COHERENCE_PPM,
+    MIN_SNPF_QUENCH_SUPPRESSION_DB_X100, MIN_SNPF_RECOVERY_LATCH_MARGIN_PPM,
+    PROFILE_COHERENT_FLUXOID_COUPLED_RESONATOR, PROFILE_NB_TI_N_CONSTRICTION_PHASE_SLIP,
+    PROFILE_SHUNTED_QUENCH_FREE_NANOBRIDGE, SNPF_DEFAULT_FLAGS, SNPF_DESCRIPTOR_BYTES,
+    SNPF_DOMAIN_CONTEXT, SNPF_FLAG_FLUXOID_QUENCH_LOCKED, SNPF_FLAG_PHASE_SLIP_COHERENT,
+    SNPF_FLAG_PQ_AUTHENTICATED, SNPF_FLAG_RECOVERY_TIMING_GUARDED, SNPF_MAGIC, SNPF_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
