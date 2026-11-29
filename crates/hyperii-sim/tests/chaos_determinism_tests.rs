@@ -34641,3 +34641,153 @@ fn integration_stage336_hano_outer_planet_trunk_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanoError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage337_snsl_stripline_attenuator_load_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_stripline_attenuator_load::{
+        make_test_snsl_node, SnslDescriptor, SnslError, SnslStriplineAttenuatorLoadEngine,
+        SnslStriplineLoadNode, PROFILE_DISTRIBUTED_ECCOSORB_ATTENUATOR_LADDER,
+        PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD, PROFILE_ZERO_REFLECTION_THERMALIZED_TERMINATION,
+        SNSL_DEFAULT_FLAGS, SNSL_DESCRIPTOR_BYTES, SNSL_MAGIC, SNSL_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE337-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE337-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE337-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnslStriplineAttenuatorLoadEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnslStriplineAttenuatorLoadEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD,
+        PROFILE_DISTRIBUTED_ECCOSORB_ATTENUATOR_LADDER,
+        PROFILE_ZERO_REFLECTION_THERMALIZED_TERMINATION,
+    ];
+    let mut last_wire = [0u8; SNSL_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_loads: Vec<SnslStriplineLoadNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let loads: Vec<SnslStriplineLoadNode> =
+            (0..4).map(|i| make_test_snsl_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &loads, 230_000)
+            .expect("Chaos SNSL execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &loads, 230_000)
+            .expect("Chaos SNSL execution 2 failed");
+
+        assert_eq!(wire1.len(), SNSL_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNSL_MAGIC);
+        assert_eq!(desc1.version, SNSL_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNSL_DEFAULT_FLAGS);
+        assert!(SnslDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&loads)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_loads = loads;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE337-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnslDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_loads)),
+        Err(SnslError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnslDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_loads))
+                .is_err(),
+            "SNSL chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD,
+        3,
+        &last_loads,
+        230_000,
+    );
+    assert!(matches!(reg_res, Err(SnslError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage338_hanp_periapsis_optical_dump_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanp_node, HanpDescriptor, HanpError, HanpPeriapsisDumpEngine,
+        HanpPeriapsisDumpNode, HANP_DEFAULT_FLAGS, HANP_DESCRIPTOR_BYTES, HANP_MAGIC,
+        HANP_WIRE_VERSION, PROFILE_HIGH_FLUX_DOPPLER_TRACK_LOCK,
+        PROFILE_ORBITAL_APOAPSIS_DOWNLINK_FLUSH, PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
+    };
+
+    let mac_key = blake3_hash(b"STAGE338-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE338-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE338-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanpPeriapsisDumpEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanpPeriapsisDumpEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
+        PROFILE_HIGH_FLUX_DOPPLER_TRACK_LOCK,
+        PROFILE_ORBITAL_APOAPSIS_DOWNLINK_FLUSH,
+    ];
+    let mut last_wire = [0u8; HANP_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_dumps: Vec<HanpPeriapsisDumpNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let dumps: Vec<HanpPeriapsisDumpNode> =
+            (0..4).map(|i| make_test_hanp_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &dumps, 260_000)
+            .expect("Chaos HANP execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &dumps, 260_000)
+            .expect("Chaos HANP execution 2 failed");
+
+        assert_eq!(wire1.len(), HANP_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANP_MAGIC);
+        assert_eq!(desc1.version, HANP_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANP_DEFAULT_FLAGS);
+        assert!(HanpDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&dumps)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_dumps = dumps;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE338-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanpDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_dumps)),
+        Err(HanpError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanpDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_dumps))
+                .is_err(),
+            "HANP chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 3, &last_dumps, 260_000);
+    assert!(matches!(reg_res, Err(HanpError::NonMonotonicEpoch { .. })));
+}

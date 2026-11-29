@@ -1988,6 +1988,19 @@ pub use nanowire_topological_braiding_cryo_he3_condenser_regulator::{
     SNDR_DOMAIN_CONTEXT, SNDR_FLAG_COLD_TRAP_PURIFIED, SNDR_FLAG_CONDENSER_STAGE_LOCKED,
     SNDR_FLAG_HE3_LOOP_REGULATED, SNDR_FLAG_PQ_AUTHENTICATED, SNDR_MAGIC, SNDR_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_stripline_attenuator_load;
+pub use nanowire_topological_braiding_cryo_stripline_attenuator_load::{
+    compute_snsl_mac, derive_merkle_root_snsl, derive_post_state_root_snsl,
+    derive_telemetry_digest_snsl, is_valid_snsl_profile, make_test_snsl_node, SnslDescriptor,
+    SnslError, SnslStriplineAttenuatorLoadEngine, SnslStriplineLoadNode, SnslValidatedBatch,
+    MAX_SNSL_LATENCY_NS, MIN_SNSL_IMPEDANCE_MATCH_PPM, MIN_SNSL_PHOTON_REJECTION_PPM,
+    MIN_SNSL_RETURN_LOSS_DB_X100, MIN_SNSL_THERMALIZATION_PPM,
+    PROFILE_DISTRIBUTED_ECCOSORB_ATTENUATOR_LADDER, PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD,
+    PROFILE_ZERO_REFLECTION_THERMALIZED_TERMINATION, SNSL_DEFAULT_FLAGS, SNSL_DESCRIPTOR_BYTES,
+    SNSL_DOMAIN_CONTEXT, SNSL_FLAG_CRYO_ATTENUATOR_THERMALIZED, SNSL_FLAG_PHOTON_NOISE_SUPPRESSED,
+    SNSL_FLAG_PQ_AUTHENTICATED, SNSL_FLAG_STRIPLINE_IMPEDANCE_LOCKED, SNSL_MAGIC,
+    SNSL_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

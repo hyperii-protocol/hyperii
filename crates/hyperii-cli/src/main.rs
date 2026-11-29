@@ -400,6 +400,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_he3_condenser_regulator::
     make_test_sndr_node, SndrDescriptor, SndrHe3CondenserNode, SndrHe3CondenserRegulatorEngine,
     MAX_SNDR_LATENCY_NS, PROFILE_HE3_1K_POT_CONDENSER_LOOP, SNDR_DESCRIPTOR_BYTES, SNDR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_stripline_attenuator_load::{
+    make_test_snsl_node, SnslDescriptor, SnslStriplineAttenuatorLoadEngine, SnslStriplineLoadNode,
+    MAX_SNSL_LATENCY_NS, PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD, SNSL_DESCRIPTOR_BYTES,
+    SNSL_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1247,6 +1252,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_outer_planet_optical_tru
     make_test_hano_node, HanoDescriptor, HanoOuterPlanetTrunkEngine, HanoOuterPlanetTrunkNode,
     HANO_DESCRIPTOR_BYTES, HANO_MAGIC, MAX_HANO_LATENCY_NS,
     PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_periapsis_optical_dump_fabric::{
+    make_test_hanp_node, HanpDescriptor, HanpPeriapsisDumpEngine, HanpPeriapsisDumpNode,
+    HANP_DESCRIPTOR_BYTES, HANP_MAGIC, MAX_HANP_LATENCY_NS, PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18192,6 +18201,80 @@ fn cmd_certify() {
         hano_pass,
     );
 
+    let snsl_mac_key = blake3_hash(b"CERTIFY-SNSL-MAC-KEY");
+    let snsl_master = blake3_hash(b"CERTIFY-SNSL-MASTER");
+    let snsl_target = blake3_hash(b"CERTIFY-SNSL-TARGET");
+    let mut snsl_engine =
+        SnslStriplineAttenuatorLoadEngine::new(snsl_mac_key, snsl_master, snsl_target);
+    let snsl_genesis = snsl_engine.last_state_root();
+    let snsl_nodes: Vec<SnslStriplineLoadNode> =
+        (0..16).map(|i| make_test_snsl_node(i, 1)).collect();
+    let (snsl_desc, snsl_wire) = snsl_engine
+        .execute_and_latch(
+            PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD,
+            1,
+            &snsl_nodes,
+            235_000,
+        )
+        .expect("Stage 337 SNSL lifecycle failure");
+    let snsl_wire_ok = snsl_wire.len() == SNSL_DESCRIPTOR_BYTES && snsl_wire[0..4] == SNSL_MAGIC;
+    let mut snsl_tampered = snsl_wire;
+    snsl_tampered[16] ^= 0x01;
+    let snsl_tamper_ok = SnslDescriptor::verify_bytes(
+        &snsl_tampered,
+        &snsl_mac_key,
+        &snsl_genesis,
+        Some(&snsl_nodes),
+    )
+    .is_err();
+    let snsl_pass = snsl_wire_ok
+        && snsl_tamper_ok
+        && snsl_desc.epoch == 1
+        && snsl_desc.profile_id == PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD
+        && snsl_desc.evaluated_loads_count == 16
+        && snsl_desc.tx_master_hgei == snsl_master
+        && snsl_desc.rx_target_hgei == snsl_target
+        && snsl_desc.execution_latency_ns <= MAX_SNSL_LATENCY_NS;
+    record_check(
+        "CONF-319",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sub-Kelvin Stripline Resonator Load & Cryo-Attenuator Thermalization Engine (ADR-001/004/005/011/302/304/309/397/568, Stage 337) [POST-CONF-300 ERA GATE]",
+        snsl_pass,
+    );
+
+    let hanp_mac_key = blake3_hash(b"CERTIFY-HANP-MAC-KEY");
+    let hanp_master = blake3_hash(b"CERTIFY-HANP-MASTER");
+    let hanp_target = blake3_hash(b"CERTIFY-HANP-TARGET");
+    let mut hanp_engine = HanpPeriapsisDumpEngine::new(hanp_mac_key, hanp_master, hanp_target);
+    let hanp_genesis = hanp_engine.last_state_root();
+    let hanp_nodes: Vec<HanpPeriapsisDumpNode> =
+        (0..16).map(|i| make_test_hanp_node(i, 1)).collect();
+    let (hanp_desc, hanp_wire) = hanp_engine
+        .execute_and_latch(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 1, &hanp_nodes, 265_000)
+        .expect("Stage 338 HANP lifecycle failure");
+    let hanp_wire_ok = hanp_wire.len() == HANP_DESCRIPTOR_BYTES && hanp_wire[0..4] == HANP_MAGIC;
+    let mut hanp_tampered = hanp_wire;
+    hanp_tampered[16] ^= 0x01;
+    let hanp_tamper_ok = HanpDescriptor::verify_bytes(
+        &hanp_tampered,
+        &hanp_mac_key,
+        &hanp_genesis,
+        Some(&hanp_nodes),
+    )
+    .is_err();
+    let hanp_pass = hanp_wire_ok
+        && hanp_tamper_ok
+        && hanp_desc.epoch == 1
+        && hanp_desc.profile_id == PROFILE_PERIAPSIS_FLYBY_BURST_DUMP
+        && hanp_desc.evaluated_dumps_count == 16
+        && hanp_desc.tx_master_hgei == hanp_master
+        && hanp_desc.rx_target_hgei == hanp_target
+        && hanp_desc.execution_latency_ns <= MAX_HANP_LATENCY_NS;
+    record_check(
+        "CONF-320",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Planetary Periapsis Optical Burst Dump & High-Flux Doppler Acquisition Mesh Fabric (ADR-001/004/005/011/302/304/309/398/569, Stage 338) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanp_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18201,7 +18284,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 318 / 318 MANDATORY GATES PASSED (100% Phase 159 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 320 / 320 MANDATORY GATES PASSED (100% Phase 160 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -47418,6 +47501,223 @@ fn run_hano_outer_planet_trunk_stage336(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snsl_stripline_load_stage337(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 337: Sub-Kelvin Stripline Resonator Load & Cryo-Attenuator Thermalization Engine (SNSL) [CONF-319]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE337-SNSL-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE337-SNSL-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE337-SNSL-TARGET-HGEI");
+    let mut engine = SnslStriplineAttenuatorLoadEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnslStriplineLoadNode> = (0..8).map(|i| make_test_snsl_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD, 1, &nodes)
+            .expect("Stage 337 SNSL step1 validation failure");
+        println!("\n[1/3] Step 1: SNSL Stripline Load Merkle Root:");
+        println!(
+            "  • Stripline Load Merkle Root          : {:02x?}...",
+            &batch.load_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Load Stages Count         : {}",
+            batch.evaluated_loads_count
+        );
+        println!(
+            "  • Mean Return-Loss Isolation          : {:.2} dB",
+            batch.mean_return_loss_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Attenuator Thermalization      : {:.4}%",
+            batch.mean_attenuator_thermalization_ppm as f64 / 10_000.0
+        );
+        println!("\nSNSL stripline load validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD, 1, &nodes)
+            .expect("Stage 337 SNSL step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 337 SNSL step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNSL Thermal-Photon Rejection & Impedance Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal-Photon Rejection       : {:.4}%",
+            desc.mean_thermal_photon_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean 50-Ohm Impedance Stability     : {:.4}%",
+            desc.mean_impedance_match_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cut Bandwidth / Hot-e Excess   : {} GHz / {} mK",
+            desc.mean_stripline_cut_bandwidth_ghz, desc.mean_stage_hot_electron_excess_mk
+        );
+        println!("\nSNSL telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SUBKELVIN_COPLANAR_STRIPLINE_LOAD,
+            1,
+            &nodes,
+            235_000,
+        )
+        .expect("Stage 337 SNSL full lifecycle execution failure");
+    let decoded = SnslDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 337 SNSL wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNSL Stripline Load State Latching & MAC:");
+    println!(
+        "  • SNSL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNSL, Return Loss = {:.2} dB)",
+        wire.len(),
+        desc.mean_return_loss_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSL-STRIPLINE-ATTENUATOR-LOAD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  STRIPLINE ATTENUATOR LOAD ENGINE (SNSL)               : CERTIFIED (Stage 337 / CONF-319)"
+    );
+    println!(
+        "  Total Stage 337 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanp_periapsis_dump_stage338(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 338: Planetary Periapsis Optical Burst Dump & Doppler Acquisition Fabric (HANP) [CONF-320]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE338-HANP-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE338-HANP-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE338-HANP-TARGET-HGEI");
+    let mut engine = HanpPeriapsisDumpEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanpPeriapsisDumpNode> = (0..8).map(|i| make_test_hanp_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 1, &nodes)
+            .expect("Stage 338 HANP step1 validation failure");
+        println!("\n[1/3] Step 1: HANP Periapsis Optical Dump Merkle Root:");
+        println!(
+            "  • Periapsis Dump Merkle Root          : {:02x?}...",
+            &batch.dump_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Dump Nodes Count          : {}",
+            batch.evaluated_dumps_count
+        );
+        println!(
+            "  • Mean Periapsis Burst Dump Fidelity  : {:.4}%",
+            batch.mean_periapsis_dump_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Doppler Shift Tracking Lock    : {:.4}%",
+            batch.mean_doppler_shift_tracking_ppm as f64 / 10_000.0
+        );
+        println!("\nHANP periapsis optical dump validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 1, &nodes)
+            .expect("Stage 338 HANP step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 338 HANP step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANP Burst Link Margin & Doppler Slew Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Burst Optical Link Margin      : {:.2} dB",
+            desc.mean_burst_optical_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Downlink Buffer Drain          : {:.4}%",
+            desc.mean_downlink_buffer_drain_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Peak Throughput / Doppler Slew : {} Gbps / {} Hz/s",
+            desc.mean_peak_burst_throughput_gbps, desc.mean_doppler_slew_rate_hz_s
+        );
+        println!("\nHANP telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_PERIAPSIS_FLYBY_BURST_DUMP, 1, &nodes, 265_000)
+        .expect("Stage 338 HANP full lifecycle execution failure");
+    let decoded = HanpDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 338 HANP wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANP Periapsis Optical Dump State Latching & MAC:");
+    println!(
+        "  • HANP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANP, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_burst_optical_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANP-PERIAPSIS-OPTICAL-DUMP-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  PERIAPSIS OPTICAL DUMP FABRIC (HANP)                  : CERTIFIED (Stage 338 / CONF-320 - Phase 160 Complete)"
+    );
+    println!(
+        "  Total Stage 338 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -57435,6 +57735,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hano_outer_planet_trunk_stage336(action);
         }
+        "snsl" | "stripline-load" | "cryo-attenuator" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snsl_stripline_load_stage337(action);
+        }
+        "hanp" | "periapsis-dump" | "doppler-burst" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanp_periapsis_dump_stage338(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -58390,7 +58698,13 @@ entity OrderGateway {
                 "  hyperii hano [init|telemetry|latch]           Execute Space-Ground Outer-Planet Kuiper Optical Bundle Trunk Fabric (Stage 336)"
             );
             println!(
-                "  hyperii certify                               Run 318-gate IETF normative conformance attestation (100% Phase 159 Complete)"
+                "  hyperii snsl [init|telemetry|latch]           Execute Sub-Kelvin Stripline Resonator Load & Cryo-Attenuator Engine (Stage 337)"
+            );
+            println!(
+                "  hyperii hanp [init|telemetry|latch]           Execute Space-Ground Planetary Periapsis Optical Burst Dump Fabric (Stage 338)"
+            );
+            println!(
+                "  hyperii certify                               Run 320-gate IETF normative conformance attestation (100% Phase 160 Complete)"
             );
         }
     }

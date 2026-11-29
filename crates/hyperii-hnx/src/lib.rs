@@ -1958,6 +1958,18 @@ pub use space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric
     MIN_HANO_STORE_FORWARD_INTEGRITY_PPM, PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
     PROFILE_OUTER_SYSTEM_STORE_FORWARD_RELAY, PROFILE_PHOTON_COUNTING_DEEP_SPACE_TRUNK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_periapsis_optical_dump_fabric;
+pub use space_ground_cv_anyonic_interplanetary_periapsis_optical_dump_fabric::{
+    compute_hanp_mac, derive_merkle_root_hanp, derive_post_state_root_hanp,
+    derive_telemetry_digest_hanp, is_valid_hanp_profile, make_test_hanp_node, HanpDescriptor,
+    HanpError, HanpPeriapsisDumpEngine, HanpPeriapsisDumpNode, HanpValidatedBatch,
+    HANP_DEFAULT_FLAGS, HANP_DESCRIPTOR_BYTES, HANP_DOMAIN_CONTEXT,
+    HANP_FLAG_DOPPLER_TRACK_SYNCHRONIZED, HANP_FLAG_HIGH_FLUX_FEC_ARBITRATED,
+    HANP_FLAG_PERIAPSIS_DUMP_LOCKED, HANP_FLAG_PQ_AUTHENTICATED, HANP_MAGIC, HANP_WIRE_VERSION,
+    MAX_HANP_LATENCY_NS, MIN_HANP_BUFFER_DRAIN_PPM, MIN_HANP_DOPPLER_TRACKING_PPM,
+    MIN_HANP_DUMP_FIDELITY_PPM, MIN_HANP_LINK_MARGIN_DB_X100, PROFILE_HIGH_FLUX_DOPPLER_TRACK_LOCK,
+    PROFILE_ORBITAL_APOAPSIS_DOWNLINK_FLUSH, PROFILE_PERIAPSIS_FLYBY_BURST_DUMP,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
