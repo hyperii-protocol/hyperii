@@ -2087,6 +2087,18 @@ pub use nanowire_topological_braiding_cryo_squid_fll_guard::{
     SNSQ_DOMAIN_CONTEXT, SNSQ_FLAG_FLL_LOCKED, SNSQ_FLAG_FLUX_NOISE_CLAMPED,
     SNSQ_FLAG_PQ_AUTHENTICATED, SNSQ_FLAG_SHUNT_STABILIZED, SNSQ_MAGIC, SNSQ_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_josephson_mixer_guard;
+pub use nanowire_topological_braiding_cryo_josephson_mixer_guard::{
+    compute_snjx_mac, derive_merkle_root_snjx, derive_post_state_root_snjx,
+    derive_telemetry_digest_snjx, is_valid_snjx_profile, make_test_snjx_node, SnjxDescriptor,
+    SnjxError, SnjxMixerGuardEngine, SnjxMixerGuardNode, SnjxValidatedBatch, MAX_SNJX_LATENCY_NS,
+    MIN_SNJX_CONVERSION_EFFICIENCY_PPM, MIN_SNJX_PUMP_SUPPRESSION_DB_X100,
+    MIN_SNJX_QUADRATURE_BALANCE_PPM, MIN_SNJX_QUANTUM_NOISE_MARGIN_PPM,
+    PROFILE_FLUX_PUMPED_DIFFERENTIAL_MIXER, PROFILE_FOUR_WAVE_SNAIL_MIXER,
+    PROFILE_JPC_HYBRID_RING_CONVERTER, SNJX_DEFAULT_FLAGS, SNJX_DESCRIPTOR_BYTES,
+    SNJX_DOMAIN_CONTEXT, SNJX_FLAG_CRYO_QUADRATURE_BALANCED, SNJX_FLAG_MIXER_CONVERSION_LOCKED,
+    SNJX_FLAG_PQ_AUTHENTICATED, SNJX_FLAG_PUMP_ISOLATION_GUARDED, SNJX_MAGIC, SNJX_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

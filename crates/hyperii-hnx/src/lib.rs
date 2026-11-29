@@ -2056,6 +2056,18 @@ pub use space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric::{
     MIN_HANX_SCATTER_MARGIN_DB_X100, PROFILE_CORNER_CUBE_RETRO_CALIBRATION,
     PROFILE_LUNAR_LANDER_EJECTA_MITIGATION, PROFILE_REGOLITH_PLUME_BACKSCATTER_NULL,
 };
+pub mod space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric;
+pub use space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric::{
+    compute_hany_mac, derive_merkle_root_hany, derive_post_state_root_hany,
+    derive_telemetry_digest_hany, is_valid_hany_profile, make_test_hany_node,
+    HanyAerosolTipTiltEngine, HanyAerosolTipTiltNode, HanyDescriptor, HanyError,
+    HanyValidatedBatch, HANY_DEFAULT_FLAGS, HANY_DESCRIPTOR_BYTES, HANY_DOMAIN_CONTEXT,
+    HANY_FLAG_AEROSOL_COMPENSATED, HANY_FLAG_LIDAR_SOUNDING_ACTIVE, HANY_FLAG_PQ_AUTHENTICATED,
+    HANY_FLAG_TIP_TILT_LOCKED, HANY_MAGIC, HANY_WIRE_VERSION, MAX_HANY_LATENCY_NS,
+    MIN_HANY_AEROSOL_SUPPRESSION_PPM, MIN_HANY_LIDAR_MARGIN_DB_X100,
+    MIN_HANY_STREHL_CORRECTION_PPM, MIN_HANY_TIP_TILT_LOCK_PPM, PROFILE_FAST_PIEZO_TIP_TILT_LOOP,
+    PROFILE_STRATOSPHERIC_VOLCANIC_PLUME_BYPASS, PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

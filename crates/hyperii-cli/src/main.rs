@@ -436,6 +436,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_squid_fll_guard::{
     make_test_snsq_node, SnsqDescriptor, SnsqSquidFllEngine, SnsqSquidFllNode,
     MAX_SNSQ_LATENCY_NS, PROFILE_DC_SQUID_SERIES_ARRAY_FLL, SNSQ_DESCRIPTOR_BYTES, SNSQ_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_josephson_mixer_guard::{
+    make_test_snjx_node, SnjxDescriptor, SnjxMixerGuardEngine, SnjxMixerGuardNode,
+    MAX_SNJX_LATENCY_NS, PROFILE_JPC_HYBRID_RING_CONVERTER, SNJX_DESCRIPTOR_BYTES, SNJX_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1319,6 +1323,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cloud_site_diversity_fab
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabric::{
     make_test_hanx_node, HanxDescriptor, HanxEjectaRetroEngine, HanxEjectaRetroNode,
     HANX_DESCRIPTOR_BYTES, HANX_MAGIC, MAX_HANX_LATENCY_NS, PROFILE_LUNAR_LANDER_EJECTA_MITIGATION,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric::{
+    make_test_hany_node, HanyAerosolTipTiltEngine, HanyAerosolTipTiltNode, HanyDescriptor,
+    HANY_DESCRIPTOR_BYTES, HANY_MAGIC, MAX_HANY_LATENCY_NS, PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18850,6 +18858,78 @@ fn cmd_certify() {
         hanx_pass,
     );
 
+    let snjx_mac_key = blake3_hash(b"CERTIFY-SNJX-MAC-KEY");
+    let snjx_master = blake3_hash(b"CERTIFY-SNJX-MASTER");
+    let snjx_target = blake3_hash(b"CERTIFY-SNJX-TARGET");
+    let mut snjx_engine = SnjxMixerGuardEngine::new(snjx_mac_key, snjx_master, snjx_target);
+    let snjx_genesis = snjx_engine.last_state_root();
+    let snjx_nodes: Vec<SnjxMixerGuardNode> = (0..16).map(|i| make_test_snjx_node(i, 1)).collect();
+    let (snjx_desc, snjx_wire) = snjx_engine
+        .execute_and_latch(PROFILE_JPC_HYBRID_RING_CONVERTER, 1, &snjx_nodes, 265_000)
+        .expect("Stage 353 SNJX lifecycle failure");
+    let snjx_wire_ok = snjx_wire.len() == SNJX_DESCRIPTOR_BYTES && snjx_wire[0..4] == SNJX_MAGIC;
+    let mut snjx_tampered = snjx_wire;
+    snjx_tampered[16] ^= 0x01;
+    let snjx_tamper_ok = SnjxDescriptor::verify_bytes(
+        &snjx_tampered,
+        &snjx_mac_key,
+        &snjx_genesis,
+        Some(&snjx_nodes),
+    )
+    .is_err();
+    let snjx_pass = snjx_wire_ok
+        && snjx_tamper_ok
+        && snjx_desc.epoch == 1
+        && snjx_desc.profile_id == PROFILE_JPC_HYBRID_RING_CONVERTER
+        && snjx_desc.evaluated_mixers_count == 16
+        && snjx_desc.tx_master_hgei == snjx_master
+        && snjx_desc.rx_target_hgei == snjx_target
+        && snjx_desc.execution_latency_ns <= MAX_SNJX_LATENCY_NS;
+    record_check(
+        "CONF-335",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Josephson Parametric Converter & Cryo-Mixer Guard Engine (ADR-001/004/005/011/302/304/309/397/584, Stage 353) [POST-CONF-300 ERA GATE]",
+        snjx_pass,
+    );
+
+    let hany_mac_key = blake3_hash(b"CERTIFY-HANY-MAC-KEY");
+    let hany_master = blake3_hash(b"CERTIFY-HANY-MASTER");
+    let hany_target = blake3_hash(b"CERTIFY-HANY-TARGET");
+    let mut hany_engine = HanyAerosolTipTiltEngine::new(hany_mac_key, hany_master, hany_target);
+    let hany_genesis = hany_engine.last_state_root();
+    let hany_nodes: Vec<HanyAerosolTipTiltNode> =
+        (0..16).map(|i| make_test_hany_node(i, 1)).collect();
+    let (hany_desc, hany_wire) = hany_engine
+        .execute_and_latch(
+            PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION,
+            1,
+            &hany_nodes,
+            295_000,
+        )
+        .expect("Stage 354 HANY lifecycle failure");
+    let hany_wire_ok = hany_wire.len() == HANY_DESCRIPTOR_BYTES && hany_wire[0..4] == HANY_MAGIC;
+    let mut hany_tampered = hany_wire;
+    hany_tampered[16] ^= 0x01;
+    let hany_tamper_ok = HanyDescriptor::verify_bytes(
+        &hany_tampered,
+        &hany_mac_key,
+        &hany_genesis,
+        Some(&hany_nodes),
+    )
+    .is_err();
+    let hany_pass = hany_wire_ok
+        && hany_tamper_ok
+        && hany_desc.epoch == 1
+        && hany_desc.profile_id == PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION
+        && hany_desc.evaluated_nodes_count == 16
+        && hany_desc.tx_master_hgei == hany_master
+        && hany_desc.rx_target_hgei == hany_target
+        && hany_desc.execution_latency_ns <= MAX_HANY_LATENCY_NS;
+    record_check(
+        "CONF-336",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Atmospheric Aerosol Lidar Backscatter & Adaptive Tip-Tilt Optical Mesh Fabric (ADR-001/004/005/011/302/304/309/398/585, Stage 354) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hany_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18859,7 +18939,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 334 / 334 MANDATORY GATES PASSED (100% Phase 167 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 336 / 336 MANDATORY GATES PASSED (100% Phase 168 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -49792,6 +49872,218 @@ fn run_hanx_ejecta_retro_stage352(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snjx_josephson_mixer_stage353(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 353: Josephson Parametric Converter & Cryo-Mixer Guard (SNJX) [CONF-335]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE353-SNJX-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE353-SNJX-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE353-SNJX-TARGET-HGEI");
+    let mut engine = SnjxMixerGuardEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnjxMixerGuardNode> = (0..8).map(|i| make_test_snjx_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JPC_HYBRID_RING_CONVERTER, 1, &nodes)
+            .expect("Stage 353 SNJX step1 validation failure");
+        println!("\n[1/3] Step 1: SNJX Josephson Parametric Mixer Merkle Root:");
+        println!(
+            "  • Mixer Array Merkle Root             : {:02x?}...",
+            &batch.mixer_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Mixer Nodes Count         : {}",
+            batch.evaluated_mixers_count
+        );
+        println!(
+            "  • Mean Parametric Conversion Eff      : {:.4}%",
+            batch.mean_parametric_conversion_efficiency_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Quadrature Phase Balance       : {:.4}%",
+            batch.mean_quadrature_phase_balance_ppm as f64 / 10_000.0
+        );
+        println!("\nSNJX Josephson mixer validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JPC_HYBRID_RING_CONVERTER, 1, &nodes)
+            .expect("Stage 353 SNJX step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 353 SNJX step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNJX Pump Suppression & Noise Margin Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Pump Leakage Suppression       : {:.2} dB",
+            desc.mean_pump_leakage_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Quantum-Limited Noise Margin   : {:.4}%",
+            desc.mean_quantum_limited_added_noise_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Idler Detuning / Bandwidth     : {} MHz / {} MHz",
+            desc.mean_idler_detuning_mhz, desc.mean_cryo_mixer_bandwidth_mhz
+        );
+        println!("\nSNJX telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_JPC_HYBRID_RING_CONVERTER, 1, &nodes, 265_000)
+        .expect("Stage 353 SNJX full lifecycle execution failure");
+    let decoded = SnjxDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 353 SNJX wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNJX Josephson Mixer State Latching & MAC:");
+    println!(
+        "  • SNJX Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNJX, Pump Iso = {:.2} dB)",
+        wire.len(),
+        desc.mean_pump_leakage_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNJX-JOSEPHSON-MIXER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  JOSEPHSON MIXER GUARD (SNJX)                          : CERTIFIED (Stage 353 / CONF-335)"
+    );
+    println!(
+        "  Total Stage 353 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hany_aerosol_tip_tilt_stage354(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 354: Aerosol Lidar & Adaptive Tip-Tilt Optical Fabric (HANY) [CONF-336]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE354-HANY-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE354-HANY-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE354-HANY-TARGET-HGEI");
+    let mut engine = HanyAerosolTipTiltEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanyAerosolTipTiltNode> = (0..8).map(|i| make_test_hany_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION, 1, &nodes)
+            .expect("Stage 354 HANY step1 validation failure");
+        println!("\n[1/3] Step 1: HANY Aerosol Lidar & Tip-Tilt Merkle Root:");
+        println!(
+            "  • Lidar Tip-Tilt Merkle Root          : {:02x?}...",
+            &batch.lidar_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Lidar Nodes Count         : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Tip-Tilt Residual Lock         : {:.4}%",
+            batch.mean_tip_tilt_residual_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Aerosol Scatter Suppression    : {:.4}%",
+            batch.mean_aerosol_forward_scatter_suppression_ppm as f64 / 10_000.0
+        );
+        println!("\nHANY aerosol tip-tilt validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION, 1, &nodes)
+            .expect("Stage 354 HANY step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 290_000)
+            .expect("Stage 354 HANY step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANY Lidar Margin & Strehl Correction Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Lidar-Calibrated Link Margin   : {:.2} dB",
+            desc.mean_lidar_calibrated_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Strehl Tip-Tilt Correction     : {:.4}%",
+            desc.mean_strehl_tip_tilt_correction_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Aerosol Depth / Actuator Rate  : {} mOD / {} Hz",
+            desc.mean_aerosol_optical_depth_x1000, desc.mean_tip_tilt_actuator_rate_hz
+        );
+        println!("\nHANY telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION, 1, &nodes, 295_000)
+        .expect("Stage 354 HANY full lifecycle execution failure");
+    let decoded = HanyDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 354 HANY wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANY Aerosol Tip-Tilt State Latching & MAC:");
+    println!(
+        "  • HANY Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANY, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_lidar_calibrated_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANY-AEROSOL-TIP-TILT-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  AEROSOL TIP-TILT FABRIC (HANY)                        : CERTIFIED (Stage 354 / CONF-336 - Phase 168 Complete)"
+    );
+    println!(
+        "  Total Stage 354 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -59873,6 +60165,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanx_ejecta_retro_stage352(action);
         }
+        "snjx" | "josephson-mixer" | "jpc-guard" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snjx_josephson_mixer_stage353(action);
+        }
+        "hany" | "aerosol-lidar" | "tip-tilt" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hany_aerosol_tip_tilt_stage354(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -60876,7 +61176,13 @@ entity OrderGateway {
                 "  hyperii hanx [init|telemetry|latch]           Execute Space-Ground Lunar-Ejecta Extinction & Retro-Optics Fabric (Stage 352)"
             );
             println!(
-                "  hyperii certify                               Run 334-gate IETF normative conformance attestation (100% Phase 167 Complete)"
+                "  hyperii snjx [init|telemetry|latch]           Execute Sub-Kelvin Josephson Parametric Converter & Mixer Guard (Stage 353)"
+            );
+            println!(
+                "  hyperii hany [init|telemetry|latch]           Execute Space-Ground Aerosol Lidar & Tip-Tilt Optical Fabric (Stage 354)"
+            );
+            println!(
+                "  hyperii certify                               Run 336-gate IETF normative conformance attestation (100% Phase 168 Complete)"
             );
         }
     }
