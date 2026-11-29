@@ -1945,6 +1945,19 @@ pub use space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric::{
     PROFILE_GRAVITY_ASSIST_OCCULTATION_FIX, PROFILE_OPTICAL_PULSAR_EPHEMERIS_SYNC,
     PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
 };
+pub mod space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric;
+pub use space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric::{
+    compute_hano_mac, derive_merkle_root_hano, derive_post_state_root_hano,
+    derive_telemetry_digest_hano, is_valid_hano_profile, make_test_hano_node, HanoDescriptor,
+    HanoError, HanoOuterPlanetTrunkEngine, HanoOuterPlanetTrunkNode, HanoValidatedBatch,
+    HANO_DEFAULT_FLAGS, HANO_DESCRIPTOR_BYTES, HANO_DOMAIN_CONTEXT,
+    HANO_FLAG_CUSTODY_BUNDLE_SEALED, HANO_FLAG_KUIPER_APERTURE_PHASED,
+    HANO_FLAG_OUTER_PLANET_TRUNK_LOCKED, HANO_FLAG_PQ_AUTHENTICATED, HANO_MAGIC, HANO_WIRE_VERSION,
+    MAX_HANO_LATENCY_NS, MIN_HANO_BUNDLE_CUSTODY_FIDELITY_PPM,
+    MIN_HANO_DEEP_SPACE_TRUNK_MARGIN_DB_X100, MIN_HANO_PHOTON_TIMING_LOCK_PPM,
+    MIN_HANO_STORE_FORWARD_INTEGRITY_PPM, PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+    PROFILE_OUTER_SYSTEM_STORE_FORWARD_RELAY, PROFILE_PHOTON_COUNTING_DEEP_SPACE_TRUNK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

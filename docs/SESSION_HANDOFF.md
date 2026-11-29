@@ -1,78 +1,52 @@
-# HyperII v3.0 — Cross-Laptop Session Handoff & Living Memory
+# HyperII v3.0 — Cross-OS Living Session Handoff
 
-> **Purpose:** Single Git-tracked source of truth so work switches seamlessly between **Windows** and **Ubuntu** without manually copying `~/.gemini` conversation files. Always read this file at session start and update it before pushing at session end.
-
----
-
-## 1. Current Verified Baseline
-
-| Metric | Current Value |
-| :--- | :--- |
-| **Branch / Baseline Commit** | `main` (Phase 158 verified on Ubuntu; see `git log -1` for commit SHA) |
-| **Remotes** | `origin` (GitLab: `https://gitlab.com/nimnaofficials/HyperII-API.git`) & `github` (GitHub: `https://github.com/NimnaOfficial/HyperII-Core-Private.git`) |
-| **Completed Phases / Stages** | **158 Phases / 334 Stages** (`Stage 1`–`Stage 334`) |
-| **Normative ADRs** | `ADR-001`–`ADR-565` |
-| **IETF Conformance Gates** | **`CONF-001`–`CONF-316` (`316 / 316` MANDATORY GATES)** |
-| **Master Spec Chapters** | `Ch. 1`–`Ch. 318` |
-| **Workspace Test Suite** | **`2,225 / 2,225` Tests Passing** (`0 failed; 0 ignored`) |
+> **Last Verified Baseline:** **Phase 159 Complete** (`Stages 335 & 336` on `main`, pushed to both `origin` and `github`)
+> **Updated On:** Ubuntu (`/home/nima/projects/HyperII_API`) — `2026-11-29`
 
 ---
 
-## 2. Most Recent Completed Milestone: Phase 158 (`SNFT` & `HANN`, 2026-11-29)
+## 1. Current Verified Milestone Baseline
 
-- **Stage 333 (`SNFT` — `ADR-564` / `CONF-315` / Chapter 317):**
-  - Crate: `crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_flux_trapping_shield.rs`
-  - Engine: `SnftCryoFluxTrappingShieldEngine` | Wire: 240B `SnftDescriptor` (`SNFT`) | Domain: `HYPERII-V3-SNFT-CRYO-FLUX-TRAPPING-SHIELD-V1`
-  - Tests: `crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_flux_trapping_shield_tests.rs` (5 unit + 5 deep integration tests incl. exact boundary acceptance/means, `0..240` tamper matrix, all error variants incl. all-zero/all-`0xFF` frame, HGEI-binding & endpoint-swap + MAC-isolation zero-mutation guards) + `integration_stage333_snft_cryo_flux_trapping_shield_chaos_invariants`
-  - CLI: `hyperii snft [init|telemetry|latch]`
-- **Stage 334 (`HANN` — `ADR-565` / `CONF-316` / Chapter 318):**
-  - Crate: `crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric.rs`
-  - Engine: `HannOccultationNavEngine` | Wire: 240B `HannDescriptor` (`HANN`) | Domain: `HYPERII-V3-HANN-OCCULTATION-NAVIGATION-V1`
-  - Tests: `crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_occultation_navigation_fabric_tests.rs` (5 unit + 5 deep integration tests incl. exact boundary acceptance/means, `0..240` tamper matrix, all error variants incl. all-zero/all-`0xFF` frame, HGEI-binding & endpoint-swap + MAC-isolation zero-mutation guards) + `integration_stage334_hann_occultation_navigation_chaos_invariants`
-  - CLI: `hyperii hann [init|telemetry|latch]`
-- **Phase 158 Verification (Observed on Ubuntu 26.04 with `rustc 1.100.1`):**
-  - `cargo fmt -p <pkg> -- --check` (all 11 crates): PASS
-  - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (`0` warnings)
-  - `cargo test --workspace --locked`: `2,225 passed; 0 failed; 0 ignored` (331 test suites)
-  - `./scripts/verify-all.sh`: `ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!` (`CONF-001`–`CONF-316`, live Docker distroless container, C99 ABI, TypeScript/JS, Python 3, and .NET SDK Gate `[9/9]`)
-  - CLI subcommands verified: `./target/release/hyperii snft [init|telemetry|latch]` and `./target/release/hyperii hann [init|telemetry|latch]`
+- **Architecture Scale:** **159 Phases** | **336 Stages** | **`ADR-001`–`ADR-567`** | **`CONF-001`–`CONF-318` (`318 / 318`)** | **`Ch. 1`–`Ch. 320`**
+- **Workspace Test Suite:** **`2,247 / 2,247` passed** across **333 test suites** (`0 failed; 0 ignored`), verified via `cargo test --workspace --locked`
+- **Ubuntu Full 9-Gate Verifier:** `./scripts/verify-all.sh` passed all 9 gates (including Gate `[7/9]` Docker container self-verification `[PASS] Container self-verification passed!`, Gate `[8/9]` C99/TS/Python SDKs, and Gate `[9/9]` .NET 9 SDK) + zero warnings under `cargo clippy --workspace --all-targets -- -D warnings`
+- **formatting:** 11-crate `cargo fmt -p <pkg> -- --check` passed cleanly
 
 ---
 
-## 3. Dual-Laptop Workflow & Machine Notes
+## 2. Phase 159 Summary (`SNDR` Stage 335 & `HANO` Stage 336)
 
-- **Windows Laptop:**
-  - Repo path: `C:\Users\SANDANIMNE\Desktop\MyCodes\HyperII_API`
-  - Sync script: `powershell -ExecutionPolicy Bypass -File scripts/sync-repo.ps1 -Action status|pull|push`
-  - Full check: `powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1`
-- **Ubuntu Laptop:**
-  - Repo path: `/home/nima/projects/HyperII_API`
-  - Sync script: `./scripts/sync-repo.sh status|pull|push`
-  - Full check: `./scripts/verify-all.sh`
-- **Why Fresh Native Chats Work Best:**
-  - Copying `~/.gemini/antigravity-cli` across Windows <-> Ubuntu retains the original OS workspace root (`C:\...`) in migrated conversation metadata, causing `run_command` to fail on Linux (`C:\...: no such directory`).
-  - Instead, open a **fresh Antigravity chat inside the current laptop's native repo folder**. Antigravity auto-loads `GEMINI.md` and the agent reads `docs/SESSION_HANDOFF.md` to resume with full context.
+1. **Stage 335 (`hyperii-crypto`, `SNDR` — `ADR-566` / `CONF-317` / Ch. 319):**
+   - Implemented `#![forbid(unsafe_code)]` [`crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_he3_condenser_regulator.rs`](../crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_he3_condenser_regulator.rs) with canonical 240-byte `#[repr(C)]` `SndrDescriptor` (`Magic = SNDR`, `HYPERII-V3-SNDR-HE3-CONDENSER-REGULATOR-V1`), 3-step `step1_validate_nodes` / `step2_synthesize_descriptor` / `step3_verify_and_latch` + `execute_and_latch`, `.div_ceil(2)` Merkle root, `< 10.00 ms` SLO, strict monotonic epochs, and HGEI-bound keyed BLAKE3 MAC.
+   - Added `5` crate unit tests + `5` deep integration tests in [`crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_he3_condenser_regulator_tests.rs`](../crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_he3_condenser_regulator_tests.rs) + chaos test `integration_stage335_sndr_cryo_he3_condenser_chaos_invariants` + CLI `hyperii sndr [init|telemetry|latch]` & `CONF-317`.
+2. **Stage 336 (`hyperii-hnx`, `HANO` — `ADR-567` / `CONF-318` / Ch. 320):**
+   - Implemented `#![forbid(unsafe_code)]` [`crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric.rs`](../crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric.rs) with canonical 240-byte `#[repr(C)]` `HanoDescriptor` (`Magic = HANO`, `HYPERII-V3-HANO-OUTER-PLANET-OPTICAL-TRUNK-V1`), 3-step lifecycle, `.div_ceil(2)` Merkle root, `< 10.00 ms` SLO, strict monotonic epochs, and HGEI-bound keyed BLAKE3 MAC.
+   - Added `5` crate unit tests + `5` deep integration tests in [`crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric_tests.rs`](../crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric_tests.rs) + chaos test `integration_stage336_hano_outer_planet_trunk_chaos_invariants` + CLI `hyperii hano [init|telemetry|latch]` & `CONF-318`.
+3. **Documentation & Script Parity:**
+   - Updated all 9 reference files (`scripts/verify-all.sh`, `scripts/verify-all.ps1`, `README.md`, `docs/STAGES_OF_IMPLEMENTATION.md`, `specs/adr/ADR-INDEX.md`, `audits/THREAT_MODEL_STRIDE.md`, `docs/MASTER_TRACEABILITY_MATRIX.md`, `docs/WIKI.md`, `docs/SESSION_HANDOFF.md`) plus `CHANGELOG.md`.
 
 ---
 
-## 4. Next Queued Implementation Scope (Phase 159+)
+## 3. Next Queued Phase & Stage Targets
 
-When the user triggers the next implementation phase (**Phase 159: Stages 335 & 336**):
-
-1. **Paired Subsystem Allocation (Verify Zero Collisions First):**
-   - **Stage 335 (`hyperii-crypto`):** Cryogenic Superconducting Nanowire Topological Anyonic subsystem -> `ADR-566` / `CONF-317` / Chapter 319 (`5` unit, `5` deep integration, `+1` chaos).
-   - **Stage 336 (`hyperii-hnx`):** Space-Ground Continuous-Variable Anyonic Inter-Planetary subsystem -> `ADR-567` / `CONF-318` / Chapter 320 (`5` unit, `5` deep integration, `+1` chaos).
-   - **Expected Post-Phase 159 Totals:** `159 Phases` | `336 Stages` | `ADR-001`–`ADR-567` | `CONF-001`–`CONF-318` (`318 / 318`) | `Ch. 319–320` | `2,247` Tests (`+22`).
-2. **Pre-Commit Checklist:**
-   - Run `Select-String` (Windows) or `grep` (Ubuntu) across codebase + docs confirming fresh 4-char magic tags (`SN*` / `HA*`), file names, `Stage 335`/`336`, `CONF-317`/`318`, `ADR-566`/`567` have zero conflicts.
-   - Follow `GEMINI.md` Sections 2–4 end-to-end, update this file (`docs/SESSION_HANDOFF.md`), selectively stage only intended repo files, and push to both `origin` and `github`.
+- **Phase 160 (`Stages 337 & 338`, `ADR-568` & `ADR-569`, `CONF-319` & `CONF-320`, `Ch. 321–322`, Target `2,269 / 2,269` tests):**
+  - Run zero-collision preflight across `crates/`, `docs/`, `specs/`, `audits/`, and `README.md` before allocating the Stage 337 (`hyperii-crypto`, `SN*`) and Stage 338 (`hyperii-hnx`, `HA*`) 4-character subsystems and filenames.
+  - Maintain the exact 11 tests per stage (`5` unit + `5` deep integration + `1` chaos determinism) and complete CLI + 9-doc lockstep parity.
 
 ---
 
-## 5. Private / Local Untracked Assets (Never Stage or Push)
+## 4. Cross-OS Operational Notes
 
-Keep the following local/private items out of Git commits unless explicitly instructed by the user:
-- `edu_doc/` (listed in `.gitignore`)
+- **Windows (`C:\Users\SANDANIMNE\Desktop\MyCodes\HyperII_API`):** Run `./scripts/sync-repo.ps1 -Action pull` first to fast-forward `HEAD` to Phase 159 (`main`), and run `powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1` if re-verifying locally.
+- **Ubuntu (`/home/nima/projects/HyperII_API`):** Container Gate `[7/9]` (`./scripts/build-container.sh`) requires Docker daemon running and Performance power mode so `CONF-022` (100 Mpps XDP stress benchmark) clears inside the nested release build.
+
+---
+
+## 5. Untracked Local Assets (Never Stage, Commit, or Push)
+
+Keep the following local/ignored files strictly untracked (`NEVER run git add -A` or `git add .`):
+
+- `edu_doc/` (gitignored)
 - `HyperII_v3_Academic_Presentation.pptx`
 - `HyperII_v3_Comprehensive_Architecture_and_Roadmap_Report.pdf`
 - `HyperII_v3_Eraser_IO_Architecture_Diagram_Guide.txt`

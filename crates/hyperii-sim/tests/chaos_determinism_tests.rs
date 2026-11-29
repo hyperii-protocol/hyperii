@@ -34475,3 +34475,169 @@ fn integration_stage334_hann_occultation_navigation_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HannError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage335_sndr_cryo_he3_condenser_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_he3_condenser_regulator::{
+        make_test_sndr_node, SndrDescriptor, SndrError, SndrHe3CondenserNode,
+        SndrHe3CondenserRegulatorEngine, PROFILE_CLOSED_CYCLE_MASH_ISOTOPE_RECOVERY,
+        PROFILE_DRY_PULSE_TUBE_PRECOOL_REGULATOR, PROFILE_HE3_1K_POT_CONDENSER_LOOP,
+        SNDR_DEFAULT_FLAGS, SNDR_DESCRIPTOR_BYTES, SNDR_MAGIC, SNDR_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE335-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE335-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE335-CHAOS-RX-HGEI");
+
+    let mut engine1 = SndrHe3CondenserRegulatorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SndrHe3CondenserRegulatorEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_HE3_1K_POT_CONDENSER_LOOP,
+        PROFILE_DRY_PULSE_TUBE_PRECOOL_REGULATOR,
+        PROFILE_CLOSED_CYCLE_MASH_ISOTOPE_RECOVERY,
+    ];
+    let mut last_wire = [0u8; SNDR_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_regulators: Vec<SndrHe3CondenserNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let regulators: Vec<SndrHe3CondenserNode> =
+            (0..4).map(|i| make_test_sndr_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &regulators, 215_000)
+            .expect("Chaos SNDR execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &regulators, 215_000)
+            .expect("Chaos SNDR execution 2 failed");
+
+        assert_eq!(wire1.len(), SNDR_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNDR_MAGIC);
+        assert_eq!(desc1.version, SNDR_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNDR_DEFAULT_FLAGS);
+        assert!(
+            SndrDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&regulators)).is_ok()
+        );
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_regulators = regulators;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE335-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SndrDescriptor::verify_bytes(
+            &last_wire,
+            &wrong_key,
+            &last_prev_root,
+            Some(&last_regulators)
+        ),
+        Err(SndrError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SndrDescriptor::verify_bytes(
+                &tampered,
+                &mac_key,
+                &last_prev_root,
+                Some(&last_regulators)
+            )
+            .is_err(),
+            "SNDR chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_HE3_1K_POT_CONDENSER_LOOP,
+        3,
+        &last_regulators,
+        215_000,
+    );
+    assert!(matches!(reg_res, Err(SndrError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage336_hano_outer_planet_trunk_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hano_node, HanoDescriptor, HanoError, HanoOuterPlanetTrunkEngine,
+        HanoOuterPlanetTrunkNode, HANO_DEFAULT_FLAGS, HANO_DESCRIPTOR_BYTES, HANO_MAGIC,
+        HANO_WIRE_VERSION, PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+        PROFILE_OUTER_SYSTEM_STORE_FORWARD_RELAY, PROFILE_PHOTON_COUNTING_DEEP_SPACE_TRUNK,
+    };
+
+    let mac_key = blake3_hash(b"STAGE336-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE336-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE336-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanoOuterPlanetTrunkEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanoOuterPlanetTrunkEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+        PROFILE_OUTER_SYSTEM_STORE_FORWARD_RELAY,
+        PROFILE_PHOTON_COUNTING_DEEP_SPACE_TRUNK,
+    ];
+    let mut last_wire = [0u8; HANO_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_trunks: Vec<HanoOuterPlanetTrunkNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let trunks: Vec<HanoOuterPlanetTrunkNode> =
+            (0..4).map(|i| make_test_hano_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &trunks, 255_000)
+            .expect("Chaos HANO execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &trunks, 255_000)
+            .expect("Chaos HANO execution 2 failed");
+
+        assert_eq!(wire1.len(), HANO_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANO_MAGIC);
+        assert_eq!(desc1.version, HANO_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANO_DEFAULT_FLAGS);
+        assert!(HanoDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&trunks)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_trunks = trunks;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE336-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanoDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_trunks)),
+        Err(HanoError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanoDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_trunks))
+                .is_err(),
+            "HANO chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+        3,
+        &last_trunks,
+        255_000,
+    );
+    assert!(matches!(reg_res, Err(HanoError::NonMonotonicEpoch { .. })));
+}

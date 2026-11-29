@@ -396,6 +396,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_flux_trapping_shield::{
     make_test_snft_node, SnftCryoFluxTrappingShieldEngine, SnftDescriptor, SnftFluxShieldNode,
     MAX_SNFT_LATENCY_NS, PROFILE_CRYOPUMP_SORPTION_VACUUM_LOCK, SNFT_DESCRIPTOR_BYTES, SNFT_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_he3_condenser_regulator::{
+    make_test_sndr_node, SndrDescriptor, SndrHe3CondenserNode, SndrHe3CondenserRegulatorEngine,
+    MAX_SNDR_LATENCY_NS, PROFILE_HE3_1K_POT_CONDENSER_LOOP, SNDR_DESCRIPTOR_BYTES, SNDR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1238,6 +1242,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_occultation_navigation_f
     make_test_hann_node, HannDescriptor, HannOccultationNavEngine, HannOccultationNavNode,
     HANN_DESCRIPTOR_BYTES, HANN_MAGIC, MAX_HANN_LATENCY_NS,
     PROFILE_SOLAR_SAIL_HELIOCENTRIC_RELAY,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_outer_planet_optical_trunk_fabric::{
+    make_test_hano_node, HanoDescriptor, HanoOuterPlanetTrunkEngine, HanoOuterPlanetTrunkNode,
+    HANO_DESCRIPTOR_BYTES, HANO_MAGIC, MAX_HANO_LATENCY_NS,
+    PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18104,6 +18113,85 @@ fn cmd_certify() {
         hann_pass,
     );
 
+    let sndr_mac_key = blake3_hash(b"CERTIFY-SNDR-MAC-KEY");
+    let sndr_master = blake3_hash(b"CERTIFY-SNDR-MASTER");
+    let sndr_target = blake3_hash(b"CERTIFY-SNDR-TARGET");
+    let mut sndr_engine =
+        SndrHe3CondenserRegulatorEngine::new(sndr_mac_key, sndr_master, sndr_target);
+    let sndr_genesis = sndr_engine.last_state_root();
+    let sndr_regulators: Vec<SndrHe3CondenserNode> =
+        (0..16).map(|i| make_test_sndr_node(i, 1)).collect();
+    let (sndr_desc, sndr_wire) = sndr_engine
+        .execute_and_latch(
+            PROFILE_HE3_1K_POT_CONDENSER_LOOP,
+            1,
+            &sndr_regulators,
+            250_000,
+        )
+        .expect("Stage 335 SNDR lifecycle failure");
+    let sndr_wire_ok = sndr_wire.len() == SNDR_DESCRIPTOR_BYTES && sndr_wire[0..4] == SNDR_MAGIC;
+    let mut sndr_tampered = sndr_wire;
+    sndr_tampered[16] ^= 0x01;
+    let sndr_tamper_ok = SndrDescriptor::verify_bytes(
+        &sndr_tampered,
+        &sndr_mac_key,
+        &sndr_genesis,
+        Some(&sndr_regulators),
+    )
+    .is_err();
+    let sndr_pass = sndr_wire_ok
+        && sndr_tamper_ok
+        && sndr_desc.epoch == 1
+        && sndr_desc.profile_id == PROFILE_HE3_1K_POT_CONDENSER_LOOP
+        && sndr_desc.evaluated_regulators_count == 16
+        && sndr_desc.tx_master_hgei == sndr_master
+        && sndr_desc.rx_target_hgei == sndr_target
+        && sndr_desc.execution_latency_ns <= MAX_SNDR_LATENCY_NS;
+    record_check(
+        "CONF-317",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Closed-Cycle Helium-3 Dilution Condenser & Loop Pressure Regulator Engine (ADR-001/004/005/011/302/304/309/397/566, Stage 335) [POST-CONF-300 ERA GATE]",
+        sndr_pass,
+    );
+
+    let hano_mac_key = blake3_hash(b"CERTIFY-HANO-MAC-KEY");
+    let hano_master = blake3_hash(b"CERTIFY-HANO-MASTER");
+    let hano_target = blake3_hash(b"CERTIFY-HANO-TARGET");
+    let mut hano_engine = HanoOuterPlanetTrunkEngine::new(hano_mac_key, hano_master, hano_target);
+    let hano_genesis = hano_engine.last_state_root();
+    let hano_trunks: Vec<HanoOuterPlanetTrunkNode> =
+        (0..16).map(|i| make_test_hano_node(i, 1)).collect();
+    let (hano_desc, hano_wire) = hano_engine
+        .execute_and_latch(
+            PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+            1,
+            &hano_trunks,
+            250_000,
+        )
+        .expect("Stage 336 HANO lifecycle failure");
+    let hano_wire_ok = hano_wire.len() == HANO_DESCRIPTOR_BYTES && hano_wire[0..4] == HANO_MAGIC;
+    let mut hano_tampered = hano_wire;
+    hano_tampered[16] ^= 0x01;
+    let hano_tamper_ok = HanoDescriptor::verify_bytes(
+        &hano_tampered,
+        &hano_mac_key,
+        &hano_genesis,
+        Some(&hano_trunks),
+    )
+    .is_err();
+    let hano_pass = hano_wire_ok
+        && hano_tamper_ok
+        && hano_desc.epoch == 1
+        && hano_desc.profile_id == PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK
+        && hano_desc.evaluated_trunks_count == 16
+        && hano_desc.tx_master_hgei == hano_master
+        && hano_desc.rx_target_hgei == hano_target
+        && hano_desc.execution_latency_ns <= MAX_HANO_LATENCY_NS;
+    record_check(
+        "CONF-318",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Outer-Planet Kuiper Deep-Space Store-and-Forward Optical Bundle Trunk Fabric (ADR-001/004/005/011/302/304/309/398/567, Stage 336) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hano_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18113,7 +18201,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 316 / 316 MANDATORY GATES PASSED (100% Phase 158 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 318 / 318 MANDATORY GATES PASSED (100% Phase 159 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -47113,6 +47201,223 @@ fn run_hann_occultation_navigation_stage334(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sndr_cryo_he3_condenser_stage335(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 335: Closed-Cycle Helium-3 Dilution Condenser & Loop Pressure Regulator Engine (SNDR) [CONF-317]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE335-SNDR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE335-SNDR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE335-SNDR-TARGET-HGEI");
+    let mut engine = SndrHe3CondenserRegulatorEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let regulators: Vec<SndrHe3CondenserNode> = (0..8).map(|i| make_test_sndr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_HE3_1K_POT_CONDENSER_LOOP, 1, &regulators)
+            .expect("Stage 335 SNDR step1 validation failure");
+        println!("\n[1/3] Step 1: SNDR Helium-3 Condenser Merkle Root:");
+        println!(
+            "  • Condenser Regulator Merkle Root     : {:02x?}...",
+            &batch.regulator_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Regulators Count          : {}",
+            batch.evaluated_regulators_count
+        );
+        println!(
+            "  • Mean Condenser Stability            : {:.4}%",
+            batch.mean_condenser_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean He-3 Loop Purity               : {:.4}%",
+            batch.mean_he3_loop_purity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNDR He-3 condenser validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_HE3_1K_POT_CONDENSER_LOOP, 1, &regulators)
+            .expect("Stage 335 SNDR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 335 SNDR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNDR Backstream Isolation & Loop Pressure Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean He-4 Film Backstream Isolation : {:.2} dB",
+            desc.mean_backstream_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Mash Ratio Regulation          : {:.4}%",
+            desc.mean_mash_ratio_regulation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Still Condenser / Flux Skew    : {} Pa / {} umol/s",
+            desc.mean_still_condenser_pressure_pa, desc.mean_he3_circulation_skew_umol_s
+        );
+        println!("\nSNDR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_HE3_1K_POT_CONDENSER_LOOP, 1, &regulators, 250_000)
+        .expect("Stage 335 SNDR full lifecycle execution failure");
+    let decoded = SndrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&regulators))
+        .expect("Stage 335 SNDR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNDR Closed-Cycle He-3 Condenser State Latching & MAC:");
+    println!(
+        "  • SNDR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNDR, Backstream = {:.2} dB)",
+        wire.len(),
+        desc.mean_backstream_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNDR-HE3-CONDENSER-REGULATOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  HE-3 DILUTION CONDENSER REGULATOR (SNDR)              : CERTIFIED (Stage 335 / CONF-317)"
+    );
+    println!(
+        "  Total Stage 335 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hano_outer_planet_trunk_stage336(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 336: Outer-Planet Kuiper Deep-Space Store-and-Forward Optical Trunk Fabric (HANO) [CONF-318]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE336-HANO-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE336-HANO-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE336-HANO-TARGET-HGEI");
+    let mut engine = HanoOuterPlanetTrunkEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let trunks: Vec<HanoOuterPlanetTrunkNode> = (0..8).map(|i| make_test_hano_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK, 1, &trunks)
+            .expect("Stage 336 HANO step1 validation failure");
+        println!("\n[1/3] Step 1: HANO Outer-Planet Trunk Merkle Root:");
+        println!(
+            "  • Outer-Planet Trunk Merkle Root      : {:02x?}...",
+            &batch.trunk_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Trunks Count              : {}",
+            batch.evaluated_trunks_count
+        );
+        println!(
+            "  • Mean Bundle Custody Fidelity        : {:.4}%",
+            batch.mean_bundle_custody_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Photon Timing Lock             : {:.4}%",
+            batch.mean_photon_timing_lock_ppm as f64 / 10_000.0
+        );
+        println!("\nHANO outer-planet optical trunk validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK, 1, &trunks)
+            .expect("Stage 336 HANO step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 336 HANO step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANO Deep-Space Trunk Margin & Store-and-Forward Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Deep-Space Trunk Margin        : {:.2} dB",
+            desc.mean_deep_space_trunk_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Store-and-Forward Integrity    : {:.4}%",
+            desc.mean_store_forward_integrity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean OWLT / Burst-PPM Skew          : {} s / {} ps",
+            desc.mean_one_way_light_time_sec, desc.mean_burst_ppm_timing_skew_ps
+        );
+        println!("\nHANO telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_JOVIAN_KUIPER_OPTICAL_CUSTODY_TRUNK,
+            1,
+            &trunks,
+            250_000,
+        )
+        .expect("Stage 336 HANO full lifecycle execution failure");
+    let decoded = HanoDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&trunks))
+        .expect("Stage 336 HANO wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANO Outer-Planet Optical Trunk State Latching & MAC:");
+    println!(
+        "  • HANO Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANO, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_deep_space_trunk_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANO-OUTER-PLANET-OPTICAL-TRUNK-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  OUTER-PLANET OPTICAL TRUNK (HANO)                     : CERTIFIED (Stage 336 / CONF-318 - Phase 159 Complete)"
+    );
+    println!(
+        "  Total Stage 336 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -57122,6 +57427,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hann_occultation_navigation_stage334(action);
         }
+        "sndr" | "he3-condenser" | "cryo-condenser" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sndr_cryo_he3_condenser_stage335(action);
+        }
+        "hano" | "outer-planet-trunk" | "kuiper-trunk" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hano_outer_planet_trunk_stage336(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -58071,7 +58384,13 @@ entity OrderGateway {
                 "  hyperii hann [init|telemetry|latch]           Execute Space-Ground Solar-Sail Ephemeris & Occultation Navigation Fabric (Stage 334)"
             );
             println!(
-                "  hyperii certify                               Run 316-gate IETF normative conformance attestation (100% Phase 158 Complete)"
+                "  hyperii sndr [init|telemetry|latch]           Execute Cryo He-3 Dilution Condenser & Loop Pressure Regulator Engine (Stage 335)"
+            );
+            println!(
+                "  hyperii hano [init|telemetry|latch]           Execute Space-Ground Outer-Planet Kuiper Optical Bundle Trunk Fabric (Stage 336)"
+            );
+            println!(
+                "  hyperii certify                               Run 318-gate IETF normative conformance attestation (100% Phase 159 Complete)"
             );
         }
     }

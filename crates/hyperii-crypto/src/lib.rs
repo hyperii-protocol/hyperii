@@ -1976,6 +1976,18 @@ pub use nanowire_topological_braiding_cryo_flux_trapping_shield::{
     SNFT_FLAG_MEISSNER_SHIELD_LOCKED, SNFT_FLAG_PQ_AUTHENTICATED, SNFT_FLAG_VORTEX_PINNING_ACTIVE,
     SNFT_MAGIC, SNFT_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_he3_condenser_regulator;
+pub use nanowire_topological_braiding_cryo_he3_condenser_regulator::{
+    compute_sndr_mac, derive_merkle_root_sndr, derive_post_state_root_sndr,
+    derive_telemetry_digest_sndr, is_valid_sndr_profile, make_test_sndr_node, SndrDescriptor,
+    SndrError, SndrHe3CondenserNode, SndrHe3CondenserRegulatorEngine, SndrValidatedBatch,
+    MAX_SNDR_LATENCY_NS, MIN_SNDR_BACKSTREAM_ISOLATION_DB_X100, MIN_SNDR_CONDENSER_STABILITY_PPM,
+    MIN_SNDR_HE3_LOOP_PURITY_PPM, MIN_SNDR_MASH_RATIO_REGULATION_PPM,
+    PROFILE_CLOSED_CYCLE_MASH_ISOTOPE_RECOVERY, PROFILE_DRY_PULSE_TUBE_PRECOOL_REGULATOR,
+    PROFILE_HE3_1K_POT_CONDENSER_LOOP, SNDR_DEFAULT_FLAGS, SNDR_DESCRIPTOR_BYTES,
+    SNDR_DOMAIN_CONTEXT, SNDR_FLAG_COLD_TRAP_PURIFIED, SNDR_FLAG_CONDENSER_STAGE_LOCKED,
+    SNDR_FLAG_HE3_LOOP_REGULATED, SNDR_FLAG_PQ_AUTHENTICATED, SNDR_MAGIC, SNDR_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
