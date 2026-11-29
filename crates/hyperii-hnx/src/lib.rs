@@ -1907,6 +1907,18 @@ pub use space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric::{
     PROFILE_CONTINUOUS_HORIZON_HANDOFF_LOCK, PROFILE_MULTI_STATION_KEEPALIVE_QUORUM,
     PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
 };
+pub mod space_ground_cv_anyonic_interplanetary_cislunar_relay_fabric;
+pub use space_ground_cv_anyonic_interplanetary_cislunar_relay_fabric::{
+    compute_hanl_mac, derive_merkle_root_hanl, derive_post_state_root_hanl,
+    derive_telemetry_digest_hanl, is_valid_hanl_profile, make_test_hanl_node,
+    HanlCislunarRelayEngine, HanlCislunarRelayNode, HanlDescriptor, HanlError, HanlValidatedBatch,
+    HANL_DEFAULT_FLAGS, HANL_DESCRIPTOR_BYTES, HANL_DOMAIN_CONTEXT,
+    HANL_FLAG_EARTH_MOON_DOD_SYNCED, HANL_FLAG_LIBRATION_ORBIT_LOCKED, HANL_FLAG_PQ_AUTHENTICATED,
+    HANL_FLAG_TRUNK_ROUTING_ACTIVE, HANL_MAGIC, HANL_WIRE_VERSION, MAX_HANL_LATENCY_NS,
+    MIN_HANL_HANDOFF_CONTINUITY_PPM, MIN_HANL_LINK_MARGIN_DB_X100, MIN_HANL_STATIONKEEPING_PPM,
+    MIN_HANL_TRUNK_FIDELITY_PPM, PROFILE_CISLUNAR_DUAL_HOP_RELAY_MESH,
+    PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK, PROFILE_LUNAR_SOUTH_POLE_COHERENT_FEEDER,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

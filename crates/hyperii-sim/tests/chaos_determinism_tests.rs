@@ -34001,3 +34001,157 @@ fn integration_stage328_hank_pass_keepalive_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HankError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage329_sntd_cryo_thermometry_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_thermometry_monitor::{
+        make_test_sntd_node, SntdCryoThermometryEngine, SntdDescriptor, SntdError,
+        SntdThermometryNode, PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY,
+        PROFILE_NOISE_THERMOMETRY_DRIFT_WATCHDOG, PROFILE_RUTHENIUM_OXIDE_MIXING_CHAMBER_PID,
+        SNTD_DEFAULT_FLAGS, SNTD_DESCRIPTOR_BYTES, SNTD_MAGIC, SNTD_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE329-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE329-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE329-CHAOS-RX-HGEI");
+
+    let mut engine1 = SntdCryoThermometryEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SntdCryoThermometryEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY,
+        PROFILE_RUTHENIUM_OXIDE_MIXING_CHAMBER_PID,
+        PROFILE_NOISE_THERMOMETRY_DRIFT_WATCHDOG,
+    ];
+    let mut last_wire = [0u8; SNTD_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_sensors: Vec<SntdThermometryNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let sensors: Vec<SntdThermometryNode> =
+            (0..4).map(|i| make_test_sntd_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &sensors, 225_000)
+            .expect("Chaos SNTD execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &sensors, 225_000)
+            .expect("Chaos SNTD execution 2 failed");
+
+        assert_eq!(wire1.len(), SNTD_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNTD_MAGIC);
+        assert_eq!(desc1.version, SNTD_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNTD_DEFAULT_FLAGS);
+        assert!(SntdDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&sensors)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_sensors = sensors;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE329-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SntdDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_sensors)),
+        Err(SntdError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SntdDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_sensors))
+                .is_err(),
+            "SNTD chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY,
+        3,
+        &last_sensors,
+        225_000,
+    );
+    assert!(matches!(reg_res, Err(SntdError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage330_hanl_cislunar_relay_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanl_node, HanlCislunarRelayEngine, HanlCislunarRelayNode, HanlDescriptor,
+        HanlError, HANL_DEFAULT_FLAGS, HANL_DESCRIPTOR_BYTES, HANL_MAGIC, HANL_WIRE_VERSION,
+        PROFILE_CISLUNAR_DUAL_HOP_RELAY_MESH, PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
+        PROFILE_LUNAR_SOUTH_POLE_COHERENT_FEEDER,
+    };
+
+    let mac_key = blake3_hash(b"STAGE330-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE330-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE330-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanlCislunarRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanlCislunarRelayEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
+        PROFILE_CISLUNAR_DUAL_HOP_RELAY_MESH,
+        PROFILE_LUNAR_SOUTH_POLE_COHERENT_FEEDER,
+    ];
+    let mut last_wire = [0u8; HANL_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_relays: Vec<HanlCislunarRelayNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let relays: Vec<HanlCislunarRelayNode> =
+            (0..4).map(|i| make_test_hanl_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &relays, 285_000)
+            .expect("Chaos HANL execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &relays, 285_000)
+            .expect("Chaos HANL execution 2 failed");
+
+        assert_eq!(wire1.len(), HANL_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANL_MAGIC);
+        assert_eq!(desc1.version, HANL_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANL_DEFAULT_FLAGS);
+        assert!(HanlDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&relays)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_relays = relays;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE330-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanlDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_relays)),
+        Err(HanlError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanlDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_relays))
+                .is_err(),
+            "HANL chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
+        3,
+        &last_relays,
+        285_000,
+    );
+    assert!(matches!(reg_res, Err(HanlError::NonMonotonicEpoch { .. })));
+}

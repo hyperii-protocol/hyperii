@@ -292,3 +292,35 @@ fn integration_stage328_hank_all_verify_error_variants_and_step3_regression() {
     assert_eq!(engine.last_state_root(), snap_root);
     assert_eq!(engine.total_latched_operations(), 1);
 }
+
+#[test]
+fn integration_stage328_hank_mac_isolation_hgei_binding_and_zero_mutation_guard() {
+    let mut engine = build_engine();
+    let genesis = engine.last_state_root();
+    let stations: Vec<HankPassKeepaliveNode> = (0..4).map(|i| make_test_hank_node(i, 1)).collect();
+    let batch = engine
+        .step1_validate_nodes(PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE, 1, &stations)
+        .expect("step1 must succeed");
+    let mut desc = engine
+        .step2_synthesize_descriptor(&batch, 190_000)
+        .expect("step2 must succeed");
+
+    desc.rx_target_hgei[31] ^= 0x01;
+    assert_eq!(
+        engine.step3_verify_and_latch(&desc, &stations),
+        Err(HankError::InvalidPostStateRoot)
+    );
+    assert_eq!(engine.last_epoch(), 0);
+    assert_eq!(engine.last_state_root(), genesis);
+    assert_eq!(engine.total_latched_operations(), 0);
+
+    desc.rx_target_hgei[31] ^= 0x01;
+    desc.keyed_blake3_mac[0] ^= 0x80;
+    assert_eq!(
+        engine.step3_verify_and_latch(&desc, &stations),
+        Err(HankError::InvalidMac)
+    );
+    assert_eq!(engine.last_epoch(), 0);
+    assert_eq!(engine.last_state_root(), genesis);
+    assert_eq!(engine.total_latched_operations(), 0);
+}

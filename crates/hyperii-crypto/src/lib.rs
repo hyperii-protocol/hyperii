@@ -1938,6 +1938,18 @@ pub use nanowire_topological_braiding_josephson_bias_filter::{
     SNJB_DOMAIN_CONTEXT, SNJB_FLAG_BIAS_LOWPASS_LOCKED, SNJB_FLAG_COAX_THERMALIZED,
     SNJB_FLAG_JOHNSON_NOISE_SUPPRESSED, SNJB_FLAG_PQ_AUTHENTICATED, SNJB_MAGIC, SNJB_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_thermometry_monitor;
+pub use nanowire_topological_braiding_cryo_thermometry_monitor::{
+    compute_sntd_mac, derive_merkle_root_sntd, derive_post_state_root_sntd,
+    derive_telemetry_digest_sntd, is_valid_sntd_profile, make_test_sntd_node,
+    SntdCryoThermometryEngine, SntdDescriptor, SntdError, SntdThermometryNode, SntdValidatedBatch,
+    MAX_SNTD_LATENCY_NS, MIN_SNTD_CALIBRATION_ACCURACY_PPM, MIN_SNTD_DRIFT_COMP_PPM,
+    MIN_SNTD_MIXING_STABILITY_PPM, MIN_SNTD_SELF_HEATING_ISOLATION_DB_X100,
+    PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY, PROFILE_NOISE_THERMOMETRY_DRIFT_WATCHDOG,
+    PROFILE_RUTHENIUM_OXIDE_MIXING_CHAMBER_PID, SNTD_DEFAULT_FLAGS, SNTD_DESCRIPTOR_BYTES,
+    SNTD_DOMAIN_CONTEXT, SNTD_FLAG_DRIFT_COMP_ACTIVE, SNTD_FLAG_MIXING_STAGE_LOCKED,
+    SNTD_FLAG_PQ_AUTHENTICATED, SNTD_FLAG_THERMOMETRY_CALIBRATED, SNTD_MAGIC, SNTD_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

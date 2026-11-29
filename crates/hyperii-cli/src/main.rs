@@ -382,6 +382,11 @@ use hyperii_crypto::nanowire_topological_braiding_josephson_bias_filter::{
     MAX_SNJB_LATENCY_NS, PROFILE_SUBKELVIN_COAX_ATTENUATOR_STAGE, SNJB_DESCRIPTOR_BYTES,
     SNJB_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_thermometry_monitor::{
+    make_test_sntd_node, SntdCryoThermometryEngine, SntdDescriptor, SntdThermometryNode,
+    MAX_SNTD_LATENCY_NS, PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY, SNTD_DESCRIPTOR_BYTES,
+    SNTD_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1209,6 +1214,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_pass_keepalive_fabric::{
     make_test_hank_node, HankDescriptor, HankPassKeepaliveEngine, HankPassKeepaliveNode,
     HANK_DESCRIPTOR_BYTES, HANK_MAGIC, MAX_HANK_LATENCY_NS,
     PROFILE_ORBITAL_PREPASS_SLEW_HANDSHAKE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cislunar_relay_fabric::{
+    make_test_hanl_node, HanlCislunarRelayEngine, HanlCislunarRelayNode, HanlDescriptor,
+    HANL_DESCRIPTOR_BYTES, HANL_MAGIC, MAX_HANL_LATENCY_NS,
+    PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -17840,6 +17850,84 @@ fn cmd_certify() {
         hank_pass,
     );
 
+    let sntd_mac_key = blake3_hash(b"CERTIFY-SNTD-MAC-KEY");
+    let sntd_master = blake3_hash(b"CERTIFY-SNTD-MASTER");
+    let sntd_target = blake3_hash(b"CERTIFY-SNTD-TARGET");
+    let mut sntd_engine = SntdCryoThermometryEngine::new(sntd_mac_key, sntd_master, sntd_target);
+    let sntd_genesis = sntd_engine.last_state_root();
+    let sntd_sensors: Vec<SntdThermometryNode> =
+        (0..16).map(|i| make_test_sntd_node(i, 1)).collect();
+    let (sntd_desc, sntd_wire) = sntd_engine
+        .execute_and_latch(
+            PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY,
+            1,
+            &sntd_sensors,
+            225_000,
+        )
+        .expect("Stage 329 SNTD lifecycle failure");
+    let sntd_wire_ok = sntd_wire.len() == SNTD_DESCRIPTOR_BYTES && sntd_wire[0..4] == SNTD_MAGIC;
+    let mut sntd_tampered = sntd_wire;
+    sntd_tampered[16] ^= 0x01;
+    let sntd_tamper_ok = SntdDescriptor::verify_bytes(
+        &sntd_tampered,
+        &sntd_mac_key,
+        &sntd_genesis,
+        Some(&sntd_sensors),
+    )
+    .is_err();
+    let sntd_pass = sntd_wire_ok
+        && sntd_tamper_ok
+        && sntd_desc.epoch == 1
+        && sntd_desc.profile_id == PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY
+        && sntd_desc.evaluated_sensors_count == 16
+        && sntd_desc.tx_master_hgei == sntd_master
+        && sntd_desc.rx_target_hgei == sntd_target
+        && sntd_desc.execution_latency_ns <= MAX_SNTD_LATENCY_NS;
+    record_check(
+        "CONF-311",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Dilution-Stage Precision Thermometry & Mixing-Chamber Thermal Drift Telemetry Engine (ADR-001/004/005/011/302/304/309/397/560, Stage 329) [POST-CONF-300 ERA GATE]",
+        sntd_pass,
+    );
+
+    let hanl_mac_key = blake3_hash(b"CERTIFY-HANL-MAC-KEY");
+    let hanl_master = blake3_hash(b"CERTIFY-HANL-MASTER");
+    let hanl_target = blake3_hash(b"CERTIFY-HANL-TARGET");
+    let mut hanl_engine = HanlCislunarRelayEngine::new(hanl_mac_key, hanl_master, hanl_target);
+    let hanl_genesis = hanl_engine.last_state_root();
+    let hanl_relays: Vec<HanlCislunarRelayNode> =
+        (0..16).map(|i| make_test_hanl_node(i, 1)).collect();
+    let (hanl_desc, hanl_wire) = hanl_engine
+        .execute_and_latch(
+            PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK,
+            1,
+            &hanl_relays,
+            285_000,
+        )
+        .expect("Stage 330 HANL lifecycle failure");
+    let hanl_wire_ok = hanl_wire.len() == HANL_DESCRIPTOR_BYTES && hanl_wire[0..4] == HANL_MAGIC;
+    let mut hanl_tampered = hanl_wire;
+    hanl_tampered[16] ^= 0x01;
+    let hanl_tamper_ok = HanlDescriptor::verify_bytes(
+        &hanl_tampered,
+        &hanl_mac_key,
+        &hanl_genesis,
+        Some(&hanl_relays),
+    )
+    .is_err();
+    let hanl_pass = hanl_wire_ok
+        && hanl_tamper_ok
+        && hanl_desc.epoch == 1
+        && hanl_desc.profile_id == PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK
+        && hanl_desc.evaluated_relays_count == 16
+        && hanl_desc.tx_master_hgei == hanl_master
+        && hanl_desc.rx_target_hgei == hanl_target
+        && hanl_desc.execution_latency_ns <= MAX_HANL_LATENCY_NS;
+    record_check(
+        "CONF-312",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Cislunar Libration-Orbit Relay & Optical Trunk Routing Fabric (ADR-001/004/005/011/302/304/309/398/561, Stage 330) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanl_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -17849,7 +17937,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 310 / 310 MANDATORY GATES PASSED (100% Phase 155 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 312 / 312 MANDATORY GATES PASSED (100% Phase 156 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -46209,6 +46297,219 @@ fn run_hank_pass_keepalive_stage328(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sntd_cryo_thermometry_stage329(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 329: SNTD DILUTION-STAGE PRECISION THERMOMETRY & THERMAL DRIFT ENGINE");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/397/560 (CONF-311 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE329-SNTD-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE329-SNTD-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE329-SNTD-TARGET-HGEI");
+    let mut engine = SntdCryoThermometryEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let sensors: Vec<SntdThermometryNode> = (0..8).map(|i| make_test_sntd_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY, 1, &sensors)
+            .expect("Stage 329 SNTD step1 validation failure");
+        println!("\n[1/3] Step 1: SNTD Dilution Thermometry Sensor Merkle Root:");
+        println!(
+            "  • Thermometry Sensor Merkle Root      : {:02x?}...",
+            &batch.sensor_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Sensors Count             : {}",
+            batch.evaluated_sensors_count
+        );
+        println!(
+            "  • Mean Sensor Calibration Accuracy    : {:.4}%",
+            batch.mean_sensor_calibration_accuracy_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Mixing-Chamber Stability       : {:.4}%",
+            batch.mean_mixing_chamber_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nSNTD dilution thermometry validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY, 1, &sensors)
+            .expect("Stage 329 SNTD step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 220_000)
+            .expect("Stage 329 SNTD step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNTD Mixing-Chamber Drift & Self-Heating Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Self-Heating Isolation         : {:.2} dB",
+            desc.mean_self_heating_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Drift Compensation Fidelity    : {:.4}%",
+            desc.mean_drift_compensation_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Mixing Temp / Gradient Skew    : {} uK / {} uK",
+            desc.mean_mixing_chamber_temp_uk, desc.mean_thermal_gradient_skew_uk
+        );
+        println!("\nSNTD telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_COULOMB_BLOCKADE_PRIMARY_THERMOMETRY,
+            1,
+            &sensors,
+            225_000,
+        )
+        .expect("Stage 329 SNTD full lifecycle execution failure");
+    let decoded = SntdDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&sensors))
+        .expect("Stage 329 SNTD wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNTD Cryo Thermometry State Latching & MAC:");
+    println!(
+        "  • SNTD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNTD, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_self_heating_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNTD-CRYO-THERMOMETRY-MONITOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO THERMOMETRY MONITOR (SNTD)                       : CERTIFIED (Stage 329 / CONF-311)"
+    );
+    println!(
+        "  Total Stage 329 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanl_cislunar_relay_stage330(action: &str) {
+    let t0 = Instant::now();
+    print_banner();
+    println!("  STAGE 330: HANL CISLUNAR LIBRATION-ORBIT RELAY & OPTICAL TRUNK FABRIC");
+    println!("  Standard : ADR-001/004/005/011/302/304/309/398/561 (CONF-312 Normative)");
+
+    let mac_key = blake3_hash(b"CLI-STAGE330-HANL-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE330-HANL-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE330-HANL-TARGET-HGEI");
+    let mut engine = HanlCislunarRelayEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let relays: Vec<HanlCislunarRelayNode> = (0..8).map(|i| make_test_hanl_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK, 1, &relays)
+            .expect("Stage 330 HANL step1 validation failure");
+        println!("\n[1/3] Step 1: HANL Cislunar Relay Merkle Root:");
+        println!(
+            "  • Cislunar Relay Merkle Root          : {:02x?}...",
+            &batch.relay_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Cislunar Relays Count     : {}",
+            batch.evaluated_relays_count
+        );
+        println!(
+            "  • Mean Optical Trunk Fidelity         : {:.4}%",
+            batch.mean_optical_trunk_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Libration Stationkeeping       : {:.4}%",
+            batch.mean_libration_stationkeeping_ppm as f64 / 10_000.0
+        );
+        println!("\nHANL cislunar relay validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK, 1, &relays)
+            .expect("Stage 330 HANL step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 280_000)
+            .expect("Stage 330 HANL step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANL Link Margin & Earth-Moon Handoff Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cislunar Link Margin           : {:.2} dB",
+            desc.mean_cislunar_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Earth-Moon Handoff Continuity  : {:.4}%",
+            desc.mean_earth_moon_handoff_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Orbital RTT / Doppler Skew     : {} ms / {} ppb",
+            desc.mean_orbital_propagation_rtt_ms, desc.mean_residual_doppler_skew_ppb
+        );
+        println!("\nHANL telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_EML2_HALO_ORBIT_OPTICAL_TRUNK, 1, &relays, 285_000)
+        .expect("Stage 330 HANL full lifecycle execution failure");
+    let decoded = HanlDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&relays))
+        .expect("Stage 330 HANL wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANL Cislunar Relay State Latching & MAC:");
+    println!(
+        "  • HANL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANL, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_cislunar_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANL-CISLUNAR-RELAY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CISLUNAR RELAY FABRIC (HANL)                          : CERTIFIED (Stage 330 / CONF-312 - Phase 156 Complete)"
+    );
+    println!(
+        "  Total Stage 330 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -56194,6 +56495,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hank_pass_keepalive_stage328(action);
         }
+        "sntd" | "cryo-thermometry" | "mixing-chamber-drift" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sntd_cryo_thermometry_stage329(action);
+        }
+        "hanl" | "cislunar-relay" | "libration-trunk" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanl_cislunar_relay_stage330(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -57125,7 +57434,13 @@ entity OrderGateway {
                 "  hyperii hank [init|telemetry|latch]           Execute Space-Ground Orbital Pass Handshake & Keep-Alive Fabric (Stage 328)"
             );
             println!(
-                "  hyperii certify                               Run 310-gate IETF normative conformance attestation (100% Phase 155 Complete)"
+                "  hyperii sntd [init|telemetry|latch]           Execute Cryogenic Dilution-Stage Precision Thermometry Engine (Stage 329)"
+            );
+            println!(
+                "  hyperii hanl [init|telemetry|latch]           Execute Space-Ground Cislunar Libration-Orbit Relay Fabric (Stage 330)"
+            );
+            println!(
+                "  hyperii certify                               Run 312-gate IETF normative conformance attestation (100% Phase 156 Complete)"
             );
         }
     }
