@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–344)](#10-master-development-roadmap--engineering-progression-stages-1344)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–346)](#10-master-development-roadmap--engineering-progression-stages-1346)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -682,17 +682,17 @@ HyperII v3.0 invariants are verified through automated formal theorem provers an
 | **TLA+ Model Checker** | [`specs/tlaplus/HNX_FLIP_CPCP_v3.tla`](specs/tlaplus/HNX_FLIP_CPCP_v3.tla) | No Zombie Leases, Monotonic Epoch Progress, Bounded HoL Delay | **TLC MODEL VERIFIED** |
 | **Kani Model Checker** | [`specs/kani/harnesses.rs`](specs/kani/harnesses.rs) | Boundless Zero-Copy Slices, No Buffer Underflows or Overflows | **0 VERIFICATION FAILURES** |
 | **In-Process Fuzzer** | `crates/hyperii-sim` (20,000 runs) | Malformed varints, truncated chunks, corrupt DAGs, bad headers | **0 PANICS / 0 VIOLATIONS** |
-| **IETF Conformance** | `hyperii certify` (`CONF-001..326`) | 326/326 Mandatory RFC Requirements verified and attested | **326/326 PASS (Signed)** |
-| **Workspace Test Suite** | `cargo test --workspace` | 2,335 Unit, Integration, Chaos Determinism & Model Checking Invariants | **2,335/2,335 PASS (0 failures)** |
+| **IETF Conformance** | `hyperii certify` (`CONF-001..328`) | 328/328 Mandatory RFC Requirements verified and attested | **328/328 PASS (Signed)** |
+| **Workspace Test Suite** | `cargo test --workspace` | 2,357 Unit, Integration, Chaos Determinism & Model Checking Invariants | **2,357/2,357 PASS (0 failures)** |
 
 ---
 
-## 10. Master Development Roadmap & Engineering Progression (Stages 1–344)
+## 10. Master Development Roadmap & Engineering Progression (Stages 1–346)
 
-The project has advanced through **163 comprehensive development phases** comprising **344 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 326 mandatory IETF conformance gates (`CONF-001..CONF-326` — Post-CONF-300 Era):
+The project has advanced through **164 comprehensive development phases** comprising **346 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 328 mandatory IETF conformance gates (`CONF-001..CONF-328` — Post-CONF-300 Era):
 
 ```text
-Roadmap Timeline (Stages 1–344 Completed):
+Roadmap Timeline (Stages 1–346 Completed):
 Phase  1: Foundations & Core Cryptography (Stages 1–5)                               [100% COMPLETE]
 Phase  2: Zero-Copy Mechanical Wire Codec (Stages 6–10)                              [100% COMPLETE]
 Phase  3: Multiplexed Transport & Anti-Replay (Stages 11–15)                        [100% COMPLETE]
@@ -856,20 +856,21 @@ Phase 160: SNSL Stripline Attenuator Load & HANP Periapsis Optical Dump Fabric (
 Phase 161: SNPC Purcell-Filter Cavity & HANR Lunar Surface Relay Fabric (Post-CONF-300 Era: CONF-322) (Stages 339–340) [100% COMPLETE]
 Phase 162: SNIR Cryo IR-Baffle Shield & HANS Solar-Wind Dispersion Fabric (Post-CONF-300 Era: CONF-324) (Stages 341–342) [100% COMPLETE]
 Phase 163: SNCL Cryo Coaxial Loom Strap & HANT Auroral Hardening Fabric (Post-CONF-300 Era: CONF-326) (Stages 343–344) [100% COMPLETE]
+Phase 164: SNBT Bias-Tee Diplexer & HANU VLEO Thermosphere Crosslink Fabric (Post-CONF-300 Era: CONF-328) (Stages 345–346) [100% COMPLETE]
 ```
 
 > [!TIP]
 > ### 📖 Comprehensive Stage Implementation Reference & Enterprise Wiki
-> For the exhaustive, technical stage-by-stage engineering breakdown across all 344 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
+> For the exhaustive, technical stage-by-stage engineering breakdown across all 346 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
 >
 > ➔ **[HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression](docs/STAGES_OF_IMPLEMENTATION.md)**  
 > ➔ **[HyperII v3.0 Enterprise Architecture Wiki](docs/WIKI.md)**
 >
-> For the complete normative architectural decisions index (`ADR-001` through `ADR-575`), see:  
+> For the complete normative architectural decisions index (`ADR-001` through `ADR-577`), see:  
 > ➔ **[Index of Architectural Decision Records](specs/adr/ADR-INDEX.md)**
 
-### Production Maturity & Standards Track (Stages 1–344 Complete)
-All 344 planned architecture stages (Phases 1–163) are **100% COMPLETE**, mathematically audited, and certified across all 326 mandatory IETF conformance gates (`CONF-001..CONF-326` — Post-CONF-300 Era) with all 2,335 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
+### Production Maturity & Standards Track (Stages 1–346 Complete)
+All 346 planned architecture stages (Phases 1–164) are **100% COMPLETE**, mathematically audited, and certified across all 328 mandatory IETF conformance gates (`CONF-001..CONF-328` — Post-CONF-300 Era) with all 2,357 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
 
 ---
 

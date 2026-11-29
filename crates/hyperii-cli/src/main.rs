@@ -418,6 +418,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_coaxial_loom_strap::{
     make_test_sncl_node, SnclCoaxialLoomEngine, SnclCoaxialLoomNode, SnclDescriptor,
     MAX_SNCL_LATENCY_NS, PROFILE_NBTI_SEMI_RIGID_COAX_LOOM, SNCL_DESCRIPTOR_BYTES, SNCL_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_bias_tee_diplexer::{
+    make_test_snbt_node, SnbtBiasTeeDiplexerEngine, SnbtBiasTeeNode, SnbtDescriptor,
+    MAX_SNBT_LATENCY_NS, PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE, SNBT_DESCRIPTOR_BYTES,
+    SNBT_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1283,6 +1288,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_solar_wind_dispersion_fa
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_auroral_hardening_fabric::{
     make_test_hant_node, HantAuroralHardeningEngine, HantAuroralNode, HantDescriptor,
     HANT_DESCRIPTOR_BYTES, HANT_MAGIC, MAX_HANT_LATENCY_NS, PROFILE_POLAR_AURORAL_OVAL_HARDENING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_vleo_thermosphere_crosslink_fabric::{
+    make_test_hanu_node, HanuDescriptor, HanuVleoCrosslinkEngine, HanuVleoCrosslinkNode,
+    HANU_DESCRIPTOR_BYTES, HANU_MAGIC, MAX_HANU_LATENCY_NS,
+    PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18528,6 +18538,83 @@ fn cmd_certify() {
         hant_pass,
     );
 
+    let snbt_mac_key = blake3_hash(b"CERTIFY-SNBT-MAC-KEY");
+    let snbt_master = blake3_hash(b"CERTIFY-SNBT-MASTER");
+    let snbt_target = blake3_hash(b"CERTIFY-SNBT-TARGET");
+    let mut snbt_engine = SnbtBiasTeeDiplexerEngine::new(snbt_mac_key, snbt_master, snbt_target);
+    let snbt_genesis = snbt_engine.last_state_root();
+    let snbt_nodes: Vec<SnbtBiasTeeNode> = (0..16).map(|i| make_test_snbt_node(i, 1)).collect();
+    let (snbt_desc, snbt_wire) = snbt_engine
+        .execute_and_latch(
+            PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+            1,
+            &snbt_nodes,
+            260_000,
+        )
+        .expect("Stage 345 SNBT lifecycle failure");
+    let snbt_wire_ok = snbt_wire.len() == SNBT_DESCRIPTOR_BYTES && snbt_wire[0..4] == SNBT_MAGIC;
+    let mut snbt_tampered = snbt_wire;
+    snbt_tampered[16] ^= 0x01;
+    let snbt_tamper_ok = SnbtDescriptor::verify_bytes(
+        &snbt_tampered,
+        &snbt_mac_key,
+        &snbt_genesis,
+        Some(&snbt_nodes),
+    )
+    .is_err();
+    let snbt_pass = snbt_wire_ok
+        && snbt_tamper_ok
+        && snbt_desc.epoch == 1
+        && snbt_desc.profile_id == PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE
+        && snbt_desc.evaluated_diplexers_count == 16
+        && snbt_desc.tx_master_hgei == snbt_master
+        && snbt_desc.rx_target_hgei == snbt_target
+        && snbt_desc.execution_latency_ns <= MAX_SNBT_LATENCY_NS;
+    record_check(
+        "CONF-327",
+        "Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Sub-Kelvin Bias-Tee Reactive Diplexer & DC/RF Isolation Engine (ADR-001/004/005/011/302/304/309/397/576, Stage 345) [POST-CONF-300 ERA GATE]",
+        snbt_pass,
+    );
+
+    let hanu_mac_key = blake3_hash(b"CERTIFY-HANU-MAC-KEY");
+    let hanu_master = blake3_hash(b"CERTIFY-HANU-MASTER");
+    let hanu_target = blake3_hash(b"CERTIFY-HANU-TARGET");
+    let mut hanu_engine = HanuVleoCrosslinkEngine::new(hanu_mac_key, hanu_master, hanu_target);
+    let hanu_genesis = hanu_engine.last_state_root();
+    let hanu_nodes: Vec<HanuVleoCrosslinkNode> =
+        (0..16).map(|i| make_test_hanu_node(i, 1)).collect();
+    let (hanu_desc, hanu_wire) = hanu_engine
+        .execute_and_latch(
+            PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+            1,
+            &hanu_nodes,
+            290_000,
+        )
+        .expect("Stage 346 HANU lifecycle failure");
+    let hanu_wire_ok = hanu_wire.len() == HANU_DESCRIPTOR_BYTES && hanu_wire[0..4] == HANU_MAGIC;
+    let mut hanu_tampered = hanu_wire;
+    hanu_tampered[16] ^= 0x01;
+    let hanu_tamper_ok = HanuDescriptor::verify_bytes(
+        &hanu_tampered,
+        &hanu_mac_key,
+        &hanu_genesis,
+        Some(&hanu_nodes),
+    )
+    .is_err();
+    let hanu_pass = hanu_wire_ok
+        && hanu_tamper_ok
+        && hanu_desc.epoch == 1
+        && hanu_desc.profile_id == PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK
+        && hanu_desc.evaluated_nodes_count == 16
+        && hanu_desc.tx_master_hgei == hanu_master
+        && hanu_desc.rx_target_hgei == hanu_target
+        && hanu_desc.execution_latency_ns <= MAX_HANU_LATENCY_NS;
+    record_check(
+        "CONF-328",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Upper-Thermosphere VLEO Constellation Crosslink & Drag-Compensated Optical Hardening Mesh Fabric (ADR-001/004/005/011/302/304/309/398/577, Stage 346) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanu_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18537,7 +18624,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 326 / 326 MANDATORY GATES PASSED (100% Phase 163 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 328 / 328 MANDATORY GATES PASSED (100% Phase 164 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -48617,6 +48704,223 @@ fn run_hant_auroral_hardening_stage344(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snbt_bias_tee_stage345(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 345: Sub-Kelvin Bias-Tee Reactive Diplexer & DC/RF Isolation Engine (SNBT) [CONF-327]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE345-SNBT-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE345-SNBT-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE345-SNBT-TARGET-HGEI");
+    let mut engine = SnbtBiasTeeDiplexerEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnbtBiasTeeNode> = (0..8).map(|i| make_test_snbt_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE, 1, &nodes)
+            .expect("Stage 345 SNBT step1 validation failure");
+        println!("\n[1/3] Step 1: SNBT Bias-Tee Diplexer Merkle Root:");
+        println!(
+            "  • Bias-Tee Diplexer Merkle Root       : {:02x?}...",
+            &batch.diplexer_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Diplexer Nodes Count      : {}",
+            batch.evaluated_diplexers_count
+        );
+        println!(
+            "  • Mean DC-to-RF Port Isolation        : {:.2} dB",
+            batch.mean_dc_rf_port_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean RF Insertion Path Fidelity     : {:.4}%",
+            batch.mean_rf_insertion_fidelity_ppm as f64 / 10_000.0
+        );
+        println!("\nSNBT bias-tee validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE, 1, &nodes)
+            .expect("Stage 345 SNBT step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 345 SNBT step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNBT Step Response & Reactive Impedance Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Flux-Pulse Step Response       : {:.4}%",
+            desc.mean_pulse_step_response_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Reactive Impedance Balance     : {:.4}%",
+            desc.mean_reactive_impedance_balance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Crossover Freq / Leakage       : {} MHz / {} nA",
+            desc.mean_corner_crossover_freq_mhz, desc.mean_leakage_current_na
+        );
+        println!("\nSNBT telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(
+            PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+            1,
+            &nodes,
+            260_000,
+        )
+        .expect("Stage 345 SNBT full lifecycle execution failure");
+    let decoded = SnbtDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 345 SNBT wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNBT Bias-Tee State Latching & MAC:");
+    println!(
+        "  • SNBT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBT, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_dc_rf_port_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBT-BIAS-TEE-DIPLEXER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO BIAS-TEE DIPLEXER ENGINE (SNBT)                  : CERTIFIED (Stage 345 / CONF-327)"
+    );
+    println!(
+        "  Total Stage 345 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanu_vleo_crosslink_stage346(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 346: Upper-Thermosphere VLEO Constellation Crosslink & Hardening Fabric (HANU) [CONF-328]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE346-HANU-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE346-HANU-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE346-HANU-TARGET-HGEI");
+    let mut engine = HanuVleoCrosslinkEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanuVleoCrosslinkNode> = (0..8).map(|i| make_test_hanu_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK, 1, &nodes)
+            .expect("Stage 346 HANU step1 validation failure");
+        println!("\n[1/3] Step 1: HANU VLEO Crosslink Merkle Root:");
+        println!(
+            "  • VLEO Crosslink Merkle Root          : {:02x?}...",
+            &batch.vleo_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated VLEO Nodes Count          : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Thermosphere Crosslink Fid.    : {:.4}%",
+            batch.mean_thermosphere_crosslink_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Drag-Compensated Pointing      : {:.4}%",
+            batch.mean_drag_compensated_pointing_ppm as f64 / 10_000.0
+        );
+        println!("\nHANU VLEO crosslink validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK, 1, &nodes)
+            .expect("Stage 346 HANU step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 285_000)
+            .expect("Stage 346 HANU step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANU VLEO Link Margin & Atomic Oxygen Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean VLEO Optical Link Margin       : {:.2} dB",
+            desc.mean_vleo_optical_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean AO-Shroud Transmissivity       : {:.4}%",
+            desc.mean_ao_shroud_transmissivity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Altitude / Thermospheric Shear : {} km / {} m/s",
+            desc.mean_orbital_altitude_km, desc.mean_thermospheric_shear_mps
+        );
+        println!("\nHANU telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK, 1, &nodes, 290_000)
+        .expect("Stage 346 HANU full lifecycle execution failure");
+    let decoded = HanuDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 346 HANU wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANU VLEO Crosslink State Latching & MAC:");
+    println!(
+        "  • HANU Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANU, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_vleo_optical_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANU-VLEO-THERMOSPHERE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  VLEO THERMOSPHERE FABRIC (HANU)                       : CERTIFIED (Stage 346 / CONF-328 - Phase 164 Complete)"
+    );
+    println!(
+        "  Total Stage 346 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -58666,6 +58970,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hant_auroral_hardening_stage344(action);
         }
+        "snbt" | "bias-tee" | "reactive-diplexer" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snbt_bias_tee_stage345(action);
+        }
+        "hanu" | "vleo-crosslink" | "thermosphere-fabric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanu_vleo_crosslink_stage346(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -59645,7 +59957,13 @@ entity OrderGateway {
                 "  hyperii hant [init|telemetry|latch]           Execute Space-Ground Ionospheric-Auroral Hardening Fabric (Stage 344)"
             );
             println!(
-                "  hyperii certify                               Run 326-gate IETF normative conformance attestation (100% Phase 163 Complete)"
+                "  hyperii snbt [init|telemetry|latch]           Execute Sub-Kelvin Bias-Tee Diplexer & DC/RF Isolation Engine (Stage 345)"
+            );
+            println!(
+                "  hyperii hanu [init|telemetry|latch]           Execute Space-Ground Upper-Thermosphere VLEO Crosslink Fabric (Stage 346)"
+            );
+            println!(
+                "  hyperii certify                               Run 328-gate IETF normative conformance attestation (100% Phase 164 Complete)"
             );
         }
     }

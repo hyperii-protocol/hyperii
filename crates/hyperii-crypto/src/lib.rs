@@ -2038,6 +2038,19 @@ pub use nanowire_topological_braiding_cryo_coaxial_loom_strap::{
     SNCL_DOMAIN_CONTEXT, SNCL_FLAG_COLD_PLATE_CLAMPED, SNCL_FLAG_LOOM_SUPERCONDUCTING,
     SNCL_FLAG_PQ_AUTHENTICATED, SNCL_FLAG_THERMAL_ANCHOR_LOCKED, SNCL_MAGIC, SNCL_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_bias_tee_diplexer;
+pub use nanowire_topological_braiding_cryo_bias_tee_diplexer::{
+    compute_snbt_mac, derive_merkle_root_snbt, derive_post_state_root_snbt,
+    derive_telemetry_digest_snbt, is_valid_snbt_profile, make_test_snbt_node,
+    SnbtBiasTeeDiplexerEngine, SnbtBiasTeeNode, SnbtDescriptor, SnbtError, SnbtValidatedBatch,
+    MAX_SNBT_LATENCY_NS, MIN_SNBT_DC_RF_ISOLATION_DB_X100, MIN_SNBT_IMPEDANCE_BALANCE_PPM,
+    MIN_SNBT_RF_INSERTION_FIDELITY_PPM, MIN_SNBT_STEP_RESPONSE_FIDELITY_PPM,
+    PROFILE_NON_DISSIPATIVE_LC_DIPLEXER_BANK, PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+    PROFILE_WIDEBAND_FAST_FLUX_PULSE_COMBINE, SNBT_DEFAULT_FLAGS, SNBT_DESCRIPTOR_BYTES,
+    SNBT_DOMAIN_CONTEXT, SNBT_FLAG_DC_RF_ISOLATED, SNBT_FLAG_PQ_AUTHENTICATED,
+    SNBT_FLAG_PULSE_DISTORTION_SUPPRESSED, SNBT_FLAG_REACTIVE_MATCH_LOCKED, SNBT_MAGIC,
+    SNBT_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

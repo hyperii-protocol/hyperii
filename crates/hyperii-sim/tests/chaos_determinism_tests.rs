@@ -35259,3 +35259,156 @@ fn integration_stage344_hant_auroral_hardening_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HantError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage345_snbt_bias_tee_diplexer_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_bias_tee_diplexer::{
+        make_test_snbt_node, SnbtBiasTeeDiplexerEngine, SnbtBiasTeeNode, SnbtDescriptor, SnbtError,
+        PROFILE_NON_DISSIPATIVE_LC_DIPLEXER_BANK, PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+        PROFILE_WIDEBAND_FAST_FLUX_PULSE_COMBINE, SNBT_DEFAULT_FLAGS, SNBT_DESCRIPTOR_BYTES,
+        SNBT_MAGIC, SNBT_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE345-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE345-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE345-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnbtBiasTeeDiplexerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnbtBiasTeeDiplexerEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+        PROFILE_NON_DISSIPATIVE_LC_DIPLEXER_BANK,
+        PROFILE_WIDEBAND_FAST_FLUX_PULSE_COMBINE,
+    ];
+    let mut last_wire = [0u8; SNBT_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnbtBiasTeeNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnbtBiasTeeNode> = (0..4).map(|i| make_test_snbt_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 235_000)
+            .expect("Chaos SNBT execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 235_000)
+            .expect("Chaos SNBT execution 2 failed");
+
+        assert_eq!(wire1.len(), SNBT_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNBT_MAGIC);
+        assert_eq!(desc1.version, SNBT_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNBT_DEFAULT_FLAGS);
+        assert!(SnbtDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE345-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnbtDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnbtError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnbtDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNBT chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE,
+        3,
+        &last_nodes,
+        235_000,
+    );
+    assert!(matches!(reg_res, Err(SnbtError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage346_hanu_vleo_thermosphere_crosslink_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::{
+        make_test_hanu_node, HanuDescriptor, HanuError, HanuVleoCrosslinkEngine,
+        HanuVleoCrosslinkNode, HANU_DEFAULT_FLAGS, HANU_DESCRIPTOR_BYTES, HANU_MAGIC,
+        HANU_WIRE_VERSION, PROFILE_ATOMIC_OXYGEN_OPTICS_HANDOVER,
+        PROFILE_THERMOSPHERIC_GRAVITY_WAVE_TRACK, PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+    };
+
+    let mac_key = blake3_hash(b"STAGE346-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE346-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE346-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanuVleoCrosslinkEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanuVleoCrosslinkEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+        PROFILE_ATOMIC_OXYGEN_OPTICS_HANDOVER,
+        PROFILE_THERMOSPHERIC_GRAVITY_WAVE_TRACK,
+    ];
+    let mut last_wire = [0u8; HANU_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HanuVleoCrosslinkNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HanuVleoCrosslinkNode> =
+            (0..4).map(|i| make_test_hanu_node(i, epoch)).collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 270_000)
+            .expect("Chaos HANU execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 270_000)
+            .expect("Chaos HANU execution 2 failed");
+
+        assert_eq!(wire1.len(), HANU_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANU_MAGIC);
+        assert_eq!(desc1.version, HANU_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANU_DEFAULT_FLAGS);
+        assert!(HanuDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    let wrong_key = blake3_hash(b"STAGE346-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanuDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HanuError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanuDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HANU chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+        3,
+        &last_nodes,
+        270_000,
+    );
+    assert!(matches!(reg_res, Err(HanuError::NonMonotonicEpoch { .. })));
+}

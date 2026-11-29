@@ -2008,6 +2008,18 @@ pub use space_ground_cv_anyonic_interplanetary_auroral_hardening_fabric::{
     PROFILE_HIGH_LATITUDE_OPTICAL_CARRIER_SYNC, PROFILE_IONOSPHERIC_TEC_BURST_ADAPTATION,
     PROFILE_POLAR_AURORAL_OVAL_HARDENING,
 };
+pub mod space_ground_cv_anyonic_interplanetary_vleo_thermosphere_crosslink_fabric;
+pub use space_ground_cv_anyonic_interplanetary_vleo_thermosphere_crosslink_fabric::{
+    compute_hanu_mac, derive_merkle_root_hanu, derive_post_state_root_hanu,
+    derive_telemetry_digest_hanu, is_valid_hanu_profile, make_test_hanu_node, HanuDescriptor,
+    HanuError, HanuValidatedBatch, HanuVleoCrosslinkEngine, HanuVleoCrosslinkNode,
+    HANU_DEFAULT_FLAGS, HANU_DESCRIPTOR_BYTES, HANU_DOMAIN_CONTEXT,
+    HANU_FLAG_ATOMIC_OXYGEN_HARDENED, HANU_FLAG_DRAG_COMPENSATED, HANU_FLAG_PQ_AUTHENTICATED,
+    HANU_FLAG_VLEO_MESH_LOCKED, HANU_MAGIC, HANU_WIRE_VERSION, MAX_HANU_LATENCY_NS,
+    MIN_HANU_CROSSLINK_FIDELITY_PPM, MIN_HANU_DRAG_POINTING_PPM, MIN_HANU_LINK_MARGIN_DB_X100,
+    MIN_HANU_SHROUD_TRANSMISSIVITY_PPM, PROFILE_ATOMIC_OXYGEN_OPTICS_HANDOVER,
+    PROFILE_THERMOSPHERIC_GRAVITY_WAVE_TRACK, PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
