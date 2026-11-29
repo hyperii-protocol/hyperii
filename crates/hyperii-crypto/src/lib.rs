@@ -2051,6 +2051,18 @@ pub use nanowire_topological_braiding_cryo_bias_tee_diplexer::{
     SNBT_FLAG_PULSE_DISTORTION_SUPPRESSED, SNBT_FLAG_REACTIVE_MATCH_LOCKED, SNBT_MAGIC,
     SNBT_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_hemt_preamp_guard;
+pub use nanowire_topological_braiding_cryo_hemt_preamp_guard::{
+    compute_snhc_mac, derive_merkle_root_snhc, derive_post_state_root_snhc,
+    derive_telemetry_digest_snhc, is_valid_snhc_profile, make_test_snhc_node, SnhcDescriptor,
+    SnhcError, SnhcHemtPreampEngine, SnhcHemtPreampNode, SnhcValidatedBatch, MAX_SNHC_LATENCY_NS,
+    MIN_SNHC_DRAIN_BIAS_STABILITY_PPM, MIN_SNHC_GAIN_FLATNESS_DB_X100, MIN_SNHC_NOISE_IMMUNITY_PPM,
+    MIN_SNHC_THERMAL_HEADROOM_PPM, PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE,
+    PROFILE_PULSED_DUTY_CYCLED_CRYO_LNA, PROFILE_ZERO_BACKACTION_FOUR_KELVIN_PREAMP,
+    SNHC_DEFAULT_FLAGS, SNHC_DESCRIPTOR_BYTES, SNHC_DOMAIN_CONTEXT, SNHC_FLAG_GAIN_FLATNESS_LOCKED,
+    SNHC_FLAG_HEMT_BIAS_STABILIZED, SNHC_FLAG_PQ_AUTHENTICATED,
+    SNHC_FLAG_THERMAL_DISSIPATION_CAPPED, SNHC_MAGIC, SNHC_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

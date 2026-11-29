@@ -35412,3 +35412,189 @@ fn integration_stage346_hanu_vleo_thermosphere_crosslink_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HanuError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage347_snhc_hemt_preamp_guard_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_hemt_preamp_guard::{
+        make_test_snhc_node, SnhcDescriptor, SnhcError, SnhcHemtPreampEngine, SnhcHemtPreampNode,
+        MAX_SNHC_LATENCY_NS, PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE,
+        PROFILE_PULSED_DUTY_CYCLED_CRYO_LNA, PROFILE_ZERO_BACKACTION_FOUR_KELVIN_PREAMP,
+        SNHC_DEFAULT_FLAGS, SNHC_DESCRIPTOR_BYTES, SNHC_MAGIC, SNHC_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE347-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE347-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE347-CHAOS-RX-HGEI");
+
+    let mut engine1 = SnhcHemtPreampEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SnhcHemtPreampEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE,
+        PROFILE_PULSED_DUTY_CYCLED_CRYO_LNA,
+        PROFILE_ZERO_BACKACTION_FOUR_KELVIN_PREAMP,
+    ];
+    let mut last_wire = [0u8; SNHC_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SnhcHemtPreampNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SnhcHemtPreampNode> = (0u32..4)
+            .map(|i| make_test_snhc_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 265_000)
+            .expect("Chaos SNHC execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 265_000)
+            .expect("Chaos SNHC execution 2 failed");
+
+        assert_eq!(wire1.len(), SNHC_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNHC_MAGIC);
+        assert_eq!(desc1.version, SNHC_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNHC_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(SnhcDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE347-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SnhcDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SnhcError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SnhcDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNHC chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_ZERO_BACKACTION_FOUR_KELVIN_PREAMP,
+        4,
+        &last_nodes,
+        MAX_SNHC_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(SnhcError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_ZERO_BACKACTION_FOUR_KELVIN_PREAMP,
+        3,
+        &last_nodes,
+        265_000,
+    );
+    assert!(matches!(reg_res, Err(SnhcError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage348_hanv_van_allen_radiation_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabric::{
+        make_test_hanv_node, HanvDescriptor, HanvError, HanvVanAllenEngine, HanvVanAllenNode,
+        HANV_DEFAULT_FLAGS, HANV_DESCRIPTOR_BYTES, HANV_MAGIC, HANV_WIRE_VERSION,
+        MAX_HANV_LATENCY_NS, PROFILE_INNER_PROTON_BELT_CROSSING,
+        PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC, PROFILE_OUTER_ELECTRON_BELT_FEC_HARDENING,
+    };
+
+    let mac_key = blake3_hash(b"STAGE348-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE348-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE348-CHAOS-RX-HGEI");
+
+    let mut engine1 = HanvVanAllenEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HanvVanAllenEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_INNER_PROTON_BELT_CROSSING,
+        PROFILE_OUTER_ELECTRON_BELT_FEC_HARDENING,
+        PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC,
+    ];
+    let mut last_wire = [0u8; HANV_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HanvVanAllenNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HanvVanAllenNode> = (0u32..4)
+            .map(|i| make_test_hanv_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 295_000)
+            .expect("Chaos HANV execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 295_000)
+            .expect("Chaos HANV execution 2 failed");
+
+        assert_eq!(wire1.len(), HANV_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HANV_MAGIC);
+        assert_eq!(desc1.version, HANV_WIRE_VERSION);
+        assert_eq!(desc1.flags, HANV_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(HanvDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE348-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HanvDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HanvError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HanvDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HANV chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC,
+        4,
+        &last_nodes,
+        MAX_HANV_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(HanvError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res = engine1.execute_and_latch(
+        PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC,
+        3,
+        &last_nodes,
+        295_000,
+    );
+    assert!(matches!(reg_res, Err(HanvError::NonMonotonicEpoch { .. })));
+}

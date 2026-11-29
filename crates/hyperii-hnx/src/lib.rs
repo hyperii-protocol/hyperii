@@ -2020,6 +2020,18 @@ pub use space_ground_cv_anyonic_interplanetary_vleo_thermosphere_crosslink_fabri
     MIN_HANU_SHROUD_TRANSMISSIVITY_PPM, PROFILE_ATOMIC_OXYGEN_OPTICS_HANDOVER,
     PROFILE_THERMOSPHERIC_GRAVITY_WAVE_TRACK, PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabric;
+pub use space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabric::{
+    compute_hanv_mac, derive_merkle_root_hanv, derive_post_state_root_hanv,
+    derive_telemetry_digest_hanv, is_valid_hanv_profile, make_test_hanv_node, HanvDescriptor,
+    HanvError, HanvValidatedBatch, HanvVanAllenEngine, HanvVanAllenNode, HANV_DEFAULT_FLAGS,
+    HANV_DESCRIPTOR_BYTES, HANV_DOMAIN_CONTEXT, HANV_FLAG_ANNEALING_MARGIN_ACTIVE,
+    HANV_FLAG_PQ_AUTHENTICATED, HANV_FLAG_PROTON_BURST_HARDENED, HANV_FLAG_SEU_FRAMING_LOCKED,
+    HANV_MAGIC, HANV_WIRE_VERSION, MAX_HANV_LATENCY_NS, MIN_HANV_ANNEALING_STABILITY_PPM,
+    MIN_HANV_LINK_MARGIN_DB_X100, MIN_HANV_SEU_RECOVERY_PPM, MIN_HANV_TRACKER_IMMUNITY_PPM,
+    PROFILE_INNER_PROTON_BELT_CROSSING, PROFILE_MEO_RADIATION_SEU_SCRUB_SYNC,
+    PROFILE_OUTER_ELECTRON_BELT_FEC_HARDENING,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

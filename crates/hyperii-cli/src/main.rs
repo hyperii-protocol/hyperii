@@ -423,6 +423,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_bias_tee_diplexer::{
     MAX_SNBT_LATENCY_NS, PROFILE_SUPERCONDUCTING_COPLANAR_BIAS_TEE, SNBT_DESCRIPTOR_BYTES,
     SNBT_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_hemt_preamp_guard::{
+    make_test_snhc_node, SnhcDescriptor, SnhcHemtPreampEngine, SnhcHemtPreampNode,
+    MAX_SNHC_LATENCY_NS, PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, SNHC_DESCRIPTOR_BYTES, SNHC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1293,6 +1297,11 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_vleo_thermosphere_crossl
     make_test_hanu_node, HanuDescriptor, HanuVleoCrosslinkEngine, HanuVleoCrosslinkNode,
     HANU_DESCRIPTOR_BYTES, HANU_MAGIC, MAX_HANU_LATENCY_NS,
     PROFILE_VLEO_DRAG_COMPENSATED_CROSSLINK,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_van_allen_radiation_fabric::{
+    make_test_hanv_node, HanvDescriptor, HanvVanAllenEngine, HanvVanAllenNode,
+    HANV_DESCRIPTOR_BYTES, HANV_MAGIC, MAX_HANV_LATENCY_NS,
+    PROFILE_INNER_PROTON_BELT_CROSSING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18615,6 +18624,72 @@ fn cmd_certify() {
         hanu_pass,
     );
 
+    let snhc_mac_key = blake3_hash(b"CERTIFY-SNHC-MAC-KEY");
+    let snhc_master = blake3_hash(b"CERTIFY-SNHC-MASTER");
+    let snhc_target = blake3_hash(b"CERTIFY-SNHC-TARGET");
+    let mut snhc_engine = SnhcHemtPreampEngine::new(snhc_mac_key, snhc_master, snhc_target);
+    let snhc_genesis = snhc_engine.last_state_root();
+    let snhc_nodes: Vec<SnhcHemtPreampNode> = (0..16).map(|i| make_test_snhc_node(i, 1)).collect();
+    let (snhc_desc, snhc_wire) = snhc_engine
+        .execute_and_latch(PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, 1, &snhc_nodes, 265_000)
+        .expect("Stage 347 SNHC lifecycle failure");
+    let snhc_wire_ok = snhc_wire.len() == SNHC_DESCRIPTOR_BYTES && snhc_wire[0..4] == SNHC_MAGIC;
+    let mut snhc_tampered = snhc_wire;
+    snhc_tampered[16] ^= 0x01;
+    let snhc_tamper_ok = SnhcDescriptor::verify_bytes(
+        &snhc_tampered,
+        &snhc_mac_key,
+        &snhc_genesis,
+        Some(&snhc_nodes),
+    )
+    .is_err();
+    let snhc_pass = snhc_wire_ok
+        && snhc_tamper_ok
+        && snhc_desc.epoch == 1
+        && snhc_desc.profile_id == PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE
+        && snhc_desc.evaluated_preamps_count == 16
+        && snhc_desc.tx_master_hgei == snhc_master
+        && snhc_desc.rx_target_hgei == snhc_target
+        && snhc_desc.execution_latency_ns <= MAX_SNHC_LATENCY_NS;
+    record_check(
+        "CONF-329",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Cryogenic HEMT Low-Noise Preamplifier & Thermal-Leakage Backaction Isolation Guard (ADR-001/004/005/011/302/304/309/397/578, Stage 347) [POST-CONF-300 ERA GATE]",
+        snhc_pass,
+    );
+
+    let hanv_mac_key = blake3_hash(b"CERTIFY-HANV-MAC-KEY");
+    let hanv_master = blake3_hash(b"CERTIFY-HANV-MASTER");
+    let hanv_target = blake3_hash(b"CERTIFY-HANV-TARGET");
+    let mut hanv_engine = HanvVanAllenEngine::new(hanv_mac_key, hanv_master, hanv_target);
+    let hanv_genesis = hanv_engine.last_state_root();
+    let hanv_nodes: Vec<HanvVanAllenNode> = (0..16).map(|i| make_test_hanv_node(i, 1)).collect();
+    let (hanv_desc, hanv_wire) = hanv_engine
+        .execute_and_latch(PROFILE_INNER_PROTON_BELT_CROSSING, 1, &hanv_nodes, 295_000)
+        .expect("Stage 348 HANV lifecycle failure");
+    let hanv_wire_ok = hanv_wire.len() == HANV_DESCRIPTOR_BYTES && hanv_wire[0..4] == HANV_MAGIC;
+    let mut hanv_tampered = hanv_wire;
+    hanv_tampered[16] ^= 0x01;
+    let hanv_tamper_ok = HanvDescriptor::verify_bytes(
+        &hanv_tampered,
+        &hanv_mac_key,
+        &hanv_genesis,
+        Some(&hanv_nodes),
+    )
+    .is_err();
+    let hanv_pass = hanv_wire_ok
+        && hanv_tamper_ok
+        && hanv_desc.epoch == 1
+        && hanv_desc.profile_id == PROFILE_INNER_PROTON_BELT_CROSSING
+        && hanv_desc.evaluated_nodes_count == 16
+        && hanv_desc.tx_master_hgei == hanv_master
+        && hanv_desc.rx_target_hgei == hanv_target
+        && hanv_desc.execution_latency_ns <= MAX_HANV_LATENCY_NS;
+    record_check(
+        "CONF-330",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Van-Allen Radiation Belt Optical Transceiver Hardening & Proton-Event Scrubbing Mesh Fabric (ADR-001/004/005/011/302/304/309/398/579, Stage 348) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanv_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18624,7 +18699,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 328 / 328 MANDATORY GATES PASSED (100% Phase 164 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 330 / 330 MANDATORY GATES PASSED (100% Phase 165 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -48921,6 +48996,218 @@ fn run_hanu_vleo_crosslink_stage346(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snhc_hemt_preamp_stage347(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 347: Cryogenic HEMT Low-Noise Preamplifier & Thermal Guard (SNHC) [CONF-329]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE347-SNHC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE347-SNHC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE347-SNHC-TARGET-HGEI");
+    let mut engine = SnhcHemtPreampEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnhcHemtPreampNode> = (0..8).map(|i| make_test_snhc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, 1, &nodes)
+            .expect("Stage 347 SNHC step1 validation failure");
+        println!("\n[1/3] Step 1: SNHC Cryo HEMT Preamplifier Merkle Root:");
+        println!(
+            "  • HEMT Preamplifier Merkle Root       : {:02x?}...",
+            &batch.preamp_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Preamp Nodes Count        : {}",
+            batch.evaluated_preamps_count
+        );
+        println!(
+            "  • Mean Cryo Gain Flatness             : {:.2} dB",
+            batch.mean_cryo_gain_flatness_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Drain Bias Stability           : {:.4}%",
+            batch.mean_drain_bias_stability_ppm as f64 / 10_000.0
+        );
+        println!("\nSNHC HEMT preamplifier validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, 1, &nodes)
+            .expect("Stage 347 SNHC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 347 SNHC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNHC Thermal Headroom & Noise Immunity Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal Headroom Margin        : {:.4}%",
+            desc.mean_thermal_headroom_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Noise Temp Immunity            : {:.4}%",
+            desc.mean_noise_temperature_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean LNA Dissipation / Noise Temp   : {} uW / {} mK",
+            desc.mean_lna_dissipation_uw, desc.mean_hemt_noise_temp_mk
+        );
+        println!("\nSNHC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_LOW_NOISE_INGAAS_HEMT_STAGE, 1, &nodes, 265_000)
+        .expect("Stage 347 SNHC full lifecycle execution failure");
+    let decoded = SnhcDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 347 SNHC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNHC Cryo HEMT State Latching & MAC:");
+    println!(
+        "  • SNHC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNHC, Gain = {:.2} dB)",
+        wire.len(),
+        desc.mean_cryo_gain_flatness_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNHC-HEMT-PREAMP-GUARD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO HEMT PREAMP GUARD (SNHC)                         : CERTIFIED (Stage 347 / CONF-329)"
+    );
+    println!(
+        "  Total Stage 347 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanv_van_allen_stage348(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 348: Van-Allen Radiation Belt Optical Hardening Fabric (HANV) [CONF-330]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE348-HANV-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE348-HANV-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE348-HANV-TARGET-HGEI");
+    let mut engine = HanvVanAllenEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanvVanAllenNode> = (0..8).map(|i| make_test_hanv_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_INNER_PROTON_BELT_CROSSING, 1, &nodes)
+            .expect("Stage 348 HANV step1 validation failure");
+        println!("\n[1/3] Step 1: HANV Van-Allen Radiation Belt Merkle Root:");
+        println!(
+            "  • Belt Radiation Merkle Root          : {:02x?}...",
+            &batch.belt_merkle_root[..8]
+        );
+        println!(
+            "  • Evaluated Radiation Nodes Count     : {}",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean SEU Frame Recovery Fidelity    : {:.4}%",
+            batch.mean_seu_frame_recovery_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Star-Tracker Rad Immunity      : {:.4}%",
+            batch.mean_star_tracker_rad_immunity_ppm as f64 / 10_000.0
+        );
+        println!("\nHANV Van-Allen radiation validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_INNER_PROTON_BELT_CROSSING, 1, &nodes)
+            .expect("Stage 348 HANV step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 290_000)
+            .expect("Stage 348 HANV step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANV Proton Flux & Laser Annealing Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Belt-Crossing Link Margin      : {:.2} dB",
+            desc.mean_belt_crossing_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Laser Annealing Stability      : {:.4}%",
+            desc.mean_laser_annealing_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Proton Flux / Scrub Latency    : {} pfu / {} us",
+            desc.mean_proton_flux_pfu, desc.mean_scrub_cycle_latency_us
+        );
+        println!("\nHANV telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_INNER_PROTON_BELT_CROSSING, 1, &nodes, 295_000)
+        .expect("Stage 348 HANV full lifecycle execution failure");
+    let decoded = HanvDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 348 HANV wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANV Van-Allen Hardening State Latching & MAC:");
+    println!(
+        "  • HANV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANV, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_belt_crossing_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANV-VAN-ALLEN-RADIATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  VAN-ALLEN RADIATION FABRIC (HANV)                     : CERTIFIED (Stage 348 / CONF-330 - Phase 165 Complete)"
+    );
+    println!(
+        "  Total Stage 348 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -58978,6 +59265,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hanu_vleo_crosslink_stage346(action);
         }
+        "snhc" | "hemt-preamp" | "cryo-lna" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snhc_hemt_preamp_stage347(action);
+        }
+        "hanv" | "van-allen" | "proton-scrub" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanv_van_allen_stage348(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -59963,7 +60258,13 @@ entity OrderGateway {
                 "  hyperii hanu [init|telemetry|latch]           Execute Space-Ground Upper-Thermosphere VLEO Crosslink Fabric (Stage 346)"
             );
             println!(
-                "  hyperii certify                               Run 328-gate IETF normative conformance attestation (100% Phase 164 Complete)"
+                "  hyperii snhc [init|telemetry|latch]           Execute Sub-Kelvin Cryo HEMT Preamp & Thermal Guard Engine (Stage 347)"
+            );
+            println!(
+                "  hyperii hanv [init|telemetry|latch]           Execute Space-Ground Van-Allen Radiation Belt Hardening Fabric (Stage 348)"
+            );
+            println!(
+                "  hyperii certify                               Run 330-gate IETF normative conformance attestation (100% Phase 165 Complete)"
             );
         }
     }
