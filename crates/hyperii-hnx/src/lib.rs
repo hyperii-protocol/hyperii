@@ -2068,6 +2068,18 @@ pub use space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric::{
     MIN_HANY_STREHL_CORRECTION_PPM, MIN_HANY_TIP_TILT_LOCK_PPM, PROFILE_FAST_PIEZO_TIP_TILT_LOOP,
     PROFILE_STRATOSPHERIC_VOLCANIC_PLUME_BYPASS, PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION,
 };
+pub mod space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric;
+pub use space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric::{
+    compute_hanz_mac, derive_merkle_root_hanz, derive_post_state_root_hanz,
+    derive_telemetry_digest_hanz, is_valid_hanz_profile, make_test_hanz_node, HanzDescriptor,
+    HanzError, HanzValidatedBatch, HanzZodiacalNullingEngine, HanzZodiacalNullingNode,
+    HANZ_DEFAULT_FLAGS, HANZ_DESCRIPTOR_BYTES, HANZ_DOMAIN_CONTEXT, HANZ_FLAG_CORONAGRAPH_MASKED,
+    HANZ_FLAG_PQ_AUTHENTICATED, HANZ_FLAG_STRAYLIGHT_BAFFLED, HANZ_FLAG_ZODIACAL_NULL_LOCKED,
+    HANZ_MAGIC, HANZ_WIRE_VERSION, MAX_HANZ_LATENCY_NS, MIN_HANZ_CORONAGRAPH_MARGIN_DB_X100,
+    MIN_HANZ_SPECTRAL_NOTCH_PPM, MIN_HANZ_STRAYLIGHT_REJECTION_PPM, MIN_HANZ_ZODIACAL_NULL_PPM,
+    PROFILE_ECLIPTIC_ZODIACAL_NULLING, PROFILE_GEGENSCHEIN_SPATIAL_FILTER,
+    PROFILE_SOLAR_GLINT_EXCLUSION_CONE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

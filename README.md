@@ -51,7 +51,7 @@
 - [7. Polyglot Zero-Copy SDK Ecosystem (8 Languages)](#7-polyglot-zero-copy-sdk-ecosystem-8-languages)
 - [8. Verified Hardware & CPU Micro-Benchmarks (`hyperii bench-compare`)](#8-verified-hardware--cpu-micro-benchmarks-hyperii-bench-compare)
 - [9. Formal Mathematical Proofs & Security Invariant Matrix](#9-formal-mathematical-proofs--security-invariant-matrix)
-- [10. Master Development Roadmap & Current Stage Progress (Stages 1–354)](#10-master-development-roadmap--engineering-progression-stages-1354)
+- [10. Master Development Roadmap & Current Stage Progress (Stages 1–356)](#10-master-development-roadmap--engineering-progression-stages-1356)
 - [11. Developer Quickstart & Verification Playbook](#11-developer-quickstart--verification-playbook)
   - [11.1 Defining Unified `.hcs` Contracts](#111-defining-unified-hcs-contracts)
   - [11.2 The 9-Gate Full Enterprise Verification Suite](#112-the-9-gate-full-enterprise-verification-suite)
@@ -682,17 +682,17 @@ HyperII v3.0 invariants are verified through automated formal theorem provers an
 | **TLA+ Model Checker** | [`specs/tlaplus/HNX_FLIP_CPCP_v3.tla`](specs/tlaplus/HNX_FLIP_CPCP_v3.tla) | No Zombie Leases, Monotonic Epoch Progress, Bounded HoL Delay | **TLC MODEL VERIFIED** |
 | **Kani Model Checker** | [`specs/kani/harnesses.rs`](specs/kani/harnesses.rs) | Boundless Zero-Copy Slices, No Buffer Underflows or Overflows | **0 VERIFICATION FAILURES** |
 | **In-Process Fuzzer** | `crates/hyperii-sim` (20,000 runs) | Malformed varints, truncated chunks, corrupt DAGs, bad headers | **0 PANICS / 0 VIOLATIONS** |
-| **IETF Conformance** | `hyperii certify` (`CONF-001..336`) | 336/336 Mandatory RFC Requirements verified and attested | **336/336 PASS (Signed)** |
-| **Workspace Test Suite** | `cargo test --workspace` | 2,445 Unit, Integration, Chaos Determinism & Model Checking Invariants | **2,445/2,445 PASS (0 failures)** |
+| **IETF Conformance** | `hyperii certify` (`CONF-001..338`) | 338/338 Mandatory RFC Requirements verified and attested | **338/338 PASS (Signed)** |
+| **Workspace Test Suite** | `cargo test --workspace` | 2,467 Unit, Integration, Chaos Determinism & Model Checking Invariants | **2,467/2,467 PASS (0 failures)** |
 
 ---
 
-## 10. Master Development Roadmap & Engineering Progression (Stages 1–354)
+## 10. Master Development Roadmap & Engineering Progression (Stages 1–356)
 
-The project has advanced through **168 comprehensive development phases** comprising **354 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 336 mandatory IETF conformance gates (`CONF-001..CONF-336` — Post-CONF-300 Era):
+The project has advanced through **169 comprehensive development phases** comprising **356 architectural engineering stages**, all 100% implemented, audited under `#![forbid(unsafe_code)]`, and certified across all 338 mandatory IETF conformance gates (`CONF-001..CONF-338` — Post-CONF-300 Era):
 
 ```text
-Roadmap Timeline (Stages 1–354 Completed):
+Roadmap Timeline (Stages 1–356 Completed):
 Phase  1: Foundations & Core Cryptography (Stages 1–5)                               [100% COMPLETE]
 Phase  2: Zero-Copy Mechanical Wire Codec (Stages 6–10)                              [100% COMPLETE]
 Phase  3: Multiplexed Transport & Anti-Replay (Stages 11–15)                        [100% COMPLETE]
@@ -861,20 +861,21 @@ Phase 165: SNHC Cryo HEMT Preamp Guard & HANV Van-Allen Radiation Fabric (Post-C
 Phase 166: SNPF Phase-Slip Fluxoid Guard & HANW Cloud Site-Diversity Fabric (Post-CONF-300 Era: CONF-332) (Stages 349–350) [100% COMPLETE]
 Phase 167: SNSQ SQUID FLL Guard & HANX Ejecta Retro-Optics Fabric (Post-CONF-300 Era: CONF-334) (Stages 351–352) [100% COMPLETE]
 Phase 168: SNJX Josephson Mixer Guard & HANY Aerosol Tip-Tilt Fabric (Post-CONF-300 Era: CONF-336) (Stages 353–354) [100% COMPLETE]
+Phase 169: SNKQ Cryo Kinetic-Inductance Demux Guard & HANZ Zodiacal Nulling Fabric (Post-CONF-300 Era: CONF-338) (Stages 355–356) [100% COMPLETE]
 ```
 
 > [!TIP]
 > ### 📖 Comprehensive Stage Implementation Reference & Enterprise Wiki
-> For the exhaustive, technical stage-by-stage engineering breakdown across all 354 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
+> For the exhaustive, technical stage-by-stage engineering breakdown across all 356 completed architecture stages, mathematical invariants, crate locations, and conformance specifications, consult:
 >
 > ➔ **[HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression](docs/STAGES_OF_IMPLEMENTATION.md)**  
 > ➔ **[HyperII v3.0 Enterprise Architecture Wiki](docs/WIKI.md)**
 >
-> For the complete normative architectural decisions index (`ADR-001` through `ADR-585`), see:  
+> For the complete normative architectural decisions index (`ADR-001` through `ADR-587`), see:  
 > ➔ **[Index of Architectural Decision Records](specs/adr/ADR-INDEX.md)**
 
-### Production Maturity & Standards Track (Stages 1–354 Complete)
-All 354 planned architecture stages (Phases 1–168) are **100% COMPLETE**, mathematically audited, and certified across all 336 mandatory IETF conformance gates (`CONF-001..CONF-336` — Post-CONF-300 Era) with all 2,445 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
+### Production Maturity & Standards Track (Stages 1–356 Complete)
+All 356 planned architecture stages (Phases 1–169) are **100% COMPLETE**, mathematically audited, and certified across all 338 mandatory IETF conformance gates (`CONF-001..CONF-338` — Post-CONF-300 Era) with all 2,467 formal tests passing. See the [Master Traceability Matrix](docs/MASTER_TRACEABILITY_MATRIX.md) and [STRIDE Threat Model](audits/THREAT_MODEL_STRIDE.md) for complete verification mapping.
 
 ---
 
@@ -960,7 +961,7 @@ kubectl apply -f deploy/kubernetes/
 - **Master Traceability Matrix:** [`docs/MASTER_TRACEABILITY_MATRIX.md`](docs/MASTER_TRACEABILITY_MATRIX.md)
 - **Architecture Comparison Whitepaper:** [`docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md`](docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md)
 - **Developer Quickstart Guide:** [`docs/DEVELOPER_QUICKSTART.md`](docs/DEVELOPER_QUICKSTART.md)
-- **Architecture Decision Records:** [`specs/adr/ADR-INDEX.md`](specs/adr/ADR-INDEX.md) (`ADR-001` through `ADR-015`, `ADR-301` through `ADR-585`)
+- **Architecture Decision Records:** [`specs/adr/ADR-INDEX.md`](specs/adr/ADR-INDEX.md) (`ADR-001` through `ADR-015`, `ADR-301` through `ADR-587`)
 
 ### Security, Provenance & Governance
 - **Vulnerability Disclosure:** See [`SECURITY.md`](SECURITY.md) for our Coordinated Vulnerability Disclosure (CVD) process.

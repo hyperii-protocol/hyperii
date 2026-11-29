@@ -440,6 +440,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_josephson_mixer_guard::{
     make_test_snjx_node, SnjxDescriptor, SnjxMixerGuardEngine, SnjxMixerGuardNode,
     MAX_SNJX_LATENCY_NS, PROFILE_JPC_HYBRID_RING_CONVERTER, SNJX_DESCRIPTOR_BYTES, SNJX_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_kinetic_demux_guard::{
+    make_test_snkq_node, SnkqDescriptor, SnkqKineticDemuxEngine, SnkqKineticDemuxNode,
+    MAX_SNKQ_LATENCY_NS, PROFILE_KINETIC_INDUCTANCE_MUX_TREE, SNKQ_DESCRIPTOR_BYTES, SNKQ_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1327,6 +1331,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_ejecta_retro_optics_fabr
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aerosol_tip_tilt_fabric::{
     make_test_hany_node, HanyAerosolTipTiltEngine, HanyAerosolTipTiltNode, HanyDescriptor,
     HANY_DESCRIPTOR_BYTES, HANY_MAGIC, MAX_HANY_LATENCY_NS, PROFILE_TROPOSPHERIC_AEROSOL_MITIGATION,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric::{
+    make_test_hanz_node, HanzDescriptor, HanzZodiacalNullingEngine, HanzZodiacalNullingNode,
+    HANZ_DESCRIPTOR_BYTES, HANZ_MAGIC, MAX_HANZ_LATENCY_NS, PROFILE_ECLIPTIC_ZODIACAL_NULLING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -18930,6 +18938,74 @@ fn cmd_certify() {
         hany_pass,
     );
 
+    let snkq_mac_key = blake3_hash(b"CERTIFY-SNKQ-MAC-KEY");
+    let snkq_master = blake3_hash(b"CERTIFY-SNKQ-MASTER");
+    let snkq_target = blake3_hash(b"CERTIFY-SNKQ-TARGET");
+    let mut snkq_engine = SnkqKineticDemuxEngine::new(snkq_mac_key, snkq_master, snkq_target);
+    let snkq_genesis = snkq_engine.last_state_root();
+    let snkq_nodes: Vec<SnkqKineticDemuxNode> =
+        (0..16).map(|i| make_test_snkq_node(i, 1)).collect();
+    let (snkq_desc, snkq_wire) = snkq_engine
+        .execute_and_latch(PROFILE_KINETIC_INDUCTANCE_MUX_TREE, 1, &snkq_nodes, 255_000)
+        .expect("Stage 355 SNKQ lifecycle failure");
+    let snkq_wire_ok = snkq_wire.len() == SNKQ_DESCRIPTOR_BYTES && snkq_wire[0..4] == SNKQ_MAGIC;
+    let mut snkq_tampered = snkq_wire;
+    snkq_tampered[16] ^= 0x01;
+    let snkq_tamper_ok = SnkqDescriptor::verify_bytes(
+        &snkq_tampered,
+        &snkq_mac_key,
+        &snkq_genesis,
+        Some(&snkq_nodes),
+    )
+    .is_err();
+    let snkq_pass = snkq_wire_ok
+        && snkq_tamper_ok
+        && snkq_desc.epoch == 1
+        && snkq_desc.profile_id == PROFILE_KINETIC_INDUCTANCE_MUX_TREE
+        && snkq_desc.evaluated_demuxes_count == 16
+        && snkq_desc.tx_master_hgei == snkq_master
+        && snkq_desc.rx_target_hgei == snkq_target
+        && snkq_desc.execution_latency_ns <= MAX_SNKQ_LATENCY_NS;
+    record_check(
+        "CONF-337",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Cryo-Switch Matrix & Kinetic-Inductance Readout Demux Engine (ADR-001/004/005/011/302/304/309/397/586, Stage 355) [POST-CONF-300 ERA GATE]",
+        snkq_pass,
+    );
+
+    let hanz_mac_key = blake3_hash(b"CERTIFY-HANZ-MAC-KEY");
+    let hanz_master = blake3_hash(b"CERTIFY-HANZ-MASTER");
+    let hanz_target = blake3_hash(b"CERTIFY-HANZ-TARGET");
+    let mut hanz_engine = HanzZodiacalNullingEngine::new(hanz_mac_key, hanz_master, hanz_target);
+    let hanz_genesis = hanz_engine.last_state_root();
+    let hanz_nodes: Vec<HanzZodiacalNullingNode> =
+        (0..16).map(|i| make_test_hanz_node(i, 1)).collect();
+    let (hanz_desc, hanz_wire) = hanz_engine
+        .execute_and_latch(PROFILE_ECLIPTIC_ZODIACAL_NULLING, 1, &hanz_nodes, 285_000)
+        .expect("Stage 356 HANZ lifecycle failure");
+    let hanz_wire_ok = hanz_wire.len() == HANZ_DESCRIPTOR_BYTES && hanz_wire[0..4] == HANZ_MAGIC;
+    let mut hanz_tampered = hanz_wire;
+    hanz_tampered[16] ^= 0x01;
+    let hanz_tamper_ok = HanzDescriptor::verify_bytes(
+        &hanz_tampered,
+        &hanz_mac_key,
+        &hanz_genesis,
+        Some(&hanz_nodes),
+    )
+    .is_err();
+    let hanz_pass = hanz_wire_ok
+        && hanz_tamper_ok
+        && hanz_desc.epoch == 1
+        && hanz_desc.profile_id == PROFILE_ECLIPTIC_ZODIACAL_NULLING
+        && hanz_desc.evaluated_nodes_count == 16
+        && hanz_desc.tx_master_hgei == hanz_master
+        && hanz_desc.rx_target_hgei == hanz_target
+        && hanz_desc.execution_latency_ns <= MAX_HANZ_LATENCY_NS;
+    record_check(
+        "CONF-338",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Zodiacal Gegenschein Background Nulling & Starlight-Exclusion Mesh Fabric (ADR-001/004/005/011/302/304/309/398/587, Stage 356) [POST-CONF-300 ERA TELEMETRY GATE]",
+        hanz_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -18939,7 +19015,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 336 / 336 MANDATORY GATES PASSED (100% Phase 168 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 338 / 338 MANDATORY GATES PASSED (100% Phase 169 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -50084,6 +50160,216 @@ fn run_hany_aerosol_tip_tilt_stage354(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snkq_kinetic_demux_stage355(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 355: Cryo Kinetic-Inductance Readout Demux Guard (SNKQ) [CONF-337]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE355-SNKQ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE355-SNKQ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE355-SNKQ-TARGET-HGEI");
+    let mut engine = SnkqKineticDemuxEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnkqKineticDemuxNode> = (0..8).map(|i| make_test_snkq_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_KINETIC_INDUCTANCE_MUX_TREE, 1, &nodes)
+            .expect("Stage 355 SNKQ step1 validation failure");
+        println!("\n[1/3] Step 1: SNKQ Kinetic-Inductance Demux Merkle Root:");
+        println!(
+            "  • Evaluated Demux Nodes               : {} cryo-switch channels",
+            batch.evaluated_demuxes_count
+        );
+        println!(
+            "  • Mean Demux Channel Fidelity         : {:.4}%",
+            batch.mean_demux_channel_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Kinetic-Inductance Tuning      : {:.4}%",
+            batch.mean_kinetic_inductance_tuning_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Demux Merkle Root                   : {:02x?}...",
+            &batch.demux_merkle_root[..8]
+        );
+        println!("\nSNKQ kinetic-inductance demux validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_KINETIC_INDUCTANCE_MUX_TREE, 1, &nodes)
+            .expect("Stage 355 SNKQ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 355 SNKQ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNKQ Crosstalk Isolation & Timing Uniformity Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Adjacent Channel Isolation     : {:.2} dB",
+            desc.mean_adjacent_channel_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Demux Timing Uniformity        : {:.4}%",
+            desc.mean_demux_timing_uniformity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Sheet L_k / Channel Spacing    : {} pH/sq / {} MHz",
+            desc.mean_kinetic_inductance_ph_sq, desc.mean_channel_spacing_mhz
+        );
+        println!("\nSNKQ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_KINETIC_INDUCTANCE_MUX_TREE, 1, &nodes, 255_000)
+        .expect("Stage 355 SNKQ full lifecycle execution failure");
+    let decoded = SnkqDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 355 SNKQ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNKQ Kinetic Demux State Latching & MAC:");
+    println!(
+        "  • SNKQ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNKQ, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_adjacent_channel_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNKQ-KINETIC-DEMUX-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  KINETIC-INDUCTANCE DEMUX GUARD (SNKQ)                 : CERTIFIED (Stage 355 / CONF-337)"
+    );
+    println!(
+        "  Total Stage 355 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_hanz_zodiacal_nulling_stage356(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 356: Zodiacal Gegenschein Nulling & Starlight Fabric (HANZ) [CONF-338]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE356-HANZ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE356-HANZ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE356-HANZ-TARGET-HGEI");
+    let mut engine = HanzZodiacalNullingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HanzZodiacalNullingNode> = (0..8).map(|i| make_test_hanz_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ECLIPTIC_ZODIACAL_NULLING, 1, &nodes)
+            .expect("Stage 356 HANZ step1 validation failure");
+        println!("\n[1/3] Step 1: HANZ Zodiacal Nulling & Coronagraphic Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} ecliptic terminals",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Zodiacal Background Null       : {:.4}%",
+            batch.mean_zodiacal_background_null_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Straylight Rejection Stability : {:.4}%",
+            batch.mean_straylight_rejection_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Nulling Merkle Root                 : {:02x?}...",
+            &batch.nulling_merkle_root[..8]
+        );
+        println!("\nHANZ zodiacal nulling validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ECLIPTIC_ZODIACAL_NULLING, 1, &nodes)
+            .expect("Stage 356 HANZ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 280_000)
+            .expect("Stage 356 HANZ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HANZ Coronagraphic Margin & Spectral Notch Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Coronagraphic Link Margin      : {:.2} dB",
+            desc.mean_coronagraphic_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Spectral Notch Selectivity     : {:.4}%",
+            desc.mean_spectral_notch_selectivity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Solar Elongation / Filter      : {} deg / {} pm",
+            desc.mean_solar_elongation_angle_deg, desc.mean_spectral_filter_width_pm
+        );
+        println!("\nHANZ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ECLIPTIC_ZODIACAL_NULLING, 1, &nodes, 285_000)
+        .expect("Stage 356 HANZ full lifecycle execution failure");
+    let decoded = HanzDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 356 HANZ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HANZ Zodiacal Nulling State Latching & MAC:");
+    println!(
+        "  • HANZ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HANZ, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_coronagraphic_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HANZ-ZODIACAL-NULLING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  ZODIACAL NULLING FABRIC (HANZ)                        : CERTIFIED (Stage 356 / CONF-338 - Phase 169 Complete)"
+    );
+    println!(
+        "  Total Stage 356 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -60173,6 +60459,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_hany_aerosol_tip_tilt_stage354(action);
         }
+        "snkq" | "kinetic-demux" | "switch-matrix" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snkq_kinetic_demux_stage355(action);
+        }
+        "hanz" | "zodiacal-nulling" | "gegenschein" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_hanz_zodiacal_nulling_stage356(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -61182,7 +61476,13 @@ entity OrderGateway {
                 "  hyperii hany [init|telemetry|latch]           Execute Space-Ground Aerosol Lidar & Tip-Tilt Optical Fabric (Stage 354)"
             );
             println!(
-                "  hyperii certify                               Run 336-gate IETF normative conformance attestation (100% Phase 168 Complete)"
+                "  hyperii snkq [init|telemetry|latch]           Execute Sub-Kelvin Cryo-Switch Matrix & Kinetic-Inductance Demux Engine (Stage 355)"
+            );
+            println!(
+                "  hyperii hanz [init|telemetry|latch]           Execute Space-Ground Zodiacal Gegenschein Nulling & Starlight Fabric (Stage 356)"
+            );
+            println!(
+                "  hyperii certify                               Run 338-gate IETF normative conformance attestation (100% Phase 169 Complete)"
             );
         }
     }

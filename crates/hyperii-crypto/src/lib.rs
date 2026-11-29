@@ -2099,6 +2099,18 @@ pub use nanowire_topological_braiding_cryo_josephson_mixer_guard::{
     SNJX_DOMAIN_CONTEXT, SNJX_FLAG_CRYO_QUADRATURE_BALANCED, SNJX_FLAG_MIXER_CONVERSION_LOCKED,
     SNJX_FLAG_PQ_AUTHENTICATED, SNJX_FLAG_PUMP_ISOLATION_GUARDED, SNJX_MAGIC, SNJX_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_kinetic_demux_guard;
+pub use nanowire_topological_braiding_cryo_kinetic_demux_guard::{
+    compute_snkq_mac, derive_merkle_root_snkq, derive_post_state_root_snkq,
+    derive_telemetry_digest_snkq, is_valid_snkq_profile, make_test_snkq_node, SnkqDescriptor,
+    SnkqError, SnkqKineticDemuxEngine, SnkqKineticDemuxNode, SnkqValidatedBatch,
+    MAX_SNKQ_LATENCY_NS, MIN_SNKQ_CHANNEL_ISOLATION_DB_X100, MIN_SNKQ_DEMUX_FIDELITY_PPM,
+    MIN_SNKQ_KINETIC_TUNING_PPM, MIN_SNKQ_TIMING_UNIFORMITY_PPM,
+    PROFILE_KINETIC_INDUCTANCE_MUX_TREE, PROFILE_PHASE_CODED_MKID_BANKS,
+    PROFILE_Y_BRANCH_CURRENT_DEMUX, SNKQ_DEFAULT_FLAGS, SNKQ_DESCRIPTOR_BYTES, SNKQ_DOMAIN_CONTEXT,
+    SNKQ_FLAG_CROSSTALK_GUARDED, SNKQ_FLAG_DEMUX_LINEARITY_LOCKED, SNKQ_FLAG_KINETIC_TUNING_ACTIVE,
+    SNKQ_FLAG_PQ_AUTHENTICATED, SNKQ_MAGIC, SNKQ_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
