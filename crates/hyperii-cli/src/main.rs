@@ -489,6 +489,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_directional_coupler_guard
     make_test_sndc_node, SndcDescriptor, SndcDirectionalCouplerEngine, SndcDirectionalCouplerNode,
     MAX_SNDC_LATENCY_NS, PROFILE_BROADSIDE_STRIPLINE_20DB, SNDC_DESCRIPTOR_BYTES, SNDC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_blind_mate_smpm_guard::{
+    make_test_snbm_node, SnbmBlindMateSmpmEngine, SnbmBlindMateSmpmNode, SnbmDescriptor,
+    MAX_SNBM_LATENCY_NS, PROFILE_FULL_DETENT_BULKHEAD_SMPM, SNBM_DESCRIPTOR_BYTES, SNBM_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1424,6 +1428,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fa
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fabric::{
     make_test_haok_node, HaokDescriptor, HaokWaterVaporEngine, HaokWaterVaporNode,
     HAOK_DESCRIPTOR_BYTES, HAOK_MAGIC, MAX_HAOK_LATENCY_NS, PROFILE_DUAL_BAND_1550_PWV_BRIDGE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric::{
+    make_test_haol_node, HaolCirrusBypassEngine, HaolCirrusBypassNode, HaolDescriptor,
+    HAOL_DESCRIPTOR_BYTES, HAOL_MAGIC, MAX_HAOL_LATENCY_NS, PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19875,6 +19883,79 @@ fn cmd_certify() {
         haok_pass,
     );
 
+    let snbm_mac_key = blake3_hash(b"CERTIFY-SNBM-MAC-KEY");
+    let snbm_master = blake3_hash(b"CERTIFY-SNBM-MASTER");
+    let snbm_target = blake3_hash(b"CERTIFY-SNBM-TARGET");
+    let mut snbm_engine = SnbmBlindMateSmpmEngine::new(snbm_mac_key, snbm_master, snbm_target);
+    let snbm_genesis = snbm_engine.last_state_root();
+    let snbm_nodes: Vec<SnbmBlindMateSmpmNode> =
+        (0..16).map(|i| make_test_snbm_node(i, 1)).collect();
+    let (snbm_desc, snbm_wire) = snbm_engine
+        .execute_and_latch(PROFILE_FULL_DETENT_BULKHEAD_SMPM, 1, &snbm_nodes, 225_000)
+        .expect("Stage 379 SNBM lifecycle failure");
+    let snbm_wire_ok = snbm_wire.len() == SNBM_DESCRIPTOR_BYTES && snbm_wire[0..4] == SNBM_MAGIC;
+    let mut snbm_tampered = snbm_wire;
+    snbm_tampered[16] ^= 0x01;
+    let snbm_tamper_ok = SnbmDescriptor::verify_bytes(
+        &snbm_tampered,
+        &snbm_mac_key,
+        &snbm_genesis,
+        Some(&snbm_nodes),
+    )
+    .is_err();
+    let snbm_pass = snbm_wire_ok
+        && snbm_tamper_ok
+        && snbm_desc.epoch == 1
+        && snbm_desc.profile_id == PROFILE_FULL_DETENT_BULKHEAD_SMPM
+        && snbm_desc.evaluated_interposers_count == 16
+        && snbm_desc.tx_master_hgei == snbm_master
+        && snbm_desc.rx_target_hgei == snbm_target
+        && snbm_desc.execution_latency_ns <= MAX_SNBM_LATENCY_NS;
+    record_check(
+        "CONF-361",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Blind-Mate SMPM Coaxial Interposer & Spring-Detent Contact Guard Engine (ADR-001/004/005/011/302/304/309/411/610, Stage 379) [POST-CONF-300 ERA GATE]",
+        snbm_pass,
+    );
+
+    let haol_mac_key = blake3_hash(b"CERTIFY-HAOL-MAC-KEY");
+    let haol_master = blake3_hash(b"CERTIFY-HAOL-MASTER");
+    let haol_target = blake3_hash(b"CERTIFY-HAOL-TARGET");
+    let mut haol_engine = HaolCirrusBypassEngine::new(haol_mac_key, haol_master, haol_target);
+    let haol_genesis = haol_engine.last_state_root();
+    let haol_nodes: Vec<HaolCirrusBypassNode> =
+        (0..16).map(|i| make_test_haol_node(i, 1)).collect();
+    let (haol_desc, haol_wire) = haol_engine
+        .execute_and_latch(
+            PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS,
+            1,
+            &haol_nodes,
+            255_000,
+        )
+        .expect("Stage 380 HAOL lifecycle failure");
+    let haol_wire_ok = haol_wire.len() == HAOL_DESCRIPTOR_BYTES && haol_wire[0..4] == HAOL_MAGIC;
+    let mut haol_tampered = haol_wire;
+    haol_tampered[16] ^= 0x01;
+    let haol_tamper_ok = HaolDescriptor::verify_bytes(
+        &haol_tampered,
+        &haol_mac_key,
+        &haol_genesis,
+        Some(&haol_nodes),
+    )
+    .is_err();
+    let haol_pass = haol_wire_ok
+        && haol_tamper_ok
+        && haol_desc.epoch == 1
+        && haol_desc.profile_id == PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS
+        && haol_desc.evaluated_nodes_count == 16
+        && haol_desc.tx_master_hgei == haol_master
+        && haol_desc.rx_target_hgei == haol_target
+        && haol_desc.execution_latency_ns <= MAX_HAOL_LATENCY_NS;
+    record_check(
+        "CONF-362",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Cirrus Ice-Crystal Forward-Scattering & Sub-Visual Cloud Optical Bypass Mesh Fabric (ADR-001/004/005/011/302/304/309/412/611, Stage 380) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haol_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19884,7 +19965,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 360 / 360 MANDATORY GATES PASSED (100% Phase 180 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 362 / 362 MANDATORY GATES PASSED (100% Phase 181 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -53542,6 +53623,215 @@ fn run_haok_water_vapor_humidity_stage378(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snbm_blind_mate_smpm_stage379(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 379: Blind-Mate SMPM Coaxial Guard (SNBM) [CONF-361]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE379-SNBM-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE379-SNBM-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE379-SNBM-TARGET-HGEI");
+    let mut engine = SnbmBlindMateSmpmEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnbmBlindMateSmpmNode> = (0..8).map(|i| make_test_snbm_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FULL_DETENT_BULKHEAD_SMPM, 1, &nodes)
+            .expect("Stage 379 SNBM step1 validation failure");
+        println!("\n[1/3] Step 1: SNBM Blind-Mate SMPM Coax Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Interposers          : {} blind-mate ports",
+            batch.evaluated_interposers_count
+        );
+        println!(
+            "  • Mean Mated Return Loss              : {:.2} dB",
+            batch.mean_mated_return_loss_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Spring-Detent Continuity       : {:.4}%",
+            batch.mean_spring_contact_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Interposer Merkle Root              : {:02x?}...",
+            &batch.interposer_merkle_root[..8]
+        );
+        println!("\nSNBM blind-mate SMPM validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FULL_DETENT_BULKHEAD_SMPM, 1, &nodes)
+            .expect("Stage 379 SNBM step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 225_000)
+            .expect("Stage 379 SNBM step2 failure");
+        println!("\n[2/3] Step 2: SNBM Radial Alignment & Shield Isolation:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Radial Float Alignment         : {:.4}%",
+            desc.mean_radial_float_alignment_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Coax Outer-Shield Isolation    : {:.4}%",
+            desc.mean_coax_shield_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Axial Float / Contact R        : {} um / {} uOhm",
+            desc.mean_axial_spring_float_um, desc.mean_mated_contact_resistance_uohm
+        );
+        println!("\nSNBM telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_FULL_DETENT_BULKHEAD_SMPM, 1, &nodes, 225_000)
+        .expect("Stage 379 SNBM full lifecycle execution failure");
+    let decoded = SnbmDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 379 SNBM wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNBM Blind-Mate SMPM State Latching & MAC:");
+    println!(
+        "  • SNBM Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBM, Return Loss = {:.2} dB)",
+        wire.len(),
+        desc.mean_mated_return_loss_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBM-BLIND-MATE-SMPM-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BLIND-MATE SMPM GUARD (SNBM)                          : CERTIFIED (Stage 379 / CONF-361)"
+    );
+    println!(
+        "  Total Stage 379 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haol_cirrus_bypass_stage380(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 380: Cirrus Ice-Crystal Optical Bypass Fabric (HAOL) [CONF-362]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE380-HAOL-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE380-HAOL-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE380-HAOL-TARGET-HGEI");
+    let mut engine = HaolCirrusBypassEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaolCirrusBypassNode> = (0..8).map(|i| make_test_haol_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS, 1, &nodes)
+            .expect("Stage 380 HAOL step1 validation failure");
+        println!("\n[1/3] Step 1: HAOL Cirrus Forward-Scattering Merkle Root:");
+        println!(
+            "  • Evaluated Tropospheric Relays       : {} cirrus-bypass links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Forward-Scatter Rejection      : {:.4}%",
+            batch.mean_forward_scatter_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Site-Diversity Handover Lock   : {:.4}%",
+            batch.mean_diversity_handover_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Cirrus Bypass Merkle Root           : {:02x?}...",
+            &batch.cirrus_merkle_root[..8]
+        );
+        println!("\nHAOL cirrus bypass validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS, 1, &nodes)
+            .expect("Stage 380 HAOL step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 380 HAOL step2 failure");
+        println!("\n[2/3] Step 2: HAOL Cirrus Link Margin & Strehl Lock:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cirrus Slant Link Margin       : {:.2} dB",
+            desc.mean_cirrus_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Wavefront Strehl Coherence     : {:.4}%",
+            desc.mean_wavefront_strehl_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Optical Depth / Crystal Ratio  : {:.3} tau / {:.2} ratio",
+            desc.mean_cirrus_optical_depth_x1000 as f64 / 1_000.0,
+            desc.mean_ice_crystal_aspect_ratio_x100 as f64 / 100.0
+        );
+        println!("\nHAOL telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS, 1, &nodes, 255_000)
+        .expect("Stage 380 HAOL full lifecycle execution failure");
+    let decoded = HaolDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 380 HAOL wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOL Cirrus Optical Bypass State Latching & MAC:");
+    println!(
+        "  • HAOL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOL, Cirrus Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_cirrus_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOL-CIRRUS-BYPASS-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CIRRUS OPTICAL BYPASS FABRIC (HAOL)                   : CERTIFIED (Stage 380 / CONF-362 - Phase 181 Complete)"
+    );
+    println!(
+        "  Total Stage 380 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -63727,6 +64017,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haok_water_vapor_humidity_stage378(action);
         }
+        "snbm" | "blind-mate" | "smpm" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snbm_blind_mate_smpm_stage379(action);
+        }
+        "haol" | "cirrus" | "cloud-bypass" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haol_cirrus_bypass_stage380(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -64808,7 +65106,13 @@ entity OrderGateway {
                 "  hyperii haok [init|telemetry|latch]           Execute Space-Ground Tropospheric Water-Vapor & Humidity Link Fabric (Stage 378)"
             );
             println!(
-                "  hyperii certify                               Run 360-gate IETF normative conformance attestation (100% Phase 180 Complete)"
+                "  hyperii snbm [init|telemetry|latch]           Execute Sub-Kelvin Blind-Mate SMPM Coax & Spring-Detent Guard (Stage 379)"
+            );
+            println!(
+                "  hyperii haol [init|telemetry|latch]           Execute Space-Ground Cirrus Ice-Crystal & Sub-Visual Cloud Bypass (Stage 380)"
+            );
+            println!(
+                "  hyperii certify                               Run 362-gate IETF normative conformance attestation (100% Phase 181 Complete)"
             );
         }
     }

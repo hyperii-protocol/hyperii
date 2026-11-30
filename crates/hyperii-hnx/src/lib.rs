@@ -2218,6 +2218,19 @@ pub use space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fabric::{
     MIN_HAOK_WV_COMP_FIDELITY_PPM, PROFILE_DRY_SITE_TROPO_ABSORB_NULL,
     PROFILE_DUAL_BAND_1550_PWV_BRIDGE, PROFILE_SLANT_RADIOMETER_FEC_ADAPT,
 };
+pub mod space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric;
+pub use space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric::{
+    compute_haol_mac, derive_merkle_root_haol, derive_post_state_root_haol,
+    derive_telemetry_digest_haol, is_valid_haol_profile, make_test_haol_node,
+    HaolCirrusBypassEngine, HaolCirrusBypassNode, HaolDescriptor, HaolError, HaolValidatedBatch,
+    HAOL_DEFAULT_FLAGS, HAOL_DESCRIPTOR_BYTES, HAOL_DOMAIN_CONTEXT,
+    HAOL_FLAG_CIRRUS_SCATTER_REJECTED, HAOL_FLAG_DIVERSITY_SITE_ROUTED,
+    HAOL_FLAG_LIDAR_CLOUD_MAPPED, HAOL_FLAG_PQ_AUTHENTICATED, HAOL_MAGIC, HAOL_WIRE_VERSION,
+    MAX_HAOL_LATENCY_NS, MIN_HAOL_CIRRUS_LINK_MARGIN_DB_X100, MIN_HAOL_DIVERSITY_HANDOVER_LOCK_PPM,
+    MIN_HAOL_FORWARD_SCATTER_REJECTION_PPM, MIN_HAOL_WAVEFRONT_STREHL_LOCK_PPM,
+    PROFILE_CLOUD_FREE_LINE_OF_SIGHT_HANDOFF, PROFILE_ICE_PLATE_HALO_POLAR_FILTER,
+    PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
