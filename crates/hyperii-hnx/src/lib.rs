@@ -2143,6 +2143,19 @@ pub use space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric::{
     PROFILE_ALBEDO_LYOT_CORONAGRAPH_NULL, PROFILE_PHASE_LOCKED_TERMINATOR_TRACK,
     PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE,
 };
+pub mod space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric;
+pub use space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric::{
+    compute_haof_mac, derive_merkle_root_haof, derive_post_state_root_haof,
+    derive_telemetry_digest_haof, is_valid_haof_profile, make_test_haof_node, HaofDescriptor,
+    HaofError, HaofFaradayRotationEngine, HaofFaradayRotationNode, HaofValidatedBatch,
+    HAOF_DEFAULT_FLAGS, HAOF_DESCRIPTOR_BYTES, HAOF_DOMAIN_CONTEXT,
+    HAOF_FLAG_FARADAY_PHASE_TRACKED, HAOF_FLAG_IONOSPHERIC_CAL_LOCKED,
+    HAOF_FLAG_ORTHO_POL_COMPENSATED, HAOF_FLAG_PQ_AUTHENTICATED, HAOF_MAGIC, HAOF_WIRE_VERSION,
+    MAX_HAOF_LATENCY_NS, MIN_HAOF_DISPERSION_COHERENCE_PPM, MIN_HAOF_FARADAY_COMPENSATION_PPM,
+    MIN_HAOF_MAGNETO_LINK_MARGIN_DB_X100, MIN_HAOF_STOKES_PURITY_PPM,
+    PROFILE_DUAL_ORTHOGONAL_STOKES_SERVO, PROFILE_GEOMAGNETIC_FARADAY_RETARDER,
+    PROFILE_MAGNETO_IONOSPHERIC_TEC_TRACK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

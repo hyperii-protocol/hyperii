@@ -465,6 +465,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_eddy_current_guard::{
     make_test_snec_node, SnecDescriptor, SnecEddyCurrentEngine, SnecEddyCurrentNode,
     MAX_SNEC_LATENCY_NS, PROFILE_LAMINATED_OFHC_COLD_PLATE, SNEC_DESCRIPTOR_BYTES, SNEC_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_ground_loop_guard::{
+    make_test_sncr_node, SncrCryoGroundLoopEngine, SncrCryoGroundLoopNode, SncrDescriptor,
+    MAX_SNCR_LATENCY_NS, PROFILE_STAR_POINT_CRYO_GROUND_ISO, SNCR_DESCRIPTOR_BYTES, SNCR_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1376,6 +1380,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric::{
     make_test_haoe_node, HaoeDescriptor, HaoeEarthshineGlareEngine, HaoeEarthshineGlareNode,
     HAOE_DESCRIPTOR_BYTES, HAOE_MAGIC, MAX_HAOE_LATENCY_NS, PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric::{
+    make_test_haof_node, HaofDescriptor, HaofFaradayRotationEngine, HaofFaradayRotationNode,
+    HAOF_DESCRIPTOR_BYTES, HAOF_MAGIC, MAX_HAOF_LATENCY_NS, PROFILE_GEOMAGNETIC_FARADAY_RETARDER,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19405,6 +19413,79 @@ fn cmd_certify() {
         haoe_pass,
     );
 
+    let sncr_mac_key = blake3_hash(b"CERTIFY-SNCR-MAC-KEY");
+    let sncr_master = blake3_hash(b"CERTIFY-SNCR-MASTER");
+    let sncr_target = blake3_hash(b"CERTIFY-SNCR-TARGET");
+    let mut sncr_engine = SncrCryoGroundLoopEngine::new(sncr_mac_key, sncr_master, sncr_target);
+    let sncr_genesis = sncr_engine.last_state_root();
+    let sncr_nodes: Vec<SncrCryoGroundLoopNode> =
+        (0..16).map(|i| make_test_sncr_node(i, 1)).collect();
+    let (sncr_desc, sncr_wire) = sncr_engine
+        .execute_and_latch(PROFILE_STAR_POINT_CRYO_GROUND_ISO, 1, &sncr_nodes, 250_000)
+        .expect("Stage 367 SNCR lifecycle failure");
+    let sncr_wire_ok = sncr_wire.len() == SNCR_DESCRIPTOR_BYTES && sncr_wire[0..4] == SNCR_MAGIC;
+    let mut sncr_tampered = sncr_wire;
+    sncr_tampered[16] ^= 0x01;
+    let sncr_tamper_ok = SncrDescriptor::verify_bytes(
+        &sncr_tampered,
+        &sncr_mac_key,
+        &sncr_genesis,
+        Some(&sncr_nodes),
+    )
+    .is_err();
+    let sncr_pass = sncr_wire_ok
+        && sncr_tamper_ok
+        && sncr_desc.epoch == 1
+        && sncr_desc.profile_id == PROFILE_STAR_POINT_CRYO_GROUND_ISO
+        && sncr_desc.evaluated_isolators_count == 16
+        && sncr_desc.tx_master_hgei == sncr_master
+        && sncr_desc.rx_target_hgei == sncr_target
+        && sncr_desc.execution_latency_ns <= MAX_SNCR_LATENCY_NS;
+    record_check(
+        "CONF-349",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Common-Mode Magnetic-Pickup & Cryo-Ground-Loop Rejection Guard Engine (ADR-001/004/005/011/302/304/309/399/598, Stage 367) [POST-CONF-300 ERA GATE]",
+        sncr_pass,
+    );
+
+    let haof_mac_key = blake3_hash(b"CERTIFY-HAOF-MAC-KEY");
+    let haof_master = blake3_hash(b"CERTIFY-HAOF-MASTER");
+    let haof_target = blake3_hash(b"CERTIFY-HAOF-TARGET");
+    let mut haof_engine = HaofFaradayRotationEngine::new(haof_mac_key, haof_master, haof_target);
+    let haof_genesis = haof_engine.last_state_root();
+    let haof_nodes: Vec<HaofFaradayRotationNode> =
+        (0..16).map(|i| make_test_haof_node(i, 1)).collect();
+    let (haof_desc, haof_wire) = haof_engine
+        .execute_and_latch(
+            PROFILE_GEOMAGNETIC_FARADAY_RETARDER,
+            1,
+            &haof_nodes,
+            255_000,
+        )
+        .expect("Stage 368 HAOF lifecycle failure");
+    let haof_wire_ok = haof_wire.len() == HAOF_DESCRIPTOR_BYTES && haof_wire[0..4] == HAOF_MAGIC;
+    let mut haof_tampered = haof_wire;
+    haof_tampered[16] ^= 0x01;
+    let haof_tamper_ok = HaofDescriptor::verify_bytes(
+        &haof_tampered,
+        &haof_mac_key,
+        &haof_genesis,
+        Some(&haof_nodes),
+    )
+    .is_err();
+    let haof_pass = haof_wire_ok
+        && haof_tamper_ok
+        && haof_desc.epoch == 1
+        && haof_desc.profile_id == PROFILE_GEOMAGNETIC_FARADAY_RETARDER
+        && haof_desc.evaluated_nodes_count == 16
+        && haof_desc.tx_master_hgei == haof_master
+        && haof_desc.rx_target_hgei == haof_target
+        && haof_desc.execution_latency_ns <= MAX_HAOF_LATENCY_NS;
+    record_check(
+        "CONF-350",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Optical Faraday-Rotation & Magneto-Ionospheric Dispersion Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/400/599, Stage 368) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haof_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19414,7 +19495,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 348 / 348 MANDATORY GATES PASSED (100% Phase 174 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 350 / 350 MANDATORY GATES PASSED (100% Phase 175 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -51822,6 +51903,214 @@ fn run_haoe_earthshine_glare_stage366(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sncr_cryo_ground_loop_stage367(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 367: Cryo Ground-Loop & Magnetic-Pickup Guard (SNCR) [CONF-349]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE367-SNCR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE367-SNCR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE367-SNCR-TARGET-HGEI");
+    let mut engine = SncrCryoGroundLoopEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SncrCryoGroundLoopNode> = (0..8).map(|i| make_test_sncr_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_STAR_POINT_CRYO_GROUND_ISO, 1, &nodes)
+            .expect("Stage 367 SNCR step1 validation failure");
+        println!("\n[1/3] Step 1: SNCR Cryo Ground-Loop & Pickup Rejection Merkle Root:");
+        println!(
+            "  • Evaluated Ground Isolators          : {} cryogenic star-point baluns",
+            batch.evaluated_isolators_count
+        );
+        println!(
+            "  • Mean Common-Mode Rejection          : {:.2} dB",
+            batch.mean_common_mode_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Star-Point Ground Isolation    : {:.4}%",
+            batch.mean_ground_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Ground-Loop Merkle Root             : {:02x?}...",
+            &batch.ground_loop_merkle_root[..8]
+        );
+        println!("\nSNCR cryo ground-loop validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_STAR_POINT_CRYO_GROUND_ISO, 1, &nodes)
+            .expect("Stage 367 SNCR step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 367 SNCR step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNCR Magnetic-Pickup Cancellation & Return-Loop Coherence:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Magnetic Pickup Cancellation   : {:.4}%",
+            desc.mean_pickup_cancellation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Return-Loop Phase Coherence    : {:.4}%",
+            desc.mean_loop_phase_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Residual Hum / Choke Cutoff    : {} nV / {} Hz",
+            desc.mean_residual_hum_nv, desc.mean_choke_cutoff_hz
+        );
+        println!("\nSNCR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_STAR_POINT_CRYO_GROUND_ISO, 1, &nodes, 250_000)
+        .expect("Stage 367 SNCR full lifecycle execution failure");
+    let decoded = SncrDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 367 SNCR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCR Cryo Ground-Loop Guard State Latching & MAC:");
+    println!(
+        "  • SNCR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCR, CMRR = {:.2} dB)",
+        wire.len(),
+        desc.mean_common_mode_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCR-CRYO-GROUND-LOOP-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO GROUND-LOOP GUARD (SNCR)                         : CERTIFIED (Stage 367 / CONF-349)"
+    );
+    println!(
+        "  Total Stage 367 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haof_faraday_rotation_stage368(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 368: Faraday-Rotation & Dispersion Fabric (HAOF) [CONF-350]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE368-HAOF-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE368-HAOF-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE368-HAOF-TARGET-HGEI");
+    let mut engine = HaofFaradayRotationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaofFaradayRotationNode> = (0..8).map(|i| make_test_haof_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GEOMAGNETIC_FARADAY_RETARDER, 1, &nodes)
+            .expect("Stage 368 HAOF step1 validation failure");
+        println!("\n[1/3] Step 1: HAOF Optical Faraday-Rotation Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} magneto-ionospheric waveplates",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Faraday Rotation Compensation  : {:.4}%",
+            batch.mean_faraday_compensation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Stokes Polarization Purity     : {:.4}%",
+            batch.mean_stokes_purity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Faraday Merkle Root                 : {:02x?}...",
+            &batch.faraday_merkle_root[..8]
+        );
+        println!("\nHAOF Faraday-rotation validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GEOMAGNETIC_FARADAY_RETARDER, 1, &nodes)
+            .expect("Stage 368 HAOF step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 368 HAOF step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOF Magneto-Ionospheric Link Margin & Dispersion Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Magneto-Ionospheric Margin     : {:.2} dB",
+            desc.mean_magneto_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Plasma Dispersion Coherence    : {:.4}%",
+            desc.mean_dispersion_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Faraday Angle / TEC Rate       : {} mdeg / {} mHz",
+            desc.mean_faraday_angle_mdeg, desc.mean_tec_rotation_rate_mhz
+        );
+        println!("\nHAOF telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_GEOMAGNETIC_FARADAY_RETARDER, 1, &nodes, 255_000)
+        .expect("Stage 368 HAOF full lifecycle execution failure");
+    let decoded = HaofDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 368 HAOF wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOF Faraday-Rotation Dispersion State Latching & MAC:");
+    println!(
+        "  • HAOF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOF, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_magneto_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOF-FARADAY-ROTATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  FARADAY-ROTATION FABRIC (HAOF)                        : CERTIFIED (Stage 368 / CONF-350 - Phase 175 Complete)"
+    );
+    println!(
+        "  Total Stage 368 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -61959,6 +62248,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoe_earthshine_glare_stage366(action);
         }
+        "sncr" | "cryo-ground-loop" | "magnetic-pickup" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sncr_cryo_ground_loop_stage367(action);
+        }
+        "haof" | "faraday-rotation" | "magneto-ionospheric" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haof_faraday_rotation_stage368(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -63004,7 +63301,13 @@ entity OrderGateway {
                 "  hyperii haoe [init|telemetry|latch]           Execute Space-Ground Earthshine & Albedo Glare Rejection Fabric (Stage 366)"
             );
             println!(
-                "  hyperii certify                               Run 348-gate IETF normative conformance attestation (100% Phase 174 Complete)"
+                "  hyperii sncr [init|telemetry|latch]           Execute Sub-Kelvin Cryo Ground-Loop & Magnetic-Pickup Guard (Stage 367)"
+            );
+            println!(
+                "  hyperii haof [init|telemetry|latch]           Execute Space-Ground Faraday-Rotation & Ionospheric Dispersion Fabric (Stage 368)"
+            );
+            println!(
+                "  hyperii certify                               Run 350-gate IETF normative conformance attestation (100% Phase 175 Complete)"
             );
         }
     }

@@ -2172,6 +2172,19 @@ pub use nanowire_topological_braiding_cryo_eddy_current_guard::{
     SNEC_DOMAIN_CONTEXT, SNEC_FLAG_EDDY_DAMPED, SNEC_FLAG_LORENTZ_BALANCED,
     SNEC_FLAG_PQ_AUTHENTICATED, SNEC_FLAG_THERMAL_STRAPS_LOCKED, SNEC_MAGIC, SNEC_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_ground_loop_guard;
+pub use nanowire_topological_braiding_cryo_ground_loop_guard::{
+    compute_sncr_mac, derive_merkle_root_sncr, derive_post_state_root_sncr,
+    derive_telemetry_digest_sncr, is_valid_sncr_profile, make_test_sncr_node,
+    SncrCryoGroundLoopEngine, SncrCryoGroundLoopNode, SncrDescriptor, SncrError,
+    SncrValidatedBatch, MAX_SNCR_LATENCY_NS, MIN_SNCR_COMMON_MODE_REJECTION_DB_X100,
+    MIN_SNCR_GROUND_ISOLATION_PPM, MIN_SNCR_LOOP_PHASE_COHERENCE_PPM,
+    MIN_SNCR_PICKUP_CANCELLATION_PPM, PROFILE_BIFILAR_MAGNETIC_PICKUP_CHOKE,
+    PROFILE_STAR_POINT_CRYO_GROUND_ISO, PROFILE_TRIAX_COMMON_MODE_BALUN, SNCR_DEFAULT_FLAGS,
+    SNCR_DESCRIPTOR_BYTES, SNCR_DOMAIN_CONTEXT, SNCR_FLAG_COMMON_MODE_REJECTED,
+    SNCR_FLAG_GROUND_STAR_ISOLATED, SNCR_FLAG_MAGNETIC_PICKUP_NULLED, SNCR_FLAG_PQ_AUTHENTICATED,
+    SNCR_MAGIC, SNCR_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
