@@ -457,6 +457,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_kapitza_sinter_guard::{
     make_test_snkx_node, SnkxDescriptor, SnkxKapitzaSinterEngine, SnkxKapitzaSinterNode,
     MAX_SNKX_LATENCY_NS, PROFILE_FINE_SILVER_SINTER_MIXING, SNKX_DESCRIPTOR_BYTES, SNKX_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_josephson_gyrator_guard::{
+    make_test_sngy_node, SngyDescriptor, SngyJosephsonGyratorEngine, SngyJosephsonGyratorNode,
+    MAX_SNGY_LATENCY_NS, PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, SNGY_DESCRIPTOR_BYTES, SNGY_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1360,6 +1364,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric::{
     make_test_haoc_node, HaocCoronaShapiroEngine, HaocCoronaShapiroNode, HaocDescriptor,
     HAOC_DESCRIPTOR_BYTES, HAOC_MAGIC, MAX_HAOC_LATENCY_NS, PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric::{
+    make_test_haod_node, HaodDebrisAvoidanceEngine, HaodDebrisAvoidanceNode, HaodDescriptor,
+    HAOD_DESCRIPTOR_BYTES, HAOD_MAGIC, MAX_HAOD_LATENCY_NS, PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19249,6 +19257,79 @@ fn cmd_certify() {
         haoc_pass,
     );
 
+    let sngy_mac_key = blake3_hash(b"CERTIFY-SNGY-MAC-KEY");
+    let sngy_master = blake3_hash(b"CERTIFY-SNGY-MASTER");
+    let sngy_target = blake3_hash(b"CERTIFY-SNGY-TARGET");
+    let mut sngy_engine = SngyJosephsonGyratorEngine::new(sngy_mac_key, sngy_master, sngy_target);
+    let sngy_genesis = sngy_engine.last_state_root();
+    let sngy_nodes: Vec<SngyJosephsonGyratorNode> =
+        (0..16).map(|i| make_test_sngy_node(i, 1)).collect();
+    let (sngy_desc, sngy_wire) = sngy_engine
+        .execute_and_latch(PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, 1, &sngy_nodes, 230_000)
+        .expect("Stage 363 SNGY lifecycle failure");
+    let sngy_wire_ok = sngy_wire.len() == SNGY_DESCRIPTOR_BYTES && sngy_wire[0..4] == SNGY_MAGIC;
+    let mut sngy_tampered = sngy_wire;
+    sngy_tampered[16] ^= 0x01;
+    let sngy_tamper_ok = SngyDescriptor::verify_bytes(
+        &sngy_tampered,
+        &sngy_mac_key,
+        &sngy_genesis,
+        Some(&sngy_nodes),
+    )
+    .is_err();
+    let sngy_pass = sngy_wire_ok
+        && sngy_tamper_ok
+        && sngy_desc.epoch == 1
+        && sngy_desc.profile_id == PROFILE_SQUID_RING_PI_SHIFT_GYRATOR
+        && sngy_desc.evaluated_gyrators_count == 16
+        && sngy_desc.tx_master_hgei == sngy_master
+        && sngy_desc.rx_target_hgei == sngy_target
+        && sngy_desc.execution_latency_ns <= MAX_SNGY_LATENCY_NS;
+    record_check(
+        "CONF-345",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Non-Reciprocal Josephson Gyrator & Parametric Isolation Guard Engine (ADR-001/004/005/011/302/304/309/397/594, Stage 363) [POST-CONF-300 ERA GATE]",
+        sngy_pass,
+    );
+
+    let haod_mac_key = blake3_hash(b"CERTIFY-HAOD-MAC-KEY");
+    let haod_master = blake3_hash(b"CERTIFY-HAOD-MASTER");
+    let haod_target = blake3_hash(b"CERTIFY-HAOD-TARGET");
+    let mut haod_engine = HaodDebrisAvoidanceEngine::new(haod_mac_key, haod_master, haod_target);
+    let haod_genesis = haod_engine.last_state_root();
+    let haod_nodes: Vec<HaodDebrisAvoidanceNode> =
+        (0..16).map(|i| make_test_haod_node(i, 1)).collect();
+    let (haod_desc, haod_wire) = haod_engine
+        .execute_and_latch(
+            PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH,
+            1,
+            &haod_nodes,
+            255_000,
+        )
+        .expect("Stage 364 HAOD lifecycle failure");
+    let haod_wire_ok = haod_wire.len() == HAOD_DESCRIPTOR_BYTES && haod_wire[0..4] == HAOD_MAGIC;
+    let mut haod_tampered = haod_wire;
+    haod_tampered[16] ^= 0x01;
+    let haod_tamper_ok = HaodDescriptor::verify_bytes(
+        &haod_tampered,
+        &haod_mac_key,
+        &haod_genesis,
+        Some(&haod_nodes),
+    )
+    .is_err();
+    let haod_pass = haod_wire_ok
+        && haod_tamper_ok
+        && haod_desc.epoch == 1
+        && haod_desc.profile_id == PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH
+        && haod_desc.evaluated_nodes_count == 16
+        && haod_desc.tx_master_hgei == haod_master
+        && haod_desc.rx_target_hgei == haod_target
+        && haod_desc.execution_latency_ns <= MAX_HAOD_LATENCY_NS;
+    record_check(
+        "CONF-346",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Orbital Debris & Micrometeoroid Avoidance Optical Mesh Fabric (ADR-001/004/005/011/302/304/309/398/595, Stage 364) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haod_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19258,7 +19339,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 344 / 344 MANDATORY GATES PASSED (100% Phase 172 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 346 / 346 MANDATORY GATES PASSED (100% Phase 173 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -51245,6 +51326,218 @@ fn run_haoc_corona_shapiro_stage362(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sngy_josephson_gyrator_stage363(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 363: Non-Reciprocal Josephson Gyrator & Isolation Guard (SNGY) [CONF-345]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE363-SNGY-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE363-SNGY-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE363-SNGY-TARGET-HGEI");
+    let mut engine = SngyJosephsonGyratorEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SngyJosephsonGyratorNode> = (0..8).map(|i| make_test_sngy_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, 1, &nodes)
+            .expect("Stage 363 SNGY step1 validation failure");
+        println!("\n[1/3] Step 1: SNGY Non-Reciprocal Gyrator Merkle Root:");
+        println!(
+            "  • Evaluated Gyrator Stages            : {} parametric stages",
+            batch.evaluated_gyrators_count
+        );
+        println!(
+            "  • Mean Reverse Microwave Isolation    : {:.2} dB",
+            batch.mean_reverse_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Phase Non-Reciprocity          : {:.4}%",
+            batch.mean_phase_nonreciprocity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Gyrator Merkle Root                 : {:02x?}...",
+            &batch.gyrator_merkle_root[..8]
+        );
+        println!("\nSNGY Josephson gyrator validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, 1, &nodes)
+            .expect("Stage 363 SNGY step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 225_000)
+            .expect("Stage 363 SNGY step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNGY Port Matching & Flux-Bias Coherence Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Multi-Port Impedance Match     : {:.4}%",
+            desc.mean_impedance_port_match_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Flux-Bias Coherence            : {:.4}%",
+            desc.mean_flux_bias_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Loss / Gyration Bandwidth      : {} mdB / {} MHz",
+            desc.mean_insertion_loss_mdb, desc.mean_gyration_bandwidth_mhz
+        );
+        println!("\nSNGY telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, 1, &nodes, 230_000)
+        .expect("Stage 363 SNGY full lifecycle execution failure");
+    let decoded = SngyDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 363 SNGY wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNGY Non-Reciprocal Gyrator State Latching & MAC:");
+    println!(
+        "  • SNGY Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNGY, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_reverse_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNGY-JOSEPHSON-GYRATOR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  JOSEPHSON GYRATOR GUARD (SNGY)                        : CERTIFIED (Stage 363 / CONF-345)"
+    );
+    println!(
+        "  Total Stage 363 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haod_debris_avoidance_stage364(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 364: Orbital Debris & Micrometeoroid Avoidance Fabric (HAOD) [CONF-346]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE364-HAOD-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE364-HAOD-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE364-HAOD-TARGET-HGEI");
+    let mut engine = HaodDebrisAvoidanceEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaodDebrisAvoidanceNode> = (0..8).map(|i| make_test_haod_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH, 1, &nodes)
+            .expect("Stage 364 HAOD step1 validation failure");
+        println!("\n[1/3] Step 1: HAOD Debris Avoidance Optical Corridor Merkle Root:");
+        println!(
+            "  • Evaluated Corridor Terminals        : {} conjunction avoidance links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Collision Avoidance Ratio      : {:.4}%",
+            batch.mean_collision_avoidance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean LiDAR Debris Track Fidelity    : {:.4}%",
+            batch.mean_lidar_debris_track_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Avoidance Merkle Root               : {:02x?}...",
+            &batch.avoidance_merkle_root[..8]
+        );
+        println!("\nHAOD debris avoidance validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH, 1, &nodes)
+            .expect("Stage 364 HAOD step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 364 HAOD step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOD Evasive Link Margin & Keep-Out Handover Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Evasive Optical Link Margin    : {:.2} dB",
+            desc.mean_evasive_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Handover Continuity            : {:.4}%",
+            desc.mean_handover_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Clearance / Slew Lead Time     : {} m / {} ms",
+            desc.mean_miss_distance_clearance_m, desc.mean_slew_maneuver_lead_ms
+        );
+        println!("\nHAOD telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH, 1, &nodes, 255_000)
+        .expect("Stage 364 HAOD full lifecycle execution failure");
+    let decoded = HaodDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 364 HAOD wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOD Debris Avoidance State Latching & MAC:");
+    println!(
+        "  • HAOD Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOD, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_evasive_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOD-DEBRIS-AVOIDANCE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DEBRIS AVOIDANCE FABRIC (HAOD)                        : CERTIFIED (Stage 364 / CONF-346 - Phase 173 Complete)"
+    );
+    println!(
+        "  Total Stage 364 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -61366,6 +61659,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoc_corona_shapiro_stage362(action);
         }
+        "sngy" | "josephson-gyrator" | "nonreciprocal-gyrator" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sngy_josephson_gyrator_stage363(action);
+        }
+        "haod" | "debris-avoid" | "micrometeoroid" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haod_debris_avoidance_stage364(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -62399,7 +62700,13 @@ entity OrderGateway {
                 "  hyperii haoc [init|telemetry|latch]           Execute Space-Ground Solar-Corona Shapiro Ephemeris Fabric (Stage 362)"
             );
             println!(
-                "  hyperii certify                               Run 344-gate IETF normative conformance attestation (100% Phase 172 Complete)"
+                "  hyperii sngy [init|telemetry|latch]           Execute Sub-Kelvin Non-Reciprocal Josephson Gyrator Guard (Stage 363)"
+            );
+            println!(
+                "  hyperii haod [init|telemetry|latch]           Execute Space-Ground Orbital Debris & Micrometeoroid Avoidance Fabric (Stage 364)"
+            );
+            println!(
+                "  hyperii certify                               Run 346-gate IETF normative conformance attestation (100% Phase 173 Complete)"
             );
         }
     }

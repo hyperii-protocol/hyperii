@@ -2148,6 +2148,18 @@ pub use nanowire_topological_braiding_cryo_kapitza_sinter_guard::{
     SNKX_DOMAIN_CONTEXT, SNKX_FLAG_KAPITZA_BRIDGE_LOCKED, SNKX_FLAG_PHONON_IMPEDANCE_MATCHED,
     SNKX_FLAG_PQ_AUTHENTICATED, SNKX_FLAG_SINTER_SURFACE_WETTED, SNKX_MAGIC, SNKX_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_josephson_gyrator_guard;
+pub use nanowire_topological_braiding_cryo_josephson_gyrator_guard::{
+    compute_sngy_mac, derive_merkle_root_sngy, derive_post_state_root_sngy,
+    derive_telemetry_digest_sngy, is_valid_sngy_profile, make_test_sngy_node, SngyDescriptor,
+    SngyError, SngyJosephsonGyratorEngine, SngyJosephsonGyratorNode, SngyValidatedBatch,
+    MAX_SNGY_LATENCY_NS, MIN_SNGY_FLUX_BIAS_COHERENCE_PPM, MIN_SNGY_IMPEDANCE_PORT_MATCH_PPM,
+    MIN_SNGY_PHASE_NONRECIPROCITY_PPM, MIN_SNGY_REVERSE_ISOLATION_DB_X100,
+    PROFILE_DUAL_PUMP_PARAMETRIC_GYRATOR, PROFILE_KINETIC_NONRECIPROCAL_BRIDGE,
+    PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, SNGY_DEFAULT_FLAGS, SNGY_DESCRIPTOR_BYTES,
+    SNGY_DOMAIN_CONTEXT, SNGY_FLAG_NONRECIPROCAL_LOCKED, SNGY_FLAG_PQ_AUTHENTICATED,
+    SNGY_FLAG_PUMP_ISOLATION_ACTIVE, SNGY_FLAG_QUARTER_WAVE_SHUNTED, SNGY_MAGIC, SNGY_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

@@ -2117,6 +2117,19 @@ pub use space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric::{
     MIN_HAOC_SHAPIRO_COMPENSATION_PPM, PROFILE_CORONAL_STREAMER_GROUP_DELAY,
     PROFILE_DUAL_FREQUENCY_PLASMA_CAL_LOOP, PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO,
 };
+pub mod space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric;
+pub use space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric::{
+    compute_haod_mac, derive_merkle_root_haod, derive_post_state_root_haod,
+    derive_telemetry_digest_haod, is_valid_haod_profile, make_test_haod_node,
+    HaodDebrisAvoidanceEngine, HaodDebrisAvoidanceNode, HaodDescriptor, HaodError,
+    HaodValidatedBatch, HAOD_DEFAULT_FLAGS, HAOD_DESCRIPTOR_BYTES, HAOD_DOMAIN_CONTEXT,
+    HAOD_FLAG_CONJUNCTION_SLEW_READY, HAOD_FLAG_DEBRIS_TRACK_LOCKED,
+    HAOD_FLAG_OPTICAL_HANDOVER_ARMED, HAOD_FLAG_PQ_AUTHENTICATED, HAOD_MAGIC, HAOD_WIRE_VERSION,
+    MAX_HAOD_LATENCY_NS, MIN_HAOD_COLLISION_AVOIDANCE_PPM, MIN_HAOD_EVASIVE_LINK_MARGIN_DB_X100,
+    MIN_HAOD_HANDOVER_CONTINUITY_PPM, MIN_HAOD_LIDAR_DEBRIS_TRACK_PPM,
+    PROFILE_LAGRANGE_HALO_KEEP_OUT_BRIDGE, PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH,
+    PROFILE_MICROMETEOROID_FLUX_DODGE_ARRAY,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
