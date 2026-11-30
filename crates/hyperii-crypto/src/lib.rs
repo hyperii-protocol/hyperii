@@ -2308,6 +2308,19 @@ pub use nanowire_topological_braiding_cryo_seebeck_emf_guard::{
     SNSE_DOMAIN_CONTEXT, SNSE_FLAG_ISOTHERMAL_ANCHOR_LOCKED, SNSE_FLAG_PQ_AUTHENTICATED,
     SNSE_FLAG_REVERSAL_CHOPPED, SNSE_FLAG_SEEBECK_EMF_NULLED, SNSE_MAGIC, SNSE_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_triboelectric_guard;
+pub use nanowire_topological_braiding_cryo_triboelectric_guard::{
+    compute_sntb_mac, derive_merkle_root_sntb, derive_post_state_root_sntb,
+    derive_telemetry_digest_sntb, is_valid_sntb_profile, make_test_sntb_node, SntbDescriptor,
+    SntbError, SntbTriboelectricEngine, SntbTriboelectricNode, SntbValidatedBatch,
+    MAX_SNTB_LATENCY_NS, MIN_SNTB_CHARGE_BLEED_REJECTION_DB_X100,
+    MIN_SNTB_DIELECTRIC_BLEED_UNIFORMITY_PPM, MIN_SNTB_FALSE_LATCH_IMMUNITY_PPM,
+    MIN_SNTB_STICK_SLIP_DAMPING_PPM, PROFILE_GRAPHITE_JACKET_ESD_BLEED,
+    PROFILE_POLYIMIDE_TENSION_ANCHOR_CLIP, PROFILE_SEMI_CONDUCTIVE_PTFE_SHIELD, SNTB_DEFAULT_FLAGS,
+    SNTB_DESCRIPTOR_BYTES, SNTB_DOMAIN_CONTEXT, SNTB_FLAG_CHARGE_DISSIPATED,
+    SNTB_FLAG_CRACKLE_SUPPRESSED, SNTB_FLAG_PQ_AUTHENTICATED, SNTB_FLAG_STICK_SLIP_DAMPED,
+    SNTB_MAGIC, SNTB_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

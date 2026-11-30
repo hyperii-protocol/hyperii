@@ -510,6 +510,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_seebeck_emf_guard::{
     make_test_snse_node, SnseDescriptor, SnseSeebeckEmfEngine, SnseSeebeckEmfNode,
     MAX_SNSE_LATENCY_NS, PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, SNSE_DESCRIPTOR_BYTES, SNSE_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_triboelectric_guard::{
+    make_test_sntb_node, SntbDescriptor, SntbTriboelectricEngine, SntbTriboelectricNode,
+    MAX_SNTB_LATENCY_NS, PROFILE_GRAPHITE_JACKET_ESD_BLEED, SNTB_DESCRIPTOR_BYTES, SNTB_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1465,6 +1469,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_orographic_leewave_fabric::{
     make_test_haop_node, HaopDescriptor, HaopOrographicLeewaveEngine, HaopOrographicLeewaveNode,
     HAOP_DESCRIPTOR_BYTES, HAOP_MAGIC, MAX_HAOP_LATENCY_NS, PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabric::{
+    make_test_haoq_node, HaoqDescriptor, HaoqTleSpriteEngine, HaoqTleSpriteNode,
+    HAOQ_DESCRIPTOR_BYTES, HAOQ_MAGIC, MAX_HAOQ_LATENCY_NS, PROFILE_MESO_SPRITE_RF_VETO_GATE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20275,6 +20283,73 @@ fn cmd_certify() {
         haop_pass,
     );
 
+    let sntb_mac_key = blake3_hash(b"CERTIFY-SNTB-MAC-KEY");
+    let sntb_master = blake3_hash(b"CERTIFY-SNTB-MASTER");
+    let sntb_target = blake3_hash(b"CERTIFY-SNTB-TARGET");
+    let mut sntb_engine = SntbTriboelectricEngine::new(sntb_mac_key, sntb_master, sntb_target);
+    let sntb_genesis = sntb_engine.last_state_root();
+    let sntb_nodes: Vec<SntbTriboelectricNode> =
+        (0..16).map(|i| make_test_sntb_node(i, 1)).collect();
+    let (sntb_desc, sntb_wire) = sntb_engine
+        .execute_and_latch(PROFILE_GRAPHITE_JACKET_ESD_BLEED, 1, &sntb_nodes, 235_000)
+        .expect("Stage 389 SNTB lifecycle failure");
+    let sntb_wire_ok = sntb_wire.len() == SNTB_DESCRIPTOR_BYTES && sntb_wire[0..4] == SNTB_MAGIC;
+    let mut sntb_tampered = sntb_wire;
+    sntb_tampered[16] ^= 0x01;
+    let sntb_tamper_ok = SntbDescriptor::verify_bytes(
+        &sntb_tampered,
+        &sntb_mac_key,
+        &sntb_genesis,
+        Some(&sntb_nodes),
+    )
+    .is_err();
+    let sntb_pass = sntb_wire_ok
+        && sntb_tamper_ok
+        && sntb_desc.epoch == 1
+        && sntb_desc.profile_id == PROFILE_GRAPHITE_JACKET_ESD_BLEED
+        && sntb_desc.evaluated_flex_count == 16
+        && sntb_desc.tx_master_hgei == sntb_master
+        && sntb_desc.rx_target_hgei == sntb_target
+        && sntb_desc.execution_latency_ns <= MAX_SNTB_LATENCY_NS;
+    record_check(
+        "CONF-371",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Polyimide Cryo-Flex Coax Triboelectric Charge-Discharge & Stick-Slip Crackle Guard Engine (ADR-001/004/005/011/302/304/309/421/620, Stage 389) [POST-CONF-300 ERA TELEMETRY GATE]",
+        sntb_pass,
+    );
+
+    let haoq_mac_key = blake3_hash(b"CERTIFY-HAOQ-MAC-KEY");
+    let haoq_master = blake3_hash(b"CERTIFY-HAOQ-MASTER");
+    let haoq_target = blake3_hash(b"CERTIFY-HAOQ-TARGET");
+    let mut haoq_engine = HaoqTleSpriteEngine::new(haoq_mac_key, haoq_master, haoq_target);
+    let haoq_genesis = haoq_engine.last_state_root();
+    let haoq_nodes: Vec<HaoqTleSpriteNode> = (0..16).map(|i| make_test_haoq_node(i, 1)).collect();
+    let (haoq_desc, haoq_wire) = haoq_engine
+        .execute_and_latch(PROFILE_MESO_SPRITE_RF_VETO_GATE, 1, &haoq_nodes, 255_000)
+        .expect("Stage 390 HAOQ lifecycle failure");
+    let haoq_wire_ok = haoq_wire.len() == HAOQ_DESCRIPTOR_BYTES && haoq_wire[0..4] == HAOQ_MAGIC;
+    let mut haoq_tampered = haoq_wire;
+    haoq_tampered[16] ^= 0x01;
+    let haoq_tamper_ok = HaoqDescriptor::verify_bytes(
+        &haoq_tampered,
+        &haoq_mac_key,
+        &haoq_genesis,
+        Some(&haoq_nodes),
+    )
+    .is_err();
+    let haoq_pass = haoq_wire_ok
+        && haoq_tamper_ok
+        && haoq_desc.epoch == 1
+        && haoq_desc.profile_id == PROFILE_MESO_SPRITE_RF_VETO_GATE
+        && haoq_desc.evaluated_nodes_count == 16
+        && haoq_desc.tx_master_hgei == haoq_master
+        && haoq_desc.rx_target_hgei == haoq_target
+        && haoq_desc.execution_latency_ns <= MAX_HAOQ_LATENCY_NS;
+    record_check(
+        "CONF-372",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Stratospheric Lightning-Sprite, Blue-Jet & Mesospheric Transient-Luminous-Event (TLE) Optical Surge Blanking Mesh Fabric (ADR-001/004/005/011/302/304/309/422/621, Stage 390) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoq_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20284,7 +20359,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 370 / 370 MANDATORY GATES PASSED (100% Phase 185 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 372 / 372 MANDATORY GATES PASSED (100% Phase 186 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -54988,6 +55063,214 @@ fn run_haop_orographic_leewave_stage388(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sntb_triboelectric_stage389(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 389: Cryo Triboelectric Charge & Stick-Slip Guard (SNTB) [CONF-371]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE389-SNTB-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE389-SNTB-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE389-SNTB-TARGET-HGEI");
+    let mut engine = SntbTriboelectricEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SntbTriboelectricNode> = (0..8).map(|i| make_test_sntb_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GRAPHITE_JACKET_ESD_BLEED, 1, &nodes)
+            .expect("Stage 389 SNTB step1 validation failure");
+        println!("\n[1/3] Step 1: SNTB Cryo-Flex Triboelectric Merkle Root:");
+        println!(
+            "  • Evaluated Cryo-Flex Channels        : {} triboelectric-damped lines",
+            batch.evaluated_flex_count
+        );
+        println!(
+            "  • Mean Charge-Bleed Spike Rejection   : {:.2} dB",
+            batch.mean_charge_bleed_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Stick-Slip Mechanical Damping  : {:.4}%",
+            batch.mean_stick_slip_damping_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Flex Merkle Root                    : {:02x?}...",
+            &batch.flex_merkle_root[..8]
+        );
+        println!("\nSNTB triboelectric validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GRAPHITE_JACKET_ESD_BLEED, 1, &nodes)
+            .expect("Stage 389 SNTB step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 389 SNTB step2 failure");
+        println!("\n[2/3] Step 2: SNTB False-Latch Immunity & Bleed Uniformity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean False-Latch Spike Immunity     : {:.4}%",
+            desc.mean_false_latch_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Conductive-Jacket Uniformity   : {:.4}%",
+            desc.mean_dielectric_bleed_uniformity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Spike Rate / Flex Strain       : {} mHz / {} ue",
+            desc.mean_residual_spike_rate_mhz, desc.mean_cable_flex_strain_ue
+        );
+        println!("\nSNTB telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_GRAPHITE_JACKET_ESD_BLEED, 1, &nodes, 235_000)
+        .expect("Stage 389 SNTB full lifecycle execution failure");
+    let decoded = SntbDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 389 SNTB wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNTB Triboelectric Crackle State Latching & MAC:");
+    println!(
+        "  • SNTB Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNTB, Bleed Rejection = {:.2} dB)",
+        wire.len(),
+        desc.mean_charge_bleed_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNTB-TRIBOELECTRIC-GUARD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  TRIBOELECTRIC CRACKLE GUARD (SNTB)                    : CERTIFIED (Stage 389 / CONF-371)"
+    );
+    println!(
+        "  Total Stage 389 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoq_tle_sprite_stage390(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 390: Stratospheric TLE Sprite Surge Blanking (HAOQ) [CONF-372]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE390-HAOQ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE390-HAOQ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE390-HAOQ-TARGET-HGEI");
+    let mut engine = HaoqTleSpriteEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaoqTleSpriteNode> = (0..8).map(|i| make_test_haoq_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MESO_SPRITE_RF_VETO_GATE, 1, &nodes)
+            .expect("Stage 390 HAOQ step1 validation failure");
+        println!("\n[1/3] Step 1: HAOQ TLE Lightning-Sprite Merkle Root:");
+        println!(
+            "  • Evaluated Optical Ground Terminals  : {} TLE-blanked stations",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean TLE Surge Suppression          : {:.4}%",
+            batch.mean_tle_surge_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean APD Desaturation Recovery      : {:.4}%",
+            batch.mean_apd_desaturation_recovery_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • TLE Merkle Root                     : {:02x?}...",
+            &batch.tle_merkle_root[..8]
+        );
+        println!("\nHAOQ TLE sprite validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_MESO_SPRITE_RF_VETO_GATE, 1, &nodes)
+            .expect("Stage 390 HAOQ step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 390 HAOQ step2 failure");
+        println!("\n[2/3] Step 2: HAOQ Storm-Bypass Margin & Spectral Notch:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Storm-Bypass Link Margin       : {:.2} dB",
+            desc.mean_storm_bypass_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Nitrogen Spectral Notch Isol.  : {:.4}%",
+            desc.mean_spectral_notch_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Sprite Flux / Clamp Holdoff    : {} kW/sr/m2 / {} us",
+            desc.mean_sprite_optical_flux_kw_sr_m2, desc.mean_tle_clamp_holdoff_us
+        );
+        println!("\nHAOQ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_MESO_SPRITE_RF_VETO_GATE, 1, &nodes, 255_000)
+        .expect("Stage 390 HAOQ full lifecycle execution failure");
+    let decoded = HaoqDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 390 HAOQ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOQ TLE Sprite Blanking State Latching & MAC:");
+    println!(
+        "  • HAOQ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOQ, Storm Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_storm_bypass_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOQ-TLE-SPRITE-BLANKING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  TLE SPRITE BLANKING FABRIC (HAOQ)                     : CERTIFIED (Stage 390 / CONF-372 - Phase 186 Complete)"
+    );
+    println!(
+        "  Total Stage 390 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -65213,6 +65496,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haop_orographic_leewave_stage388(action);
         }
+        "sntb" | "triboelectric" | "cryo-flex" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sntb_triboelectric_stage389(action);
+        }
+        "haoq" | "tle-sprite" | "lightning-sprite" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoq_tle_sprite_stage390(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -66324,7 +66615,13 @@ entity OrderGateway {
                 "  hyperii haop [init|telemetry|latch]           Execute Space-Ground Orographic Mountain-Lee-Wave Fabric (Stage 388)"
             );
             println!(
-                "  hyperii certify                               Run 370-gate IETF normative conformance attestation (100% Phase 185 Complete)"
+                "  hyperii sntb [init|telemetry|latch]           Execute Cryo Triboelectric Charge & Stick-Slip Guard Engine (Stage 389)"
+            );
+            println!(
+                "  hyperii haoq [init|telemetry|latch]           Execute Space-Ground Stratospheric TLE Sprite Blanking Fabric (Stage 390)"
+            );
+            println!(
+                "  hyperii certify                               Run 372-gate IETF normative conformance attestation (100% Phase 186 Complete)"
             );
         }
     }

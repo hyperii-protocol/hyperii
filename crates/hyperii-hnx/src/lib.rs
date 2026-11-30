@@ -2282,6 +2282,18 @@ pub use space_ground_cv_anyonic_interplanetary_orographic_leewave_fabric::{
     MIN_HAOP_ROTOR_SHEAR_REJECTION_PPM, PROFILE_DOWNWIND_RIDGE_DIVERSITY_MESH,
     PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, PROFILE_ROTOR_EDDY_FEEDFORWARD_AO,
 };
+pub mod space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabric;
+pub use space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabric::{
+    compute_haoq_mac, derive_merkle_root_haoq, derive_post_state_root_haoq,
+    derive_telemetry_digest_haoq, is_valid_haoq_profile, make_test_haoq_node, HaoqDescriptor,
+    HaoqError, HaoqTleSpriteEngine, HaoqTleSpriteNode, HaoqValidatedBatch, HAOQ_DEFAULT_FLAGS,
+    HAOQ_DESCRIPTOR_BYTES, HAOQ_DOMAIN_CONTEXT, HAOQ_FLAG_APD_CLAMP_PROTECTED,
+    HAOQ_FLAG_PQ_AUTHENTICATED, HAOQ_FLAG_SPRITE_NOTCH_FILTERED, HAOQ_FLAG_TLE_PREDICTION_GATED,
+    HAOQ_MAGIC, HAOQ_WIRE_VERSION, MAX_HAOQ_LATENCY_NS, MIN_HAOQ_APD_DESATURATION_RECOVERY_PPM,
+    MIN_HAOQ_SPECTRAL_NOTCH_ISOLATION_PPM, MIN_HAOQ_STORM_BYPASS_LINK_MARGIN_DB_X100,
+    MIN_HAOQ_TLE_SURGE_SUPPRESSION_PPM, PROFILE_APD_SURGE_HYSTERESIS_CLAMP,
+    PROFILE_BLUE_JET_NITROGEN_NOTCH, PROFILE_MESO_SPRITE_RF_VETO_GATE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
