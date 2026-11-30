@@ -6,28 +6,28 @@ Updated automatically at session end per `GEMINI.md` so work resumes seamlessly 
 
 ## 1. Latest Completed Baseline
 
-- **Baseline Phase:** **Phase 189 Complete** (Stages **395 & 396** — `SNCS` & `HAOT`)
-- **Latest Verified Commit:** *(Phase 189 commit on `main`; prior baseline `56de1fd`)*
+- **Baseline Phase:** **Phase 190 Complete** (Stages **397 & 398** — `SNND` & `HAOU`)
+- **Latest Verified Commit:** *(Phase 190 commit on `main`; prior baseline `936e8d3`)*
 - **Master Progress (`Stage 400 Horizon`):**
-  - **Stages Completed:** **396 / 400** (**99.00%**)
-  - **Phases Completed:** **189 / 191**
-  - **Remaining Implementation:** **4 / 400 stages / 2 phases** (**1.00%**)
-  - **Normative Counters:** `CONF-001..CONF-378` (**378 / 378** passed) | `ADR-001`–`ADR-627` | `Ch. 1`–`Ch. 380`
-  - **Workspace Verification:** **2,907 / 2,907** tests passing across **393** test suites (`0 failed; 0 ignored`), **11-crate** `cargo fmt --check` pass, strict `cargo clippy --workspace --all-targets -- -D warnings` pass, and all **9 gates** of `scripts/verify-all.ps1` passed on Windows (`2026-11-30`).
+  - **Stages Completed:** **398 / 400** (**99.50%**)
+  - **Phases Completed:** **190 / 191**
+  - **Remaining Implementation:** **2 / 400 stages / 1 phase** (**0.50%**)
+  - **Normative Counters:** `CONF-001..CONF-380` (**380 / 380** passed) | `ADR-001`–`ADR-629` | `Ch. 1`–`Ch. 382`
+  - **Workspace Verification:** **2,929 / 2,929** tests passing across **395** test suites (`0 failed; 0 ignored`), **11-crate** `cargo fmt --check` pass, strict `cargo clippy --workspace --all-targets -- -D warnings` pass, and all **9 gates** of `scripts/verify-all.ps1` passed on Windows (`2026-11-30`).
 
-### Phase 189 Deliverables
-1. **Stage 395 (`SNCS` — `ADR-626` / `CONF-377` / Ch. 379):** [`crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_cryosorption_pump_guard.rs`](../crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_cryosorption_pump_guard.rs) & [`crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_cryosorption_pump_guard_tests.rs`](../crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_cryosorption_pump_guard_tests.rs) — 240B `SncsDescriptor` (`Magic = SNCS`), MAC domain `HYPERII-V3-SNCS-CRYOSORPTION-V1`, `5` unit + `5` integration + `1` chaos determinism tests (`+11`), CLI `hyperii sncs [init|telemetry|latch]`.
-2. **Stage 396 (`HAOT` — `ADR-627` / `CONF-378` / Ch. 380):** [`crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric.rs`](../crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric.rs) & [`crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric_tests.rs`](../crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric_tests.rs) — 240B `HaotDescriptor` (`Magic = HAOT`), MAC domain `HYPERII-V3-HAOT-DEW-AIRKNIFE-V1`, `5` unit + `5` integration + `1` chaos determinism tests (`+11`), CLI `hyperii haot [init|telemetry|latch]`.
-3. **Conformance, Chaos & Docs Parity:** Updated `crates/hyperii-sim/tests/chaos_determinism_tests.rs`, `crates/hyperii-cli/src/main.rs` (`CONF-377`, `CONF-378`, `378 / 378`), `scripts/verify-all.ps1`, `scripts/verify-all.sh`, `README.md`, `CHANGELOG.md`, `docs/STAGES_OF_IMPLEMENTATION.md`, `specs/adr/ADR-INDEX.md`, `audits/THREAT_MODEL_STRIDE.md`, `docs/MASTER_TRACEABILITY_MATRIX.md`, `docs/WIKI.md`, and `docs/SESSION_HANDOFF.md`.
+### Phase 190 Deliverables
+1. **Stage 397 (`SNND` — `ADR-628` / `CONF-379` / Ch. 381):** [`crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_nuclear_demag_guard.rs`](../crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_nuclear_demag_guard.rs) & [`crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_nuclear_demag_guard_tests.rs`](../crates/hyperii-crypto/tests/nanowire_topological_braiding_cryo_nuclear_demag_guard_tests.rs) — 240B `SnndDescriptor` (`Magic = SNND`), MAC domain `HYPERII-V3-SNND-NUCLEAR-DEMAG-V1`, `5` unit + `5` integration + `1` chaos determinism tests (`+11`), CLI `hyperii snnd [init|telemetry|latch]`.
+2. **Stage 398 (`HAOU` — `ADR-629` / `CONF-380` / Ch. 382):** [`crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric.rs`](../crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric.rs) & [`crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric_tests.rs`](../crates/hyperii-hnx/tests/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric_tests.rs) — 240B `HaouDescriptor` (`Magic = HAOU`), MAC domain `HYPERII-V3-HAOU-WIND-BUFFETING-V1`, `5` unit + `5` integration + `1` chaos determinism tests (`+11`), CLI `hyperii haou [init|telemetry|latch]`.
+3. **Conformance, Chaos & Docs Parity:** Updated `crates/hyperii-sim/tests/chaos_determinism_tests.rs`, `crates/hyperii-cli/src/main.rs` (`CONF-379`, `CONF-380`, `380 / 380`), `scripts/verify-all.ps1`, `scripts/verify-all.sh`, `README.md`, `CHANGELOG.md`, `docs/STAGES_OF_IMPLEMENTATION.md`, `specs/adr/ADR-INDEX.md`, `audits/THREAT_MODEL_STRIDE.md`, `docs/MASTER_TRACEABILITY_MATRIX.md`, `docs/WIKI.md`, and `docs/SESSION_HANDOFF.md`.
 
 ---
 
 ## 2. Queued Next Phase
 
-- **Next Phase:** **Phase 190 (Stages 397 & 398)** — `ADR-628` & `ADR-629`, `CONF-379` & `CONF-380`, `Ch. 381` & `Ch. 382`
-  - **Stage 397 (Odd / `hyperii-crypto`):** Sub-Kelvin Superconducting Nanowire Topological Braiding Guard (`CONF-379`, `ADR-628`, `Ch. 381`; run full preflight collision check at session start).
-  - **Stage 398 (Even / `hyperii-hnx`):** Trans-Atmospheric Space-to-Ground CV Topological Anyonic Inter-Planetary Optical Mesh Fabric (`CONF-380`, `ADR-629`, `Ch. 382`; run full preflight collision check at session start).
-  - **Expected Totals After Phase 190:** `398 / 400` stages (`99.50%` complete; `2 / 400` stages / `1` phase = `0.50%` remaining), `380 / 380` CONF gates, `2,929 / 2,929` tests across `395` suites.
+- **Next Phase (Final Horizon Milestone):** **Phase 191 (Stages 399 & 400)** — `ADR-630` & `ADR-631`, `CONF-381` & `CONF-382`, `Ch. 383` & `Ch. 384`
+  - **Stage 399 (Odd / `hyperii-crypto`):** Sub-Kelvin Superconducting Nanowire Topological Braiding Guard (`CONF-381`, `ADR-630`, `Ch. 383`; run full preflight collision check at session start).
+  - **Stage 400 (Even / `hyperii-hnx`):** Trans-Atmospheric Space-to-Ground CV Topological Anyonic Inter-Planetary Optical Mesh Fabric (`CONF-382`, `ADR-631`, `Ch. 384`; run full preflight collision check at session start).
+  - **Expected Totals After Phase 191:** `400 / 400` stages (`100.00%` complete; `0 / 400` stages / `0` phases = `0.00%` remaining), `382 / 382` CONF gates, `2,951 / 2,951` tests across `397` suites.
 
 ---
 

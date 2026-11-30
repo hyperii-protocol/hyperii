@@ -1,6 +1,6 @@
 # HyperII v3.0: Comprehensive Stages of Implementation & Engineering Progression
 
-This document provides a complete, authoritative historical record and technical breakdown of all **396 architectural engineering stages** across **189 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 378 IETF Normative Conformance Gates (`CONF-001` through `CONF-378` — Post-CONF-300 Era).
+This document provides a complete, authoritative historical record and technical breakdown of all **398 architectural engineering stages** across **190 development phases** completed in the HyperII v3.0 repository. Every stage is 100% implemented, audited under strict `#![forbid(unsafe_code)]` constraints, and verified across all 380 IETF Normative Conformance Gates (`CONF-001` through `CONF-380` — Post-CONF-300 Era).
 
 ---
 
@@ -196,6 +196,7 @@ Phase 186: SNTB Cryo Triboelectric Crackle Guard & HAOQ TLE Sprite Blanking Fabr
 Phase 187: SNQS Cryo Quench Propagation Guard & HAOR Skyglow Baffle Fabric (Post-CONF-300 Era: CONF-374) (Stages 391–392) [100% COMPLETE]
 Phase 188: SNRF Cryo Rollin-Film Creep Guard & HAOS Seismic Pier Isolation Fabric (Post-CONF-300 Era: CONF-376) (Stages 393–394) [100% COMPLETE]
 Phase 189: SNCS Cryo Cryosorption Pump Guard & HAOT Dew-Point Air-Knife Purge Fabric (Post-CONF-300 Era: CONF-378) (Stages 395–396) [100% COMPLETE]
+Phase 190: SNND Cryo Nuclear-Demag Salt-Pill Guard & HAOU Wind-Buffeting Damper Fabric (Post-CONF-300 Era: CONF-380) (Stages 397–398) [100% COMPLETE]
 ```
 
 ---
@@ -2648,6 +2649,18 @@ Phase 189: SNCS Cryo Cryosorption Pump Guard & HAOT Dew-Point Air-Knife Purge Fa
 - **Crate**: [`crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric.rs`](../crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_dew_airknife_fabric.rs)
 - **Technical Implementation**: Canonical 3-step state-machine realization of Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Nocturnal Dew-Point Mirror Condensation & Dry-N2 Laminar Air-Knife Purge Optical Mesh Fabric (`HaotDewAirknifeEngine`). Completes Phase 189 (`2,907 / 2,907` Tests, `CONF-378`), enforcing strict monotonic epoch progression across all 3 dew-point air-knife profiles (`PROFILE_DRY_N2_AIR_KNIFE_CURTAIN`, `PROFILE_CLOSED_LOOP_MIRROR_HEATER`, `PROFILE_CAPACITIVE_DEW_CELL_PREEMPT`), nocturnal dew suppression fidelity ($\ge 99.5\%$), air-knife laminar uniformity ($\ge 99.6\%$), purge optical link margin ($\ge 33.50\text{ dB}$), Strehl surface cleanliness ($\ge 99.4\%$), dew-point superheat margin ($800..=12,500\text{ mK}$), air-knife wavefront shear ($4..=380\text{ }\mu\text{rad}$), recursive `.div_ceil(2)` Merkle trees, and $< 10.0\text{ ms}$ SLO gating. Authenticated via canonical 240-byte zero-padding `#[repr(C)]` `HaotDescriptor` (Magic `HAOT`) under keyed BLAKE3 MAC domain `HYPERII-V3-HAOT-DEW-AIRKNIFE-V1` with exhaustive 240-byte tamper verification, boundary mean invariance, HGEI binding/swap rejection, and zero-mutation checks. Verified in `CONF-378`.
 
+### Phase 190: SNND Cryo Nuclear-Demag Salt-Pill Guard & HAOU Wind-Buffeting Damper Fabric (Post-CONF-300 Era: CONF-380) (Stages 397–398)
+
+#### Stage 397: Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Adiabatic Nuclear-Demagnetization CuNi5 Salt-Pill & Eddy-Current Remanence Guard Engine
+- **Specification / ADR**: Master Specification Chapter 381; CONF-379, ADR-001, ADR-004, ADR-005, ADR-011, ADR-302, ADR-304, ADR-309, ADR-429, ADR-628
+- **Crate**: [`crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_nuclear_demag_guard.rs`](../crates/hyperii-crypto/src/nanowire_topological_braiding_cryo_nuclear_demag_guard.rs)
+- **Technical Implementation**: Canonical 3-step state-machine realization of Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Adiabatic Nuclear-Demagnetization CuNi5 Salt-Pill & Eddy-Current Remanence Guard Engine (`SnndNuclearDemagEngine`). Initiates Phase 190 (`CONF-379`), enforcing strict monotonic epoch progression across all 3 nuclear-demag profiles (`PROFILE_CUNI5_ADIABATIC_RAMP`, `PROFILE_PRNI5_EDDY_BAFFLE_SLOTTED`, `PROFILE_HEAT_SWITCH_SUPERCOND_OPEN`), adiabatic demagnetization ramp fidelity ($\ge 99.6\%$), eddy-current remanence suppression ($\ge 99.5\%$), magnetic-shield isolation margin ($\ge 40.50\text{ dB}$), sub-millikelvin nuclear stage stability ($\ge 99.4\%$), remanent stray field ($5..=720\text{ nT}$), nuclear stage temperature ($180..=4,800\text{ }\mu\text{K}$), recursive `.div_ceil(2)` Merkle trees, and $< 10.0\text{ ms}$ SLO gating. Authenticated via canonical 240-byte zero-padding `#[repr(C)]` `SnndDescriptor` (Magic `SNND`) under keyed BLAKE3 MAC domain `HYPERII-V3-SNND-NUCLEAR-DEMAG-V1` with exhaustive 240-byte tamper verification, boundary mean invariance, HGEI binding/swap rejection, and zero-mutation checks. Verified in `CONF-379`.
+
+#### Stage 398: Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Observatory Dome-Slit Wind-Buffeting, Louver-Curtain Turbulence & Mirror-Edge Piston Damper Mesh Fabric
+- **Specification / ADR**: Master Specification Chapter 382; CONF-380, ADR-001, ADR-004, ADR-005, ADR-011, ADR-302, ADR-304, ADR-309, ADR-430, ADR-629
+- **Crate**: [`crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric.rs`](../crates/hyperii-hnx/src/space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric.rs)
+- **Technical Implementation**: Canonical 3-step state-machine realization of Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Observatory Dome-Slit Wind-Buffeting, Louver-Curtain Turbulence & Mirror-Edge Piston Damper Mesh Fabric (`HaouWindBuffetingEngine`). Completes Phase 190 (`2,929 / 2,929` Tests, `CONF-380`), enforcing strict monotonic epoch progression across all 3 wind-buffeting profiles (`PROFILE_DOME_LOUVER_FLUSH_CONTROL`, `PROFILE_PIEZOPAD_MIRROR_EDGE_DAMPER`, `PROFILE_LIDAR_GUST_SLIT_ORIENTATION`), buffeting damping fidelity ($\ge 99.5\%$), louver-curtain flow stability ($\ge 99.6\%$), acoustic wind-suppression link margin ($\ge 34.00\text{ dB}$), mirror-edge piston phase lock ($\ge 99.4\%$), slit shear wind speed ($0.40..=32.00\text{ m/s}$), mirror-edge deflection ($3..=460\text{ nm}$), recursive `.div_ceil(2)` Merkle trees, and $< 10.0\text{ ms}$ SLO gating. Authenticated via canonical 240-byte zero-padding `#[repr(C)]` `HaouDescriptor` (Magic `HAOU`) under keyed BLAKE3 MAC domain `HYPERII-V3-HAOU-WIND-BUFFETING-V1` with exhaustive 240-byte tamper verification, boundary mean invariance, HGEI binding/swap rejection, and zero-mutation checks. Verified in `CONF-380`.
+
 ---
 
 ## Normative Conformance Gates Reference Matrix
@@ -3032,6 +3045,8 @@ Phase 189: SNCS Cryo Cryosorption Pump Guard & HAOT Dew-Point Air-Knife Purge Fa
 | `CONF-376` | Stage 394 | ADR-001/004/005/011/302/304/309/426/625 | Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Seismic Micro-Tremor, Bedrock-Tilt Drift & Active Hexapod Pier-Isolation Mesh Fabric [Post-CONF-300 Era Telemetry Gate] |
 | `CONF-377` | Stage 395 | ADR-001/004/005/011/302/304/309/427/626 | Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Activated-Charcoal Cryosorption Pump & Residual Exchange-Gas Outgassing Guard Engine [Post-CONF-300 Era Gate] |
 | `CONF-378` | Stage 396 | ADR-001/004/005/011/302/304/309/428/627 | Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Nocturnal Dew-Point Mirror Condensation & Dry-N2 Laminar Air-Knife Purge Optical Mesh Fabric [Post-CONF-300 Era Telemetry Gate] |
+| `CONF-379` | Stage 397 | ADR-001/004/005/011/302/304/309/429/628 | Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Adiabatic Nuclear-Demagnetization CuNi5 Salt-Pill & Eddy-Current Remanence Guard Engine [Post-CONF-300 Era Gate] |
+| `CONF-380` | Stage 398 | ADR-001/004/005/011/302/304/309/430/629 | Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Observatory Dome-Slit Wind-Buffeting, Louver-Curtain Turbulence & Mirror-Edge Piston Damper Mesh Fabric [Post-CONF-300 Era Telemetry Gate] |
 
 ---
 

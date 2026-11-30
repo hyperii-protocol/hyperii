@@ -526,6 +526,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_cryosorption_pump_guard::
     make_test_sncs_node, SncsCryosorptionEngine, SncsCryosorptionNode, SncsDescriptor,
     MAX_SNCS_LATENCY_NS, PROFILE_CHARCOAL_4K_SORPTION_BED, SNCS_DESCRIPTOR_BYTES, SNCS_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_nuclear_demag_guard::{
+    make_test_snnd_node, SnndDescriptor, SnndNuclearDemagEngine, SnndNuclearDemagNode,
+    MAX_SNND_LATENCY_NS, PROFILE_CUNI5_ADIABATIC_RAMP, SNND_DESCRIPTOR_BYTES, SNND_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1497,6 +1501,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_seismic_pier_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dew_airknife_fabric::{
     make_test_haot_node, HaotDescriptor, HaotDewAirknifeEngine, HaotDewAirknifeNode,
     HAOT_DESCRIPTOR_BYTES, HAOT_MAGIC, MAX_HAOT_LATENCY_NS, PROFILE_DRY_N2_AIR_KNIFE_CURTAIN,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric::{
+    make_test_haou_node, HaouDescriptor, HaouWindBuffetingEngine, HaouWindBuffetingNode,
+    HAOU_DESCRIPTOR_BYTES, HAOU_MAGIC, MAX_HAOU_LATENCY_NS, PROFILE_DOME_LOUVER_FLUSH_CONTROL,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20585,6 +20593,74 @@ fn cmd_certify() {
         haot_pass,
     );
 
+    let snnd_mac_key = blake3_hash(b"CERTIFY-SNND-MAC-KEY");
+    let snnd_master = blake3_hash(b"CERTIFY-SNND-MASTER");
+    let snnd_target = blake3_hash(b"CERTIFY-SNND-TARGET");
+    let mut snnd_engine = SnndNuclearDemagEngine::new(snnd_mac_key, snnd_master, snnd_target);
+    let snnd_genesis = snnd_engine.last_state_root();
+    let snnd_nodes: Vec<SnndNuclearDemagNode> =
+        (0..16).map(|i| make_test_snnd_node(i, 1)).collect();
+    let (snnd_desc, snnd_wire) = snnd_engine
+        .execute_and_latch(PROFILE_CUNI5_ADIABATIC_RAMP, 1, &snnd_nodes, 250_000)
+        .expect("Stage 397 SNND lifecycle failure");
+    let snnd_wire_ok = snnd_wire.len() == SNND_DESCRIPTOR_BYTES && snnd_wire[0..4] == SNND_MAGIC;
+    let mut snnd_tampered = snnd_wire;
+    snnd_tampered[16] ^= 0x01;
+    let snnd_tamper_ok = SnndDescriptor::verify_bytes(
+        &snnd_tampered,
+        &snnd_mac_key,
+        &snnd_genesis,
+        Some(&snnd_nodes),
+    )
+    .is_err();
+    let snnd_pass = snnd_wire_ok
+        && snnd_tamper_ok
+        && snnd_desc.epoch == 1
+        && snnd_desc.profile_id == PROFILE_CUNI5_ADIABATIC_RAMP
+        && snnd_desc.evaluated_stages_count == 16
+        && snnd_desc.tx_master_hgei == snnd_master
+        && snnd_desc.rx_target_hgei == snnd_target
+        && snnd_desc.execution_latency_ns <= MAX_SNND_LATENCY_NS;
+    record_check(
+        "CONF-379",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Adiabatic Nuclear-Demagnetization CuNi5 Salt-Pill & Eddy-Current Remanence Guard Engine (ADR-001/004/005/011/302/304/309/429/628, Stage 397) [POST-CONF-300 ERA TELEMETRY GATE]",
+        snnd_pass,
+    );
+
+    let haou_mac_key = blake3_hash(b"CERTIFY-HAOU-MAC-KEY");
+    let haou_master = blake3_hash(b"CERTIFY-HAOU-MASTER");
+    let haou_target = blake3_hash(b"CERTIFY-HAOU-TARGET");
+    let mut haou_engine = HaouWindBuffetingEngine::new(haou_mac_key, haou_master, haou_target);
+    let haou_genesis = haou_engine.last_state_root();
+    let haou_nodes: Vec<HaouWindBuffetingNode> =
+        (0..16).map(|i| make_test_haou_node(i, 1)).collect();
+    let (haou_desc, haou_wire) = haou_engine
+        .execute_and_latch(PROFILE_DOME_LOUVER_FLUSH_CONTROL, 1, &haou_nodes, 270_000)
+        .expect("Stage 398 HAOU lifecycle failure");
+    let haou_wire_ok = haou_wire.len() == HAOU_DESCRIPTOR_BYTES && haou_wire[0..4] == HAOU_MAGIC;
+    let mut haou_tampered = haou_wire;
+    haou_tampered[16] ^= 0x01;
+    let haou_tamper_ok = HaouDescriptor::verify_bytes(
+        &haou_tampered,
+        &haou_mac_key,
+        &haou_genesis,
+        Some(&haou_nodes),
+    )
+    .is_err();
+    let haou_pass = haou_wire_ok
+        && haou_tamper_ok
+        && haou_desc.epoch == 1
+        && haou_desc.profile_id == PROFILE_DOME_LOUVER_FLUSH_CONTROL
+        && haou_desc.evaluated_nodes_count == 16
+        && haou_desc.tx_master_hgei == haou_master
+        && haou_desc.rx_target_hgei == haou_target
+        && haou_desc.execution_latency_ns <= MAX_HAOU_LATENCY_NS;
+    record_check(
+        "CONF-380",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Observatory Dome-Slit Wind-Buffeting, Louver-Curtain Turbulence & Mirror-Edge Piston Damper Mesh Fabric (ADR-001/004/005/011/302/304/309/430/629, Stage 398) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haou_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20594,7 +20670,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 378 / 378 MANDATORY GATES PASSED (100% Phase 189 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 380 / 380 MANDATORY GATES PASSED (100% Phase 190 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -56133,6 +56209,217 @@ fn run_haot_dew_airknife_stage396(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snnd_nuclear_demag_stage397(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 397: Adiabatic Nuclear-Demag CuNi5 Salt-Pill Guard (SNND) [CONF-379]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE397-SNND-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE397-SNND-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE397-SNND-TARGET-HGEI");
+    let mut engine = SnndNuclearDemagEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnndNuclearDemagNode> = (0..8).map(|i| make_test_snnd_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CUNI5_ADIABATIC_RAMP, 1, &nodes)
+            .expect("Stage 397 SNND step1 validation failure");
+        println!("\n[1/3] Step 1: SNND Nuclear-Demagnetization Merkle Root:");
+        println!(
+            "  • Evaluated Demag Stages              : {} CuNi5 salt-pill stages",
+            batch.evaluated_stages_count
+        );
+        println!(
+            "  • Mean Adiabatic Ramp Fidelity        : {:.4}%",
+            batch.mean_adiabatic_ramp_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Eddy-Remanence Suppression     : {:.4}%",
+            batch.mean_eddy_remanence_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Demag Merkle Root                   : {:02x?}...",
+            &batch.demag_merkle_root[..8]
+        );
+        println!("\nSNND nuclear-demag guard validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CUNI5_ADIABATIC_RAMP, 1, &nodes)
+            .expect("Stage 397 SNND step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 397 SNND step2 failure");
+        println!("\n[2/3] Step 2: SNND Magnetic-Shield & Sub-mK Stage Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Magnetic-Shield Isolation      : {:.2} dB",
+            desc.mean_magnetic_shield_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Sub-mK Stage Stability         : {:.4}%",
+            desc.mean_sub_mk_stage_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Stray Field / Stage Temp       : {} nT / {} uK",
+            desc.mean_remanent_stray_field_nt, desc.mean_nuclear_stage_temp_uk
+        );
+        println!("\nSNND telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CUNI5_ADIABATIC_RAMP, 1, &nodes, 250_000)
+        .expect("Stage 397 SNND full lifecycle execution failure");
+    let decoded = SnndDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 397 SNND wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNND Nuclear-Demag State Latching & MAC:");
+    println!(
+        "  • SNND Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNND, Ramp Fid = {:.4}%)",
+        wire.len(),
+        desc.mean_adiabatic_ramp_fidelity_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNND-NUCLEAR-DEMAG-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO NUCLEAR-DEMAG GUARD (SNND)                       : CERTIFIED (Stage 397 / CONF-379)"
+    );
+    println!(
+        "  Total Stage 397 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haou_wind_buffeting_stage398(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 398: Dome-Slit Wind-Buffeting & Piston Damper (HAOU) [CONF-380]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE398-HAOU-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE398-HAOU-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE398-HAOU-TARGET-HGEI");
+    let mut engine = HaouWindBuffetingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaouWindBuffetingNode> = (0..8).map(|i| make_test_haou_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DOME_LOUVER_FLUSH_CONTROL, 1, &nodes)
+            .expect("Stage 398 HAOU step1 validation failure");
+        println!("\n[1/3] Step 1: HAOU Dome-Slit Wind-Buffeting Merkle Root:");
+        println!(
+            "  • Evaluated Ground-Terminal Domes     : {} damped segments",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Buffeting Damping Fidelity     : {:.4}%",
+            batch.mean_buffeting_damping_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Louver-Curtain Flow Stability  : {:.4}%",
+            batch.mean_louver_flow_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Buffeting Merkle Root               : {:02x?}...",
+            &batch.buffeting_merkle_root[..8]
+        );
+        println!("\nHAOU wind-buffeting validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DOME_LOUVER_FLUSH_CONTROL, 1, &nodes)
+            .expect("Stage 398 HAOU step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 270_000)
+            .expect("Stage 398 HAOU step2 failure");
+        println!("\n[2/3] Step 2: HAOU Acoustic Margin & Mirror-Edge Piston Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Acoustic Link Margin           : {:.2} dB",
+            desc.mean_acoustic_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Mirror-Edge Piston Phase Lock  : {:.4}%",
+            desc.mean_piston_phase_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Shear Wind / Edge Deflection   : {:.2} m/s / {} nm",
+            desc.mean_slit_shear_wind_mps_x100 as f64 / 100.0,
+            desc.mean_mirror_edge_deflection_nm
+        );
+        println!("\nHAOU telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DOME_LOUVER_FLUSH_CONTROL, 1, &nodes, 270_000)
+        .expect("Stage 398 HAOU full lifecycle execution failure");
+    let decoded = HaouDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 398 HAOU wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOU Wind-Buffeting State Latching & MAC:");
+    println!(
+        "  • HAOU Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOU, Link Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_acoustic_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOU-WIND-BUFFETING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  WIND-BUFFETING DAMPER FABRIC (HAOU)                   : CERTIFIED (Stage 398 / CONF-380 - Phase 190 Complete)"
+    );
+    println!(
+        "  Total Stage 398 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -66390,6 +66677,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haot_dew_airknife_stage396(action);
         }
+        "snnd" | "nuclear-demag" | "salt-pill" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snnd_nuclear_demag_stage397(action);
+        }
+        "haou" | "wind-buffeting" | "dome-slit" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haou_wind_buffeting_stage398(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -67525,7 +67820,13 @@ entity OrderGateway {
                 "  hyperii haot [init|telemetry|latch]           Execute Space-Ground Nocturnal Dew-Point & Air-Knife Purge (Stage 396)"
             );
             println!(
-                "  hyperii certify                               Run 378-gate IETF normative conformance attestation (100% Phase 189 Complete)"
+                "  hyperii snnd [init|telemetry|latch]           Execute Cryo Adiabatic Nuclear-Demag CuNi5 Salt-Pill Guard (Stage 397)"
+            );
+            println!(
+                "  hyperii haou [init|telemetry|latch]           Execute Space-Ground Dome-Slit Wind-Buffeting & Damper (Stage 398)"
+            );
+            println!(
+                "  hyperii certify                               Run 380-gate IETF normative conformance attestation (100% Phase 190 Complete)"
             );
         }
     }

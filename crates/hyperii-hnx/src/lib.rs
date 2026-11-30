@@ -2330,6 +2330,18 @@ pub use space_ground_cv_anyonic_interplanetary_dew_airknife_fabric::{
     MIN_HAOT_STREHL_SURFACE_CLEANLINESS_PPM, PROFILE_CAPACITIVE_DEW_CELL_PREEMPT,
     PROFILE_CLOSED_LOOP_MIRROR_HEATER, PROFILE_DRY_N2_AIR_KNIFE_CURTAIN,
 };
+pub mod space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric;
+pub use space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric::{
+    compute_haou_mac, derive_merkle_root_haou, derive_post_state_root_haou,
+    derive_telemetry_digest_haou, is_valid_haou_profile, make_test_haou_node, HaouDescriptor,
+    HaouError, HaouValidatedBatch, HaouWindBuffetingEngine, HaouWindBuffetingNode,
+    HAOU_DEFAULT_FLAGS, HAOU_DESCRIPTOR_BYTES, HAOU_DOMAIN_CONTEXT, HAOU_FLAG_DOME_SLIT_FLUSHED,
+    HAOU_FLAG_LOUVER_VORTEX_DAMPED, HAOU_FLAG_PISTON_EDGE_LOCKED, HAOU_FLAG_PQ_AUTHENTICATED,
+    HAOU_MAGIC, HAOU_WIRE_VERSION, MAX_HAOU_LATENCY_NS, MIN_HAOU_ACOUSTIC_LINK_MARGIN_DB_X100,
+    MIN_HAOU_BUFFETING_DAMPING_PPM, MIN_HAOU_LOUVER_FLOW_STABILITY_PPM,
+    MIN_HAOU_PISTON_PHASE_LOCK_PPM, PROFILE_DOME_LOUVER_FLUSH_CONTROL,
+    PROFILE_LIDAR_GUST_SLIT_ORIENTATION, PROFILE_PIEZOPAD_MIRROR_EDGE_DAMPER,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
