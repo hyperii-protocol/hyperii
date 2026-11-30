@@ -18,7 +18,7 @@
 | **`Cargo.lock` Resolved Dependency Graph** | `1,412` bytes (`0` external crates) | `18,716` bytes (real audited crypto + `wasm-bindgen` graph, `0` crypto duplicates) | **100% real crates.io cryptographic & WASM stack** |
 | **Crates Enforcing Unsafe Restrictions** | `10 / 11` | `9 / 11` `#![forbid(unsafe_code)]`, `1 / 11` `#![deny(unsafe_code)]` (`hyperii-wasm`, proc-macro ABI glue only), `1 / 11` isolated C-ABI (`hyperii-ffi`) | **Zero hand-written `unsafe` outside `hyperii-ffi`** |
 | **Browser WebAssembly Compilation (`hyperii-wasm`)** | No `wasm-bindgen` / not tested on `wasm32` | `crate-type = ["cdylib", "rlib"]` + `#[wasm_bindgen] HyperIISession` compiling cleanly on `wasm32-unknown-unknown` | **Real browser/edge WASM support verified** |
-| **Passing Workspace Tests (`cargo test --workspace`)** | `2,951` (repetitive generated templates) | **`369 passed; 0 failed; 0 ignored`** (`172` unit + `197` integration) | **100% high-signal positive + adversarial test matrix** |
+| **Passing Workspace Tests (`cargo test --workspace`)** | `2,951` (repetitive generated templates) | **`371 passed; 0 failed; 0 ignored`** (`174` unit + `197` integration) | **100% high-signal positive + adversarial test matrix** |
 | **IETF Normative Conformance Gates (`hyperii certify`)** | `CONF-001..382` | **`57 / 57` (`CONF-001..CONF-057`) — 100% PASS** | **Attestation BLAKE3 Digest: `54f06104d3ac96d32bbc40c30118e915842eba90062d61bf77d860bb554f3af3`** |
 | **Compiler, Clippy & Supply-Chain (`cargo deny`)** | `0` warnings (no deps) | **`0` warnings, `0` errors; `advisories ok, bans ok, licenses ok, sources ok`** | **100% clean under `-D warnings` and `cargo deny check`** |
 
@@ -44,11 +44,11 @@ All hand-rolled cryptographic math in `crates/hyperii-crypto/src/lib.rs` was rep
 
 ---
 
-## 3. Exact Test Execution Breakdown Per Crate (`369 Passed / 0 Failed / 0 Ignored`)
+## 3. Exact Test Execution Breakdown Per Crate (`371 Passed / 0 Failed / 0 Ignored`)
 
 | Crate | Unit Tests (`src/`) | Integration Tests (`tests/`) | Total Passed | Failed | Ignored |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`hyperii-crypto`** | `30` | `21` (`7` test targets) | **`51`** | `0` | `0` |
+| **`hyperii-crypto`** | `31` | `21` (`7` test targets) | **`52`** | `0` | `0` |
 | **`hyperii-hes`** | `3` | `3` (`hes_security_bounds`) | **`6`** | `0` | `0` |
 | **`hyperii-hnx`** | `30` | `28` (`9` test targets) | **`58`** | `0` | `0` |
 | **`hyperii-hds-hnr`** | `29` | `27` (`9` test targets) | **`56`** | `0` | `0` |
@@ -57,9 +57,9 @@ All hand-rolled cryptographic math in `crates/hyperii-crypto/src/lib.rs` was rep
 | **`hyperii-bridge`** | `17` | `15` (`5` test targets) | **`32`** | `0` | `0` |
 | **`hyperii-sim`** | `14` | `65` (`7` test targets incl. `chaos_determinism_tests`) | **`79`** | `0` | `0` |
 | **`hyperii-xdp`** | `8` | `8` (`2` test targets) | **`16`** | `0` | `0` |
-| **`hyperii-wasm`** | `9` | `4` (`2` test targets) | **`13`** | `0` | `0` |
+| **`hyperii-wasm`** | `10` | `4` (`2` test targets) | **`14`** | `0` | `0` |
 | **`hyperii-cli`** | `0` (binary + 2 examples) | `0` (verified via CLI & example runs) | **`0`** | `0` | `0` |
-| **Workspace Total** | **`172`** | **`197`** | **`369`** | **`0`** | **`0`** |
+| **Workspace Total** | **`174`** | **`197`** | **`371`** | **`0`** | **`0`** |
 
 ---
 
@@ -100,7 +100,19 @@ All mandatory Phase 3B verification gates plus the full 9-gate enterprise verifi
 2. `cargo clippy --workspace --all-targets -- -D warnings` -> **Exit Code 0** (`0` warnings, `0` errors)
 3. `cargo check -p hyperii-wasm --target wasm32-unknown-unknown` -> **Exit Code 0** (real `wasm-bindgen` + `x-wing` + `chacha20poly1305` + `getrandom/wasm_js` compiled cleanly for `wasm32`)
 4. `cargo deny --log-level warn --manifest-path Cargo.toml --all-features check` -> **Exit Code 0** (`advisories ok, bans ok, licenses ok, sources ok`)
-5. `cargo test --workspace --all-targets` -> **Exit Code 0** (**`369 passed; 0 failed; 0 ignored`**)
+5. `cargo test --workspace --all-targets` -> **Exit Code 0** (**`371 passed; 0 failed; 0 ignored`**)
 6. `cargo run --release --bin hyperii -- certify` -> **Exit Code 0** (**`57 / 57 MANDATORY GATES PASSED (100%)`**, Attestation BLAKE3 Digest `54f06104d3ac96d32bbc40c30118e915842eba90062d61bf77d860bb554f3af3`, Signature Prefix `f43efe8f7a356d84cbf74224e374e577...`)
 7. `cargo run --release --example end_to_end_session` -> **Exit Code 0** (`ALL 7 PROTOCOL LAYERS EXECUTED & VERIFIED OVER REAL UDP SOCKETS SUCCESSFULLY`)
 8. `powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1` -> **Exit Code 0** (`ALL 9 VERIFICATION GATES PASSED WITH ZERO WARNINGS AND ZERO ERRORS!`, including C99 ABI, Node.js SDK, Python 3.13 SDK, and .NET 9 C# SafeHandle SDK)
+
+---
+
+## 6. Final Micro-Hardening Patch (`v3.0.0-core-locked`)
+
+All 5 pre-tag security review findings were resolved and verified prior to tagging `v3.0.0-core-locked`:
+
+1. **Directional AEAD Keys & Checked Nonce (`crates/hyperii-wasm/src/lib.rs`):** Replaced shared `traffic_key`/`traffic_iv` in `HyperIISession` with disjoint directional `tx_key`/`tx_iv` and `rx_key`/`rx_iv` derived under distinct `BLAKE3` contexts (`hyperii.wasm.v3.c2s_key`, `hyperii.wasm.v3.s2c_key`, `hyperii.wasm.v3.c2s_iv`, `hyperii.wasm.v3.s2c_iv`), zeroized all four on `Drop`, replaced `saturating_add(1)` with `checked_add(1).ok_or("TX_PN_EXHAUSTED_REKEY_REQUIRED")?`, and verified bidirectional `c2s` + `s2c` framing at `pn = 1` with reflection rejection.
+2. **Surfaced `FLIP` Decision & In-Flight `CPCP` Credits (`crates/hyperii-wasm/src/lib.rs`):** Added `last_rx_flip_status()` (`0=None`, `1=ExecuteFirstTime`, `2=CoalescedInFlight`, `3=ReplayedCached`), held `CPCP` credits in-flight across `seal_frame`, and exposed `ack_cpcp_credits` / `cpcp_available_credits` proving real `P3Bulk` backpressure while `P0`/`P1` stay unstarved.
+3. **True Zero-Allocation Pre-Verify (`crates/hyperii-crypto/src/lib.rs`):** Extracted borrowed `MaheChunkPacket::verify_chunk_fields(...)` and ran it on `&wire[HEADER_WIRE_LEN..]` in `from_wire_bytes` before allocating `.to_vec()`.
+4. **Authenticated `HCapTokenV3` Invocation & Combiner Docs (`crates/hyperii-crypto/src/lib.rs`):** Added `HCapTokenV3::verify_authenticated_invocation(issuer_pk, ...)` enforcing `verify_signature(issuer_pk)` before caveat/CCBF checks, documented the precondition on `verify_invocation`, and documented the distinction between `XWingKeyPair`'s normative IETF `SHA3-256` combiner and `xwing_hybrid_combiner`.
+5. **Dynamic Arena Offset in `WasmHesDecoder::parse` (`crates/hyperii-wasm/src/lib.rs`):** Replaced hardcoded `16` with `(data_words as usize).checked_mul(8).ok_or("Arena offset overflow")?` and verified multi-word (`data_words = 3`) decoding.

@@ -31,7 +31,7 @@ else
 fi
 
 echo ""
-echo "[4/9] Running All 369 Workspace Unit and Integration Tests..."
+echo "[4/9] Running All 371 Workspace Unit and Integration Tests..."
 cargo test --workspace --locked
 
 echo ""

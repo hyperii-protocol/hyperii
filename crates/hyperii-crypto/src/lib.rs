@@ -682,7 +682,11 @@ impl KelStateCheckpoint {
 // 6. REAL X-WING HYBRID KEM (X25519 + FIPS 203 ML-KEM-768) & MAHE BAO VERIFIER
 // ============================================================================
 
-/// Normative `X-Wing` Hybrid Post-Quantum Combiner (`Section 5.2`).
+/// Domain-separated BLAKE3 transcript combiner helper for hybrid PQ key schedules (`Section 5.2`).
+///
+/// Note: [`XWingKeyPair`] delegates directly to the `x-wing` crate's normative IETF X-Wing
+/// `SHA3-256` combiner (`ML-KEM-768` + `X25519`). This function is a standalone domain-separated
+/// `BLAKE3` transcript combiner helper for custom protocol transcript bindings.
 pub fn xwing_hybrid_combiner(
     ss_mlkem768: &[u8; 32],
     ss_x25519: &[u8; 32],
@@ -871,7 +875,8 @@ impl MaheChunkPacket {
         out
     }
 
-    /// Parse and immediately pre-verify a `MaheChunkPacket` from a raw UDP datagram BEFORE allocating reassembly state (`ADR-301`).
+    /// Parse and immediately pre-verify a `MaheChunkPacket` from a raw UDP datagram BEFORE allocating
+    /// any heap buffer (`chunk_payload`) or reassembly state (`ADR-301`).
     pub fn from_wire_bytes(wire: &[u8]) -> Result<Self, &'static str> {
         if wire.len() < Self::HEADER_WIRE_LEN + 1 {
             return Err("MAHE_PACKET_TOO_SHORT");
@@ -892,67 +897,71 @@ impl MaheChunkPacket {
         {
             return Err("MAHE_INVALID_PAYLOAD_LENGTH");
         }
-        let pkt = Self {
+        let bao_sibling_proof = [sib0, sib1];
+        let payload_slice = &wire[Self::HEADER_WIRE_LEN..];
+        if !Self::verify_chunk_fields(
+            chunk_index,
+            total_chunks,
+            &flight_merkle_root,
+            &bao_sibling_proof,
+            payload_slice,
+        ) {
+            return Err("MAHE_BAO_PROOF_REJECTED_PRE_ALLOCATION");
+        }
+        Ok(Self {
             handshake_flight_id,
             chunk_index,
             total_chunks,
             flight_merkle_root,
-            bao_sibling_proof: [sib0, sib1],
-            chunk_payload: wire[Self::HEADER_WIRE_LEN..].to_vec(),
-        };
-        if !pkt.verify_chunk() {
-            return Err("MAHE_BAO_PROOF_REJECTED_PRE_ALLOCATION");
+            bao_sibling_proof,
+            chunk_payload: payload_slice.to_vec(),
+        })
+    }
+
+    /// Zero-allocation O(1) pre-reassembly Bao Merkle verification over borrowed wire fields (`ADR-301`).
+    pub fn verify_chunk_fields(
+        chunk_index: u8,
+        total_chunks: u8,
+        flight_merkle_root: &[u8; 32],
+        bao_sibling_proof: &[[u8; 32]; 2],
+        chunk_payload: &[u8],
+    ) -> bool {
+        if chunk_payload.is_empty()
+            || chunk_payload.len() > 1024
+            || total_chunks == 0
+            || total_chunks > 4
+            || chunk_index >= total_chunks
+        {
+            return false;
         }
-        Ok(pkt)
+        let is_single = total_chunks == 1;
+        let leaf_cv = blake3_mahe_leaf(chunk_index as u64, chunk_payload, is_single);
+        if is_single {
+            return constant_time_eq_32(&leaf_cv, flight_merkle_root);
+        }
+        let i = chunk_index as usize;
+        let parent_l1 = if (i & 1) == 0 {
+            blake3_merkle_parent(Self::MERKLE_DOMAIN, &leaf_cv, &bao_sibling_proof[0], false)
+        } else {
+            blake3_merkle_parent(Self::MERKLE_DOMAIN, &bao_sibling_proof[0], &leaf_cv, false)
+        };
+        let computed_root = if i < 2 {
+            blake3_merkle_parent(Self::MERKLE_DOMAIN, &parent_l1, &bao_sibling_proof[1], true)
+        } else {
+            blake3_merkle_parent(Self::MERKLE_DOMAIN, &bao_sibling_proof[1], &parent_l1, true)
+        };
+        constant_time_eq_32(&computed_root, flight_merkle_root)
     }
 
     /// O(1) Pre-Reassembly Verification (`120 ns`, zero state allocation before proof passes — `ADR-301`).
     pub fn verify_chunk(&self) -> bool {
-        if self.chunk_payload.is_empty()
-            || self.chunk_payload.len() > 1024
-            || self.total_chunks == 0
-            || self.total_chunks > 4
-            || self.chunk_index >= self.total_chunks
-        {
-            return false;
-        }
-        let is_single = self.total_chunks == 1;
-        let leaf_cv = blake3_mahe_leaf(self.chunk_index as u64, &self.chunk_payload, is_single);
-        if is_single {
-            return constant_time_eq_32(&leaf_cv, &self.flight_merkle_root);
-        }
-        let i = self.chunk_index as usize;
-        let parent_l1 = if (i & 1) == 0 {
-            blake3_merkle_parent(
-                Self::MERKLE_DOMAIN,
-                &leaf_cv,
-                &self.bao_sibling_proof[0],
-                false,
-            )
-        } else {
-            blake3_merkle_parent(
-                Self::MERKLE_DOMAIN,
-                &self.bao_sibling_proof[0],
-                &leaf_cv,
-                false,
-            )
-        };
-        let computed_root = if i < 2 {
-            blake3_merkle_parent(
-                Self::MERKLE_DOMAIN,
-                &parent_l1,
-                &self.bao_sibling_proof[1],
-                true,
-            )
-        } else {
-            blake3_merkle_parent(
-                Self::MERKLE_DOMAIN,
-                &self.bao_sibling_proof[1],
-                &parent_l1,
-                true,
-            )
-        };
-        constant_time_eq_32(&computed_root, &self.flight_merkle_root)
+        Self::verify_chunk_fields(
+            self.chunk_index,
+            self.total_chunks,
+            &self.flight_merkle_root,
+            &self.bao_sibling_proof,
+            &self.chunk_payload,
+        )
     }
 }
 
@@ -1048,7 +1057,38 @@ impl HCapTokenV3 {
         DomainContext::HcapCapabilityToken.verify_domain(issuer_pk, &body, &self.signature)
     }
 
+    /// Verify the issuer's Ed25519 signature FIRST, then enforce Holder-of-Key session binding,
+    /// expiry, operation scope, budget caveat, and CCBF revocation (`ADR-319`).
+    ///
+    /// Prefer this method over [`Self::verify_invocation`] whenever verifying untrusted tokens.
+    #[allow(clippy::too_many_arguments)]
+    pub fn verify_authenticated_invocation(
+        &self,
+        issuer_pk: &[u8; 32],
+        caller_session_hgei: &HgeiV3,
+        service_hgei: &HgeiV3,
+        op_id: u32,
+        requested_cost: u64,
+        now_utc_s: u64,
+        ccbf: &CascadingBloomFilter,
+    ) -> Result<(), &'static str> {
+        if !self.verify_signature(issuer_pk) {
+            return Err("PERMISSION_DENIED: Invalid HCapTokenV3 Ed25519 signature");
+        }
+        self.verify_invocation(
+            caller_session_hgei,
+            service_hgei,
+            op_id,
+            requested_cost,
+            now_utc_s,
+            ccbf,
+        )
+    }
+
     /// Verify Holder-of-Key session binding, expiry, operation scope, budget caveat, and CCBF revocation.
+    ///
+    /// **Security Note:** This method does NOT verify the token's Ed25519 signature. Callers MUST
+    /// call [`Self::verify_signature`] beforehand or use [`Self::verify_authenticated_invocation`].
     pub fn verify_invocation(
         &self,
         caller_session_hgei: &HgeiV3,
@@ -1358,5 +1398,45 @@ mod tests {
         );
         let forked = resolve_outbound_trace_id(&k_link, &org_a, &org_b, &trace, &span);
         assert_ne!(forked, trace);
+    }
+
+    #[test]
+    fn test_hcap_authenticated_invocation_rejects_forged_signature() {
+        let issuer_sk = [0x61u8; 32];
+        let issuer_pk = DomainContext::HcapCapabilityToken.derive_public_key(&issuer_sk);
+        let wrong_pk = DomainContext::HcapCapabilityToken.derive_public_key(&[0x62u8; 32]);
+        let holder = HgeiV3([0xBB; 32]);
+        let service = HgeiV3([0xDD; 32]);
+        let ccbf = CascadingBloomFilter::new();
+
+        let mut token = HCapTokenV3 {
+            token_id: [0x12; 16],
+            issuer_hgei: HgeiV3([0xAA; 32]),
+            audience_hgei: holder,
+            target_service_hgei: service,
+            allowed_ops: vec![1, 2],
+            max_cost_budget: 500,
+            grant_expiry_utc_s: 10_000,
+            heartbeat_window_s: 60,
+            signature: [0u8; 64],
+        };
+        // Unsigned token fails authenticated invocation even when caveats match
+        assert!(token
+            .verify_authenticated_invocation(&issuer_pk, &holder, &service, 1, 100, 5_000, &ccbf)
+            .is_err());
+
+        token.sign(&issuer_sk);
+        assert!(token
+            .verify_authenticated_invocation(&issuer_pk, &holder, &service, 1, 100, 5_000, &ccbf)
+            .is_ok());
+        // Wrong issuer public key rejected
+        assert!(token
+            .verify_authenticated_invocation(&wrong_pk, &holder, &service, 1, 100, 5_000, &ccbf)
+            .is_err());
+        // Tampered budget rejected by signature check
+        token.max_cost_budget = 999_999;
+        assert!(token
+            .verify_authenticated_invocation(&issuer_pk, &holder, &service, 1, 100, 5_000, &ccbf)
+            .is_err());
     }
 }
