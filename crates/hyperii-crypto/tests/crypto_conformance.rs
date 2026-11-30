@@ -90,14 +90,14 @@ fn integration_xwing_and_hcap_ccbf_revocation() {
     );
     assert_ne!(ss, [0u8; 32]);
 
-    // Real X-Wing Hybrid KEM (Module-LWE + X25519) + Fujisaki-Okamoto implicit rejection
+    // Real X-Wing Hybrid KEM (FIPS 203 ML-KEM-768 + X25519 via `x-wing` crate) + implicit rejection
     let xwing = XWingKeyPair::generate(&[0x71; 32]);
     let (ct, ss_enc) = xwing.encapsulate(&[0x82; 32]);
-    let ss_dec = xwing.decapsulate(&ct);
+    let ss_dec = xwing.try_decapsulate_strict(&ct).unwrap();
     assert_eq!(ss_enc, ss_dec);
 
     let mut bad_ct = ct.clone();
-    bad_ct.lattice_u.0[0] = (bad_ct.lattice_u.0[0] + 1) % 8_380_417;
+    bad_ct.bytes[0] ^= 0x01;
     assert_ne!(xwing.decapsulate(&bad_ct), ss_enc);
 
     let issuer_sk = [0x55u8; 32];

@@ -18,8 +18,9 @@ echo "[1/9] Checking Rust Formatting (cargo fmt --all -- --check)..."
 cargo fmt --all -- --check
 
 echo ""
-echo "[2/9] Running Strict Static Analysis (cargo clippy --workspace --all-targets)..."
-cargo clippy --workspace --all-targets
+echo "[2/9] Running Strict Static Analysis (cargo clippy --workspace --all-targets -- -D warnings) & wasm32 check..."
+cargo clippy --workspace --all-targets -- -D warnings
+cargo check -p hyperii-wasm --target wasm32-unknown-unknown
 
 echo ""
 echo "[3/9] Running Supply-Chain and License Gate (cargo deny check)..."
@@ -30,7 +31,7 @@ else
 fi
 
 echo ""
-echo "[4/9] Running All 367 Workspace Unit and Integration Tests..."
+echo "[4/9] Running All 369 Workspace Unit and Integration Tests..."
 cargo test --workspace --locked
 
 echo ""

@@ -4,12 +4,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "HyperII v3 WebAssembly In-Browser Micro-Kernel & Edge Agent Execution Sandbox (wasm32, HES Zero-Copy & Tainted Guard)"
+description = "HyperII v3 WebAssembly In-Browser Micro-Kernel & Edge Agent Execution Sandbox (wasm32, X-Wing KEM, ChaCha20-Poly1305, HES Zero-Copy & Tainted Guard)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
 hyperii-hes = { version = "3.0.0", path = "../hyperii-hes" }
+hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
 hyperii-hcs = { version = "3.0.0", path = "../hyperii-hcs" }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
 
 [lints]
 workspace = true

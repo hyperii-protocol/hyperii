@@ -38,7 +38,8 @@ use hyperii_crypto::pqc_sig::{
 };
 use hyperii_crypto::privacy::{BlindedHgei, PaddingTier, PrivacySessionDescriptor, TrafficShaper};
 use hyperii_crypto::{
-    blake3_hash, DomainContext, HgeiV3, MaheChunkPacket, TreeKesEngine, VmGenIdRatchetGuard,
+    aes_256_gcm_open, aes_256_gcm_seal, blake3_hash, DomainContext, HgeiV3, MaheChunkPacket,
+    TreeKesEngine, VmGenIdRatchetGuard, XWingKeyPair,
 };
 use hyperii_hcs::federated_agent::{
     FederatedAgentWorkflowDescriptor, FederatedAgentWorkflowEngine, FEDERATED_AGENT_MAGIC,
@@ -194,12 +195,22 @@ pub fn cmd_certify() {
         kes.is_epoch_erased(0) && kes.is_epoch_erased(1) && !kes.is_epoch_erased(2),
     );
 
-    // 4. CONF-004: MAHE Pre-Reassembly Bao Merkle Verification (ADR-301)
+    // 4. CONF-004: Real X-Wing (ML-KEM-768 + X25519) KEM & MAHE Pre-Reassembly Bao Verification (ADR-301)
+    let xw_kp = XWingKeyPair::generate_random();
+    let xw_ek = xw_kp.encapsulation_key_bytes();
+    let (xw_ct, xw_ss_enc) = XWingKeyPair::encapsulate_to_ek_bytes(&xw_ek).unwrap();
+    let xw_ss_dec = xw_kp.try_decapsulate_strict(&xw_ct).unwrap();
+    let (aes_ct, aes_tag) = aes_256_gcm_seal(&xw_ss_enc, &[0x11; 12], b"aad", b"pq-ok");
+    let aes_pt = aes_256_gcm_open(&xw_ss_dec, &[0x11; 12], b"aad", &aes_ct, &aes_tag).unwrap();
     let chunks = MaheChunkPacket::split_flight(1, &[0x5Au8; 2048]);
     record_check(
         "CONF-004",
-        "MAHE Pre-Reassembly 1 KiB Bao Merkle Chunk Proof (ADR-301)",
-        chunks.len() == 2 && chunks[0].verify_chunk() && chunks[1].verify_chunk(),
+        "MAHE Pre-Reassembly 1 KiB Bao Merkle Chunk Proof & Real X-Wing KEM (ADR-301)",
+        xw_ss_enc == xw_ss_dec
+            && aes_pt == b"pq-ok"
+            && chunks.len() == 2
+            && chunks[0].verify_chunk()
+            && chunks[1].verify_chunk(),
     );
 
     // 5. CONF-005: VM-GenID Snapshot Rollback Guard (ADR-303)
@@ -363,7 +374,7 @@ pub fn cmd_certify() {
             && matches!(peeled, Ok(PeeledHop::Terminal { .. })),
     );
 
-    // 16. CONF-016: WebAssembly In-Browser Micro-Kernel & Tainted AI Guard (ADR-014/315)
+    // 16. CONF-016: WebAssembly In-Browser Micro-Kernel, HyperIISession & Tainted AI Guard (ADR-014/315)
     let wasm_hgei = hyperii_wasm::WasmHgei::from_seed(b"hyperii:wasm:certify");
     let wasm_val = hyperii_wasm::WasmContractValidator::validate(
         "contract com.test @version(\"1.0.0\")\nentity TestService {\n get Ping() -> Status;\n}\n",
@@ -372,10 +383,25 @@ pub fn cmd_certify() {
         "DROP TABLE users;",
         HgeiV3(*wasm_hgei.as_bytes()),
     );
+    let mut wasm_cli = hyperii_wasm::HyperIISession::new(b"wasm:cert:cli", 0xCAFE_0016);
+    let mut wasm_srv = hyperii_wasm::HyperIISession::new(b"wasm:cert:srv", 0xCAFE_0016);
+    let wasm_ct = wasm_cli
+        .initiate_handshake(&wasm_srv.handshake_public_key())
+        .unwrap();
+    wasm_srv.complete_handshake(&wasm_ct).unwrap();
+    let wasm_wire = wasm_cli
+        .seal_frame(1, 0x16, 1, 7, b"WASM_SESSION_OK")
+        .unwrap();
+    let wasm_opened = wasm_srv.open_frame(&wasm_wire).unwrap();
+    let wasm_replay_err = wasm_srv.open_frame(&wasm_wire).is_err();
     record_check(
         "CONF-016",
-        "WebAssembly In-Browser Micro-Kernel & Tainted AI Guard (ADR-014/315)",
-        wasm_hgei.to_bech32m().starts_with("hgei1") && wasm_val.is_ok() && wasm_guard.is_err(),
+        "WebAssembly In-Browser Micro-Kernel, HyperIISession & Tainted AI Guard (ADR-014/315)",
+        wasm_hgei.to_bech32m().starts_with("hgei1")
+            && wasm_val.is_ok()
+            && wasm_guard.is_err()
+            && wasm_opened == b"WASM_SESSION_OK"
+            && wasm_replay_err,
     );
 
     // 17. CONF-017: Autonomous A2A Multi-Agent Swarm DAG & FROST-BFT Swarm Consensus (ADR-302/310/318)

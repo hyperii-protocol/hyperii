@@ -1,9 +1,17 @@
-# Exclude build artifacts, git metadata, and private/local assets from Docker build context
+# Exclude build artifacts, documentation, git metadata, and private/local assets from Docker build context
+target/
 /target/
+docs/
+/docs/
+.git/
 /.git/
+edu_doc/
 /edu_doc/
+scratch/
 /scratch/
+dist/
 /dist/
+error_arch/
 /error_arch/
 *.pptx
 *.pdf

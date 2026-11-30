@@ -6,5 +6,18 @@ license.workspace = true
 repository.workspace = true
 description = "HyperII v3 Cryptographic Identity (HGEI v3), Tree-KES, FROST Checkpoints, X-Wing Combiner, MAHE Bao Merkle Proofs, VM-GenID Ratchet & HCAP Capabilities"
 
+[dependencies]
+blake3.workspace = true
+ed25519-dalek.workspace = true
+x25519-dalek.workspace = true
+x-wing.workspace = true
+chacha20poly1305.workspace = true
+aes-gcm.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
+bech32.workspace = true
+rand_core.workspace = true
+getrandom.workspace = true
+
 [lints]
 workspace = true

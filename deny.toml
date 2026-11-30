@@ -12,6 +12,8 @@ yanked = "deny"
 allow = [
     "MIT",
     "Apache-2.0",
+    "BSD-3-Clause",
+    "Unicode-3.0",
 ]
 confidence-threshold = 0.95
 
@@ -19,6 +21,9 @@ confidence-threshold = 0.95
 multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
+skip = [
+    { crate = "syn", reason = "Proc-macro compile-time dependency split between zeroize_derive (syn 2) and wasm-bindgen-macro-support (syn 3)" },
+]
 
 [sources]
 unknown-registry = "deny"

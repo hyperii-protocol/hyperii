@@ -34,13 +34,14 @@ try {
         }
     }
 
-    Write-Host "`n[2/9] Running Strict Static Analysis (cargo clippy --workspace --all-targets)..." -ForegroundColor Yellow
-    Invoke-Step { cargo clippy --workspace --all-targets }
+    Write-Host "`n[2/9] Running Strict Static Analysis (cargo clippy --workspace --all-targets -- -D warnings) & wasm32 check..." -ForegroundColor Yellow
+    Invoke-Step { cargo clippy --workspace --all-targets -- -D warnings }
+    Invoke-Step { cargo check -p hyperii-wasm --target wasm32-unknown-unknown }
 
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 367 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 369 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow

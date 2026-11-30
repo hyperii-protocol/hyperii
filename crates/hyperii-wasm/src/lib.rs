@@ -7,22 +7,381 @@
 //!
 //! Standard web clients rely on JSON translation bridges that incur multi-millisecond
 //! parsing overhead. `hyperii-wasm` compiles the core protocol logic directly to WebAssembly:
-//! - Direct in-memory parsing of `HES-Aligned` zero-copy wire buffers in nanoseconds.
+//! - Real `X-Wing` (`ML-KEM-768` + `X25519`) hybrid post-quantum handshake via `wasm-bindgen`.
+//! - Real RFC 8439 `ChaCha20-Poly1305` frame sealing/opening with 64-packet replay-window enforcement.
+//! - Direct in-memory parsing of `HES-Aligned v3` zero-copy wire buffers in nanoseconds.
+//! - 4-Pool `CPCP` priority tagging (`P0`–`P3`) and `FLIP` idempotency / lease fencing.
 //! - Pure 256-bit `HGEI` derivation with Bech32m human-readable strings.
 //! - In-browser `.hcs` formal contract parsing and static schema validation.
 //! - Wire-level `Tainted<T>` prompt-injection defense for browser AI agents.
 //! - WebTransport / RFC 6455 WebSocket binary datagram framing.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 #![deny(missing_docs)]
 #![deny(clippy::all)]
 
-use hyperii_crypto::{blake3_derive_key, blake3_hash, HgeiV3};
+use hyperii_crypto::{
+    blake3_derive_key, blake3_hash, secure_zeroize, HgeiV3, XWingCiphertext, XWingKeyPair,
+};
 use hyperii_hcs::{lint_hcs_contract, parse_hcs_contract, Tainted};
-use hyperii_hes::{HesArenaVerifier, HesStructView};
+use hyperii_hes::{encode_hes_slice_ptr, HesArenaVerifier, HesStructView};
+use hyperii_hnx::{
+    open_short_packet, seal_short_packet, ClassCreditPools, FlipDecision, FlipGatekeeper,
+    HnxPathState, HnxShortHeaderV3, TrafficClass,
+};
+use wasm_bindgen::prelude::*;
 
 pub mod plugin;
 pub use plugin::*;
+
+/// Interactive browser/edge `HyperII v3.0` cryptographic session exported via `wasm-bindgen`.
+///
+/// Performs real `X-Wing` (`ML-KEM-768` + `X25519`) handshakes, `HES-Aligned v3` binary
+/// frame encoding/decoding, RFC 8439 `ChaCha20-Poly1305` AEAD sealing/opening with sliding
+/// replay-window protection, 4-pool `CPCP` priority tagging (`P0`–`P3`), and `FLIP`
+/// idempotency / monotonic lease fencing.
+#[wasm_bindgen]
+pub struct HyperIISession {
+    local_hgei: HgeiV3,
+    dcid: u64,
+    xwing: XWingKeyPair,
+    traffic_key: Option<[u8; 32]>,
+    traffic_iv: [u8; 12],
+    key_epoch_lo: u16,
+    tx_pn: u64,
+    rx_path: HnxPathState,
+    cpcp: ClassCreditPools,
+    flip: FlipGatekeeper,
+    last_rx_traffic_class: u8,
+    last_rx_op_id: u64,
+    last_rx_flip_key: u64,
+}
+
+impl Drop for HyperIISession {
+    fn drop(&mut self) {
+        if let Some(ref mut key) = self.traffic_key {
+            secure_zeroize(key);
+        }
+        secure_zeroize(&mut self.traffic_iv);
+        self.traffic_key = None;
+    }
+}
+
+fn parse_traffic_class(tc: u8) -> Result<TrafficClass, String> {
+    match tc {
+        0 => Ok(TrafficClass::P0Control),
+        1 => Ok(TrafficClass::P1RealtimeRpc),
+        2 => Ok(TrafficClass::P2Interactive),
+        3 => Ok(TrafficClass::P3Bulk),
+        _ => Err(format!(
+            "Invalid CPCP traffic class {tc} (expected 0=P0, 1=P1, 2=P2, 3=P3)"
+        )),
+    }
+}
+
+#[wasm_bindgen]
+impl HyperIISession {
+    /// Create a new `HyperIISession` with a fresh OS/WebCrypto CSPRNG `X-Wing` hybrid keypair.
+    #[wasm_bindgen(constructor)]
+    pub fn new(identity_seed: &[u8], dcid: u64) -> Self {
+        Self {
+            local_hgei: HgeiV3::from_inception_bytes(identity_seed),
+            dcid,
+            xwing: XWingKeyPair::generate_random(),
+            traffic_key: None,
+            traffic_iv: [0u8; 12],
+            key_epoch_lo: 1,
+            tx_pn: 1,
+            rx_path: HnxPathState::new(0),
+            cpcp: ClassCreditPools::new_standard(),
+            flip: FlipGatekeeper::new(),
+            last_rx_traffic_class: 0,
+            last_rx_op_id: 0,
+            last_rx_flip_key: 0,
+        }
+    }
+
+    /// Create a deterministic `HyperIISession` from a 32-byte `X-Wing` seed (for KATs & testing).
+    pub fn new_deterministic(
+        identity_seed: &[u8],
+        xwing_seed: &[u8],
+        dcid: u64,
+    ) -> Result<HyperIISession, String> {
+        if xwing_seed.len() != 32 {
+            return Err("xwing_seed must be exactly 32 bytes".to_string());
+        }
+        let mut seed = [0u8; 32];
+        seed.copy_from_slice(xwing_seed);
+        let xwing = XWingKeyPair::generate(&seed);
+        secure_zeroize(&mut seed);
+        Ok(Self {
+            local_hgei: HgeiV3::from_inception_bytes(identity_seed),
+            dcid,
+            xwing,
+            traffic_key: None,
+            traffic_iv: [0u8; 12],
+            key_epoch_lo: 1,
+            tx_pn: 1,
+            rx_path: HnxPathState::new(0),
+            cpcp: ClassCreditPools::new_standard(),
+            flip: FlipGatekeeper::new(),
+            last_rx_traffic_class: 0,
+            last_rx_op_id: 0,
+            last_rx_flip_key: 0,
+        })
+    }
+
+    /// Return this session's canonical Bech32m `hgei1...` identity string.
+    pub fn local_hgei_bech32m(&self) -> String {
+        self.local_hgei.to_bech32m()
+    }
+
+    /// Export this session's canonical 1,216-byte `X-Wing` (`ML-KEM-768` + `X25519`) public key.
+    pub fn handshake_public_key(&self) -> Vec<u8> {
+        self.xwing.encapsulation_key_bytes().to_vec()
+    }
+
+    /// Client-side `X-Wing` handshake initiation: encapsulates a fresh hybrid post-quantum shared
+    /// secret to the peer's 1,216-byte public key, installs the derived session key, and returns
+    /// the 1,120-byte `X-Wing` ciphertext to transmit to the peer.
+    pub fn initiate_handshake(&mut self, peer_encapsulation_key: &[u8]) -> Result<Vec<u8>, String> {
+        let (ct, mut ss) = XWingKeyPair::encapsulate_to_ek_bytes(peer_encapsulation_key)
+            .map_err(|e| e.to_string())?;
+        self.install_traffic_keys(&ss);
+        secure_zeroize(&mut ss);
+        Ok(ct.as_bytes().to_vec())
+    }
+
+    /// Server-side `X-Wing` handshake completion: strictly decapsulates the peer's 1,120-byte
+    /// `X-Wing` ciphertext (rejecting non-contributory X25519 keys) and installs the session key.
+    pub fn complete_handshake(&mut self, peer_ciphertext: &[u8]) -> Result<(), String> {
+        let ct = XWingCiphertext::from_slice(peer_ciphertext).map_err(|e| e.to_string())?;
+        let mut ss = self
+            .xwing
+            .try_decapsulate_strict(&ct)
+            .map_err(|e| e.to_string())?;
+        self.install_traffic_keys(&ss);
+        secure_zeroize(&mut ss);
+        Ok(())
+    }
+
+    fn install_traffic_keys(&mut self, shared_secret: &[u8; 32]) {
+        self.traffic_key = Some(blake3_derive_key(
+            "hyperii.wasm.v3.traffic_key",
+            shared_secret,
+        ));
+        let mut iv_full = blake3_derive_key("hyperii.wasm.v3.traffic_iv", shared_secret);
+        self.traffic_iv.copy_from_slice(&iv_full[0..12]);
+        secure_zeroize(&mut iv_full);
+    }
+
+    /// Returns `true` once the `X-Wing` hybrid handshake has established a session traffic key.
+    pub fn is_handshake_complete(&self) -> bool {
+        self.traffic_key.is_some()
+    }
+
+    /// Encode an `(op_id, payload)` pair into a canonical `HES-Aligned v3` zero-copy binary frame.
+    ///
+    /// Wire layout (8-byte aligned):
+    /// - `[0..8]`: `presence_mask = 0x07` (bits 0=mask, 1=`op_id`, 2=`payload_ptr`)
+    /// - `[8..16]`: `op_id: u64` (LE)
+    /// - `[16..24]`: `HES` forward relative slice pointer (`offset_from_ptr=8`, `len=payload.len()`)
+    /// - `[24..24+len]`: raw payload bytes, padded to an 8-byte boundary
+    pub fn encode_hes_frame(op_id: u64, payload: &[u8]) -> Result<Vec<u8>, String> {
+        let len_u32 = u32::try_from(payload.len())
+            .map_err(|_| "HES payload exceeds 32-bit length bound".to_string())?;
+        let unpadded = 24usize
+            .checked_add(payload.len())
+            .ok_or_else(|| "HES frame length overflow".to_string())?;
+        let padded = (unpadded + 7) & !7;
+        let mut buf = vec![0u8; padded];
+        buf[0..8].copy_from_slice(&0x07u64.to_le_bytes());
+        buf[8..16].copy_from_slice(&op_id.to_le_bytes());
+        buf[16..24].copy_from_slice(&encode_hes_slice_ptr(8, len_u32).to_le_bytes());
+        buf[24..24 + payload.len()].copy_from_slice(payload);
+        Ok(buf)
+    }
+
+    /// Decode and verify the payload of an `HES-Aligned v3` binary frame via `HesStructView`
+    /// and the monotonic `HesArenaVerifier` cursor (`ADR-315`, `ADR-316`).
+    pub fn decode_hes_frame_payload(frame: &[u8]) -> Result<Vec<u8>, String> {
+        let view = HesStructView::parse(frame, 3).map_err(|_| "Invalid HES-Aligned struct view")?;
+        let ptr_word = view
+            .get_u64(2, 16)
+            .ok_or_else(|| "Missing HES payload pointer field".to_string())?;
+        let mut verifier =
+            HesArenaVerifier::new(frame, 24, 8).map_err(|_| "Invalid HES arena bounds")?;
+        let slice = verifier
+            .resolve_forward_slice(16, ptr_word)
+            .map_err(|_| "HES monotonic arena verification failed")?;
+        Ok(slice.to_vec())
+    }
+
+    /// Decode and verify the `op_id: u64` field from an `HES-Aligned v3` binary frame.
+    pub fn decode_hes_frame_op_id(frame: &[u8]) -> Result<u64, String> {
+        let view = HesStructView::parse(frame, 3).map_err(|_| "Invalid HES-Aligned struct view")?;
+        view.get_u64(1, 8)
+            .ok_or_else(|| "Missing HES op_id field".to_string())
+    }
+
+    /// Seal an `HES-Aligned v3` frame with `CPCP` priority tagging (`0=P0..3=P3`), `FLIP`
+    /// idempotency key + fencing token, and RFC 8439 `ChaCha20-Poly1305` AEAD encryption.
+    pub fn seal_frame(
+        &mut self,
+        traffic_class: u8,
+        flip_idempotency_key: u64,
+        fencing_token: u64,
+        op_id: u64,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        let key = self
+            .traffic_key
+            .ok_or_else(|| "Handshake not complete: no session traffic key".to_string())?;
+        let tc = parse_traffic_class(traffic_class)?;
+        let hes_frame = Self::encode_hes_frame(op_id, payload)?;
+
+        let inner_len = 16usize
+            .checked_add(hes_frame.len())
+            .ok_or_else(|| "Frame size overflow".to_string())?;
+        let inner_len_u64 = u64::try_from(inner_len)
+            .map_err(|_| "Frame size exceeds 64-bit CPCP credit bound".to_string())?;
+        if !self.cpcp.try_acquire(tc, inner_len_u64) {
+            return Err(format!(
+                "CPCP credit pool exhausted for traffic class {traffic_class}"
+            ));
+        }
+
+        let mut plaintext = Vec::with_capacity(inner_len);
+        plaintext.extend_from_slice(&flip_idempotency_key.to_le_bytes());
+        plaintext.extend_from_slice(&fencing_token.to_le_bytes());
+        plaintext.extend_from_slice(&hes_frame);
+
+        let full_pn = self.tx_pn;
+        self.tx_pn = self.tx_pn.saturating_add(1);
+        let hdr = HnxShortHeaderV3 {
+            key_phase: false,
+            spin_bit: false,
+            pn_byte_len: 4,
+            traffic_class: tc,
+            path_id: 0,
+            key_epoch_lo: self.key_epoch_lo,
+            dcid: self.dcid,
+            truncated_pn: full_pn as u32,
+        };
+        let sealed = seal_short_packet(&hdr, full_pn, &key, &self.traffic_iv, &plaintext);
+        self.cpcp.release(tc, inner_len_u64);
+        Ok(sealed)
+    }
+
+    /// Open and authenticate an `HNX v3` wire packet using RFC 8439 `ChaCha20-Poly1305`,
+    /// enforcing the 64-packet anti-replay window (`HnxPathState`), `FLIP` monotonic lease
+    /// fencing (`FlipGatekeeper`), and `HES-Aligned v3` monotonic cursor bounds (`HesArenaVerifier`).
+    pub fn open_frame(&mut self, wire_packet: &[u8]) -> Result<Vec<u8>, String> {
+        let key = self
+            .traffic_key
+            .ok_or_else(|| "Handshake not complete: no session traffic key".to_string())?;
+        let (hdr, _full_pn, plaintext) =
+            open_short_packet(wire_packet, &mut self.rx_path, &key, &self.traffic_iv)
+                .map_err(|e| e.to_string())?;
+
+        if plaintext.len() < 16 + 24 {
+            return Err("Decrypted frame truncated below FLIP+HES header size".to_string());
+        }
+        let flip_key = u64::from_le_bytes([
+            plaintext[0],
+            plaintext[1],
+            plaintext[2],
+            plaintext[3],
+            plaintext[4],
+            plaintext[5],
+            plaintext[6],
+            plaintext[7],
+        ]);
+        let fencing_token = u64::from_le_bytes([
+            plaintext[8],
+            plaintext[9],
+            plaintext[10],
+            plaintext[11],
+            plaintext[12],
+            plaintext[13],
+            plaintext[14],
+            plaintext[15],
+        ]);
+        let hes_slice = &plaintext[16..];
+
+        if flip_key != 0 {
+            let params_hash = blake3_hash(hes_slice);
+            match self
+                .flip
+                .check_and_fence(flip_key as u128, params_hash, fencing_token)
+            {
+                FlipDecision::ExecuteFirstTime { .. }
+                | FlipDecision::CoalesceInFlightLease { .. }
+                | FlipDecision::ReplayCachedResult(_) => {}
+                FlipDecision::RejectParameterMismatch => {
+                    return Err(
+                        "FLIP_PARAM_MISMATCH: Idempotency key reused with different payload"
+                            .to_string(),
+                    );
+                }
+                FlipDecision::RejectStaleZombieFence { required_min, .. } => {
+                    return Err(format!(
+                        "FLIP_STALE_FENCING_TOKEN: Zombie write rejected (required >= {required_min})"
+                    ));
+                }
+            }
+        }
+
+        let op_id = Self::decode_hes_frame_op_id(hes_slice)?;
+        let payload = Self::decode_hes_frame_payload(hes_slice)?;
+        self.last_rx_traffic_class = hdr.traffic_class as u8;
+        self.last_rx_op_id = op_id;
+        self.last_rx_flip_key = flip_key;
+        Ok(payload)
+    }
+
+    /// Return the CPCP traffic class (`0..=3`) of the last successfully opened frame.
+    pub fn last_rx_traffic_class(&self) -> u8 {
+        self.last_rx_traffic_class
+    }
+
+    /// Return the `HES` operation ID of the last successfully opened frame.
+    pub fn last_rx_op_id(&self) -> u64 {
+        self.last_rx_op_id
+    }
+
+    /// Return the `FLIP` idempotency key of the last successfully opened frame.
+    pub fn last_rx_flip_key(&self) -> u64 {
+        self.last_rx_flip_key
+    }
+
+    /// Return structured session metadata as a JavaScript object (browser / `wasm32` target).
+    #[cfg(target_arch = "wasm32")]
+    pub fn session_info_js(&self) -> js_sys::Object {
+        let obj = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("hgei"),
+            &JsValue::from_str(&self.local_hgei.to_bech32m()),
+        );
+        let _ = js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("handshakeComplete"),
+            &JsValue::from_bool(self.traffic_key.is_some()),
+        );
+        let _ = js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("txPacketNumber"),
+            &JsValue::from_f64(self.tx_pn as f64),
+        );
+        let _ = js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("lastRxTrafficClass"),
+            &JsValue::from_f64(self.last_rx_traffic_class as f64),
+        );
+        obj
+    }
+}
 
 /// WebAssembly-compatible self-certifying 256-bit HGEI identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,6 +567,52 @@ impl WasmCarrierFraming {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_hyperii_session_xwing_handshake_aead_replay_cpcp_and_flip() {
+        let mut client = HyperIISession::new(b"browser:client:v3", 0xABCD_0001);
+        let mut server = HyperIISession::new(b"edge:server:v3", 0xABCD_0001);
+
+        assert!(client.local_hgei_bech32m().starts_with("hgei1"));
+        assert!(!client.is_handshake_complete());
+
+        // Real X-Wing (ML-KEM-768 + X25519) 2-party handshake
+        let server_pk = server.handshake_public_key();
+        assert_eq!(server_pk.len(), 1216);
+        let ct = client.initiate_handshake(&server_pk).unwrap();
+        assert_eq!(ct.len(), 1120);
+        server.complete_handshake(&ct).unwrap();
+        assert!(client.is_handshake_complete());
+        assert!(server.is_handshake_complete());
+
+        // Seal & open with CPCP P1RealtimeRpc + FLIP idempotency key + HES frame
+        let wire = client
+            .seal_frame(1, 0xF110, 5, 42, b"ORDER_CONFIRM_V3")
+            .unwrap();
+        let opened = server.open_frame(&wire).unwrap();
+        assert_eq!(opened, b"ORDER_CONFIRM_V3");
+        assert_eq!(server.last_rx_traffic_class(), 1);
+        assert_eq!(server.last_rx_op_id(), 42);
+        assert_eq!(server.last_rx_flip_key(), 0xF110);
+
+        // Replay of exact wire packet MUST be rejected by HnxPathState anti-replay window
+        assert!(server.open_frame(&wire).is_err());
+
+        // Bit-flip tamper on AEAD ciphertext MUST be rejected by ChaCha20-Poly1305
+        let mut tampered = client.seal_frame(0, 0, 0, 1, b"P0_CTRL").unwrap();
+        let last_idx = tampered.len() - 1;
+        tampered[last_idx] ^= 0x01;
+        assert!(server.open_frame(&tampered).is_err());
+
+        // FLIP stale fencing token (zombie write with token 4 < 5) MUST be rejected
+        let zombie = client
+            .seal_frame(1, 0xF111, 4, 42, b"ZOMBIE_WRITE")
+            .unwrap();
+        assert!(server.open_frame(&zombie).is_err());
+
+        // Invalid CPCP traffic class (>= 4) MUST be rejected
+        assert!(client.seal_frame(4, 0, 0, 1, b"BAD_TC").is_err());
+    }
 
     #[test]
     fn test_wasm_hgei_derivation_and_bech32m() {
