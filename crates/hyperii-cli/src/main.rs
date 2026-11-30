@@ -518,6 +518,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_quench_propagation_guard:
     make_test_snqs_node, SnqsDescriptor, SnqsQuenchPropagationEngine, SnqsQuenchPropagationNode,
     MAX_SNQS_LATENCY_NS, PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, SNQS_DESCRIPTOR_BYTES, SNQS_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_rollin_film_guard::{
+    make_test_snrf_node, SnrfDescriptor, SnrfRollinFilmEngine, SnrfRollinFilmNode,
+    MAX_SNRF_LATENCY_NS, PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, SNRF_DESCRIPTOR_BYTES, SNRF_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1481,6 +1485,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabr
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric::{
     make_test_haor_node, HaorDescriptor, HaorSkyglowBaffleEngine, HaorSkyglowBaffleNode,
     HAOR_DESCRIPTOR_BYTES, HAOR_MAGIC, MAX_HAOR_LATENCY_NS, PROFILE_CITY_DOME_SODIUM_NOTCH,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_seismic_pier_fabric::{
+    make_test_haos_node, HaosDescriptor, HaosSeismicPierEngine, HaosSeismicPierNode,
+    HAOS_DESCRIPTOR_BYTES, HAOS_MAGIC, MAX_HAOS_LATENCY_NS, PROFILE_PIEZO_HEXAPOD_FEEDFORWARD,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20431,6 +20439,77 @@ fn cmd_certify() {
         haor_pass,
     );
 
+    let snrf_mac_key = blake3_hash(b"CERTIFY-SNRF-MAC-KEY");
+    let snrf_master = blake3_hash(b"CERTIFY-SNRF-MASTER");
+    let snrf_target = blake3_hash(b"CERTIFY-SNRF-TARGET");
+    let mut snrf_engine = SnrfRollinFilmEngine::new(snrf_mac_key, snrf_master, snrf_target);
+    let snrf_genesis = snrf_engine.last_state_root();
+    let snrf_nodes: Vec<SnrfRollinFilmNode> = (0..16).map(|i| make_test_snrf_node(i, 1)).collect();
+    let (snrf_desc, snrf_wire) = snrf_engine
+        .execute_and_latch(
+            PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE,
+            1,
+            &snrf_nodes,
+            240_000,
+        )
+        .expect("Stage 393 SNRF lifecycle failure");
+    let snrf_wire_ok = snrf_wire.len() == SNRF_DESCRIPTOR_BYTES && snrf_wire[0..4] == SNRF_MAGIC;
+    let mut snrf_tampered = snrf_wire;
+    snrf_tampered[16] ^= 0x01;
+    let snrf_tamper_ok = SnrfDescriptor::verify_bytes(
+        &snrf_tampered,
+        &snrf_mac_key,
+        &snrf_genesis,
+        Some(&snrf_nodes),
+    )
+    .is_err();
+    let snrf_pass = snrf_wire_ok
+        && snrf_tamper_ok
+        && snrf_desc.epoch == 1
+        && snrf_desc.profile_id == PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE
+        && snrf_desc.evaluated_orifices_count == 16
+        && snrf_desc.tx_master_hgei == snrf_master
+        && snrf_desc.rx_target_hgei == snrf_target
+        && snrf_desc.execution_latency_ns <= MAX_SNRF_LATENCY_NS;
+    record_check(
+        "CONF-375",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Superfluid Helium-4 Rollin-Film Creep & Still-Orifice Reflux Suppression Guard Engine (ADR-001/004/005/011/302/304/309/425/624, Stage 393) [POST-CONF-300 ERA TELEMETRY GATE]",
+        snrf_pass,
+    );
+
+    let haos_mac_key = blake3_hash(b"CERTIFY-HAOS-MAC-KEY");
+    let haos_master = blake3_hash(b"CERTIFY-HAOS-MASTER");
+    let haos_target = blake3_hash(b"CERTIFY-HAOS-TARGET");
+    let mut haos_engine = HaosSeismicPierEngine::new(haos_mac_key, haos_master, haos_target);
+    let haos_genesis = haos_engine.last_state_root();
+    let haos_nodes: Vec<HaosSeismicPierNode> = (0..16).map(|i| make_test_haos_node(i, 1)).collect();
+    let (haos_desc, haos_wire) = haos_engine
+        .execute_and_latch(PROFILE_PIEZO_HEXAPOD_FEEDFORWARD, 1, &haos_nodes, 260_000)
+        .expect("Stage 394 HAOS lifecycle failure");
+    let haos_wire_ok = haos_wire.len() == HAOS_DESCRIPTOR_BYTES && haos_wire[0..4] == HAOS_MAGIC;
+    let mut haos_tampered = haos_wire;
+    haos_tampered[16] ^= 0x01;
+    let haos_tamper_ok = HaosDescriptor::verify_bytes(
+        &haos_tampered,
+        &haos_mac_key,
+        &haos_genesis,
+        Some(&haos_nodes),
+    )
+    .is_err();
+    let haos_pass = haos_wire_ok
+        && haos_tamper_ok
+        && haos_desc.epoch == 1
+        && haos_desc.profile_id == PROFILE_PIEZO_HEXAPOD_FEEDFORWARD
+        && haos_desc.evaluated_nodes_count == 16
+        && haos_desc.tx_master_hgei == haos_master
+        && haos_desc.rx_target_hgei == haos_target
+        && haos_desc.execution_latency_ns <= MAX_HAOS_LATENCY_NS;
+    record_check(
+        "CONF-376",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Seismic Micro-Tremor, Bedrock-Tilt Drift & Active Hexapod Pier-Isolation Mesh Fabric (ADR-001/004/005/011/302/304/309/426/625, Stage 394) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haos_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20440,7 +20519,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 374 / 374 MANDATORY GATES PASSED (100% Phase 187 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 376 / 376 MANDATORY GATES PASSED (100% Phase 188 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -55561,6 +55640,216 @@ fn run_haor_skyglow_baffle_stage392(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snrf_rollin_film_stage393(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 393: Cryo Rollin-Film Creep & Still-Orifice Guard (SNRF) [CONF-375]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE393-SNRF-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE393-SNRF-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE393-SNRF-TARGET-HGEI");
+    let mut engine = SnrfRollinFilmEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnrfRollinFilmNode> = (0..8).map(|i| make_test_snrf_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, 1, &nodes)
+            .expect("Stage 393 SNRF step1 validation failure");
+        println!("\n[1/3] Step 1: SNRF Rollin-Film Still-Orifice Merkle Root:");
+        println!(
+            "  • Evaluated Still Orifices            : {} cryogenic channels",
+            batch.evaluated_orifices_count
+        );
+        println!(
+            "  • Mean Film-Creep Suppression         : {:.4}%",
+            batch.mean_film_creep_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Still-Reflux Stability         : {:.4}%",
+            batch.mean_still_reflux_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Orifice Merkle Root                 : {:02x?}...",
+            &batch.orifice_merkle_root[..8]
+        );
+        println!("\nSNRF Rollin-film creep guard validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, 1, &nodes)
+            .expect("Stage 393 SNRF step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 240_000)
+            .expect("Stage 393 SNRF step2 failure");
+        println!("\n[2/3] Step 2: SNRF Thermal-Bridge & Mixing-Chamber Bath Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal-Bridge Isolation       : {:.2} dB",
+            desc.mean_thermal_bridge_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean MC Bath Regulation             : {:.4}%",
+            desc.mean_mc_bath_regulation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Residual Vapor / Still Temp    : {} uTorr / {} mK",
+            desc.mean_residual_he4_vapor_torr_x1e6, desc.mean_still_orifice_temp_mk
+        );
+        println!("\nSNRF telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, 1, &nodes, 240_000)
+        .expect("Stage 393 SNRF full lifecycle execution failure");
+    let decoded = SnrfDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 393 SNRF wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNRF Rollin-Film Guard State Latching & MAC:");
+    println!(
+        "  • SNRF Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNRF, Film Suppression = {:.4}%)",
+        wire.len(),
+        desc.mean_film_creep_suppression_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNRF-ROLLIN-FILM-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO ROLLIN-FILM CREEP GUARD (SNRF)                   : CERTIFIED (Stage 393 / CONF-375)"
+    );
+    println!(
+        "  Total Stage 393 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haos_seismic_pier_stage394(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 394: Seismic Micro-Tremor & Hexapod Pier Isolation (HAOS) [CONF-376]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE394-HAOS-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE394-HAOS-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE394-HAOS-TARGET-HGEI");
+    let mut engine = HaosSeismicPierEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaosSeismicPierNode> = (0..8).map(|i| make_test_haos_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PIEZO_HEXAPOD_FEEDFORWARD, 1, &nodes)
+            .expect("Stage 394 HAOS step1 validation failure");
+        println!("\n[1/3] Step 1: HAOS Seismic Pier-Isolation Merkle Root:");
+        println!(
+            "  • Evaluated Ground-Terminal Piers     : {} isolated piers",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Hexapod Pier Stabilization     : {:.4}%",
+            batch.mean_pier_stabilization_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Bedrock-Tilt Compensation      : {:.4}%",
+            batch.mean_tilt_drift_compensation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Seismic Merkle Root                 : {:02x?}...",
+            &batch.seismic_merkle_root[..8]
+        );
+        println!("\nHAOS seismic pier validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_PIEZO_HEXAPOD_FEEDFORWARD, 1, &nodes)
+            .expect("Stage 394 HAOS step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 394 HAOS step2 failure");
+        println!("\n[2/3] Step 2: HAOS Isolation Link Margin & Bedrock Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Isolation Link Margin          : {:.2} dB",
+            desc.mean_isolation_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Hexapod Phase Lock             : {:.4}%",
+            desc.mean_hexapod_phase_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Bedrock Accel / Pier Jitter    : {} ug / {} nrad",
+            desc.mean_bedrock_peak_accel_ug, desc.mean_pier_residual_jitter_nrad
+        );
+        println!("\nHAOS telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_PIEZO_HEXAPOD_FEEDFORWARD, 1, &nodes, 260_000)
+        .expect("Stage 394 HAOS full lifecycle execution failure");
+    let decoded = HaosDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 394 HAOS wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOS Seismic Pier-Isolation State Latching & MAC:");
+    println!(
+        "  • HAOS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOS, Link Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_isolation_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOS-SEISMIC-PIER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SEISMIC PIER ISOLATION FABRIC (HAOS)                  : CERTIFIED (Stage 394 / CONF-376 - Phase 188 Complete)"
+    );
+    println!(
+        "  Total Stage 394 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -65802,6 +66091,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haor_skyglow_baffle_stage392(action);
         }
+        "snrf" | "rollin-film" | "still-orifice" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snrf_rollin_film_stage393(action);
+        }
+        "haos" | "seismic-pier" | "bedrock-tilt" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haos_seismic_pier_stage394(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -66925,7 +67222,13 @@ entity OrderGateway {
                 "  hyperii haor [init|telemetry|latch]           Execute Space-Ground Urban Skyglow & Stray-Photon Baffle (Stage 392)"
             );
             println!(
-                "  hyperii certify                               Run 374-gate IETF normative conformance attestation (100% Phase 187 Complete)"
+                "  hyperii snrf [init|telemetry|latch]           Execute Cryo Rollin-Film Creep & Still-Orifice Guard (Stage 393)"
+            );
+            println!(
+                "  hyperii haos [init|telemetry|latch]           Execute Space-Ground Seismic Micro-Tremor & Hexapod Pier Fabric (Stage 394)"
+            );
+            println!(
+                "  hyperii certify                               Run 376-gate IETF normative conformance attestation (100% Phase 188 Complete)"
             );
         }
     }

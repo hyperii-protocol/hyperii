@@ -2306,6 +2306,18 @@ pub use space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric::{
     MIN_HAOR_STRAY_PHOTON_REJECTION_DB_X100, PROFILE_ADAPTIVE_FIELD_STOP_IRIS,
     PROFILE_CITY_DOME_SODIUM_NOTCH, PROFILE_CORONAL_VANE_BLACKENING,
 };
+pub mod space_ground_cv_anyonic_interplanetary_seismic_pier_fabric;
+pub use space_ground_cv_anyonic_interplanetary_seismic_pier_fabric::{
+    compute_haos_mac, derive_merkle_root_haos, derive_post_state_root_haos,
+    derive_telemetry_digest_haos, is_valid_haos_profile, make_test_haos_node, HaosDescriptor,
+    HaosError, HaosSeismicPierEngine, HaosSeismicPierNode, HaosValidatedBatch, HAOS_DEFAULT_FLAGS,
+    HAOS_DESCRIPTOR_BYTES, HAOS_DOMAIN_CONTEXT, HAOS_FLAG_BEDROCK_TILT_LOCKED,
+    HAOS_FLAG_HEXAPOD_COUNTER_ACTUATED, HAOS_FLAG_MICROSEISM_NOTCHED, HAOS_FLAG_PQ_AUTHENTICATED,
+    HAOS_MAGIC, HAOS_WIRE_VERSION, MAX_HAOS_LATENCY_NS, MIN_HAOS_HEXAPOD_PHASE_LOCK_PPM,
+    MIN_HAOS_ISOLATION_LINK_MARGIN_DB_X100, MIN_HAOS_PIER_STABILIZATION_PPM,
+    MIN_HAOS_TILT_DRIFT_COMPENSATION_PPM, PROFILE_GEOPHONE_MICROSEISM_VETO,
+    PROFILE_INVAR_PIER_TILT_SERVOLOOP, PROFILE_PIEZO_HEXAPOD_FEEDFORWARD,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

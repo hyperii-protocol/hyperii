@@ -2333,6 +2333,18 @@ pub use nanowire_topological_braiding_cryo_quench_propagation_guard::{
     SNQS_DOMAIN_CONTEXT, SNQS_FLAG_CRYO_RELIEF_LOCKED, SNQS_FLAG_NORMAL_ZONE_HALTED,
     SNQS_FLAG_PQ_AUTHENTICATED, SNQS_FLAG_SHUNT_DIVERTER_ARMED, SNQS_MAGIC, SNQS_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_rollin_film_guard;
+pub use nanowire_topological_braiding_cryo_rollin_film_guard::{
+    compute_snrf_mac, derive_merkle_root_snrf, derive_post_state_root_snrf,
+    derive_telemetry_digest_snrf, is_valid_snrf_profile, make_test_snrf_node, SnrfDescriptor,
+    SnrfError, SnrfRollinFilmEngine, SnrfRollinFilmNode, SnrfValidatedBatch, MAX_SNRF_LATENCY_NS,
+    MIN_SNRF_FILM_CREEP_SUPPRESSION_PPM, MIN_SNRF_MC_BATH_REGULATION_PPM,
+    MIN_SNRF_STILL_REFLUX_STABILITY_PPM, MIN_SNRF_THERMAL_BRIDGE_ISOLATION_DB_X100,
+    PROFILE_ACTIVE_STILL_VAPOR_REFLUX_CHOKE, PROFILE_LAMINAR_POT_BAFFLE_CONDENSER,
+    PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, SNRF_DEFAULT_FLAGS, SNRF_DESCRIPTOR_BYTES,
+    SNRF_DOMAIN_CONTEXT, SNRF_FLAG_HEATER_CHOKED, SNRF_FLAG_KNIFE_EDGE_BAFFLED,
+    SNRF_FLAG_PQ_AUTHENTICATED, SNRF_FLAG_REFLUX_DAMPED, SNRF_MAGIC, SNRF_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
