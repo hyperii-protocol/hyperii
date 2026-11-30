@@ -2092,6 +2092,18 @@ pub use space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric::{
     MIN_HAOA_WAVEFRONT_LINK_MARGIN_DB_X100, PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON,
     PROFILE_MULTI_CONJUGATE_LAYER_TOMOGRAPHY, PROFILE_RAYLEIGH_FRATRICIDE_GATED_UPLINK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric;
+pub use space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric::{
+    compute_haob_mac, derive_merkle_root_haob, derive_post_state_root_haob,
+    derive_telemetry_digest_haob, is_valid_haob_profile, make_test_haob_node, HaobDescriptor,
+    HaobDustLwirBridgeEngine, HaobDustLwirBridgeNode, HaobError, HaobValidatedBatch,
+    HAOB_DEFAULT_FLAGS, HAOB_DESCRIPTOR_BYTES, HAOB_DOMAIN_CONTEXT, HAOB_FLAG_DUAL_BAND_BRIDGED,
+    HAOB_FLAG_DUST_SCATTER_COMPENSATED, HAOB_FLAG_LWIR_CARRIER_LOCKED, HAOB_FLAG_PQ_AUTHENTICATED,
+    HAOB_MAGIC, HAOB_WIRE_VERSION, MAX_HAOB_LATENCY_NS, MIN_HAOB_DUAL_BAND_COHERENCE_PPM,
+    MIN_HAOB_DUST_PENETRATION_PPM, MIN_HAOB_FORWARD_SCATTER_SUPPRESSION_PPM,
+    MIN_HAOB_LWIR_LINK_MARGIN_DB_X100, PROFILE_MARTIAN_GLOBAL_DUST_HANDOVER,
+    PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, PROFILE_REGOLITH_SCATTER_ADAPTIVE_CHIRP,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

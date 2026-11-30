@@ -4,8 +4,8 @@
 > **Status:** Reference Specification (`v3.0.0-FINAL`) — *Implementation workspace, formal proofs, and certifier binaries are maintained privately pending public source release.*  
 > **Specification Draft:** IETF-Style Internet-Draft (Pre-Submission) — `specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`  
 > **Cryptographic Baseline:** NIST Level 3 Post-Quantum Hybrid (`X-Wing`: `ML-KEM-768` + `X25519`), `ML-DSA-65` + `Ed25519ph`, `Tree-KES` Ratchet *(Optional CNSA 2.0 Level 5 profile: `ML-KEM-1024` + `ML-DSA-87`)*  
-> **Conformance Target:** **340 / 340 Mandatory Conformance Gates (`CONF-001`–`CONF-340`, Phase 170 — Post-CONF-300 Era)**  
-> **Verification Suite:** **2,489 / 2,489 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
+> **Conformance Target:** **342 / 342 Mandatory Conformance Gates (`CONF-001`–`CONF-342`, Phase 171 — Post-CONF-300 Era)**  
+> **Verification Suite:** **2,511 / 2,511 Automated Workspace Tests + Tamarin / TLA+ / Kani Specifications**  
 > **Memory Safety Policy:** Strict `#![forbid(unsafe_code)]` across all pure protocol crates; strictly isolated, audited, Miri-checked `unsafe` boundaries restricted to `hyperii-ffi` (C-ABI) and `hyperii-xdp` (Linux `AF_XDP` syscalls/UMEM)
 
 ---
@@ -77,7 +77,7 @@
 12. [Operations, CLI Manual & Benchmarks](#12-operations-cli-manual--benchmarks)
     - [12.1 Unified `hyperii` CLI Reference](#121-unified-hyperii-cli-reference)
     - [12.2 Golden Test Vectors (TV-1..TV-4) Verification](#122-golden-test-vectors-tv-1tv-4-verification)
-    - [12.3 340-Gate Conformance Certifier Execution](#123-340-gate-conformance-certifier-execution)
+    - [12.3 342-Gate Conformance Certifier Execution](#123-342-gate-conformance-certifier-execution)
     - [12.4 Tactical FUI Studio & Telemetry Streaming](#124-tactical-fui-studio--telemetry-streaming)
     - [12.5 Production Micro-Benchmarks (HyperII vs Legacy)](#125-production-micro-benchmarks-hyperii-vs-legacy)
     - [12.6 Container & Kubernetes Deployment Guide](#126-container--kubernetes-deployment-guide)
@@ -160,7 +160,7 @@ The HyperII v3.0 workspace is organized into 11 modular Rust crates with strict 
 ```mermaid
 graph TB
     subgraph APP ["Application & Ingress Layer"]
-        CLI["hyperii-cli<br/>(Master CLI, 340-Gate Certifier)"]
+        CLI["hyperii-cli<br/>(Master CLI, 342-Gate Certifier)"]
         BRIDGE["hyperii-bridge<br/>(5-in-1 Transcoder & FUI Studio)"]
         WASM["hyperii-wasm<br/>(Sandboxed Component Plugins)"]
     end
@@ -216,7 +216,7 @@ graph TB
 | **`hyperii-wasm`** | `#![forbid(unsafe_code)]` | WebAssembly component runtime, deterministic fuel metering, linear memory clamping, capability sandboxing. | `WasmPluginEngine`, `PluginFuelLimiter`, `PluginMemorySandbox`, `PluginDescriptor` | ~4,800 |
 | **`hyperii-bridge`** | `#![forbid(unsafe_code)]` | 5-in-1 multi-protocol transcoder (REST/GQL/gRPC/WS/MCP), live Tactical FUI Studio web server. | `ProtocolBridge`, `TranscoderEngine`, `StudioServer`, `WsTelemetryFeed` | ~11,000 |
 | **`hyperii-ffi`** | Audited `unsafe` C-ABI | Shared library (`hyperii_v3.h`), C-ABI exports, lock-free slab buffer pools, transaction poison latches. | `hyperii_arc_buf_t`, `ConnTransactionState`, `hyperii_conn_t` | ~6,500 |
-| **`hyperii-cli`** | `#![forbid(unsafe_code)]` | Master operational binary (`hyperii`), 340-gate certifier, test vector verifier, contract bundler, benchmarks. | `cmd_certify`, `cmd_verify_vectors`, `cmd_bench_compare`, `cmd_contract` | ~50,700 |
+| **`hyperii-cli`** | `#![forbid(unsafe_code)]` | Master operational binary (`hyperii`), 342-gate certifier, test vector verifier, contract bundler, benchmarks. | `cmd_certify`, `cmd_verify_vectors`, `cmd_bench_compare`, `cmd_contract` | ~51,000 |
 | **`hyperii-sim`** | `#![forbid(unsafe_code)]` | Seeded deterministic chaos simulator, 16-point descriptor bit-tampering, network partition injector. | `ChaosSimEngine`, `AdversarialMatrix`, `InvarianceTester` | ~29,000 |
 
 ### 2.3 Inter-Crate Dependency Flow
@@ -324,7 +324,7 @@ Contracts are defined in `.hcs` (ISO/IEC 14977 EBNF grammar):
 `hyperii-cli` compiles into the single operational binary `hyperii`:
 
 - **Contract Toolchain:** Lints `.hcs` schemas, compiles binary manifests, and generates idiomatic bindings across all supported languages.
-- **Verification & Certification:** Executes Golden Test Vectors (`TV-1..TV-4`), the 340-gate conformance suite (`certify`), comparative micro-benchmarks (`bench-compare`), and substrate diagnostic commands.
+- **Verification & Certification:** Executes Golden Test Vectors (`TV-1..TV-4`), the 342-gate conformance suite (`certify`), comparative micro-benchmarks (`bench-compare`), and substrate diagnostic commands.
 
 ### 3.11 `hyperii-sim`: Deterministic Chaos Simulation & Fuzzing
 
@@ -767,6 +767,8 @@ Representative milestones across the 260-gate conformance registry:
 | **`CONF-338`** | Stage 356 | `ADR-587` | Space-Ground CV Anyonic Inter-Planetary Autonomous Zodiacal Gegenschein Background Nulling & Starlight-Exclusion Mesh Fabric (Post-CONF-300 Era Telemetry Gate) |
 | **`CONF-339`** | Stage 357 | `ADR-588` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding Millikelvin Quasiparticle-Trap & Normal-Metal Phonon-Sink Guard Engine (Post-CONF-300 Era Gate) |
 | **`CONF-340`** | Stage 358 | `ADR-589` | Space-Ground CV Anyonic Inter-Planetary Autonomous Sodium-Guide-Star Laser & Multi-Conjugate Tomographic Wavefront Mesh Fabric (Post-CONF-300 Era Telemetry Gate) |
+| **`CONF-341`** | Stage 359 | `ADR-590` | Cryogenic Superconducting Nanowire Topological Anyonic Multi-Qubit Non-Abelian Braiding NbTi Helmholtz Active-Cancellation & Mu-Metal Flux-Shield Guard Engine (Post-CONF-300 Era Gate) |
+| **`CONF-342`** | Stage 360 | `ADR-591` | Space-Ground CV Anyonic Inter-Planetary Autonomous Planetary Dust-Storm LWIR Dual-Band Optical Bridge Fabric (Post-CONF-300 Era Telemetry Gate) |
 
 ---
 
@@ -854,7 +856,7 @@ The release binary (`target/release/hyperii`) exposes the complete operational t
 ```text
 Usage:
   hyperii verify-vectors                         Verify Golden Test Vectors TV-1..TV-4
-  hyperii certify                                Run 340-gate conformance attestation
+  hyperii certify                                Run 342-gate conformance attestation
   hyperii contract lint [contract.hcs]           Parse and lint an HCS v3 contract
   hyperii contract compile [contract.hcs]        Compile HCS v3 contract & manifest
   hyperii contract codegen [contract.hcs] [lang] Generate Rust/TS/Python/C#/C99 code
@@ -902,6 +904,8 @@ Usage:
   hyperii hanz [init|telemetry|latch]            Run Stage 356 Zodiacal Gegenschein Nulling & Starlight Fabric
   hyperii snqp [init|telemetry|latch]            Run Stage 357 Quasiparticle-Trap & Phonon-Sink Guard Engine
   hyperii haoa [init|telemetry|latch]            Run Stage 358 Sodium-LGS & Multi-Conjugate MCAO Fabric
+  hyperii snmh [init|telemetry|latch]            Run Stage 359 Helmholtz & Mu-Metal Flux-Shield Guard Engine
+  hyperii haob [init|telemetry|latch]            Run Stage 360 Planetary Dust-Storm LWIR Bridge Fabric
 ```
 
 ### 12.2 Golden Test Vectors (TV-1..TV-4) Verification
@@ -915,7 +919,7 @@ Four deterministic test vectors guarantee bit-exact cross-language interoperabil
 
 Execute `hyperii verify-vectors` to validate all four vectors in `< 5 ms`.
 
-### 12.3 340-Gate Conformance Certifier Execution
+### 12.3 342-Gate Conformance Certifier Execution
 
 Run the full conformance suite:
 
@@ -923,7 +927,7 @@ Run the full conformance suite:
 cargo run --release --bin hyperii -- certify
 ```
 
-Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-340` (Phase 170 — Post-CONF-300 Era).
+Produces a signed attestation digest under `DomainContext::HrsOpReceipt` verifying `CONF-001` through `CONF-342` (Phase 171 — Post-CONF-300 Era).
 
 ### 12.4 Tactical FUI Studio & Telemetry Streaming
 

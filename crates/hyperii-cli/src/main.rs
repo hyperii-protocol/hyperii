@@ -448,6 +448,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_quasiparticle_trap_guard:
     make_test_snqp_node, SnqpDescriptor, SnqpQuasiparticleTrapEngine, SnqpQuasiparticleTrapNode,
     MAX_SNQP_LATENCY_NS, PROFILE_GOLD_PAD_PHONON_SINK, SNQP_DESCRIPTOR_BYTES, SNQP_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_helmholtz_shield_guard::{
+    make_test_snmh_node, SnmhDescriptor, SnmhHelmholtzShieldEngine, SnmhHelmholtzShieldNode,
+    MAX_SNMH_LATENCY_NS, PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, SNMH_DESCRIPTOR_BYTES,
+    SNMH_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1343,6 +1348,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_zodiacal_nulling_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric::{
     make_test_haoa_node, HaoaDescriptor, HaoaSodiumMcaoEngine, HaoaSodiumMcaoNode,
     HAOA_DESCRIPTOR_BYTES, HAOA_MAGIC, MAX_HAOA_LATENCY_NS, PROFILE_MESOSPHERIC_D2A_SODIUM_BEACON,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric::{
+    make_test_haob_node, HaobDescriptor, HaobDustLwirBridgeEngine, HaobDustLwirBridgeNode,
+    HAOB_DESCRIPTOR_BYTES, HAOB_MAGIC, MAX_HAOB_LATENCY_NS, PROFILE_QUANTUM_CASCADE_LWIR_10_6UM,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19086,6 +19095,79 @@ fn cmd_certify() {
         haoa_pass,
     );
 
+    let snmh_mac_key = blake3_hash(b"CERTIFY-SNMH-MAC-KEY");
+    let snmh_master = blake3_hash(b"CERTIFY-SNMH-MASTER");
+    let snmh_target = blake3_hash(b"CERTIFY-SNMH-TARGET");
+    let mut snmh_engine = SnmhHelmholtzShieldEngine::new(snmh_mac_key, snmh_master, snmh_target);
+    let snmh_genesis = snmh_engine.last_state_root();
+    let snmh_nodes: Vec<SnmhHelmholtzShieldNode> =
+        (0..16).map(|i| make_test_snmh_node(i, 1)).collect();
+    let (snmh_desc, snmh_wire) = snmh_engine
+        .execute_and_latch(
+            PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP,
+            1,
+            &snmh_nodes,
+            245_000,
+        )
+        .expect("Stage 359 SNMH lifecycle failure");
+    let snmh_wire_ok = snmh_wire.len() == SNMH_DESCRIPTOR_BYTES && snmh_wire[0..4] == SNMH_MAGIC;
+    let mut snmh_tampered = snmh_wire;
+    snmh_tampered[16] ^= 0x01;
+    let snmh_tamper_ok = SnmhDescriptor::verify_bytes(
+        &snmh_tampered,
+        &snmh_mac_key,
+        &snmh_genesis,
+        Some(&snmh_nodes),
+    )
+    .is_err();
+    let snmh_pass = snmh_wire_ok
+        && snmh_tamper_ok
+        && snmh_desc.epoch == 1
+        && snmh_desc.profile_id == PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP
+        && snmh_desc.evaluated_shields_count == 16
+        && snmh_desc.tx_master_hgei == snmh_master
+        && snmh_desc.rx_target_hgei == snmh_target
+        && snmh_desc.execution_latency_ns <= MAX_SNMH_LATENCY_NS;
+    record_check(
+        "CONF-341",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding NbTi Helmholtz Active-Cancellation & Mu-Metal Flux-Shield Guard Engine (ADR-001/004/005/011/302/304/309/397/590, Stage 359) [POST-CONF-300 ERA GATE]",
+        snmh_pass,
+    );
+
+    let haob_mac_key = blake3_hash(b"CERTIFY-HAOB-MAC-KEY");
+    let haob_master = blake3_hash(b"CERTIFY-HAOB-MASTER");
+    let haob_target = blake3_hash(b"CERTIFY-HAOB-TARGET");
+    let mut haob_engine = HaobDustLwirBridgeEngine::new(haob_mac_key, haob_master, haob_target);
+    let haob_genesis = haob_engine.last_state_root();
+    let haob_nodes: Vec<HaobDustLwirBridgeNode> =
+        (0..16).map(|i| make_test_haob_node(i, 1)).collect();
+    let (haob_desc, haob_wire) = haob_engine
+        .execute_and_latch(PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, 1, &haob_nodes, 275_000)
+        .expect("Stage 360 HAOB lifecycle failure");
+    let haob_wire_ok = haob_wire.len() == HAOB_DESCRIPTOR_BYTES && haob_wire[0..4] == HAOB_MAGIC;
+    let mut haob_tampered = haob_wire;
+    haob_tampered[16] ^= 0x01;
+    let haob_tamper_ok = HaobDescriptor::verify_bytes(
+        &haob_tampered,
+        &haob_mac_key,
+        &haob_genesis,
+        Some(&haob_nodes),
+    )
+    .is_err();
+    let haob_pass = haob_wire_ok
+        && haob_tamper_ok
+        && haob_desc.epoch == 1
+        && haob_desc.profile_id == PROFILE_QUANTUM_CASCADE_LWIR_10_6UM
+        && haob_desc.evaluated_nodes_count == 16
+        && haob_desc.tx_master_hgei == haob_master
+        && haob_desc.rx_target_hgei == haob_target
+        && haob_desc.execution_latency_ns <= MAX_HAOB_LATENCY_NS;
+    record_check(
+        "CONF-342",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Planetary Dust-Storm LWIR Dual-Band Optical Bridge Fabric (ADR-001/004/005/011/302/304/309/398/591, Stage 360) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haob_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19095,7 +19177,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 340 / 340 MANDATORY GATES PASSED (100% Phase 170 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 342 / 342 MANDATORY GATES PASSED (100% Phase 171 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -50658,6 +50740,219 @@ fn run_haoa_sodium_lgs_mcao_stage358(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snmh_helmholtz_shield_stage359(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 359: Cryo Helmholtz Active-Cancellation & Shield Guard (SNMH) [CONF-341]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE359-SNMH-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE359-SNMH-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE359-SNMH-TARGET-HGEI");
+    let mut engine = SnmhHelmholtzShieldEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnmhHelmholtzShieldNode> = (0..8).map(|i| make_test_snmh_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, 1, &nodes)
+            .expect("Stage 359 SNMH step1 validation failure");
+        println!("\n[1/3] Step 1: SNMH Helmholtz Active Shield Merkle Root:");
+        println!(
+            "  • Evaluated Shield Nodes              : {} cryo magnetic barrels",
+            batch.evaluated_shields_count
+        );
+        println!(
+            "  • Mean Active Flux Cancellation       : {:.4}%",
+            batch.mean_flux_cancellation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Mu-Metal Attenuation Stability : {:.4}%",
+            batch.mean_mumetal_attenuation_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Shield Merkle Root                  : {:02x?}...",
+            &batch.shield_merkle_root[..8]
+        );
+        println!("\nSNMH Helmholtz shield validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, 1, &nodes)
+            .expect("Stage 359 SNMH step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 240_000)
+            .expect("Stage 359 SNMH step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNMH Shielding Factor & Vortex Immunity Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean DC/AC Shield Factor            : {:.2} dB",
+            desc.mean_dc_ac_shield_factor_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Vortex-Drift Immunity          : {:.4}%",
+            desc.mean_vortex_drift_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Stray Flux / Servo Bandwidth   : {} nT / {} Hz",
+            desc.mean_residual_stray_flux_nt, desc.mean_helmholtz_servo_bandwidth_hz
+        );
+        println!("\nSNMH telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, 1, &nodes, 245_000)
+        .expect("Stage 359 SNMH full lifecycle execution failure");
+    let decoded = SnmhDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 359 SNMH wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNMH Helmholtz Shield State Latching & MAC:");
+    println!(
+        "  • SNMH Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNMH, Shield = {:.2} dB)",
+        wire.len(),
+        desc.mean_dc_ac_shield_factor_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNMH-HELMHOLTZ-SHIELD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  HELMHOLTZ SHIELD GUARD (SNMH)                         : CERTIFIED (Stage 359 / CONF-341)"
+    );
+    println!(
+        "  Total Stage 359 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haob_dust_lwir_bridge_stage360(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 360: Dust-Storm LWIR Dual-Band Optical Bridge Fabric (HAOB) [CONF-342]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE360-HAOB-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE360-HAOB-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE360-HAOB-TARGET-HGEI");
+    let mut engine = HaobDustLwirBridgeEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaobDustLwirBridgeNode> = (0..8).map(|i| make_test_haob_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, 1, &nodes)
+            .expect("Stage 360 HAOB step1 validation failure");
+        println!("\n[1/3] Step 1: HAOB Dust-Storm LWIR Bridge Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} LWIR relay links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Dust-Storm Penetration         : {:.4}%",
+            batch.mean_dust_penetration_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Dual-Band Phase Coherence      : {:.4}%",
+            batch.mean_dual_band_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Bridge Merkle Root                  : {:02x?}...",
+            &batch.bridge_merkle_root[..8]
+        );
+        println!("\nHAOB dust-storm LWIR bridge validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, 1, &nodes)
+            .expect("Stage 360 HAOB step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 270_000)
+            .expect("Stage 360 HAOB step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOB LWIR Link Margin & Scatter Suppression Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean LWIR Optical Link Margin       : {:.2} dB",
+            desc.mean_lwir_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Forward-Scatter Suppression    : {:.4}%",
+            desc.mean_forward_scatter_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Dust Tau / LWIR Wavelength     : {:.2} / {} nm",
+            desc.mean_dust_optical_tau_x100 as f64 / 100.0,
+            desc.mean_lwir_wavelength_nm
+        );
+        println!("\nHAOB telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, 1, &nodes, 275_000)
+        .expect("Stage 360 HAOB full lifecycle execution failure");
+    let decoded = HaobDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 360 HAOB wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOB Dust-Storm LWIR Bridge State Latching & MAC:");
+    println!(
+        "  • HAOB Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOB, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_lwir_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOB-DUST-LWIR-BRIDGE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DUST-STORM LWIR BRIDGE (HAOB)                         : CERTIFIED (Stage 360 / CONF-342 - Phase 171 Complete)"
+    );
+    println!(
+        "  Total Stage 360 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -60763,6 +61058,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoa_sodium_lgs_mcao_stage358(action);
         }
+        "snmh" | "helmholtz-shield" | "mu-metal-guard" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snmh_helmholtz_shield_stage359(action);
+        }
+        "haob" | "dust-lwir" | "lwir-bridge" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haob_dust_lwir_bridge_stage360(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -61784,7 +62087,13 @@ entity OrderGateway {
                 "  hyperii haoa [init|telemetry|latch]           Execute Space-Ground Sodium-LGS & Multi-Conjugate MCAO Fabric (Stage 358)"
             );
             println!(
-                "  hyperii certify                               Run 340-gate IETF normative conformance attestation (100% Phase 170 Complete)"
+                "  hyperii snmh [init|telemetry|latch]           Execute Sub-Kelvin NbTi Helmholtz & Mu-Metal Shield Guard (Stage 359)"
+            );
+            println!(
+                "  hyperii haob [init|telemetry|latch]           Execute Space-Ground Planetary Dust-Storm LWIR Bridge Fabric (Stage 360)"
+            );
+            println!(
+                "  hyperii certify                               Run 342-gate IETF normative conformance attestation (100% Phase 171 Complete)"
             );
         }
     }

@@ -2124,6 +2124,18 @@ pub use nanowire_topological_braiding_cryo_quasiparticle_trap_guard::{
     SNQP_FLAG_PHONON_SINK_ACTIVE, SNQP_FLAG_PQ_AUTHENTICATED, SNQP_FLAG_TRAP_DRAIN_LOCKED,
     SNQP_MAGIC, SNQP_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_helmholtz_shield_guard;
+pub use nanowire_topological_braiding_cryo_helmholtz_shield_guard::{
+    compute_snmh_mac, derive_merkle_root_snmh, derive_post_state_root_snmh,
+    derive_telemetry_digest_snmh, is_valid_snmh_profile, make_test_snmh_node, SnmhDescriptor,
+    SnmhError, SnmhHelmholtzShieldEngine, SnmhHelmholtzShieldNode, SnmhValidatedBatch,
+    MAX_SNMH_LATENCY_NS, MIN_SNMH_DC_AC_SHIELD_FACTOR_DB_X100, MIN_SNMH_FLUX_CANCELLATION_PPM,
+    MIN_SNMH_MUMETAL_ATTENUATION_STABILITY_PPM, MIN_SNMH_VORTEX_DRIFT_IMMUNITY_PPM,
+    PROFILE_CRYOPERM_MUMETAL_NESTED_BARREL, PROFILE_SUPERCONDUCTING_PERSISTENT_COIL,
+    PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, SNMH_DEFAULT_FLAGS, SNMH_DESCRIPTOR_BYTES,
+    SNMH_DOMAIN_CONTEXT, SNMH_FLAG_HELMHOLTZ_NULL_LOCKED, SNMH_FLAG_MUMETAL_SHIELD_SEALED,
+    SNMH_FLAG_PERSISTENT_COIL_ACTIVE, SNMH_FLAG_PQ_AUTHENTICATED, SNMH_MAGIC, SNMH_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
