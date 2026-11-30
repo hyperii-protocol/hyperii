@@ -2345,6 +2345,19 @@ pub use nanowire_topological_braiding_cryo_rollin_film_guard::{
     SNRF_DOMAIN_CONTEXT, SNRF_FLAG_HEATER_CHOKED, SNRF_FLAG_KNIFE_EDGE_BAFFLED,
     SNRF_FLAG_PQ_AUTHENTICATED, SNRF_FLAG_REFLUX_DAMPED, SNRF_MAGIC, SNRF_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_cryosorption_pump_guard;
+pub use nanowire_topological_braiding_cryo_cryosorption_pump_guard::{
+    compute_sncs_mac, derive_merkle_root_sncs, derive_post_state_root_sncs,
+    derive_telemetry_digest_sncs, is_valid_sncs_profile, make_test_sncs_node,
+    SncsCryosorptionEngine, SncsCryosorptionNode, SncsDescriptor, SncsError, SncsValidatedBatch,
+    MAX_SNCS_LATENCY_NS, MIN_SNCS_CRYOSORB_BED_EFFICIENCY_PPM,
+    MIN_SNCS_EXCHANGE_GAS_EVACUATION_PPM, MIN_SNCS_MC_VACUUM_STABILITY_PPM,
+    MIN_SNCS_THERMAL_SHUNT_ISOLATION_DB_X100, PROFILE_CHARCOAL_4K_SORPTION_BED,
+    PROFILE_REGEN_HEAT_PULSE_BAKEOUT, PROFILE_TURBO_ROUGH_EXCHANGE_PURGE, SNCS_DEFAULT_FLAGS,
+    SNCS_DESCRIPTOR_BYTES, SNCS_DOMAIN_CONTEXT, SNCS_FLAG_EXCHANGE_GAS_PURGED,
+    SNCS_FLAG_OVC_VACUUM_LOCKED, SNCS_FLAG_PQ_AUTHENTICATED, SNCS_FLAG_SORB_BED_COOLED, SNCS_MAGIC,
+    SNCS_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

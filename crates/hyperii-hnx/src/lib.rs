@@ -2318,6 +2318,18 @@ pub use space_ground_cv_anyonic_interplanetary_seismic_pier_fabric::{
     MIN_HAOS_TILT_DRIFT_COMPENSATION_PPM, PROFILE_GEOPHONE_MICROSEISM_VETO,
     PROFILE_INVAR_PIER_TILT_SERVOLOOP, PROFILE_PIEZO_HEXAPOD_FEEDFORWARD,
 };
+pub mod space_ground_cv_anyonic_interplanetary_dew_airknife_fabric;
+pub use space_ground_cv_anyonic_interplanetary_dew_airknife_fabric::{
+    compute_haot_mac, derive_merkle_root_haot, derive_post_state_root_haot,
+    derive_telemetry_digest_haot, is_valid_haot_profile, make_test_haot_node, HaotDescriptor,
+    HaotDewAirknifeEngine, HaotDewAirknifeNode, HaotError, HaotValidatedBatch, HAOT_DEFAULT_FLAGS,
+    HAOT_DESCRIPTOR_BYTES, HAOT_DOMAIN_CONTEXT, HAOT_FLAG_AIRKNIFE_LAMINAR,
+    HAOT_FLAG_MIRROR_DEW_MARGIN, HAOT_FLAG_N2_PURGE_ACTIVE, HAOT_FLAG_PQ_AUTHENTICATED, HAOT_MAGIC,
+    HAOT_WIRE_VERSION, MAX_HAOT_LATENCY_NS, MIN_HAOT_AIRKNIFE_LAMINAR_UNIFORMITY_PPM,
+    MIN_HAOT_DEW_SUPPRESSION_FIDELITY_PPM, MIN_HAOT_PURGE_LINK_MARGIN_DB_X100,
+    MIN_HAOT_STREHL_SURFACE_CLEANLINESS_PPM, PROFILE_CAPACITIVE_DEW_CELL_PREEMPT,
+    PROFILE_CLOSED_LOOP_MIRROR_HEATER, PROFILE_DRY_N2_AIR_KNIFE_CURTAIN,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

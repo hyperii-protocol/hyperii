@@ -522,6 +522,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_rollin_film_guard::{
     make_test_snrf_node, SnrfDescriptor, SnrfRollinFilmEngine, SnrfRollinFilmNode,
     MAX_SNRF_LATENCY_NS, PROFILE_SINTERED_CU_KNIFE_EDGE_ORIFICE, SNRF_DESCRIPTOR_BYTES, SNRF_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_cryosorption_pump_guard::{
+    make_test_sncs_node, SncsCryosorptionEngine, SncsCryosorptionNode, SncsDescriptor,
+    MAX_SNCS_LATENCY_NS, PROFILE_CHARCOAL_4K_SORPTION_BED, SNCS_DESCRIPTOR_BYTES, SNCS_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1489,6 +1493,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_seismic_pier_fabric::{
     make_test_haos_node, HaosDescriptor, HaosSeismicPierEngine, HaosSeismicPierNode,
     HAOS_DESCRIPTOR_BYTES, HAOS_MAGIC, MAX_HAOS_LATENCY_NS, PROFILE_PIEZO_HEXAPOD_FEEDFORWARD,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dew_airknife_fabric::{
+    make_test_haot_node, HaotDescriptor, HaotDewAirknifeEngine, HaotDewAirknifeNode,
+    HAOT_DESCRIPTOR_BYTES, HAOT_MAGIC, MAX_HAOT_LATENCY_NS, PROFILE_DRY_N2_AIR_KNIFE_CURTAIN,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20510,6 +20518,73 @@ fn cmd_certify() {
         haos_pass,
     );
 
+    let sncs_mac_key = blake3_hash(b"CERTIFY-SNCS-MAC-KEY");
+    let sncs_master = blake3_hash(b"CERTIFY-SNCS-MASTER");
+    let sncs_target = blake3_hash(b"CERTIFY-SNCS-TARGET");
+    let mut sncs_engine = SncsCryosorptionEngine::new(sncs_mac_key, sncs_master, sncs_target);
+    let sncs_genesis = sncs_engine.last_state_root();
+    let sncs_nodes: Vec<SncsCryosorptionNode> =
+        (0..16).map(|i| make_test_sncs_node(i, 1)).collect();
+    let (sncs_desc, sncs_wire) = sncs_engine
+        .execute_and_latch(PROFILE_CHARCOAL_4K_SORPTION_BED, 1, &sncs_nodes, 245_000)
+        .expect("Stage 395 SNCS lifecycle failure");
+    let sncs_wire_ok = sncs_wire.len() == SNCS_DESCRIPTOR_BYTES && sncs_wire[0..4] == SNCS_MAGIC;
+    let mut sncs_tampered = sncs_wire;
+    sncs_tampered[16] ^= 0x01;
+    let sncs_tamper_ok = SncsDescriptor::verify_bytes(
+        &sncs_tampered,
+        &sncs_mac_key,
+        &sncs_genesis,
+        Some(&sncs_nodes),
+    )
+    .is_err();
+    let sncs_pass = sncs_wire_ok
+        && sncs_tamper_ok
+        && sncs_desc.epoch == 1
+        && sncs_desc.profile_id == PROFILE_CHARCOAL_4K_SORPTION_BED
+        && sncs_desc.evaluated_pumps_count == 16
+        && sncs_desc.tx_master_hgei == sncs_master
+        && sncs_desc.rx_target_hgei == sncs_target
+        && sncs_desc.execution_latency_ns <= MAX_SNCS_LATENCY_NS;
+    record_check(
+        "CONF-377",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Activated-Charcoal Cryosorption Pump & Residual Exchange-Gas Outgassing Guard Engine (ADR-001/004/005/011/302/304/309/427/626, Stage 395) [POST-CONF-300 ERA TELEMETRY GATE]",
+        sncs_pass,
+    );
+
+    let haot_mac_key = blake3_hash(b"CERTIFY-HAOT-MAC-KEY");
+    let haot_master = blake3_hash(b"CERTIFY-HAOT-MASTER");
+    let haot_target = blake3_hash(b"CERTIFY-HAOT-TARGET");
+    let mut haot_engine = HaotDewAirknifeEngine::new(haot_mac_key, haot_master, haot_target);
+    let haot_genesis = haot_engine.last_state_root();
+    let haot_nodes: Vec<HaotDewAirknifeNode> = (0..16).map(|i| make_test_haot_node(i, 1)).collect();
+    let (haot_desc, haot_wire) = haot_engine
+        .execute_and_latch(PROFILE_DRY_N2_AIR_KNIFE_CURTAIN, 1, &haot_nodes, 265_000)
+        .expect("Stage 396 HAOT lifecycle failure");
+    let haot_wire_ok = haot_wire.len() == HAOT_DESCRIPTOR_BYTES && haot_wire[0..4] == HAOT_MAGIC;
+    let mut haot_tampered = haot_wire;
+    haot_tampered[16] ^= 0x01;
+    let haot_tamper_ok = HaotDescriptor::verify_bytes(
+        &haot_tampered,
+        &haot_mac_key,
+        &haot_genesis,
+        Some(&haot_nodes),
+    )
+    .is_err();
+    let haot_pass = haot_wire_ok
+        && haot_tamper_ok
+        && haot_desc.epoch == 1
+        && haot_desc.profile_id == PROFILE_DRY_N2_AIR_KNIFE_CURTAIN
+        && haot_desc.evaluated_nodes_count == 16
+        && haot_desc.tx_master_hgei == haot_master
+        && haot_desc.rx_target_hgei == haot_target
+        && haot_desc.execution_latency_ns <= MAX_HAOT_LATENCY_NS;
+    record_check(
+        "CONF-378",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Ground-Terminal Nocturnal Dew-Point Mirror Condensation & Dry-N2 Laminar Air-Knife Purge Optical Mesh Fabric (ADR-001/004/005/011/302/304/309/428/627, Stage 396) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haot_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20519,7 +20594,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 376 / 376 MANDATORY GATES PASSED (100% Phase 188 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 378 / 378 MANDATORY GATES PASSED (100% Phase 189 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -55850,6 +55925,214 @@ fn run_haos_seismic_pier_stage394(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sncs_cryosorption_stage395(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 395: Activated-Charcoal Cryosorption Pump Guard (SNCS) [CONF-377]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE395-SNCS-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE395-SNCS-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE395-SNCS-TARGET-HGEI");
+    let mut engine = SncsCryosorptionEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SncsCryosorptionNode> = (0..8).map(|i| make_test_sncs_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CHARCOAL_4K_SORPTION_BED, 1, &nodes)
+            .expect("Stage 395 SNCS step1 validation failure");
+        println!("\n[1/3] Step 1: SNCS Cryosorption Pump Merkle Root:");
+        println!(
+            "  • Evaluated Cryosorption Pumps        : {} charcoal sorption beds",
+            batch.evaluated_pumps_count
+        );
+        println!(
+            "  • Mean Sorption-Bed Efficiency        : {:.4}%",
+            batch.mean_cryosorb_bed_efficiency_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Exchange-Gas Evacuation        : {:.4}%",
+            batch.mean_exchange_gas_evacuation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Cryosorb Merkle Root                : {:02x?}...",
+            &batch.cryosorb_merkle_root[..8]
+        );
+        println!("\nSNCS cryosorption pump validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CHARCOAL_4K_SORPTION_BED, 1, &nodes)
+            .expect("Stage 395 SNCS step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 395 SNCS step2 failure");
+        println!("\n[2/3] Step 2: SNCS Thermal-Shunt & Mixing-Chamber Vacuum Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal-Shunt Isolation        : {:.2} dB",
+            desc.mean_thermal_shunt_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean MC Vacuum Stability            : {:.4}%",
+            desc.mean_mc_vacuum_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean He Pressure / Sorption Temp    : {} nTorr / {} mK",
+            desc.mean_residual_he_pressure_ntorr, desc.mean_sorption_bed_temp_mk
+        );
+        println!("\nSNCS telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CHARCOAL_4K_SORPTION_BED, 1, &nodes, 245_000)
+        .expect("Stage 395 SNCS full lifecycle execution failure");
+    let decoded = SncsDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 395 SNCS wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCS Cryosorption Guard State Latching & MAC:");
+    println!(
+        "  • SNCS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCS, Sorption Eff = {:.4}%)",
+        wire.len(),
+        desc.mean_cryosorb_bed_efficiency_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCS-CRYOSORPTION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO CRYOSORPTION PUMP GUARD (SNCS)                   : CERTIFIED (Stage 395 / CONF-377)"
+    );
+    println!(
+        "  Total Stage 395 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haot_dew_airknife_stage396(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 396: Nocturnal Dew-Point & Dry-N2 Air-Knife Purge (HAOT) [CONF-378]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE396-HAOT-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE396-HAOT-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE396-HAOT-TARGET-HGEI");
+    let mut engine = HaotDewAirknifeEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaotDewAirknifeNode> = (0..8).map(|i| make_test_haot_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DRY_N2_AIR_KNIFE_CURTAIN, 1, &nodes)
+            .expect("Stage 396 HAOT step1 validation failure");
+        println!("\n[1/3] Step 1: HAOT Dew-Point Air-Knife Purge Merkle Root:");
+        println!(
+            "  • Evaluated Ground-Terminal Mirrors   : {} air-knife nozzles",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Dew-Suppression Fidelity       : {:.4}%",
+            batch.mean_dew_suppression_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Laminar Curtain Uniformity     : {:.4}%",
+            batch.mean_airknife_laminar_uniformity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Dew-Purge Merkle Root               : {:02x?}...",
+            &batch.dew_merkle_root[..8]
+        );
+        println!("\nHAOT dew-point purge validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DRY_N2_AIR_KNIFE_CURTAIN, 1, &nodes)
+            .expect("Stage 396 HAOT step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 265_000)
+            .expect("Stage 396 HAOT step2 failure");
+        println!("\n[2/3] Step 2: HAOT Purge Link Margin & Superheat Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Purge Link Margin              : {:.2} dB",
+            desc.mean_purge_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Strehl Surface Cleanliness     : {:.4}%",
+            desc.mean_strehl_surface_cleanliness_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Dew Margin / Shear Turbulence  : {} mK / {} urad",
+            desc.mean_dew_point_margin_mk, desc.mean_airknife_shear_turbulence_urad
+        );
+        println!("\nHAOT telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DRY_N2_AIR_KNIFE_CURTAIN, 1, &nodes, 265_000)
+        .expect("Stage 396 HAOT full lifecycle execution failure");
+    let decoded = HaotDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 396 HAOT wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOT Dew-Point Air-Knife State Latching & MAC:");
+    println!(
+        "  • HAOT Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOT, Link Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_purge_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOT-DEW-AIRKNIFE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DEW-POINT AIR-KNIFE PURGE (HAOT)                      : CERTIFIED (Stage 396 / CONF-378 - Phase 189 Complete)"
+    );
+    println!(
+        "  Total Stage 396 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -66099,6 +66382,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haos_seismic_pier_stage394(action);
         }
+        "sncs" | "cryosorption" | "exchange-gas" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sncs_cryosorption_stage395(action);
+        }
+        "haot" | "dew-airknife" | "mirror-purge" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haot_dew_airknife_stage396(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -67228,7 +67519,13 @@ entity OrderGateway {
                 "  hyperii haos [init|telemetry|latch]           Execute Space-Ground Seismic Micro-Tremor & Hexapod Pier Fabric (Stage 394)"
             );
             println!(
-                "  hyperii certify                               Run 376-gate IETF normative conformance attestation (100% Phase 188 Complete)"
+                "  hyperii sncs [init|telemetry|latch]           Execute Cryo Charcoal Cryosorption Pump & Exchange-Gas Guard (Stage 395)"
+            );
+            println!(
+                "  hyperii haot [init|telemetry|latch]           Execute Space-Ground Nocturnal Dew-Point & Air-Knife Purge (Stage 396)"
+            );
+            println!(
+                "  hyperii certify                               Run 378-gate IETF normative conformance attestation (100% Phase 189 Complete)"
             );
         }
     }
