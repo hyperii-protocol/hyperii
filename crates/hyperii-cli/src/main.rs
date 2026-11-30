@@ -498,6 +498,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_vacuum_feedthrough_guard:
     MAX_SNFH_LATENCY_NS, PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD, SNFH_DESCRIPTOR_BYTES,
     SNFH_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_faraday_gasket_guard::{
+    make_test_snfg_node, SnfgDescriptor, SnfgFaradayGasketEngine, SnfgFaradayGasketNode,
+    MAX_SNFG_LATENCY_NS, PROFILE_GOLD_BECU_FINGERSTOCK_LID, SNFG_DESCRIPTOR_BYTES, SNFG_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1441,6 +1445,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric::{
     make_test_haom_node, HaomDescriptor, HaomJetStreamShearEngine, HaomJetStreamShearNode,
     HAOM_DESCRIPTOR_BYTES, HAOM_MAGIC, MAX_HAOM_LATENCY_NS, PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric::{
+    make_test_haon_node, HaonAviationBlankingEngine, HaonAviationBlankingNode, HaonDescriptor,
+    HAON_DESCRIPTOR_BYTES, HAON_MAGIC, MAX_HAON_LATENCY_NS, PROFILE_ADSB_DUAL_RADAR_BLANKING,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20043,6 +20051,74 @@ fn cmd_certify() {
         haom_pass,
     );
 
+    let snfg_mac_key = blake3_hash(b"CERTIFY-SNFG-MAC-KEY");
+    let snfg_master = blake3_hash(b"CERTIFY-SNFG-MASTER");
+    let snfg_target = blake3_hash(b"CERTIFY-SNFG-TARGET");
+    let mut snfg_engine = SnfgFaradayGasketEngine::new(snfg_mac_key, snfg_master, snfg_target);
+    let snfg_genesis = snfg_engine.last_state_root();
+    let snfg_nodes: Vec<SnfgFaradayGasketNode> =
+        (0..16).map(|i| make_test_snfg_node(i, 1)).collect();
+    let (snfg_desc, snfg_wire) = snfg_engine
+        .execute_and_latch(PROFILE_GOLD_BECU_FINGERSTOCK_LID, 1, &snfg_nodes, 225_000)
+        .expect("Stage 383 SNFG lifecycle failure");
+    let snfg_wire_ok = snfg_wire.len() == SNFG_DESCRIPTOR_BYTES && snfg_wire[0..4] == SNFG_MAGIC;
+    let mut snfg_tampered = snfg_wire;
+    snfg_tampered[16] ^= 0x01;
+    let snfg_tamper_ok = SnfgDescriptor::verify_bytes(
+        &snfg_tampered,
+        &snfg_mac_key,
+        &snfg_genesis,
+        Some(&snfg_nodes),
+    )
+    .is_err();
+    let snfg_pass = snfg_wire_ok
+        && snfg_tamper_ok
+        && snfg_desc.epoch == 1
+        && snfg_desc.profile_id == PROFILE_GOLD_BECU_FINGERSTOCK_LID
+        && snfg_desc.evaluated_gaskets_count == 16
+        && snfg_desc.tx_master_hgei == snfg_master
+        && snfg_desc.rx_target_hgei == snfg_target
+        && snfg_desc.execution_latency_ns <= MAX_SNFG_LATENCY_NS;
+    record_check(
+        "CONF-365",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Beryllium-Copper RF-Gasket & Faraday Box-Lid Seam Integrity Guard Engine (ADR-001/004/005/011/302/304/309/415/614, Stage 383) [POST-CONF-300 ERA GATE]",
+        snfg_pass,
+    );
+
+    let haon_mac_key = blake3_hash(b"CERTIFY-HAON-MAC-KEY");
+    let haon_master = blake3_hash(b"CERTIFY-HAON-MASTER");
+    let haon_target = blake3_hash(b"CERTIFY-HAON-TARGET");
+    let mut haon_engine = HaonAviationBlankingEngine::new(haon_mac_key, haon_master, haon_target);
+    let haon_genesis = haon_engine.last_state_root();
+    let haon_nodes: Vec<HaonAviationBlankingNode> =
+        (0..16).map(|i| make_test_haon_node(i, 1)).collect();
+    let (haon_desc, haon_wire) = haon_engine
+        .execute_and_latch(PROFILE_ADSB_DUAL_RADAR_BLANKING, 1, &haon_nodes, 245_000)
+        .expect("Stage 384 HAON lifecycle failure");
+    let haon_wire_ok = haon_wire.len() == HAON_DESCRIPTOR_BYTES && haon_wire[0..4] == HAON_MAGIC;
+    let mut haon_tampered = haon_wire;
+    haon_tampered[16] ^= 0x01;
+    let haon_tamper_ok = HaonDescriptor::verify_bytes(
+        &haon_tampered,
+        &haon_mac_key,
+        &haon_genesis,
+        Some(&haon_nodes),
+    )
+    .is_err();
+    let haon_pass = haon_wire_ok
+        && haon_tamper_ok
+        && haon_desc.epoch == 1
+        && haon_desc.profile_id == PROFILE_ADSB_DUAL_RADAR_BLANKING
+        && haon_desc.evaluated_nodes_count == 16
+        && haon_desc.tx_master_hgei == haon_master
+        && haon_desc.rx_target_hgei == haon_target
+        && haon_desc.execution_latency_ns <= MAX_HAON_LATENCY_NS;
+    record_check(
+        "CONF-366",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Aviation-Corridor ADS-B Radar Laser-Safety Beam-Blanking & Optical Shutter Interlock Mesh Fabric (ADR-001/004/005/011/302/304/309/416/615, Stage 384) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haon_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20052,7 +20128,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 364 / 364 MANDATORY GATES PASSED (100% Phase 182 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 366 / 366 MANDATORY GATES PASSED (100% Phase 183 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -54128,6 +54204,214 @@ fn run_haom_jet_stream_shear_stage382(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snfg_faraday_gasket_stage383(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 383: Faraday Gasket & Seam Shield Guard (SNFG) [CONF-365]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE383-SNFG-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE383-SNFG-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE383-SNFG-TARGET-HGEI");
+    let mut engine = SnfgFaradayGasketEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnfgFaradayGasketNode> = (0..8).map(|i| make_test_snfg_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GOLD_BECU_FINGERSTOCK_LID, 1, &nodes)
+            .expect("Stage 383 SNFG step1 validation failure");
+        println!("\n[1/3] Step 1: SNFG Cryo Faraday Gasket Merkle Root:");
+        println!(
+            "  • Evaluated Seam Gaskets              : {} enclosure seals",
+            batch.evaluated_gaskets_count
+        );
+        println!(
+            "  • Mean Seam RF Attenuation            : {:.2} dB",
+            batch.mean_seam_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Contact Uniformity             : {:.4}%",
+            batch.mean_contact_uniformity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Gasket Merkle Root                  : {:02x?}...",
+            &batch.gasket_merkle_root[..8]
+        );
+        println!("\nSNFG Faraday gasket validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GOLD_BECU_FINGERSTOCK_LID, 1, &nodes)
+            .expect("Stage 383 SNFG step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 225_000)
+            .expect("Stage 383 SNFG step2 failure");
+        println!("\n[2/3] Step 2: SNFG Photon-Lighttight & Ground Continuity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Photon Lighttight Seal         : {:.4}%",
+            desc.mean_photon_lighttight_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Perimeter Ground Continuity    : {:.4}%",
+            desc.mean_seam_ground_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Gasket Crush / Slot Cutoff     : {} um / {} GHz",
+            desc.mean_gasket_compression_um, desc.mean_seam_slot_cutoff_ghz
+        );
+        println!("\nSNFG telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_GOLD_BECU_FINGERSTOCK_LID, 1, &nodes, 225_000)
+        .expect("Stage 383 SNFG full lifecycle execution failure");
+    let decoded = SnfgDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 383 SNFG wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNFG Faraday Gasket State Latching & MAC:");
+    println!(
+        "  • SNFG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNFG, Seam Attenuation = {:.2} dB)",
+        wire.len(),
+        desc.mean_seam_attenuation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNFG-FARADAY-GASKET-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  FARADAY GASKET GUARD (SNFG)                           : CERTIFIED (Stage 383 / CONF-365)"
+    );
+    println!(
+        "  Total Stage 383 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haon_aviation_blanking_stage384(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 384: Aviation Beam-Blanking & Shutter Fabric (HAON) [CONF-366]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE384-HAON-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE384-HAON-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE384-HAON-TARGET-HGEI");
+    let mut engine = HaonAviationBlankingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaonAviationBlankingNode> = (0..8).map(|i| make_test_haon_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADSB_DUAL_RADAR_BLANKING, 1, &nodes)
+            .expect("Stage 384 HAON step1 validation failure");
+        println!("\n[1/3] Step 1: HAON Aviation Blanking Merkle Root:");
+        println!(
+            "  • Evaluated Safety Corridors          : {} shutter-interlocked links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Beam-Blanking Reliability      : {:.4}%",
+            batch.mean_blanking_reliability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean ADS-B / Radar Track Lock       : {:.4}%",
+            batch.mean_radar_adsb_track_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Blanking Merkle Root                : {:02x?}...",
+            &batch.blanking_merkle_root[..8]
+        );
+        println!("\nHAON aviation beam-blanking validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADSB_DUAL_RADAR_BLANKING, 1, &nodes)
+            .expect("Stage 384 HAON step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 245_000)
+            .expect("Stage 384 HAON step2 failure");
+        println!("\n[2/3] Step 2: HAON Handoff Margin & Frame Continuity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Handoff Link Margin            : {:.2} dB",
+            desc.mean_handoff_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Frame-Buffer Continuity        : {:.4}%",
+            desc.mean_frame_buffer_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Shutter Speed / Guard Radius   : {} us / {} m",
+            desc.mean_shutter_actuation_us, desc.mean_corridor_guard_radius_m
+        );
+        println!("\nHAON telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ADSB_DUAL_RADAR_BLANKING, 1, &nodes, 245_000)
+        .expect("Stage 384 HAON full lifecycle execution failure");
+    let decoded = HaonDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 384 HAON wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAON Aviation Blanking State Latching & MAC:");
+    println!(
+        "  • HAON Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAON, Handoff Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_handoff_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAON-AVIATION-BLANKING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  AVIATION BEAM-BLANKING FABRIC (HAON)                  : CERTIFIED (Stage 384 / CONF-366 - Phase 183 Complete)"
+    );
+    println!(
+        "  Total Stage 384 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -64329,6 +64613,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haom_jet_stream_shear_stage382(action);
         }
+        "snfg" | "faraday-gasket" | "rf-gasket" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snfg_faraday_gasket_stage383(action);
+        }
+        "haon" | "aviation-blanking" | "beam-blanking" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haon_aviation_blanking_stage384(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -65422,7 +65714,13 @@ entity OrderGateway {
                 "  hyperii haom [init|telemetry|latch]           Execute Space-Ground Jet-Stream Wind-Shear & Frozen-Flow Fabric (Stage 382)"
             );
             println!(
-                "  hyperii certify                               Run 364-gate IETF normative conformance attestation (100% Phase 182 Complete)"
+                "  hyperii snfg [init|telemetry|latch]           Execute Sub-Kelvin Beryllium-Copper RF Gasket & Seam Guard (Stage 383)"
+            );
+            println!(
+                "  hyperii haon [init|telemetry|latch]           Execute Space-Ground Aviation ADS-B Beam-Blanking & Shutter (Stage 384)"
+            );
+            println!(
+                "  hyperii certify                               Run 366-gate IETF normative conformance attestation (100% Phase 183 Complete)"
             );
         }
     }

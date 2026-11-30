@@ -2272,6 +2272,18 @@ pub use nanowire_topological_braiding_cryo_vacuum_feedthrough_guard::{
     SNFH_DOMAIN_CONTEXT, SNFH_FLAG_FLANGE_THERMALIZED, SNFH_FLAG_HERMETIC_SEAL_LOCKED,
     SNFH_FLAG_PQ_AUTHENTICATED, SNFH_FLAG_SUPERFLUID_LEAK_GUARD, SNFH_MAGIC, SNFH_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_faraday_gasket_guard;
+pub use nanowire_topological_braiding_cryo_faraday_gasket_guard::{
+    compute_snfg_mac, derive_merkle_root_snfg, derive_post_state_root_snfg,
+    derive_telemetry_digest_snfg, is_valid_snfg_profile, make_test_snfg_node, SnfgDescriptor,
+    SnfgError, SnfgFaradayGasketEngine, SnfgFaradayGasketNode, SnfgValidatedBatch,
+    MAX_SNFG_LATENCY_NS, MIN_SNFG_CONTACT_UNIFORMITY_PPM, MIN_SNFG_PHOTON_LIGHTTIGHT_PPM,
+    MIN_SNFG_SEAM_ATTENUATION_DB_X100, MIN_SNFG_SEAM_GROUND_CONTINUITY_PPM,
+    PROFILE_GOLD_BECU_FINGERSTOCK_LID, PROFILE_INDIUM_WIRE_CRUSH_FLANGE_SEAL,
+    PROFILE_LABYRINTH_ECCOSORB_TRAP_SEAM, SNFG_DEFAULT_FLAGS, SNFG_DESCRIPTOR_BYTES,
+    SNFG_DOMAIN_CONTEXT, SNFG_FLAG_ECCOSORB_LIP_SEALED, SNFG_FLAG_FINGERSTOCK_GROUNDED,
+    SNFG_FLAG_PQ_AUTHENTICATED, SNFG_FLAG_SEAM_GASKET_COMPRESSED, SNFG_MAGIC, SNFG_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

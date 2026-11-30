@@ -2244,6 +2244,19 @@ pub use space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric::{
     PROFILE_DUAL_LAYER_BOILING_COHERENCE, PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR,
     PROFILE_TROPOPAUSE_SHEAR_FEEDFORWARD,
 };
+pub mod space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric;
+pub use space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric::{
+    compute_haon_mac, derive_merkle_root_haon, derive_post_state_root_haon,
+    derive_telemetry_digest_haon, is_valid_haon_profile, make_test_haon_node,
+    HaonAviationBlankingEngine, HaonAviationBlankingNode, HaonDescriptor, HaonError,
+    HaonValidatedBatch, HAON_DEFAULT_FLAGS, HAON_DESCRIPTOR_BYTES, HAON_DOMAIN_CONTEXT,
+    HAON_FLAG_ADSB_TRACKING_ARMED, HAON_FLAG_HANDOVER_PRE_STAGED,
+    HAON_FLAG_OPTICAL_SHUTTER_INTERLOCKED, HAON_FLAG_PQ_AUTHENTICATED, HAON_MAGIC,
+    HAON_WIRE_VERSION, MAX_HAON_LATENCY_NS, MIN_HAON_BLANKING_RELIABILITY_PPM,
+    MIN_HAON_FRAME_BUFFER_CONTINUITY_PPM, MIN_HAON_HANDOFF_LINK_MARGIN_DB_X100,
+    MIN_HAON_RADAR_ADSB_TRACK_LOCK_PPM, PROFILE_ADSB_DUAL_RADAR_BLANKING,
+    PROFILE_PREDICTIVE_GROUND_HANDOFF_SHUTTER, PROFILE_THERMAL_LWIR_WINGTIP_GUARD,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
