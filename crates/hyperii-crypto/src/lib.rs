@@ -2136,6 +2136,18 @@ pub use nanowire_topological_braiding_cryo_helmholtz_shield_guard::{
     SNMH_DOMAIN_CONTEXT, SNMH_FLAG_HELMHOLTZ_NULL_LOCKED, SNMH_FLAG_MUMETAL_SHIELD_SEALED,
     SNMH_FLAG_PERSISTENT_COIL_ACTIVE, SNMH_FLAG_PQ_AUTHENTICATED, SNMH_MAGIC, SNMH_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_kapitza_sinter_guard;
+pub use nanowire_topological_braiding_cryo_kapitza_sinter_guard::{
+    compute_snkx_mac, derive_merkle_root_snkx, derive_post_state_root_snkx,
+    derive_telemetry_digest_snkx, is_valid_snkx_profile, make_test_snkx_node, SnkxDescriptor,
+    SnkxError, SnkxKapitzaSinterEngine, SnkxKapitzaSinterNode, SnkxValidatedBatch,
+    MAX_SNKX_LATENCY_NS, MIN_SNKX_BOUNDARY_ISOLATION_DB_X100, MIN_SNKX_KAPITZA_MATCH_STABILITY_PPM,
+    MIN_SNKX_MIXING_EQUILIBRIUM_PPM, MIN_SNKX_THERMAL_CONDUCTANCE_PPM,
+    PROFILE_FINE_SILVER_SINTER_MIXING, PROFILE_STEP_GRADED_KAPITZA_BRIDGE,
+    PROFILE_SUPERFLUID_HE4_COLD_FINGER, SNKX_DEFAULT_FLAGS, SNKX_DESCRIPTOR_BYTES,
+    SNKX_DOMAIN_CONTEXT, SNKX_FLAG_KAPITZA_BRIDGE_LOCKED, SNKX_FLAG_PHONON_IMPEDANCE_MATCHED,
+    SNKX_FLAG_PQ_AUTHENTICATED, SNKX_FLAG_SINTER_SURFACE_WETTED, SNKX_MAGIC, SNKX_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

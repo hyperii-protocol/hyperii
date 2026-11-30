@@ -2104,6 +2104,19 @@ pub use space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric::{
     MIN_HAOB_LWIR_LINK_MARGIN_DB_X100, PROFILE_MARTIAN_GLOBAL_DUST_HANDOVER,
     PROFILE_QUANTUM_CASCADE_LWIR_10_6UM, PROFILE_REGOLITH_SCATTER_ADAPTIVE_CHIRP,
 };
+pub mod space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric;
+pub use space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric::{
+    compute_haoc_mac, derive_merkle_root_haoc, derive_post_state_root_haoc,
+    derive_telemetry_digest_haoc, is_valid_haoc_profile, make_test_haoc_node,
+    HaocCoronaShapiroEngine, HaocCoronaShapiroNode, HaocDescriptor, HaocError, HaocValidatedBatch,
+    HAOC_DEFAULT_FLAGS, HAOC_DESCRIPTOR_BYTES, HAOC_DOMAIN_CONTEXT,
+    HAOC_FLAG_CORONA_DISPERSION_NULL, HAOC_FLAG_DUAL_FREQ_RANGING_ACTIVE,
+    HAOC_FLAG_PQ_AUTHENTICATED, HAOC_FLAG_SHAPIRO_DELAY_LOCKED, HAOC_MAGIC, HAOC_WIRE_VERSION,
+    MAX_HAOC_LATENCY_NS, MIN_HAOC_CONJUNCTION_LINK_MARGIN_DB_X100,
+    MIN_HAOC_EPHEMERIS_RANGING_PRECISION_PPM, MIN_HAOC_PLASMA_COHERENCE_PPM,
+    MIN_HAOC_SHAPIRO_COMPENSATION_PPM, PROFILE_CORONAL_STREAMER_GROUP_DELAY,
+    PROFILE_DUAL_FREQUENCY_PLASMA_CAL_LOOP, PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

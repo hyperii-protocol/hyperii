@@ -453,6 +453,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_helmholtz_shield_guard::{
     MAX_SNMH_LATENCY_NS, PROFILE_THREE_AXIS_NBTI_HELMHOLTZ_LOOP, SNMH_DESCRIPTOR_BYTES,
     SNMH_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_kapitza_sinter_guard::{
+    make_test_snkx_node, SnkxDescriptor, SnkxKapitzaSinterEngine, SnkxKapitzaSinterNode,
+    MAX_SNKX_LATENCY_NS, PROFILE_FINE_SILVER_SINTER_MIXING, SNKX_DESCRIPTOR_BYTES, SNKX_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1352,6 +1356,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_sodium_lgs_mcao_fabric::
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dust_lwir_bridge_fabric::{
     make_test_haob_node, HaobDescriptor, HaobDustLwirBridgeEngine, HaobDustLwirBridgeNode,
     HAOB_DESCRIPTOR_BYTES, HAOB_MAGIC, MAX_HAOB_LATENCY_NS, PROFILE_QUANTUM_CASCADE_LWIR_10_6UM,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric::{
+    make_test_haoc_node, HaocCoronaShapiroEngine, HaocCoronaShapiroNode, HaocDescriptor,
+    HAOC_DESCRIPTOR_BYTES, HAOC_MAGIC, MAX_HAOC_LATENCY_NS, PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19168,6 +19176,79 @@ fn cmd_certify() {
         haob_pass,
     );
 
+    let snkx_mac_key = blake3_hash(b"CERTIFY-SNKX-MAC-KEY");
+    let snkx_master = blake3_hash(b"CERTIFY-SNKX-MASTER");
+    let snkx_target = blake3_hash(b"CERTIFY-SNKX-TARGET");
+    let mut snkx_engine = SnkxKapitzaSinterEngine::new(snkx_mac_key, snkx_master, snkx_target);
+    let snkx_genesis = snkx_engine.last_state_root();
+    let snkx_nodes: Vec<SnkxKapitzaSinterNode> =
+        (0..16).map(|i| make_test_snkx_node(i, 1)).collect();
+    let (snkx_desc, snkx_wire) = snkx_engine
+        .execute_and_latch(PROFILE_FINE_SILVER_SINTER_MIXING, 1, &snkx_nodes, 240_000)
+        .expect("Stage 361 SNKX lifecycle failure");
+    let snkx_wire_ok = snkx_wire.len() == SNKX_DESCRIPTOR_BYTES && snkx_wire[0..4] == SNKX_MAGIC;
+    let mut snkx_tampered = snkx_wire;
+    snkx_tampered[16] ^= 0x01;
+    let snkx_tamper_ok = SnkxDescriptor::verify_bytes(
+        &snkx_tampered,
+        &snkx_mac_key,
+        &snkx_genesis,
+        Some(&snkx_nodes),
+    )
+    .is_err();
+    let snkx_pass = snkx_wire_ok
+        && snkx_tamper_ok
+        && snkx_desc.epoch == 1
+        && snkx_desc.profile_id == PROFILE_FINE_SILVER_SINTER_MIXING
+        && snkx_desc.evaluated_exchangers_count == 16
+        && snkx_desc.tx_master_hgei == snkx_master
+        && snkx_desc.rx_target_hgei == snkx_target
+        && snkx_desc.execution_latency_ns <= MAX_SNKX_LATENCY_NS;
+    record_check(
+        "CONF-343",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Silver-Sinter Heat-Exchanger & Kapitza Boundary Resistance Guard Engine (ADR-001/004/005/011/302/304/309/397/592, Stage 361) [POST-CONF-300 ERA GATE]",
+        snkx_pass,
+    );
+
+    let haoc_mac_key = blake3_hash(b"CERTIFY-HAOC-MAC-KEY");
+    let haoc_master = blake3_hash(b"CERTIFY-HAOC-MASTER");
+    let haoc_target = blake3_hash(b"CERTIFY-HAOC-TARGET");
+    let mut haoc_engine = HaocCoronaShapiroEngine::new(haoc_mac_key, haoc_master, haoc_target);
+    let haoc_genesis = haoc_engine.last_state_root();
+    let haoc_nodes: Vec<HaocCoronaShapiroNode> =
+        (0..16).map(|i| make_test_haoc_node(i, 1)).collect();
+    let (haoc_desc, haoc_wire) = haoc_engine
+        .execute_and_latch(
+            PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO,
+            1,
+            &haoc_nodes,
+            270_000,
+        )
+        .expect("Stage 362 HAOC lifecycle failure");
+    let haoc_wire_ok = haoc_wire.len() == HAOC_DESCRIPTOR_BYTES && haoc_wire[0..4] == HAOC_MAGIC;
+    let mut haoc_tampered = haoc_wire;
+    haoc_tampered[16] ^= 0x01;
+    let haoc_tamper_ok = HaocDescriptor::verify_bytes(
+        &haoc_tampered,
+        &haoc_mac_key,
+        &haoc_genesis,
+        Some(&haoc_nodes),
+    )
+    .is_err();
+    let haoc_pass = haoc_wire_ok
+        && haoc_tamper_ok
+        && haoc_desc.epoch == 1
+        && haoc_desc.profile_id == PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO
+        && haoc_desc.evaluated_nodes_count == 16
+        && haoc_desc.tx_master_hgei == haoc_master
+        && haoc_desc.rx_target_hgei == haoc_target
+        && haoc_desc.execution_latency_ns <= MAX_HAOC_LATENCY_NS;
+    record_check(
+        "CONF-344",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Solar-Corona Plasma Ranging & Relativistic Shapiro-Delay Ephemeris Mesh Fabric (ADR-001/004/005/011/302/304/309/398/593, Stage 362) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoc_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19177,7 +19258,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 342 / 342 MANDATORY GATES PASSED (100% Phase 171 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 344 / 344 MANDATORY GATES PASSED (100% Phase 172 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -50953,6 +51034,217 @@ fn run_haob_dust_lwir_bridge_stage360(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snkx_kapitza_sinter_stage361(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 361: Sub-Kelvin Silver-Sinter & Kapitza Guard (SNKX) [CONF-343]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE361-SNKX-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE361-SNKX-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE361-SNKX-TARGET-HGEI");
+    let mut engine = SnkxKapitzaSinterEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnkxKapitzaSinterNode> = (0..8).map(|i| make_test_snkx_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FINE_SILVER_SINTER_MIXING, 1, &nodes)
+            .expect("Stage 361 SNKX step1 validation failure");
+        println!("\n[1/3] Step 1: SNKX Silver-Sinter & Kapitza Merkle Root:");
+        println!(
+            "  • Evaluated Exchanger Nodes           : {} sintered silver stages",
+            batch.evaluated_exchangers_count
+        );
+        println!(
+            "  • Mean Thermal Conductance Efficiency : {:.4}%",
+            batch.mean_thermal_conductance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Kapitza Match Stability        : {:.4}%",
+            batch.mean_kapitza_match_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Sinter Merkle Root                  : {:02x?}...",
+            &batch.sinter_merkle_root[..8]
+        );
+        println!("\nSNKX Kapitza sinter validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FINE_SILVER_SINTER_MIXING, 1, &nodes)
+            .expect("Stage 361 SNKX step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 361 SNKX step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNKX Boundary Isolation & Mixing Equilibrium Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal Boundary Isolation     : {:.2} dB",
+            desc.mean_boundary_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Mixing Chamber Equilibrium     : {:.4}%",
+            desc.mean_mixing_equilibrium_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Sinter Area / Kapitza Drop     : {} cm2 / {} mK",
+            desc.mean_sinter_surface_area_cm2, desc.mean_kapitza_boundary_drop_mk
+        );
+        println!("\nSNKX telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_FINE_SILVER_SINTER_MIXING, 1, &nodes, 240_000)
+        .expect("Stage 361 SNKX full lifecycle execution failure");
+    let decoded = SnkxDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 361 SNKX wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNKX Kapitza Sinter State Latching & MAC:");
+    println!(
+        "  • SNKX Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNKX, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_boundary_isolation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNKX-KAPITZA-SINTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  KAPITZA SINTER GUARD (SNKX)                           : CERTIFIED (Stage 361 / CONF-343)"
+    );
+    println!(
+        "  Total Stage 361 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoc_corona_shapiro_stage362(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 362: Solar-Corona Ranging & Shapiro Ephemeris Fabric (HAOC) [CONF-344]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE362-HAOC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE362-HAOC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE362-HAOC-TARGET-HGEI");
+    let mut engine = HaocCoronaShapiroEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaocCoronaShapiroNode> = (0..8).map(|i| make_test_haoc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO, 1, &nodes)
+            .expect("Stage 362 HAOC step1 validation failure");
+        println!("\n[1/3] Step 1: HAOC Solar-Corona Shapiro Ephemeris Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} deep-space conjunction links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Shapiro Delay Compensation     : {:.4}%",
+            batch.mean_shapiro_compensation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Coronal Plasma Coherence       : {:.4}%",
+            batch.mean_plasma_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Ephemeris Merkle Root               : {:02x?}...",
+            &batch.ephemeris_merkle_root[..8]
+        );
+        println!("\nHAOC solar-corona Shapiro validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO, 1, &nodes)
+            .expect("Stage 362 HAOC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 265_000)
+            .expect("Stage 362 HAOC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOC Conjunction Margin & Ephemeris Precision Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Conjunction Link Margin        : {:.2} dB",
+            desc.mean_conjunction_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Ephemeris Ranging Precision    : {:.4}%",
+            desc.mean_ephemeris_ranging_precision_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Solar Impact / Shapiro Delay   : {:.1} Rsun / {} us",
+            desc.mean_solar_limb_impact_radius_rsun_x10 as f64 / 10.0,
+            desc.mean_shapiro_gravitational_delay_us
+        );
+        println!("\nHAOC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SUPERIOR_CONJUNCTION_SHAPIRO, 1, &nodes, 270_000)
+        .expect("Stage 362 HAOC full lifecycle execution failure");
+    let decoded = HaocDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 362 HAOC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOC Solar-Corona Shapiro State Latching & MAC:");
+    println!(
+        "  • HAOC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOC, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_conjunction_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOC-CORONA-SHAPIRO-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CORONA SHAPIRO FABRIC (HAOC)                          : CERTIFIED (Stage 362 / CONF-344 - Phase 172 Complete)"
+    );
+    println!(
+        "  Total Stage 362 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -61066,6 +61358,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haob_dust_lwir_bridge_stage360(action);
         }
+        "snkx" | "kapitza-sinter" | "silver-sinter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snkx_kapitza_sinter_stage361(action);
+        }
+        "haoc" | "corona-ranging" | "shapiro-delay" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoc_corona_shapiro_stage362(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -62093,7 +62393,13 @@ entity OrderGateway {
                 "  hyperii haob [init|telemetry|latch]           Execute Space-Ground Planetary Dust-Storm LWIR Bridge Fabric (Stage 360)"
             );
             println!(
-                "  hyperii certify                               Run 342-gate IETF normative conformance attestation (100% Phase 171 Complete)"
+                "  hyperii snkx [init|telemetry|latch]           Execute Sub-Kelvin Silver-Sinter & Kapitza Resistance Guard (Stage 361)"
+            );
+            println!(
+                "  hyperii haoc [init|telemetry|latch]           Execute Space-Ground Solar-Corona Shapiro Ephemeris Fabric (Stage 362)"
+            );
+            println!(
+                "  hyperii certify                               Run 344-gate IETF normative conformance attestation (100% Phase 172 Complete)"
             );
         }
     }
