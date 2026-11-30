@@ -2294,6 +2294,18 @@ pub use space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabric::{
     MIN_HAOQ_TLE_SURGE_SUPPRESSION_PPM, PROFILE_APD_SURGE_HYSTERESIS_CLAMP,
     PROFILE_BLUE_JET_NITROGEN_NOTCH, PROFILE_MESO_SPRITE_RF_VETO_GATE,
 };
+pub mod space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric;
+pub use space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric::{
+    compute_haor_mac, derive_merkle_root_haor, derive_post_state_root_haor,
+    derive_telemetry_digest_haor, is_valid_haor_profile, make_test_haor_node, HaorDescriptor,
+    HaorError, HaorSkyglowBaffleEngine, HaorSkyglowBaffleNode, HaorValidatedBatch,
+    HAOR_DEFAULT_FLAGS, HAOR_DESCRIPTOR_BYTES, HAOR_DOMAIN_CONTEXT, HAOR_FLAG_CORONAL_BAFFLED,
+    HAOR_FLAG_NA_LED_NOTCHED, HAOR_FLAG_PQ_AUTHENTICATED, HAOR_FLAG_QUANTUM_SNR_LOCKED, HAOR_MAGIC,
+    HAOR_WIRE_VERSION, MAX_HAOR_LATENCY_NS, MIN_HAOR_CHROMATIC_NOTCH_ISOLATION_PPM,
+    MIN_HAOR_FIELD_STOP_CONTRAST_PPM, MIN_HAOR_QUANTUM_SNR_MARGIN_PPM,
+    MIN_HAOR_STRAY_PHOTON_REJECTION_DB_X100, PROFILE_ADAPTIVE_FIELD_STOP_IRIS,
+    PROFILE_CITY_DOME_SODIUM_NOTCH, PROFILE_CORONAL_VANE_BLACKENING,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

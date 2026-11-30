@@ -40,7 +40,7 @@ try {
     Write-Host "`n[3/9] Running Supply-Chain and License Gate (cargo deny check)..." -ForegroundColor Yellow
     Invoke-Step { cargo deny --log-level warn --manifest-path "$RepoRoot\Cargo.toml" --all-features check }
 
-    Write-Host "`n[4/9] Running All 2841 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
+    Write-Host "`n[4/9] Running All 2863 Workspace Unit and Integration Tests..." -ForegroundColor Yellow
     Invoke-Step { cargo test --workspace --locked --quiet }
 
     Write-Host "`n[5/9] Building Optimized Release Artifacts, Verifying Golden Vectors & IETF Conformance Certificate..." -ForegroundColor Yellow
@@ -389,6 +389,8 @@ try {
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" haop latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" sntb latch }
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" haoq latch }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" snqs latch }
+    Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" haor latch }
     $proc = Start-Process "$RepoRoot\target\release\hyperii.exe" -ArgumentList "studio 127.0.0.1:8080 13" -PassThru -NoNewWindow
     Start-Sleep -Milliseconds 600
     Invoke-Step { & "$RepoRoot\target\release\hyperii.exe" client 127.0.0.1:8080 }

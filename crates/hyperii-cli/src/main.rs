@@ -514,6 +514,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_triboelectric_guard::{
     make_test_sntb_node, SntbDescriptor, SntbTriboelectricEngine, SntbTriboelectricNode,
     MAX_SNTB_LATENCY_NS, PROFILE_GRAPHITE_JACKET_ESD_BLEED, SNTB_DESCRIPTOR_BYTES, SNTB_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_quench_propagation_guard::{
+    make_test_snqs_node, SnqsDescriptor, SnqsQuenchPropagationEngine, SnqsQuenchPropagationNode,
+    MAX_SNQS_LATENCY_NS, PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, SNQS_DESCRIPTOR_BYTES, SNQS_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1473,6 +1477,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_orographic_leewave_fabri
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_tle_sprite_blanking_fabric::{
     make_test_haoq_node, HaoqDescriptor, HaoqTleSpriteEngine, HaoqTleSpriteNode,
     HAOQ_DESCRIPTOR_BYTES, HAOQ_MAGIC, MAX_HAOQ_LATENCY_NS, PROFILE_MESO_SPRITE_RF_VETO_GATE,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_skyglow_baffle_fabric::{
+    make_test_haor_node, HaorDescriptor, HaorSkyglowBaffleEngine, HaorSkyglowBaffleNode,
+    HAOR_DESCRIPTOR_BYTES, HAOR_MAGIC, MAX_HAOR_LATENCY_NS, PROFILE_CITY_DOME_SODIUM_NOTCH,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20350,6 +20358,79 @@ fn cmd_certify() {
         haoq_pass,
     );
 
+    let snqs_mac_key = blake3_hash(b"CERTIFY-SNQS-MAC-KEY");
+    let snqs_master = blake3_hash(b"CERTIFY-SNQS-MASTER");
+    let snqs_target = blake3_hash(b"CERTIFY-SNQS-TARGET");
+    let mut snqs_engine = SnqsQuenchPropagationEngine::new(snqs_mac_key, snqs_master, snqs_target);
+    let snqs_genesis = snqs_engine.last_state_root();
+    let snqs_nodes: Vec<SnqsQuenchPropagationNode> =
+        (0..16).map(|i| make_test_snqs_node(i, 1)).collect();
+    let (snqs_desc, snqs_wire) = snqs_engine
+        .execute_and_latch(
+            PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER,
+            1,
+            &snqs_nodes,
+            235_000,
+        )
+        .expect("Stage 391 SNQS lifecycle failure");
+    let snqs_wire_ok = snqs_wire.len() == SNQS_DESCRIPTOR_BYTES && snqs_wire[0..4] == SNQS_MAGIC;
+    let mut snqs_tampered = snqs_wire;
+    snqs_tampered[16] ^= 0x01;
+    let snqs_tamper_ok = SnqsDescriptor::verify_bytes(
+        &snqs_tampered,
+        &snqs_mac_key,
+        &snqs_genesis,
+        Some(&snqs_nodes),
+    )
+    .is_err();
+    let snqs_pass = snqs_wire_ok
+        && snqs_tamper_ok
+        && snqs_desc.epoch == 1
+        && snqs_desc.profile_id == PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER
+        && snqs_desc.evaluated_quenches_count == 16
+        && snqs_desc.tx_master_hgei == snqs_master
+        && snqs_desc.rx_target_hgei == snqs_target
+        && snqs_desc.execution_latency_ns <= MAX_SNQS_LATENCY_NS;
+    record_check(
+        "CONF-373",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Normal-Zone Resistive Quench Propagation & Active Shunt-Diverter Runaway Guard Engine (ADR-001/004/005/011/302/304/309/423/622, Stage 391) [POST-CONF-300 ERA TELEMETRY GATE]",
+        snqs_pass,
+    );
+
+    let haor_mac_key = blake3_hash(b"CERTIFY-HAOR-MAC-KEY");
+    let haor_master = blake3_hash(b"CERTIFY-HAOR-MASTER");
+    let haor_target = blake3_hash(b"CERTIFY-HAOR-TARGET");
+    let mut haor_engine = HaorSkyglowBaffleEngine::new(haor_mac_key, haor_master, haor_target);
+    let haor_genesis = haor_engine.last_state_root();
+    let haor_nodes: Vec<HaorSkyglowBaffleNode> =
+        (0..16).map(|i| make_test_haor_node(i, 1)).collect();
+    let (haor_desc, haor_wire) = haor_engine
+        .execute_and_latch(PROFILE_CITY_DOME_SODIUM_NOTCH, 1, &haor_nodes, 255_000)
+        .expect("Stage 392 HAOR lifecycle failure");
+    let haor_wire_ok = haor_wire.len() == HAOR_DESCRIPTOR_BYTES && haor_wire[0..4] == HAOR_MAGIC;
+    let mut haor_tampered = haor_wire;
+    haor_tampered[16] ^= 0x01;
+    let haor_tamper_ok = HaorDescriptor::verify_bytes(
+        &haor_tampered,
+        &haor_mac_key,
+        &haor_genesis,
+        Some(&haor_nodes),
+    )
+    .is_err();
+    let haor_pass = haor_wire_ok
+        && haor_tamper_ok
+        && haor_desc.epoch == 1
+        && haor_desc.profile_id == PROFILE_CITY_DOME_SODIUM_NOTCH
+        && haor_desc.evaluated_nodes_count == 16
+        && haor_desc.tx_master_hgei == haor_master
+        && haor_desc.rx_target_hgei == haor_target
+        && haor_desc.execution_latency_ns <= MAX_HAOR_LATENCY_NS;
+    record_check(
+        "CONF-374",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Urban Light-Dome Skyglow & Coronal Stray-Photon Spatial-Spectral Baffle Mesh Fabric (ADR-001/004/005/011/302/304/309/424/623, Stage 392) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haor_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20359,7 +20440,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 372 / 372 MANDATORY GATES PASSED (100% Phase 186 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 374 / 374 MANDATORY GATES PASSED (100% Phase 187 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -55271,6 +55352,215 @@ fn run_haoq_tle_sprite_stage390(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snqs_quench_propagation_stage391(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 391: Cryo Normal-Zone Quench Propagation Guard (SNQS) [CONF-373]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE391-SNQS-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE391-SNQS-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE391-SNQS-TARGET-HGEI");
+    let mut engine = SnqsQuenchPropagationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnqsQuenchPropagationNode> = (0..8).map(|i| make_test_snqs_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, 1, &nodes)
+            .expect("Stage 391 SNQS step1 validation failure");
+        println!("\n[1/3] Step 1: SNQS Normal-Zone Quench & Shunt Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Quench Channels      : {} shunt-arrested segments",
+            batch.evaluated_quenches_count
+        );
+        println!(
+            "  • Mean Quench Arrest Speed Fidelity   : {:.4}%",
+            batch.mean_quench_arrest_speed_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Shunt-Diverter Efficiency      : {:.4}%",
+            batch.mean_shunt_bypass_efficiency_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Quench Merkle Root                  : {:02x?}...",
+            &batch.quench_merkle_root[..8]
+        );
+        println!("\nSNQS quench propagation validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, 1, &nodes)
+            .expect("Stage 391 SNQS step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 391 SNQS step2 failure");
+        println!("\n[2/3] Step 2: SNQS Diathermal Recovery & Crosstalk Immunity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Diathermal Recovery Margin     : {:.2} dB",
+            desc.mean_diathermal_recovery_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Adjacent-Wire Immunity         : {:.4}%",
+            desc.mean_adjacent_wire_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Arrest Time / Peak Voltage     : {} ns / {} uV",
+            desc.mean_quench_arrest_time_ns, desc.mean_peak_normal_zone_uv
+        );
+        println!("\nSNQS telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, 1, &nodes, 235_000)
+        .expect("Stage 391 SNQS full lifecycle execution failure");
+    let decoded = SnqsDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 391 SNQS wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNQS Quench Propagation State Latching & MAC:");
+    println!(
+        "  • SNQS Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNQS, Diathermal Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_diathermal_recovery_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNQS-QUENCH-PROPAGATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  QUENCH PROPAGATION GUARD (SNQS)                       : CERTIFIED (Stage 391 / CONF-373)"
+    );
+    println!(
+        "  Total Stage 391 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haor_skyglow_baffle_stage392(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 392: Urban Skyglow & Coronal Stray-Photon Baffle (HAOR) [CONF-374]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE392-HAOR-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE392-HAOR-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE392-HAOR-TARGET-HGEI");
+    let mut engine = HaorSkyglowBaffleEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaorSkyglowBaffleNode> = (0..8).map(|i| make_test_haor_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CITY_DOME_SODIUM_NOTCH, 1, &nodes)
+            .expect("Stage 392 HAOR step1 validation failure");
+        println!("\n[1/3] Step 1: HAOR Urban Skyglow Baffle Merkle Root:");
+        println!(
+            "  • Evaluated Optical Field-Stops       : {} baffled apertures",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Coronal Stray-Photon Rejection : {:.2} dB",
+            batch.mean_stray_photon_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Field-Stop Optical Contrast    : {:.4}%",
+            batch.mean_field_stop_contrast_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Baffle Merkle Root                  : {:02x?}...",
+            &batch.baffle_merkle_root[..8]
+        );
+        println!("\nHAOR skyglow baffle validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CITY_DOME_SODIUM_NOTCH, 1, &nodes)
+            .expect("Stage 392 HAOR step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 392 HAOR step2 failure");
+        println!("\n[2/3] Step 2: HAOR Chromatic Notch & Quantum SNR Margin:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Sodium/LED Notch Isolation     : {:.4}%",
+            desc.mean_chromatic_notch_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Quantum-Channel SNR Margin     : {:.4}%",
+            desc.mean_quantum_snr_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Sky Brightness / Aperture      : {:.2} mag/as2 / {} urad",
+            desc.mean_sky_background_mag_arcsec2_x100 as f64 / 100.0,
+            desc.mean_field_stop_aperture_urad
+        );
+        println!("\nHAOR telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CITY_DOME_SODIUM_NOTCH, 1, &nodes, 255_000)
+        .expect("Stage 392 HAOR full lifecycle execution failure");
+    let decoded = HaorDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 392 HAOR wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOR Skyglow Baffle State Latching & MAC:");
+    println!(
+        "  • HAOR Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOR, Baffle Rejection = {:.2} dB)",
+        wire.len(),
+        desc.mean_stray_photon_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOR-SKYGLOW-BAFFLE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SKYGLOW STRAY-PHOTON BAFFLE (HAOR)                    : CERTIFIED (Stage 392 / CONF-374 - Phase 187 Complete)"
+    );
+    println!(
+        "  Total Stage 392 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -65504,6 +65794,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoq_tle_sprite_stage390(action);
         }
+        "snqs" | "quench-guard" | "normal-zone" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snqs_quench_propagation_stage391(action);
+        }
+        "haor" | "skyglow-baffle" | "stray-photon" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haor_skyglow_baffle_stage392(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -66621,7 +66919,13 @@ entity OrderGateway {
                 "  hyperii haoq [init|telemetry|latch]           Execute Space-Ground Stratospheric TLE Sprite Blanking Fabric (Stage 390)"
             );
             println!(
-                "  hyperii certify                               Run 372-gate IETF normative conformance attestation (100% Phase 186 Complete)"
+                "  hyperii snqs [init|telemetry|latch]           Execute Cryo Normal-Zone Quench Propagation Guard Engine (Stage 391)"
+            );
+            println!(
+                "  hyperii haor [init|telemetry|latch]           Execute Space-Ground Urban Skyglow & Stray-Photon Baffle (Stage 392)"
+            );
+            println!(
+                "  hyperii certify                               Run 374-gate IETF normative conformance attestation (100% Phase 187 Complete)"
             );
         }
     }

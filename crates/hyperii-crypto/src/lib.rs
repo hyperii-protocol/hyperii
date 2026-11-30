@@ -2321,6 +2321,18 @@ pub use nanowire_topological_braiding_cryo_triboelectric_guard::{
     SNTB_FLAG_CRACKLE_SUPPRESSED, SNTB_FLAG_PQ_AUTHENTICATED, SNTB_FLAG_STICK_SLIP_DAMPED,
     SNTB_MAGIC, SNTB_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_quench_propagation_guard;
+pub use nanowire_topological_braiding_cryo_quench_propagation_guard::{
+    compute_snqs_mac, derive_merkle_root_snqs, derive_post_state_root_snqs,
+    derive_telemetry_digest_snqs, is_valid_snqs_profile, make_test_snqs_node, SnqsDescriptor,
+    SnqsError, SnqsQuenchPropagationEngine, SnqsQuenchPropagationNode, SnqsValidatedBatch,
+    MAX_SNQS_LATENCY_NS, MIN_SNQS_ADJACENT_WIRE_IMMUNITY_PPM, MIN_SNQS_DIATHERMAL_RECOVERY_DB_X100,
+    MIN_SNQS_QUENCH_ARREST_SPEED_PPM, MIN_SNQS_SHUNT_BYPASS_EFFICIENCY_PPM,
+    PROFILE_ACTIVE_MOSFET_SHUNT_DIVERTER, PROFILE_FAST_RAMP_CURRENT_FOLD_BACK,
+    PROFILE_NB_ALN_PHONON_TRAP_ARRESTOR, SNQS_DEFAULT_FLAGS, SNQS_DESCRIPTOR_BYTES,
+    SNQS_DOMAIN_CONTEXT, SNQS_FLAG_CRYO_RELIEF_LOCKED, SNQS_FLAG_NORMAL_ZONE_HALTED,
+    SNQS_FLAG_PQ_AUTHENTICATED, SNQS_FLAG_SHUNT_DIVERTER_ARMED, SNQS_MAGIC, SNQS_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
