@@ -469,6 +469,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_ground_loop_guard::{
     make_test_sncr_node, SncrCryoGroundLoopEngine, SncrCryoGroundLoopNode, SncrDescriptor,
     MAX_SNCR_LATENCY_NS, PROFILE_STAR_POINT_CRYO_GROUND_ISO, SNCR_DESCRIPTOR_BYTES, SNCR_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_dielectric_passivation_guard::{
+    make_test_sntl_node, SntlDescriptor, SntlDielectricNode, SntlDielectricPassivationEngine,
+    MAX_SNTL_LATENCY_NS, PROFILE_TA_OXIDE_PASSIVATION_TRENCH, SNTL_DESCRIPTOR_BYTES, SNTL_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1384,6 +1388,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric::{
     make_test_haof_node, HaofDescriptor, HaofFaradayRotationEngine, HaofFaradayRotationNode,
     HAOF_DESCRIPTOR_BYTES, HAOF_MAGIC, MAX_HAOF_LATENCY_NS, PROFILE_GEOMAGNETIC_FARADAY_RETARDER,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_speckle_combining_fabric::{
+    make_test_haog_node, HaogDescriptor, HaogSpeckleCombiningEngine, HaogSpeckleCombiningNode,
+    HAOG_DESCRIPTOR_BYTES, HAOG_MAGIC, MAX_HAOG_LATENCY_NS, PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19486,6 +19494,79 @@ fn cmd_certify() {
         haof_pass,
     );
 
+    let sntl_mac_key = blake3_hash(b"CERTIFY-SNTL-MAC-KEY");
+    let sntl_master = blake3_hash(b"CERTIFY-SNTL-MASTER");
+    let sntl_target = blake3_hash(b"CERTIFY-SNTL-TARGET");
+    let mut sntl_engine =
+        SntlDielectricPassivationEngine::new(sntl_mac_key, sntl_master, sntl_target);
+    let sntl_genesis = sntl_engine.last_state_root();
+    let sntl_nodes: Vec<SntlDielectricNode> = (0..16).map(|i| make_test_sntl_node(i, 1)).collect();
+    let (sntl_desc, sntl_wire) = sntl_engine
+        .execute_and_latch(PROFILE_TA_OXIDE_PASSIVATION_TRENCH, 1, &sntl_nodes, 240_000)
+        .expect("Stage 369 SNTL lifecycle failure");
+    let sntl_wire_ok = sntl_wire.len() == SNTL_DESCRIPTOR_BYTES && sntl_wire[0..4] == SNTL_MAGIC;
+    let mut sntl_tampered = sntl_wire;
+    sntl_tampered[16] ^= 0x01;
+    let sntl_tamper_ok = SntlDescriptor::verify_bytes(
+        &sntl_tampered,
+        &sntl_mac_key,
+        &sntl_genesis,
+        Some(&sntl_nodes),
+    )
+    .is_err();
+    let sntl_pass = sntl_wire_ok
+        && sntl_tamper_ok
+        && sntl_desc.epoch == 1
+        && sntl_desc.profile_id == PROFILE_TA_OXIDE_PASSIVATION_TRENCH
+        && sntl_desc.evaluated_nodes_count == 16
+        && sntl_desc.tx_master_hgei == sntl_master
+        && sntl_desc.rx_target_hgei == sntl_target
+        && sntl_desc.execution_latency_ns <= MAX_SNTL_LATENCY_NS;
+    record_check(
+        "CONF-351",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Dielectric Loss-Tangent & Surface-Oxide Passivation Guard Engine (ADR-001/004/005/011/302/304/309/401/600, Stage 369) [POST-CONF-300 ERA GATE]",
+        sntl_pass,
+    );
+
+    let haog_mac_key = blake3_hash(b"CERTIFY-HAOG-MAC-KEY");
+    let haog_master = blake3_hash(b"CERTIFY-HAOG-MASTER");
+    let haog_target = blake3_hash(b"CERTIFY-HAOG-TARGET");
+    let mut haog_engine = HaogSpeckleCombiningEngine::new(haog_mac_key, haog_master, haog_target);
+    let haog_genesis = haog_engine.last_state_root();
+    let haog_nodes: Vec<HaogSpeckleCombiningNode> =
+        (0..16).map(|i| make_test_haog_node(i, 1)).collect();
+    let (haog_desc, haog_wire) = haog_engine
+        .execute_and_latch(
+            PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
+            1,
+            &haog_nodes,
+            260_000,
+        )
+        .expect("Stage 370 HAOG lifecycle failure");
+    let haog_wire_ok = haog_wire.len() == HAOG_DESCRIPTOR_BYTES && haog_wire[0..4] == HAOG_MAGIC;
+    let mut haog_tampered = haog_wire;
+    haog_tampered[16] ^= 0x01;
+    let haog_tamper_ok = HaogDescriptor::verify_bytes(
+        &haog_tampered,
+        &haog_mac_key,
+        &haog_genesis,
+        Some(&haog_nodes),
+    )
+    .is_err();
+    let haog_pass = haog_wire_ok
+        && haog_tamper_ok
+        && haog_desc.epoch == 1
+        && haog_desc.profile_id == PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT
+        && haog_desc.evaluated_nodes_count == 16
+        && haog_desc.tx_master_hgei == haog_master
+        && haog_desc.rx_target_hgei == haog_target
+        && haog_desc.execution_latency_ns <= MAX_HAOG_LATENCY_NS;
+    record_check(
+        "CONF-352",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Spatial Speckle-Interferometry & Multi-Aperture Coherent Optical Combining Mesh Fabric (ADR-001/004/005/011/302/304/309/402/601, Stage 370) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haog_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19495,7 +19576,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 350 / 350 MANDATORY GATES PASSED (100% Phase 175 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 352 / 352 MANDATORY GATES PASSED (100% Phase 176 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -52111,6 +52192,214 @@ fn run_haof_faraday_rotation_stage368(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sntl_dielectric_passivation_stage369(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 369: Dielectric Loss & Oxide Passivation Guard (SNTL) [CONF-351]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE369-SNTL-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE369-SNTL-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE369-SNTL-TARGET-HGEI");
+    let mut engine = SntlDielectricPassivationEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SntlDielectricNode> = (0..8).map(|i| make_test_sntl_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TA_OXIDE_PASSIVATION_TRENCH, 1, &nodes)
+            .expect("Stage 369 SNTL step1 validation failure");
+        println!("\n[1/3] Step 1: SNTL Dielectric Passivation & Loss-Tangent Merkle Root:");
+        println!(
+            "  • Evaluated Dielectric Trenches       : {} superconducting passivation trenches",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Dielectric Passivation         : {:.4}%",
+            batch.mean_dielectric_passivation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Oxide Defect Suppression       : {:.4}%",
+            batch.mean_oxide_defect_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Dielectric Merkle Root              : {:02x?}...",
+            &batch.dielectric_merkle_root[..8]
+        );
+        println!("\nSNTL dielectric passivation validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TA_OXIDE_PASSIVATION_TRENCH, 1, &nodes)
+            .expect("Stage 369 SNTL step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 369 SNTL step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNTL Resonator Q-Margin & Coherence Stability Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Resonator Q-Margin             : {:.2} dB",
+            desc.mean_resonator_q_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Coherence Stability            : {:.4}%",
+            desc.mean_coherence_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Loss-Tangent / Trap Density    : {} ppb / {} e10",
+            desc.mean_loss_tangent_ppb, desc.mean_interface_trap_density_e10
+        );
+        println!("\nSNTL telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_TA_OXIDE_PASSIVATION_TRENCH, 1, &nodes, 240_000)
+        .expect("Stage 369 SNTL full lifecycle execution failure");
+    let decoded = SntlDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 369 SNTL wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNTL Dielectric Passivation Guard State Latching & MAC:");
+    println!(
+        "  • SNTL Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNTL, Q-Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_resonator_q_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNTL-DIELECTRIC-PASSIVATION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DIELECTRIC PASSIVATION GUARD (SNTL)                   : CERTIFIED (Stage 369 / CONF-351)"
+    );
+    println!(
+        "  Total Stage 369 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haog_speckle_combining_stage370(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 370: Speckle & Multi-Aperture Combining (HAOG) [CONF-352]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE370-HAOG-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE370-HAOG-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE370-HAOG-TARGET-HGEI");
+    let mut engine = HaogSpeckleCombiningEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaogSpeckleCombiningNode> = (0..8).map(|i| make_test_haog_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT, 1, &nodes)
+            .expect("Stage 370 HAOG step1 validation failure");
+        println!("\n[1/3] Step 1: HAOG Speckle-Interferometry & Aperture Combining Merkle Root:");
+        println!(
+            "  • Evaluated Optical Sub-Apertures     : {} coherent array baselines",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Aperture Combining Eff.        : {:.4}%",
+            batch.mean_aperture_combining_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Speckle Fringe Visibility      : {:.4}%",
+            batch.mean_speckle_visibility_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Speckle Merkle Root                 : {:02x?}...",
+            &batch.speckle_merkle_root[..8]
+        );
+        println!("\nHAOG speckle-combining validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT, 1, &nodes)
+            .expect("Stage 370 HAOG step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 370 HAOG step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOG Combined SNR Margin & Piston Coherence Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Combined Array SNR Margin      : {:.2} dB",
+            desc.mean_combined_snr_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Piston Phase Coherence         : {:.4}%",
+            desc.mean_piston_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Correlation / Baseline         : {} ms / {} cm",
+            desc.mean_speckle_correlation_ms, desc.mean_subaperture_baseline_cm
+        );
+        println!("\nHAOG telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT, 1, &nodes, 260_000)
+        .expect("Stage 370 HAOG full lifecycle execution failure");
+    let decoded = HaogDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 370 HAOG wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOG Speckle-Combining State Latching & MAC:");
+    println!(
+        "  • HAOG Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOG, SNR Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_combined_snr_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOG-SPECKLE-COMBINING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SPECKLE-COMBINING FABRIC (HAOG)                       : CERTIFIED (Stage 370 / CONF-352 - Phase 176 Complete)"
+    );
+    println!(
+        "  Total Stage 370 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -62256,6 +62545,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haof_faraday_rotation_stage368(action);
         }
+        "sntl" | "dielectric-loss" | "surface-oxide" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sntl_dielectric_passivation_stage369(action);
+        }
+        "haog" | "speckle-combining" | "aperture-combining" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haog_speckle_combining_stage370(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -63307,7 +63604,13 @@ entity OrderGateway {
                 "  hyperii haof [init|telemetry|latch]           Execute Space-Ground Faraday-Rotation & Ionospheric Dispersion Fabric (Stage 368)"
             );
             println!(
-                "  hyperii certify                               Run 350-gate IETF normative conformance attestation (100% Phase 175 Complete)"
+                "  hyperii sntl [init|telemetry|latch]           Execute Sub-Kelvin Dielectric Loss-Tangent & Oxide Passivation Guard (Stage 369)"
+            );
+            println!(
+                "  hyperii haog [init|telemetry|latch]           Execute Space-Ground Speckle-Interferometry & Aperture Combining Fabric (Stage 370)"
+            );
+            println!(
+                "  hyperii certify                               Run 352-gate IETF normative conformance attestation (100% Phase 176 Complete)"
             );
         }
     }

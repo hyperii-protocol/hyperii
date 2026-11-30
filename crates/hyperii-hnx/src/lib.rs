@@ -2156,6 +2156,19 @@ pub use space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric::{
     PROFILE_DUAL_ORTHOGONAL_STOKES_SERVO, PROFILE_GEOMAGNETIC_FARADAY_RETARDER,
     PROFILE_MAGNETO_IONOSPHERIC_TEC_TRACK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_speckle_combining_fabric;
+pub use space_ground_cv_anyonic_interplanetary_speckle_combining_fabric::{
+    compute_haog_mac, derive_merkle_root_haog, derive_post_state_root_haog,
+    derive_telemetry_digest_haog, is_valid_haog_profile, make_test_haog_node, HaogDescriptor,
+    HaogError, HaogSpeckleCombiningEngine, HaogSpeckleCombiningNode, HaogValidatedBatch,
+    HAOG_DEFAULT_FLAGS, HAOG_DESCRIPTOR_BYTES, HAOG_DOMAIN_CONTEXT,
+    HAOG_FLAG_APERTURE_COHERENT_SUM, HAOG_FLAG_PISTON_SERVO_ACTIVE, HAOG_FLAG_PQ_AUTHENTICATED,
+    HAOG_FLAG_SPECKLE_PHASE_LOCKED, HAOG_MAGIC, HAOG_WIRE_VERSION, MAX_HAOG_LATENCY_NS,
+    MIN_HAOG_APERTURE_COMBINING_PPM, MIN_HAOG_COMBINED_SNR_MARGIN_DB_X100,
+    MIN_HAOG_PISTON_COHERENCE_PPM, MIN_HAOG_SPECKLE_VISIBILITY_PPM,
+    PROFILE_DIVERSITY_LUCKY_IMAGING_SUM, PROFILE_HEX_MULTI_APERTURE_PISTON,
+    PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

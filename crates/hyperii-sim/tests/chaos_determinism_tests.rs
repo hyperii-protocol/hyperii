@@ -37434,3 +37434,181 @@ fn integration_stage368_haof_faraday_rotation_chaos_invariants() {
     );
     assert!(matches!(reg_res, Err(HaofError::NonMonotonicEpoch { .. })));
 }
+
+#[test]
+fn integration_stage369_sntl_dielectric_passivation_guard_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_crypto::nanowire_topological_braiding_cryo_dielectric_passivation_guard::{
+        make_test_sntl_node, SntlDescriptor, SntlDielectricNode, SntlDielectricPassivationEngine,
+        SntlError, MAX_SNTL_LATENCY_NS, PROFILE_SAPPHIRE_SUBSTRATE_ANNEAL,
+        PROFILE_TA_OXIDE_PASSIVATION_TRENCH, PROFILE_VACUUM_GAP_CAPACITOR_SHUNT,
+        SNTL_DEFAULT_FLAGS, SNTL_DESCRIPTOR_BYTES, SNTL_MAGIC, SNTL_WIRE_VERSION,
+    };
+
+    let mac_key = blake3_hash(b"STAGE369-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE369-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE369-CHAOS-RX-HGEI");
+
+    let mut engine1 = SntlDielectricPassivationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = SntlDielectricPassivationEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_TA_OXIDE_PASSIVATION_TRENCH,
+        PROFILE_SAPPHIRE_SUBSTRATE_ANNEAL,
+        PROFILE_VACUUM_GAP_CAPACITOR_SHUNT,
+    ];
+    let mut last_wire = [0u8; SNTL_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<SntlDielectricNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<SntlDielectricNode> = (0u32..4)
+            .map(|i| make_test_sntl_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 240_000)
+            .expect("Chaos SNTL execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 240_000)
+            .expect("Chaos SNTL execution 2 failed");
+
+        assert_eq!(wire1.len(), SNTL_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, SNTL_MAGIC);
+        assert_eq!(desc1.version, SNTL_WIRE_VERSION);
+        assert_eq!(desc1.flags, SNTL_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(SntlDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE369-CHAOS-WRONG-KEY");
+    assert_eq!(
+        SntlDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(SntlError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            SntlDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "SNTL chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_VACUUM_GAP_CAPACITOR_SHUNT,
+        4,
+        &last_nodes,
+        MAX_SNTL_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(SntlError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_VACUUM_GAP_CAPACITOR_SHUNT, 3, &last_nodes, 240_000);
+    assert!(matches!(reg_res, Err(SntlError::NonMonotonicEpoch { .. })));
+}
+
+#[test]
+fn integration_stage370_haog_speckle_combining_chaos_invariants() {
+    use hyperii_crypto::blake3_hash;
+    use hyperii_hnx::space_ground_cv_anyonic_interplanetary_speckle_combining_fabric::{
+        make_test_haog_node, HaogDescriptor, HaogError, HaogSpeckleCombiningEngine,
+        HaogSpeckleCombiningNode, HAOG_DEFAULT_FLAGS, HAOG_DESCRIPTOR_BYTES, HAOG_MAGIC,
+        HAOG_WIRE_VERSION, MAX_HAOG_LATENCY_NS, PROFILE_DIVERSITY_LUCKY_IMAGING_SUM,
+        PROFILE_HEX_MULTI_APERTURE_PISTON, PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
+    };
+
+    let mac_key = blake3_hash(b"STAGE370-CHAOS-MAC-KEY");
+    let tx_hgei = blake3_hash(b"STAGE370-CHAOS-TX-HGEI");
+    let rx_hgei = blake3_hash(b"STAGE370-CHAOS-RX-HGEI");
+
+    let mut engine1 = HaogSpeckleCombiningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let mut engine2 = HaogSpeckleCombiningEngine::new(mac_key, tx_hgei, rx_hgei);
+    let genesis = engine1.last_state_root();
+
+    let profiles = [
+        PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
+        PROFILE_HEX_MULTI_APERTURE_PISTON,
+        PROFILE_DIVERSITY_LUCKY_IMAGING_SUM,
+    ];
+    let mut last_wire = [0u8; HAOG_DESCRIPTOR_BYTES];
+    let mut last_prev_root = genesis;
+    let mut last_nodes: Vec<HaogSpeckleCombiningNode> = Vec::new();
+
+    for (idx, profile) in profiles.iter().enumerate() {
+        let epoch = (idx + 1) as u32;
+        let prev_root = engine1.last_state_root();
+        let nodes: Vec<HaogSpeckleCombiningNode> = (0u32..4)
+            .map(|i| make_test_haog_node(i + (idx as u32) * 10, epoch))
+            .collect();
+        let (desc1, wire1) = engine1
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos HAOG execution 1 failed");
+        let (desc2, wire2) = engine2
+            .execute_and_latch(*profile, epoch, &nodes, 260_000)
+            .expect("Chaos HAOG execution 2 failed");
+
+        assert_eq!(wire1.len(), HAOG_DESCRIPTOR_BYTES);
+        assert_eq!(wire1, wire2);
+        assert_eq!(desc1, desc2);
+        assert_eq!(desc1.magic, HAOG_MAGIC);
+        assert_eq!(desc1.version, HAOG_WIRE_VERSION);
+        assert_eq!(desc1.flags, HAOG_DEFAULT_FLAGS);
+        assert_eq!(desc1.latched_post_state_root, engine1.last_state_root());
+        assert!(HaogDescriptor::verify_bytes(&wire1, &mac_key, &prev_root, Some(&nodes)).is_ok());
+
+        last_wire = wire1;
+        last_prev_root = prev_root;
+        last_nodes = nodes;
+    }
+
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), engine2.last_state_root());
+    let saved_root = engine1.last_state_root();
+
+    let wrong_key = blake3_hash(b"STAGE370-CHAOS-WRONG-KEY");
+    assert_eq!(
+        HaogDescriptor::verify_bytes(&last_wire, &wrong_key, &last_prev_root, Some(&last_nodes)),
+        Err(HaogError::InvalidMac)
+    );
+
+    for offset in [0usize, 4, 5, 6, 8, 12, 40, 80, 140, 176, 207, 208, 239] {
+        let mut tampered = last_wire;
+        tampered[offset] ^= 0x5A;
+        assert!(
+            HaogDescriptor::verify_bytes(&tampered, &mac_key, &last_prev_root, Some(&last_nodes))
+                .is_err(),
+            "HAOG chaos tamper at offset {offset} must fail validation"
+        );
+    }
+
+    let slo_err = engine1.execute_and_latch(
+        PROFILE_DIVERSITY_LUCKY_IMAGING_SUM,
+        4,
+        &last_nodes,
+        MAX_HAOG_LATENCY_NS + 1,
+    );
+    assert!(matches!(slo_err, Err(HaogError::LatencySloExceeded { .. })));
+    assert_eq!(engine1.last_epoch(), 3);
+    assert_eq!(engine1.last_state_root(), saved_root);
+
+    let reg_res =
+        engine1.execute_and_latch(PROFILE_DIVERSITY_LUCKY_IMAGING_SUM, 3, &last_nodes, 260_000);
+    assert!(matches!(reg_res, Err(HaogError::NonMonotonicEpoch { .. })));
+}

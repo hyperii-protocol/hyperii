@@ -2185,6 +2185,18 @@ pub use nanowire_topological_braiding_cryo_ground_loop_guard::{
     SNCR_FLAG_GROUND_STAR_ISOLATED, SNCR_FLAG_MAGNETIC_PICKUP_NULLED, SNCR_FLAG_PQ_AUTHENTICATED,
     SNCR_MAGIC, SNCR_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_dielectric_passivation_guard;
+pub use nanowire_topological_braiding_cryo_dielectric_passivation_guard::{
+    compute_sntl_mac, derive_merkle_root_sntl, derive_post_state_root_sntl,
+    derive_telemetry_digest_sntl, is_valid_sntl_profile, make_test_sntl_node, SntlDescriptor,
+    SntlDielectricNode, SntlDielectricPassivationEngine, SntlError, SntlValidatedBatch,
+    MAX_SNTL_LATENCY_NS, MIN_SNTL_COHERENCE_STABILITY_PPM, MIN_SNTL_DIELECTRIC_PASSIVATION_PPM,
+    MIN_SNTL_OXIDE_DEFECT_SUPPRESSION_PPM, MIN_SNTL_RESONATOR_Q_MARGIN_DB_X100,
+    PROFILE_SAPPHIRE_SUBSTRATE_ANNEAL, PROFILE_TA_OXIDE_PASSIVATION_TRENCH,
+    PROFILE_VACUUM_GAP_CAPACITOR_SHUNT, SNTL_DEFAULT_FLAGS, SNTL_DESCRIPTOR_BYTES,
+    SNTL_DOMAIN_CONTEXT, SNTL_FLAG_LOSS_TANGENT_LOCKED, SNTL_FLAG_OXIDE_PASSIVATED,
+    SNTL_FLAG_PQ_AUTHENTICATED, SNTL_FLAG_TLS_SATURATION_NULLED, SNTL_MAGIC, SNTL_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
