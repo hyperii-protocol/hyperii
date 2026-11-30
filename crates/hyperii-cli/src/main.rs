@@ -485,6 +485,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_bondwire_launch_guard::{
     make_test_snbw_node, SnbwBondwireLaunchEngine, SnbwBondwireLaunchNode, SnbwDescriptor,
     MAX_SNBW_LATENCY_NS, PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, SNBW_DESCRIPTOR_BYTES, SNBW_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_directional_coupler_guard::{
+    make_test_sndc_node, SndcDescriptor, SndcDirectionalCouplerEngine, SndcDirectionalCouplerNode,
+    MAX_SNDC_LATENCY_NS, PROFILE_BROADSIDE_STRIPLINE_20DB, SNDC_DESCRIPTOR_BYTES, SNDC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1416,6 +1420,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fabric::{
     make_test_haoj_node, HaojDescriptor, HaojReactionWheelJitterEngine, HaojReactionWheelNode,
     HAOJ_DESCRIPTOR_BYTES, HAOJ_MAGIC, MAX_HAOJ_LATENCY_NS, PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fabric::{
+    make_test_haok_node, HaokDescriptor, HaokWaterVaporEngine, HaokWaterVaporNode,
+    HAOK_DESCRIPTOR_BYTES, HAOK_MAGIC, MAX_HAOK_LATENCY_NS, PROFILE_DUAL_BAND_1550_PWV_BRIDGE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19800,6 +19808,73 @@ fn cmd_certify() {
         haoj_pass,
     );
 
+    let sndc_mac_key = blake3_hash(b"CERTIFY-SNDC-MAC-KEY");
+    let sndc_master = blake3_hash(b"CERTIFY-SNDC-MASTER");
+    let sndc_target = blake3_hash(b"CERTIFY-SNDC-TARGET");
+    let mut sndc_engine = SndcDirectionalCouplerEngine::new(sndc_mac_key, sndc_master, sndc_target);
+    let sndc_genesis = sndc_engine.last_state_root();
+    let sndc_nodes: Vec<SndcDirectionalCouplerNode> =
+        (0..16).map(|i| make_test_sndc_node(i, 1)).collect();
+    let (sndc_desc, sndc_wire) = sndc_engine
+        .execute_and_latch(PROFILE_BROADSIDE_STRIPLINE_20DB, 1, &sndc_nodes, 235_000)
+        .expect("Stage 377 SNDC lifecycle failure");
+    let sndc_wire_ok = sndc_wire.len() == SNDC_DESCRIPTOR_BYTES && sndc_wire[0..4] == SNDC_MAGIC;
+    let mut sndc_tampered = sndc_wire;
+    sndc_tampered[16] ^= 0x01;
+    let sndc_tamper_ok = SndcDescriptor::verify_bytes(
+        &sndc_tampered,
+        &sndc_mac_key,
+        &sndc_genesis,
+        Some(&sndc_nodes),
+    )
+    .is_err();
+    let sndc_pass = sndc_wire_ok
+        && sndc_tamper_ok
+        && sndc_desc.epoch == 1
+        && sndc_desc.profile_id == PROFILE_BROADSIDE_STRIPLINE_20DB
+        && sndc_desc.evaluated_couplers_count == 16
+        && sndc_desc.tx_master_hgei == sndc_master
+        && sndc_desc.rx_target_hgei == sndc_target
+        && sndc_desc.execution_latency_ns <= MAX_SNDC_LATENCY_NS;
+    record_check(
+        "CONF-359",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Traveling-Wave Directional Coupler & Reverse-Pump Load Guard Engine (ADR-001/004/005/011/302/304/309/409/608, Stage 377) [POST-CONF-300 ERA GATE]",
+        sndc_pass,
+    );
+
+    let haok_mac_key = blake3_hash(b"CERTIFY-HAOK-MAC-KEY");
+    let haok_master = blake3_hash(b"CERTIFY-HAOK-MASTER");
+    let haok_target = blake3_hash(b"CERTIFY-HAOK-TARGET");
+    let mut haok_engine = HaokWaterVaporEngine::new(haok_mac_key, haok_master, haok_target);
+    let haok_genesis = haok_engine.last_state_root();
+    let haok_nodes: Vec<HaokWaterVaporNode> = (0..16).map(|i| make_test_haok_node(i, 1)).collect();
+    let (haok_desc, haok_wire) = haok_engine
+        .execute_and_latch(PROFILE_DUAL_BAND_1550_PWV_BRIDGE, 1, &haok_nodes, 265_000)
+        .expect("Stage 378 HAOK lifecycle failure");
+    let haok_wire_ok = haok_wire.len() == HAOK_DESCRIPTOR_BYTES && haok_wire[0..4] == HAOK_MAGIC;
+    let mut haok_tampered = haok_wire;
+    haok_tampered[16] ^= 0x01;
+    let haok_tamper_ok = HaokDescriptor::verify_bytes(
+        &haok_tampered,
+        &haok_mac_key,
+        &haok_genesis,
+        Some(&haok_nodes),
+    )
+    .is_err();
+    let haok_pass = haok_wire_ok
+        && haok_tamper_ok
+        && haok_desc.epoch == 1
+        && haok_desc.profile_id == PROFILE_DUAL_BAND_1550_PWV_BRIDGE
+        && haok_desc.evaluated_nodes_count == 16
+        && haok_desc.tx_master_hgei == haok_master
+        && haok_desc.rx_target_hgei == haok_target
+        && haok_desc.execution_latency_ns <= MAX_HAOK_LATENCY_NS;
+    record_check(
+        "CONF-360",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Tropospheric Water-Vapor Continuum Absorption & Dual-Band Humidity-Profile Optical Link Fabric (ADR-001/004/005/011/302/304/309/410/609, Stage 378) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haok_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19809,7 +19884,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 358 / 358 MANDATORY GATES PASSED (100% Phase 179 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 360 / 360 MANDATORY GATES PASSED (100% Phase 180 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -53258,6 +53333,215 @@ fn run_haoj_reaction_wheel_jitter_stage376(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sndc_directional_coupler_stage377(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 377: Directional Coupler & Pump Load Guard (SNDC) [CONF-359]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE377-SNDC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE377-SNDC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE377-SNDC-TARGET-HGEI");
+    let mut engine = SndcDirectionalCouplerEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SndcDirectionalCouplerNode> =
+        (0..8).map(|i| make_test_sndc_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BROADSIDE_STRIPLINE_20DB, 1, &nodes)
+            .expect("Stage 377 SNDC step1 validation failure");
+        println!("\n[1/3] Step 1: SNDC Directional Coupler Directivity Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Couplers             : {} directional couplers",
+            batch.evaluated_couplers_count
+        );
+        println!(
+            "  • Mean Coupler Directivity            : {:.2} dB",
+            batch.mean_coupler_directivity_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Passband Coupling Flatness     : {:.4}%",
+            batch.mean_coupling_flatness_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Coupler Merkle Root                 : {:02x?}...",
+            &batch.coupler_merkle_root[..8]
+        );
+        println!("\nSNDC directional coupler validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BROADSIDE_STRIPLINE_20DB, 1, &nodes)
+            .expect("Stage 377 SNDC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 377 SNDC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNDC Through-Line VSWR & Reverse-Pump Isolation:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Through-Line VSWR Stability    : {:.4}%",
+            desc.mean_through_line_vswr_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Reverse-Pump Isolation         : {:.4}%",
+            desc.mean_reverse_pump_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Load Temp / Port Ripple        : {} mK / {} mdB",
+            desc.mean_termination_load_temp_mk, desc.mean_coupled_port_ripple_mdb
+        );
+        println!("\nSNDC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_BROADSIDE_STRIPLINE_20DB, 1, &nodes, 235_000)
+        .expect("Stage 377 SNDC full lifecycle execution failure");
+    let decoded = SndcDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 377 SNDC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNDC Directional Coupler State Latching & MAC:");
+    println!(
+        "  • SNDC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNDC, Directivity = {:.2} dB)",
+        wire.len(),
+        desc.mean_coupler_directivity_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNDC-DIRECTIONAL-COUPLER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  DIRECTIONAL COUPLER GUARD (SNDC)                      : CERTIFIED (Stage 377 / CONF-359)"
+    );
+    println!(
+        "  Total Stage 377 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haok_water_vapor_humidity_stage378(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 378: Water-Vapor Continuum & Humidity Fabric (HAOK) [CONF-360]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE378-HAOK-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE378-HAOK-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE378-HAOK-TARGET-HGEI");
+    let mut engine = HaokWaterVaporEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaokWaterVaporNode> = (0..8).map(|i| make_test_haok_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DUAL_BAND_1550_PWV_BRIDGE, 1, &nodes)
+            .expect("Stage 378 HAOK step1 validation failure");
+        println!("\n[1/3] Step 1: HAOK Tropospheric Water-Vapor Continuum Merkle Root:");
+        println!(
+            "  • Evaluated Tropospheric Relays       : {} humidity-compensated links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Water-Vapor Compensation       : {:.4}%",
+            batch.mean_water_vapor_comp_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Continuum Transmission Lock    : {:.4}%",
+            batch.mean_continuum_transmission_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Humidity Merkle Root                : {:02x?}...",
+            &batch.humidity_merkle_root[..8]
+        );
+        println!("\nHAOK water-vapor humidity validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DUAL_BAND_1550_PWV_BRIDGE, 1, &nodes)
+            .expect("Stage 378 HAOK step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 378 HAOK step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOK Slant-Path Link Margin & Hygrometer-FEC Coherence:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Slant-Path Humidity Margin     : {:.2} dB",
+            desc.mean_slant_path_humidity_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Hygrometer-FEC Coherence       : {:.4}%",
+            desc.mean_hygrometer_fec_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean PWV Column / Radiometer Rate   : {} um / {} Hz",
+            desc.mean_precipitable_water_vapor_um, desc.mean_radiometer_sample_rate_hz
+        );
+        println!("\nHAOK telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DUAL_BAND_1550_PWV_BRIDGE, 1, &nodes, 265_000)
+        .expect("Stage 378 HAOK full lifecycle execution failure");
+    let decoded = HaokDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 378 HAOK wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOK Water-Vapor Humidity State Latching & MAC:");
+    println!(
+        "  • HAOK Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOK, Slant Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_slant_path_humidity_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOK-WATER-VAPOR-HUMIDITY-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  WATER-VAPOR HUMIDITY FABRIC (HAOK)                    : CERTIFIED (Stage 378 / CONF-360 - Phase 180 Complete)"
+    );
+    println!(
+        "  Total Stage 378 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -63435,6 +63719,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoj_reaction_wheel_jitter_stage376(action);
         }
+        "sndc" | "directional-coupler" | "pump-coupler" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sndc_directional_coupler_stage377(action);
+        }
+        "haok" | "water-vapor" | "humidity-profile" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haok_water_vapor_humidity_stage378(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -64510,7 +64802,13 @@ entity OrderGateway {
                 "  hyperii haoj [init|telemetry|latch]           Execute Space-Ground Reaction-Wheel & Gimbal Jitter Feedforward Fabric (Stage 376)"
             );
             println!(
-                "  hyperii certify                               Run 358-gate IETF normative conformance attestation (100% Phase 179 Complete)"
+                "  hyperii sndc [init|telemetry|latch]           Execute Sub-Kelvin Directional Coupler & Reverse-Pump Load Guard (Stage 377)"
+            );
+            println!(
+                "  hyperii haok [init|telemetry|latch]           Execute Space-Ground Tropospheric Water-Vapor & Humidity Link Fabric (Stage 378)"
+            );
+            println!(
+                "  hyperii certify                               Run 360-gate IETF normative conformance attestation (100% Phase 180 Complete)"
             );
         }
     }

@@ -2206,6 +2206,18 @@ pub use space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fabric::{
     MIN_HAOJ_STREHL_RETENTION_PPM, PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF,
     PROFILE_COUPLED_SADA_FLEX_DAMPING, PROFILE_CRYOCOOLER_COMBAT_SERVO_LOOP,
 };
+pub mod space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fabric;
+pub use space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fabric::{
+    compute_haok_mac, derive_merkle_root_haok, derive_post_state_root_haok,
+    derive_telemetry_digest_haok, is_valid_haok_profile, make_test_haok_node, HaokDescriptor,
+    HaokError, HaokValidatedBatch, HaokWaterVaporEngine, HaokWaterVaporNode, HAOK_DEFAULT_FLAGS,
+    HAOK_DESCRIPTOR_BYTES, HAOK_DOMAIN_CONTEXT, HAOK_FLAG_HYGROMETER_SYNCED,
+    HAOK_FLAG_PQ_AUTHENTICATED, HAOK_FLAG_SLANT_PWV_COMPENSATED, HAOK_FLAG_WV_CONTINUUM_LOCKED,
+    HAOK_MAGIC, HAOK_WIRE_VERSION, MAX_HAOK_LATENCY_NS, MIN_HAOK_CONTINUUM_LOCK_PPM,
+    MIN_HAOK_HUMIDITY_MARGIN_DB_X100, MIN_HAOK_HYGROMETER_COHERENCE_PPM,
+    MIN_HAOK_WV_COMP_FIDELITY_PPM, PROFILE_DRY_SITE_TROPO_ABSORB_NULL,
+    PROFILE_DUAL_BAND_1550_PWV_BRIDGE, PROFILE_SLANT_RADIOMETER_FEC_ADAPT,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

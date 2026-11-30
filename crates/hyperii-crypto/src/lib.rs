@@ -2235,6 +2235,19 @@ pub use nanowire_topological_braiding_cryo_bondwire_launch_guard::{
     SNBW_FLAG_CPW_LAUNCH_MATCHED, SNBW_FLAG_MUTUAL_COUPLE_NULLED, SNBW_FLAG_PQ_AUTHENTICATED,
     SNBW_MAGIC, SNBW_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_directional_coupler_guard;
+pub use nanowire_topological_braiding_cryo_directional_coupler_guard::{
+    compute_sndc_mac, derive_merkle_root_sndc, derive_post_state_root_sndc,
+    derive_telemetry_digest_sndc, is_valid_sndc_profile, make_test_sndc_node, SndcDescriptor,
+    SndcDirectionalCouplerEngine, SndcDirectionalCouplerNode, SndcError, SndcValidatedBatch,
+    MAX_SNDC_LATENCY_NS, MIN_SNDC_COUPLING_FLATNESS_PPM, MIN_SNDC_DIRECTIVITY_DB_X100,
+    MIN_SNDC_REVERSE_PUMP_ISOLATION_PPM, MIN_SNDC_VSWR_STABILITY_PPM,
+    PROFILE_BROADSIDE_STRIPLINE_20DB, PROFILE_CRYO_TERMINATED_PUMP_PORT,
+    PROFILE_LANGE_QUADRATURE_HYBRID_90, SNDC_DEFAULT_FLAGS, SNDC_DESCRIPTOR_BYTES,
+    SNDC_DOMAIN_CONTEXT, SNDC_FLAG_DIRECTIVITY_LOCKED, SNDC_FLAG_PQ_AUTHENTICATED,
+    SNDC_FLAG_REVERSE_PUMP_DAMPED, SNDC_FLAG_TERMINATION_THERMALIZED, SNDC_MAGIC,
+    SNDC_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
