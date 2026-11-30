@@ -53,14 +53,6 @@ pub use path_policy::{
     PATH_POLICY_MAGIC,
 };
 
-pub mod orbital;
-pub use orbital::{
-    IslLaserMesh, OrbitalEphemerisPropagator, OrbitalError, OrbitalRoutingDescriptor,
-    SpaceGroundHandoverManager, DOMAIN_ORBITAL_ROUTING, FLAG_DOPPLER_COMPENSATED,
-    FLAG_HANDOVER_PENDING, FLAG_ISL_AFT_ACTIVE, FLAG_ISL_FORWARD_ACTIVE, FLAG_ISL_PORT_ACTIVE,
-    FLAG_ISL_STARBOARD_ACTIVE, ORBITAL_ROUTING_MAGIC, SPEED_OF_LIGHT_M_S,
-};
-
 pub mod ble_pawr;
 pub use ble_pawr::{
     BlePawrDescriptor, L2capChannelEngine, PawrCoordinator, PawrError, PawrMeshNode,
@@ -77,144 +69,6 @@ pub use iot_lifecycle::{
     FLAG_PAWR_DISCOVERED, FLAG_SOA_TELEMETRY_INGESTED, FLAG_TREE_KES_OFFLINE_VALID,
     IOT_BLE_L2CAP_PSM, IOT_LIFECYCLE_MAGIC, MAHE_TOTAL_FLIGHT_BYTES,
     WIRE_LEN as IOT_LIFECYCLE_WIRE_LEN,
-};
-
-pub mod satellite_walkthrough;
-pub use satellite_walkthrough::{
-    SatelliteDtnLifecycleDescriptor, SatelliteError, SatelliteWalkthroughEngine,
-    DOMAIN_SATELLITE_DTN, FLAG_DOPPLER_COMPENSATED as FLAG_SAT_DOPPLER_COMPENSATED,
-    FLAG_DTN_CUSTODY_ACCEPTED, FLAG_GROUND_DOWNLINK_VERIFIED, FLAG_ISL_CROSSLINK_ROUTED,
-    SATELLITE_DTN_MAGIC, WIRE_LEN as SATELLITE_DTN_WIRE_LEN,
-};
-
-pub mod mesh_self_healing;
-pub use mesh_self_healing::{
-    MeshSelfHealingDescriptor, MeshSelfHealingEngine, MeshSelfHealingError, DOMAIN_SELF_HEALING,
-    FLAG_BYZANTINE_SLASHED, FLAG_QUORUM_RESHARDED, FLAG_REPUTATION_MONITORED, FLAG_VOID_HEALED,
-    SELF_HEALING_MAGIC, WIRE_LEN as SELF_HEALING_WIRE_LEN,
-};
-
-pub mod intent_routing;
-pub use intent_routing::{
-    CandidateRelayBid, IntentRoutingDescriptor, IntentRoutingEngine, IntentRoutingError,
-    IntentRoutingPolicy, DOMAIN_INTENT_ROUTING, FLAG_INTENT_DECOMPOSED, FLAG_ROUTE_ACTIVE,
-    FLAG_SLA_LEASE_LATCHED, FLAG_VCG_AUCTION_SETTLED, INTENT_ROUTING_MAGIC,
-    JURISDICTION_APAC_STRICT, JURISDICTION_EU_GDPR, JURISDICTION_GLOBAL_NEUTRAL,
-    JURISDICTION_US_FEDRAMP, WIRE_LEN as INTENT_ROUTING_WIRE_LEN,
-};
-
-pub mod cross_shard;
-pub use cross_shard::{
-    CrossShardError, CrossShardSettlementDescriptor, CrossShardSettlementEngine, ShardPrepareVote,
-    CROSS_SHARD_MAGIC, DOMAIN_CROSS_SHARD, FLAG_FROST_COORDINATED, FLAG_SETTLEMENT_COMMITTED,
-    FLAG_SHARDS_PREPARED, FLAG_VECTOR_LOCKED, MAX_SETTLEMENT_LATENCY_NS,
-    WIRE_LEN as CROSS_SHARD_WIRE_LEN,
-};
-
-pub mod asymmetric_smr;
-pub use asymmetric_smr::{
-    compute_smr_mac, AsymmetricSmrDescriptor, AsymmetricSmrEngine, AsymmetricSmrError,
-    ASYMMETRIC_SMR_MAGIC, ASYMMETRIC_SMR_WIRE_LEN, DOMAIN_ASYMMETRIC_SMR,
-    FLAG_ALL_COMPLETED as FLAG_SMR_ALL_COMPLETED, FLAG_CONSENSUS_LATCHED, FLAG_DAG_BATCH_PROPOSED,
-    FLAG_LINEAR_ORDER_COMMITTED, FLAG_STAKE_QUORUM_CERTIFIED, MAX_SMR_LATENCY_NS,
-    MIN_QUORUM_WEIGHT_BPS, TOTAL_STAKE_BASIS_POINTS,
-};
-
-pub mod onion_mixnet;
-pub use onion_mixnet::{
-    compute_onion_mixnet_mac, OnionMixnetDescriptor, OnionMixnetEngine, OnionMixnetError,
-    DOMAIN_ONION_MIXNET, FLAG_ALL_COMPLETED as FLAG_MIXNET_ALL_COMPLETED, FLAG_COVER_MIXED,
-    FLAG_ONION_ENCAPSULATED, FLAG_REPLAY_TAGGED, FLAG_TERMINAL_LATCHED, MAX_MIXNET_LATENCY_NS,
-    MIN_MIX_HOP_COUNT, ONION_MIXNET_MAGIC, ONION_MIXNET_WIRE_LEN, STANDARD_CELL_SIZE_BYTES,
-};
-
-pub mod proof_of_transit;
-pub use proof_of_transit::{
-    ProofOfTransitDescriptor, ProofOfTransitEngine, ProofOfTransitError,
-    FLAG_ALL_COMPLETED as FLAG_POT_ALL_COMPLETED, FLAG_SLA_COMPLIANT, FLAG_TRANSIT_LATCHED,
-    FLAG_WITNESS_ACCUMULATED, FLAG_ZK_PATH_VERIFIED, MAX_TRANSIT_LATENCY_NS, MIN_TRANSIT_HOP_COUNT,
-    POT_JURISDICTION_APAC_CROSSBORDER, POT_JURISDICTION_EU_GDPR, POT_JURISDICTION_GLOBAL_SLA_TIER1,
-    POT_JURISDICTION_US_FEDRAMP, PROOF_OF_TRANSIT_DOMAIN, PROOF_OF_TRANSIT_MAGIC,
-    PROOF_OF_TRANSIT_WIRE_LEN,
-};
-
-pub mod autonomous_peering;
-pub use autonomous_peering::{
-    AutonomousPeeringDescriptor, AutonomousPeeringEngine, AutonomousPeeringError,
-    AUTONOMOUS_PEERING_MAGIC, AUTONOMOUS_PEERING_WIRE_LEN, DOMAIN_AUTONOMOUS_PEERING,
-    FLAG_ANTI_LOOP_CHECKED, FLAG_PATH_VECTOR_EVALUATED,
-    FLAG_SESSION_INITIATED as FLAG_PEERING_SESSION_INITIATED,
-    FLAG_SETTLEMENT_LATCHED as FLAG_PEERING_SETTLEMENT_LATCHED, MAX_PEERING_LATENCY_NS,
-    PEERING_JURISDICTION_APAC_CROSSBORDER, PEERING_JURISDICTION_EU_GDPR,
-    PEERING_JURISDICTION_GLOBAL, PEERING_JURISDICTION_US_FEDRAMP,
-};
-
-pub mod partition_healing;
-pub use partition_healing::{
-    PartitionHealingDescriptor, PartitionHealingEngine, PartitionHealingError,
-    DOMAIN_PARTITION_HEALING, FLAG_PARTITION_CUT_DETECTED, FLAG_QUORUM_COALESCED,
-    FLAG_RECONNECTION_RECONCILED, FLAG_SETTLEMENT_LATCHED as FLAG_HEALING_SETTLEMENT_LATCHED,
-    MAX_HEALING_LATENCY_NS, PARTITION_HEALING_MAGIC, PARTITION_HEALING_WIRE_LEN,
-};
-
-pub mod traffic_chaff;
-pub use traffic_chaff::{
-    TrafficChaffDescriptor, TrafficChaffEngine, TrafficChaffError, DOMAIN_TRAFFIC_CHAFF,
-    FLAG_BOUNCE_ROUTE_COMMITTED, FLAG_CHAFF_INJECTED, FLAG_CONSTANT_RATE_ENFORCED,
-    FLAG_SETTLEMENT_LATCHED as FLAG_CHAFF_SETTLEMENT_LATCHED, MAX_TRAFFIC_CHAFF_LATENCY_NS,
-    STRATEGY_CONSTANT_FRAME_CHURN, STRATEGY_DECORRELATED_SPLIT, STRATEGY_RANDOM_WALK,
-    TRAFFIC_CHAFF_MAGIC, TRAFFIC_CHAFF_WIRE_LEN,
-};
-
-pub mod subsea_mesh;
-pub use subsea_mesh::{
-    SubseaMeshDescriptor, SubseaMeshEngine, SubseaMeshError, SubseaRelayHopEntry,
-    ThermoclineLayerSample, DOMAIN_SUBSEA_MESH, FLAG_ACOUSTIC_HOPS_ROUTED,
-    FLAG_ALL_SUBSEA_MESH_STAGES, FLAG_REVERBERATION_BOUND_VERIFIED, FLAG_SUBSEA_SETTLEMENT_LATCHED,
-    FLAG_THERMOCLINE_PROFILED, MAX_MULTIPATH_DELAY_SPREAD_US, MAX_SOUND_SPEED_MPS,
-    MAX_SUBSEA_MESH_LATENCY_NS, MEDIUM_BLUE_GREEN_OPTICAL, MEDIUM_HYBRID_ACOUSTIC_OPTICAL,
-    MEDIUM_HYDRO_ACOUSTIC_SONAR, MEDIUM_MAGNETO_INDUCTIVE_ULF, MIN_SOUND_SPEED_MPS,
-    SUBSEA_MESH_MAGIC, SUBSEA_MESH_WIRE_LEN,
-};
-
-pub mod quantum_entanglement_routing;
-pub use quantum_entanglement_routing::{
-    BellSwapRepeaterReceipt, ElementaryEprLinkEntry, QuantumEntanglementDescriptor,
-    QuantumEntanglementEngine, QuantumEntanglementError, DOMAIN_QUANTUM_ENTANGLEMENT,
-    FLAG_ALL_QUANTUM_ENTANGLEMENT_STAGES, FLAG_BELL_SWAPPING_EXECUTED,
-    FLAG_ENTANGLEMENT_SETTLEMENT_LATCHED, FLAG_EPR_LINKS_PURIFIED, FLAG_PAULI_FRAME_VERIFIED,
-    MAX_BELL_FIDELITY_PERMILLE, MAX_CHSH_CORRELATION_MILLI, MAX_DECOHERENCE_WINDOW_US,
-    MAX_QUANTUM_ENTANGLEMENT_LATENCY_NS, MIN_BELL_FIDELITY_PERMILLE, MIN_CHSH_CORRELATION_MILLI,
-    QUANTUM_ENTANGLEMENT_MAGIC, QUANTUM_ENTANGLEMENT_WIRE_LEN,
-    REPEATER_GENERATION_1G_HERALDED_PURIFICATION, REPEATER_GENERATION_2G_QEC_CSS_ENCODED,
-    REPEATER_GENERATION_3G_ONE_WAY_CLUSTER_STATE, REPEATER_HYBRID_SATELLITE_FIBER_BELL_SWAP,
-};
-
-pub mod stratospheric_haps;
-pub use stratospheric_haps::{
-    StratosphericHapsDescriptor, StratosphericHapsEngine, StratosphericHapsError,
-    StratosphericWaypointEntry, TroposcatterDiversityBranchEntry, DOMAIN_STRATOSPHERIC_HAPS,
-    FLAG_ALL_STRATOSPHERIC_HAPS_STAGES, FLAG_FADING_BOUNDS_VERIFIED,
-    FLAG_HAPS_MESH_SETTLEMENT_LATCHED, FLAG_STATION_ENVELOPE_VERIFIED,
-    FLAG_TROPOSCATTER_MRC_COMBINED, MAX_MULTIPATH_FADING_MARGIN_CB, MAX_STRATOSPHERIC_ALTITUDE_M,
-    MAX_STRATOSPHERIC_HAPS_LATENCY_NS, MIN_MRC_COMBINED_SNR_CB, MIN_SOLAR_RESERVE_PERMILLE,
-    MIN_STRATOSPHERIC_ALTITUDE_M, PLATFORM_HYBRID_LEO_HAPS_OPTICAL_RF,
-    PLATFORM_SOLAR_STRATOSPHERIC_GLIDER, PLATFORM_STRATOSPHERIC_SUPERPRESSURE_AEROSTAT,
-    PLATFORM_TROPOSCATTER_BLOS_QUAD_DIVERSITY, STRATOSPHERIC_HAPS_MAGIC,
-    STRATOSPHERIC_HAPS_WIRE_LEN,
-};
-
-pub mod uwb_nanoranging;
-pub use uwb_nanoranging::{
-    CirLeadingEdgeTapEntry, DsTwrTimestampEntry, UwbNanorangingDescriptor, UwbNanorangingEngine,
-    UwbNanorangingError, DOMAIN_UWB_NANORANGING, DOMAIN_UWB_NANORANGING_STR,
-    FLAG_ALL_UWB_NANORANGING_STAGES, FLAG_MULTIPATH_CIR_VERIFIED, FLAG_PHASE_AOA_RESOLVED,
-    FLAG_TWO_WAY_RANGED, FLAG_UWB_MESH_LATCHED, MAX_AZIMUTH_CDEG, MAX_CLOCK_DRIFT_PPB,
-    MAX_DISTANCE_MM, MAX_ELEVATION_CDEG, MAX_TOF_PICOSECONDS, MAX_UWB_LATENCY_NS, MIN_AZIMUTH_CDEG,
-    MIN_CIR_LEADING_EDGE_PERMILLE, MIN_DISTANCE_MM, MIN_ELEVATION_CDEG, MIN_TOF_PICOSECONDS,
-    PROFILE_CHIRP_SPREAD_SPECTRUM, PROFILE_IEEE_802_15_4Z_BPRF, PROFILE_IEEE_802_15_4Z_HPRF,
-    PROFILE_SUB_TERAHERTZ_PULSED, UWB_NANORANGING_MAGIC, UWB_NANORANGING_VERSION,
-    UWB_NANORANGING_WIRE_LEN,
 };
 
 // ============================================================================
@@ -585,24 +439,31 @@ impl OnionPacket {
         ephemeral_key.copy_from_slice(&bytes[0..32]);
 
         let env_len = u32::from_le_bytes([bytes[32], bytes[33], bytes[34], bytes[35]]) as usize;
-        let mut cursor = 36;
-        if bytes.len() < cursor + env_len + 4 {
+        let cursor = 36usize;
+        let env_end = cursor
+            .checked_add(env_len)
+            .ok_or(OnionError::EnvelopeTruncated)?;
+        let len_hdr_end = env_end
+            .checked_add(4)
+            .ok_or(OnionError::EnvelopeTruncated)?;
+        if bytes.len() < len_hdr_end {
             return Err(OnionError::EnvelopeTruncated);
         }
-        let routing_envelope = bytes[cursor..cursor + env_len].to_vec();
-        cursor += env_len;
+        let routing_envelope = bytes[cursor..env_end].to_vec();
 
         let payload_len = u32::from_le_bytes([
-            bytes[cursor],
-            bytes[cursor + 1],
-            bytes[cursor + 2],
-            bytes[cursor + 3],
+            bytes[env_end],
+            bytes[env_end + 1],
+            bytes[env_end + 2],
+            bytes[env_end + 3],
         ]) as usize;
-        cursor += 4;
-        if bytes.len() < cursor + payload_len {
+        let payload_end = len_hdr_end
+            .checked_add(payload_len)
+            .ok_or(OnionError::EnvelopeTruncated)?;
+        if bytes.len() < payload_end {
             return Err(OnionError::EnvelopeTruncated);
         }
-        let payload = bytes[cursor..cursor + payload_len].to_vec();
+        let payload = bytes[len_hdr_end..payload_end].to_vec();
 
         Ok(Self {
             ephemeral_key,

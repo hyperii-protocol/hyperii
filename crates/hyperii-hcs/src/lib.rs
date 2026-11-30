@@ -25,19 +25,6 @@ pub use mpc::{
     MpcSwarmSession, PartialSignatureShare, ShamirKeyShare, ShamirSecretSharing,
 };
 
-pub mod micropayment;
-pub use micropayment::{
-    ChannelStatus, HtlcContract, HtlcState, MicroPaymentChannel, PaymentError, PaymentVoucher,
-    DOMAIN_HTLC_CONTRACT, DOMAIN_PAYMENT_CHANNEL, DOMAIN_PAYMENT_VOUCHER,
-};
-
-pub mod escrow;
-pub use escrow::{
-    ArbitrationVerdict, DisputeCase, DisputeClaimType, EscrowContract, EscrowError, EscrowStatus,
-    JurorVote, VoteVerdict, DOMAIN_ARBITRATION_VERDICT, DOMAIN_DISPUTE_CASE,
-    DOMAIN_ESCROW_CONTRACT, DOMAIN_JUROR_VOTE,
-};
-
 pub mod sync_crdt;
 pub use sync_crdt::{
     CrdtType, LocalFirstSyncEngine, LwwRegister, MerkleDagNode, MerkleDagSync, OrSet, PnCounter,
@@ -65,182 +52,6 @@ pub use federated_agent::{
     DOMAIN_FEDERATED_AGENT, DOMAIN_TRACE_FORK, FEDERATED_AGENT_MAGIC, FLAG_BADP_PIPELINE_VALID,
     FLAG_FLIP_COMMITTED, FLAG_HCAP_DELEGATED, FLAG_TRACE_FORKED, MAX_BADP_SLOTS,
     WIRE_LEN as FEDERATED_AGENT_WIRE_LEN,
-};
-
-pub mod financial_walkthrough;
-pub use financial_walkthrough::{
-    EmergencyLiquidityRequest, FinancialError, FinancialSettlementLifecycleDescriptor,
-    FinancialWalkthroughEngine, SettlementInstruction, SettlementReceipt,
-    DOMAIN_FINANCIAL_SETTLEMENT, FINANCIAL_SETTLEMENT_MAGIC, FLAG_CPCP_P1_RESERVED,
-    FLAG_HITL_ENCLAVE_VERIFIED, FLAG_HTLC_ESCROW_RESOLVED, FLAG_RTGS_SETTLED,
-    WIRE_LEN as FINANCIAL_SETTLEMENT_WIRE_LEN,
-};
-
-pub mod confidential_mpc_walkthrough;
-pub use confidential_mpc_walkthrough::{
-    ConfidentialEnclaveMpcDescriptor, ConfidentialMpcError, ConfidentialMpcWalkthroughEngine,
-    DOMAIN_ENCLAVE_MPC, ENCLAVE_MPC_MAGIC, FLAG_CONFIDENTIAL_RECEIPT_VALID,
-    FLAG_ENCLAVE_QUOTE_VERIFIED, FLAG_LATTICE_ZK_PROVEN, FLAG_MPC_THRESHOLD_RECONSTRUCTED,
-    WIRE_LEN as ENCLAVE_MPC_WIRE_LEN,
-};
-
-pub mod zk_rollup;
-pub use zk_rollup::{
-    ZkRollupEngine, ZkRollupError, ZkRollupStateDescriptor, DOMAIN_ZK_ROLLUP,
-    FLAG_FRAUD_PROOF_LATCHED, FLAG_ROLLUP_COMMITTED, FLAG_ROLLUP_FINALIZED,
-    FLAG_ZK_BATCH_AGGREGATED, MAX_ROLLUP_BATCH_SIZE, MAX_ROLLUP_LATENCY_NS,
-    WIRE_LEN as ZK_ROLLUP_WIRE_LEN, ZK_ROLLUP_MAGIC,
-};
-
-pub mod data_availability;
-pub use data_availability::{
-    DataAvailabilityDescriptor, DataAvailabilityEngine, DataAvailabilityError, DAS_CHUNK_SIZE,
-    DAS_MAGIC, DOMAIN_DAS, FLAG_BLOB_AVAILABLE, FLAG_BLOB_CODED, FLAG_COMMITMENT_LATCHED,
-    FLAG_SAMPLES_VERIFIED, MAX_DAS_LATENCY_NS, MIN_DAS_SAMPLES, WIRE_LEN as DAS_WIRE_LEN,
-};
-
-pub mod ai_split_inference;
-pub use ai_split_inference::{
-    AiSplitInferenceDescriptor, AiSplitInferenceEngine, AiSplitInferenceError,
-    ACTIVATION_COLUMN_SIZE, AI_INFERENCE_MAGIC, DOMAIN_AI_INFERENCE,
-    FLAG_ALL_COMPLETED as AI_FLAG_ALL_COMPLETED, FLAG_ENCLAVE_ATTESTED as AI_FLAG_ENCLAVE_ATTESTED,
-    FLAG_INFERENCE_FINALIZED as AI_FLAG_INFERENCE_FINALIZED,
-    FLAG_TAINT_VERIFIED as AI_FLAG_TAINT_VERIFIED,
-    FLAG_TENSOR_PARTITIONED as AI_FLAG_TENSOR_PARTITIONED, MAX_AI_INFERENCE_LATENCY_NS,
-    WIRE_LEN as AI_INFERENCE_WIRE_LEN,
-};
-
-pub mod storage_proof;
-pub use storage_proof::{
-    StorageProofDescriptor, StorageProofEngine, StorageProofError, DOMAIN_STORAGE_PROOF,
-    FLAG_ALL_COMPLETED as STORAGE_FLAG_ALL_COMPLETED,
-    FLAG_PROOF_EVALUATED as STORAGE_FLAG_PROOF_EVALUATED,
-    FLAG_SECTOR_CHALLENGED as STORAGE_FLAG_SECTOR_CHALLENGED,
-    FLAG_SPACETIME_LATCHED as STORAGE_FLAG_SPACETIME_LATCHED,
-    FLAG_STORAGE_ACTIVE as STORAGE_FLAG_STORAGE_ACTIVE, MAX_STORAGE_AUDIT_LATENCY_NS,
-    STORAGE_CHUNK_SIZE, STORAGE_PROOF_MAGIC, WIRE_LEN as STORAGE_PROOF_WIRE_LEN,
-};
-
-pub mod confidential_state_channel;
-pub use confidential_state_channel::{
-    ConfidentialChannelDescriptor, ConfidentialChannelError, ConfidentialStateChannelEngine,
-    CONFIDENTIAL_CHANNEL_MAGIC, DOMAIN_CONFIDENTIAL_CHANNEL,
-    FLAG_ALL_COMPLETED as CHANNEL_FLAG_ALL_COMPLETED,
-    FLAG_CHANNEL_LATCHED as CHANNEL_FLAG_CHANNEL_LATCHED,
-    FLAG_CHANNEL_OPENED as CHANNEL_FLAG_CHANNEL_OPENED,
-    FLAG_CONSERVATION_PROVEN as CHANNEL_FLAG_CONSERVATION_PROVEN,
-    FLAG_STATE_EVALUATED as CHANNEL_FLAG_STATE_EVALUATED, MAX_CHANNEL_LATENCY_NS,
-    WIRE_LEN as CONFIDENTIAL_CHANNEL_WIRE_LEN,
-};
-
-pub mod fair_sequencing;
-pub use fair_sequencing::{
-    compute_sequencing_mac, FairSequencingDescriptor, FairSequencingEngine, FairSequencingError,
-    DOMAIN_FAIR_SEQUENCING, FAIR_SEQUENCING_MAGIC, FAIR_SEQUENCING_WIRE_LEN,
-    FLAG_ALL_COMPLETED as FAIR_FLAG_ALL_COMPLETED, FLAG_BATCH_DECRYPTED,
-    FLAG_EPOCH_LATCHED as FAIR_FLAG_EPOCH_LATCHED, FLAG_ORDERS_ENCRYPTED, FLAG_PRECEDENCE_RANKED,
-    MAX_DEFAULT_SLIPPAGE_BPS, MAX_SEQUENCING_LATENCY_NS,
-};
-
-pub mod constitutional_governance;
-pub use constitutional_governance::{
-    compute_governance_mac, ConstitutionalGovernanceDescriptor, ConstitutionalGovernanceEngine,
-    ConstitutionalGovernanceError, CONSTITUTIONAL_GOVERNANCE_MAGIC,
-    CONSTITUTIONAL_GOVERNANCE_WIRE_LEN, DOMAIN_CONSTITUTIONAL_GOVERNANCE,
-    FLAG_ALL_COMPLETED as GOV_FLAG_ALL_COMPLETED, FLAG_CONSTITUTION_LATCHED,
-    FLAG_PROPOSAL_INGESTED, FLAG_QUORUM_VERIFIED, FLAG_STAKE_TALLIED, MAX_GOVERNANCE_LATENCY_NS,
-    SUPERMAJORITY_QUORUM_BPS, TOTAL_BASIS_POINTS as GOV_TOTAL_BASIS_POINTS,
-};
-
-pub mod liquidity_rebalance;
-pub use liquidity_rebalance::{
-    compute_liquidity_rebalance_mac, ChannelReserveCommitment, LiquidityRebalanceDescriptor,
-    LiquidityRebalanceEngine, LiquidityRebalanceError, NettingDelta,
-    FLAG_ALL_COMPLETED as LIQ_FLAG_ALL_COMPLETED, FLAG_MULTILATERAL_NETTED,
-    FLAG_RESERVES_COMMITTED, FLAG_SETTLEMENT_LATCHED, FLAG_SOLVENCY_VERIFIED,
-    LIQUIDITY_REBALANCE_DOMAIN, LIQUIDITY_REBALANCE_MAGIC, LIQUIDITY_REBALANCE_WIRE_LEN,
-    MAX_REBALANCE_LATENCY_NS, MIN_COLLATERAL_RATIO_BPS, MIN_REBALANCE_CHANNELS,
-    TOTAL_BASIS_POINTS as LIQ_TOTAL_BASIS_POINTS,
-};
-
-pub mod cross_rollup_relay;
-pub use cross_rollup_relay::{
-    CrossRollupError, CrossRollupRelayDescriptor, CrossRollupRelayEngine, CROSS_ROLLUP_MAGIC,
-    CROSS_ROLLUP_WIRE_LEN, DOMAIN_CROSS_ROLLUP,
-    FLAG_SETTLEMENT_LATCHED as FLAG_CROSS_ROLLUP_SETTLEMENT_LATCHED, FLAG_SOURCE_BATCH_COMMITTED,
-    FLAG_STATE_TRANSITION_PROVED, FLAG_ZK_INCLUSION_VERIFIED, MAX_CROSS_ROLLUP_LATENCY_NS,
-};
-
-pub mod inter_ledger;
-pub use inter_ledger::{
-    InterLedgerDescriptor, InterLedgerEngine, InterLedgerError, DOMAIN_INTER_LEDGER,
-    FLAG_CLEARING_WITNESS_VERIFIED, FLAG_ESCROW_RESERVE_LOCKED, FLAG_PREIMAGE_REVEALED,
-    FLAG_SETTLEMENT_LATCHED as FLAG_INTER_LEDGER_SETTLEMENT_LATCHED, INTER_LEDGER_MAGIC,
-    INTER_LEDGER_WIRE_LEN, MAX_INTER_LEDGER_LATENCY_NS,
-};
-
-pub mod account_abstraction;
-pub use account_abstraction::{
-    AccountAbstractionDescriptor, AccountAbstractionEngine, AccountAbstractionError,
-    ACCOUNT_ABSTRACTION_MAGIC, ACCOUNT_ABSTRACTION_WIRE_LEN, DOMAIN_ACCOUNT_ABSTRACTION,
-    FLAG_EXECUTION_BUNDLED, FLAG_SETTLEMENT_LATCHED as FLAG_AA_SETTLEMENT_LATCHED,
-    FLAG_USER_OP_INGESTED, FLAG_VALIDATION_RULE_EVALUATED, MAX_ACCOUNT_ABSTRACTION_LATENCY_NS,
-    RULE_ENCLAVE_BIOMETRIC, RULE_SESSION_KEY_DELEGATION, RULE_THRESHOLD_MULTISIG,
-    RULE_WEBAUTHN_PASSKEY,
-};
-
-pub mod ai_weight_attestation;
-pub use ai_weight_attestation::{
-    AiWeightAttestationDescriptor, AiWeightAttestationEngine, AiWeightAttestationError,
-    AI_WEIGHT_ATTESTATION_MAGIC, AI_WEIGHT_ATTESTATION_WIRE_LEN, DOMAIN_AI_WEIGHT_ATTESTATION,
-    FLAG_ATTESTATION_SETTLEMENT_LATCHED, FLAG_INFERENCE_GUARD_PROVED, FLAG_QUANTIZATION_VERIFIED,
-    FLAG_WEIGHT_HASH_COMMITTED, MAX_AI_WEIGHT_ATTESTATION_LATENCY_NS, QUANT_FP16_FULL,
-    QUANT_FP8_E4M3, QUANT_INT4_AWQ, QUANT_INT8_SYMMETRIC,
-};
-
-pub mod centennial_finality;
-pub use centennial_finality::{
-    CentennialFinalityDescriptor, CentennialFinalityEngine, CentennialFinalityError,
-    CentennialPhaseRootEntry, ValidatorWitnessShare, CENTENNIAL_FINALITY_MAGIC,
-    CENTENNIAL_FINALITY_WIRE_LEN, DOMAIN_CENTENNIAL_FINALITY, FLAG_ALL_CENTENNIAL_STAGES,
-    FLAG_CENTENNIAL_SEALED, FLAG_PHASE_ROOTS_ACCUMULATED, FLAG_QUORUM_CERTIFIED,
-    FLAG_SUBSTRATES_ANCHORED, MAX_CENTENNIAL_FINALITY_LATENCY_NS, MIN_VALIDATORS_COUNT,
-    TOTAL_CENTENNIAL_PHASES, TOTAL_CONFORMANCE_GATES,
-};
-
-pub mod neuromorphic_spike;
-pub use neuromorphic_spike::{
-    AerSpikeEventEntry, MembraneLayerReceipt, NeuromorphicSpikeDescriptor, NeuromorphicSpikeEngine,
-    NeuromorphicSpikeError, DOMAIN_NEUROMORPHIC_SPIKE, FLAG_ALL_NEUROMORPHIC_SPIKE_STAGES,
-    FLAG_HOMEOSTASIS_BOUND_VERIFIED, FLAG_MEMBRANE_POTENTIAL_EVALUATED,
-    FLAG_NEUROMORPHIC_SETTLEMENT_LATCHED, FLAG_SPIKE_TRAIN_INGESTED, MAX_FIRING_RATE_HZ,
-    MAX_NEUROMORPHIC_SPIKE_LATENCY_NS, MIN_REFRACTORY_PERIOD_US, NEUROMORPHIC_SPIKE_MAGIC,
-    NEUROMORPHIC_SPIKE_WIRE_LEN, NEURON_MODEL_HODGKIN_HUXLEY_CONDUCTANCE,
-    NEURON_MODEL_IZHIKEVICH_SPIKING, NEURON_MODEL_LEAKY_INTEGRATE_FIRE,
-    NEURON_MODEL_STDP_PLASTIC_SYNAPSE,
-};
-
-pub mod differential_privacy;
-pub use differential_privacy::{
-    ClientGradientEntry, DifferentialPrivacyDescriptor, DifferentialPrivacyEngine,
-    DifferentialPrivacyError, DpNoiseInjectionEntry, DIFFERENTIAL_PRIVACY_MAGIC,
-    DIFFERENTIAL_PRIVACY_VERSION, DIFFERENTIAL_PRIVACY_WIRE_LEN, DOMAIN_DIFFERENTIAL_PRIVACY,
-    FLAG_ALL_DIFFERENTIAL_PRIVACY_STAGES, FLAG_BUDGET_VERIFIED, FLAG_DP_AGGREGATION_LATCHED,
-    FLAG_DP_NOISE_INJECTED, FLAG_GRADIENT_CLIPPED, MAX_DIFFERENTIAL_PRIVACY_LATENCY_NS,
-    MAX_EPSILON_PERMILLE, MAX_L2_CLIP_NORM_MILLICENTS, MECHANISM_DISCRETE_GEOMETRIC,
-    MECHANISM_RENYI_GAUSSIAN, MECHANISM_TRUNCATED_LAPLACE, MECHANISM_ZK_SHUFFLE_LOCAL_DP,
-    MIN_DELTA_LOG10_NEG, MIN_PARTICIPATING_CLIENTS,
-};
-
-pub mod blind_smr;
-pub use blind_smr::{
-    BlindSmrDescriptor, BlindSmrEngine, BlindSmrError, BlindedCommandProposalEntry,
-    ThresholdValidatorShareEntry, BLIND_SMR_MAGIC, BLIND_SMR_VERSION, BLIND_SMR_WIRE_LEN,
-    DOMAIN_BLIND_SMR, FLAG_ALL_BLIND_SMR_STAGES, FLAG_COMMANDS_BLINDED, FLAG_EXECUTION_ATTESTED,
-    FLAG_SMR_EPOCH_LATCHED, FLAG_THRESHOLD_ORDERED, MAX_BLIND_BATCH_SIZE, MAX_BLIND_SMR_LATENCY_NS,
-    MIN_SMR_VALIDATORS, MIN_THRESHOLD_SHARES, MIN_ZK_CIRCUIT_CONSTRAINTS,
-    PROFILE_ASYNCHRONOUS_DAG_RIDER, PROFILE_CENTENNIAL_FINALITY_SMR, PROFILE_FROST_BLIND_PBFT,
-    PROFILE_POST_QUANTUM_HOTSTUFF,
 };
 
 // ============================================================================
@@ -355,6 +166,79 @@ pub fn validate_badp_pipeline(slots: &[PipelineSlot]) -> Result<(), BadpError> {
         }
     }
     Ok(())
+}
+
+/// Per-slot execution result for a `BADP` 1-RTT DAG pipeline (`ADR-318`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BadpSlotOutcome {
+    Executed(Vec<u8>),
+    Failed(CanonicalErrorCategory),
+    TombstonedByUpstream { failed_src_slot: u8 },
+}
+
+/// Execute a validated `BADP` DAG in 1 flight with fail-fast tombstone propagation (`ADR-318`).
+///
+/// Whenever an upstream slot returns `Err(cat)`, every downstream slot that directly or
+/// transitively references it via `PipeRef` is short-circuited with
+/// `BadpSlotOutcome::TombstonedByUpstream { failed_src_slot }` without invoking `executor`.
+pub fn execute_badp_pipeline<F>(
+    calls: &[PipelineSlot],
+    mut executor: F,
+) -> Result<Vec<BadpSlotOutcome>, BadpError>
+where
+    F: FnMut(&PipelineSlot, &[Vec<u8>]) -> Result<Vec<u8>, CanonicalErrorCategory>,
+{
+    validate_badp_pipeline(calls)?;
+    let mut outcomes: Vec<BadpSlotOutcome> = Vec::with_capacity(calls.len());
+    let mut total_used_bytes: usize = 0;
+
+    for slot in calls {
+        let mut upstream_failed: Option<u8> = None;
+        let mut resolved_inputs: Vec<Vec<u8>> = Vec::with_capacity(slot.pipe_refs.len());
+
+        for pr in &slot.pipe_refs {
+            match &outcomes[pr.src_slot as usize] {
+                BadpSlotOutcome::Executed(bytes) => {
+                    let mut piped = bytes.clone();
+                    for &tag in &pr.field_tag_path {
+                        piped.extend_from_slice(&tag.to_le_bytes());
+                    }
+                    resolved_inputs.push(piped);
+                }
+                BadpSlotOutcome::Failed(_) => {
+                    upstream_failed = Some(pr.src_slot);
+                    break;
+                }
+                BadpSlotOutcome::TombstonedByUpstream { failed_src_slot } => {
+                    upstream_failed = Some(*failed_src_slot);
+                    break;
+                }
+            }
+        }
+
+        if let Some(failed_src_slot) = upstream_failed {
+            outcomes.push(BadpSlotOutcome::TombstonedByUpstream { failed_src_slot });
+            continue;
+        }
+
+        match executor(slot, &resolved_inputs) {
+            Ok(out_bytes) => {
+                total_used_bytes = total_used_bytes.saturating_add(out_bytes.len());
+                if total_used_bytes > 65_536 {
+                    return Err(BadpError::ArenaBudgetExceeded {
+                        total_bytes: total_used_bytes,
+                        max_bytes: 65_536,
+                    });
+                }
+                outcomes.push(BadpSlotOutcome::Executed(out_bytes));
+            }
+            Err(cat) => {
+                outcomes.push(BadpSlotOutcome::Failed(cat));
+            }
+        }
+    }
+
+    Ok(outcomes)
 }
 
 // ============================================================================
@@ -526,8 +410,12 @@ pub fn parse_hcs_contract(source: &str) -> Result<HcsContractAst, String> {
             }
             in_enum = false;
         } else if let Some(ref mut st) = current_struct {
-            if line.starts_with("reserved ") {
-                let nums = line.trim_start_matches("reserved ").trim_end_matches(';');
+            if line.starts_with("reserved ") || line.starts_with("@reserved(") {
+                let nums = line
+                    .trim_start_matches("reserved ")
+                    .trim_start_matches("@reserved(")
+                    .trim_end_matches(';')
+                    .trim_end_matches(')');
                 for part in nums.split(',') {
                     if let Ok(tag) = part.trim().parse::<u32>() {
                         st.reserved_tags.push(tag);

@@ -123,7 +123,9 @@ impl ParsedHnxHeader {
         }
 
         let flags = slice[0];
-        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK {
+        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK
+            || ((flags >> 2) & 0x03) == 0b11
+        {
             return Err(XdpDropReason::InvalidFlags);
         }
 
@@ -151,7 +153,9 @@ impl ParsedHnxHeader {
         }
 
         let flags = slice[0];
-        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK {
+        if (flags & HNX_FLAG_FORM_MASK) != HNX_FLAG_SHORT_HEADER_MASK
+            || ((flags >> 2) & 0x03) == 0b11
+        {
             return Err(XdpDropReason::InvalidFlags);
         }
 
@@ -362,25 +366,28 @@ impl XdpFilterEngine {
 
     /// Registers a new active Connection ID (DCID) mapped to a specific AF_XDP queue.
     pub fn register_dcid(&self, dcid: u64, target_queue: u32) {
-        let mut map = self.active_dcids.write().unwrap();
+        let mut map = self.active_dcids.write().unwrap_or_else(|e| e.into_inner());
         map.insert(dcid, target_queue);
     }
 
     /// Unregisters an active DCID upon session termination.
     pub fn unregister_dcid(&self, dcid: u64) -> bool {
-        let mut map = self.active_dcids.write().unwrap();
+        let mut map = self.active_dcids.write().unwrap_or_else(|e| e.into_inner());
         map.remove(&dcid).is_some()
     }
 
     /// Adds a DCID to the immediate drop blacklist.
     pub fn blacklist_dcid(&self, dcid: u64) {
-        let mut bl = self.blacklisted_dcids.write().unwrap();
+        let mut bl = self
+            .blacklisted_dcids
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         bl.insert(dcid);
     }
 
     /// Binds an AF_XDP queue pair to the engine.
     pub fn bind_queue(&self, queue_id: u32, queue: Arc<XskSocketQueue>) {
-        let mut q_map = self.queues.write().unwrap();
+        let mut q_map = self.queues.write().unwrap_or_else(|e| e.into_inner());
         q_map.insert(queue_id, queue);
     }
 
@@ -468,7 +475,10 @@ impl XdpFilterEngine {
 
         // 5. Blacklist Check
         {
-            let bl = self.blacklisted_dcids.read().unwrap();
+            let bl = self
+                .blacklisted_dcids
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             if bl.contains(&parsed.dcid) {
                 self.telemetry
                     .dropped_unknown_dcid
@@ -482,21 +492,21 @@ impl XdpFilterEngine {
 
         // 6. DCID Hash Map Lookup
         let target_queue = {
-            let map = self.active_dcids.read().unwrap();
+            let map = self.active_dcids.read().unwrap_or_else(|e| e.into_inner());
             map.get(&parsed.dcid).copied()
         };
 
         match target_queue {
             Some(queue_id) => {
                 // 7. Zero-Copy Enqueue to AF_XDP Socket Ring
-                let queues = self.queues.read().unwrap();
+                let queues = self.queues.read().unwrap_or_else(|e| e.into_inner());
                 if let Some(xsk) = queues.get(&queue_id) {
                     let desc = UmemFrameDesc {
                         addr: frame_offset,
                         len: payload.len() as u32,
                         headroom: 0,
                     };
-                    let mut rx = xsk.rx_ring.write().unwrap();
+                    let mut rx = xsk.rx_ring.write().unwrap_or_else(|e| e.into_inner());
                     rx.enqueue(desc);
                 }
 

@@ -27,10 +27,71 @@ fn integration_per_path_pn_and_cpcp_credit_isolation() {
     let dec = HnxShortHeaderV3::decode(&wire).unwrap();
     assert_eq!(dec, hdr);
     assert_eq!(dec.reconstruct_full_pn(0x0001_1200), 0x0001_1234);
+    assert_ne!(
+        dec.build_epoch_aead_nonce(&[0x11; 12], 0x0001_1234),
+        dec.build_aead_nonce(&[0x11; 12], 0x0001_1234)
+    );
 
+    // ADR-309: 16-bit (0xFFFF -> 0x10000) and 32-bit (0xFFFF_FFFF -> 0x1_0000_0000) PN wrap-around across Path 0 & Path 1
+    let key = [0x61u8; 32];
+    let iv = [0x39u8; 12];
+    let mut path0 = HnxPathState::new(0);
+    path0.record_verified_pn(0xFFFE);
+    let hdr_wrap16 = HnxShortHeaderV3 {
+        key_phase: false,
+        spin_bit: false,
+        pn_byte_len: 2,
+        traffic_class: TrafficClass::P1RealtimeRpc,
+        path_id: 0,
+        key_epoch_lo: 1,
+        dcid: 0x1122,
+        truncated_pn: 0x0005, // full_pn = 0x1_0005 across 16-bit wrap boundary
+    };
+    let pkt_wrap16 = seal_short_packet(&hdr_wrap16, 0x1_0005, &key, &iv, b"WRAP_16B_OK");
+    let (_, rec_pn16, dec16) = open_short_packet(&pkt_wrap16, &mut path0, &key, &iv).unwrap();
+    assert_eq!(rec_pn16, 0x1_0005);
+    assert_eq!(dec16, b"WRAP_16B_OK");
+
+    let mut path1 = HnxPathState::new(1);
+    path1.record_verified_pn(0xFFFF_FFFE);
+    let hdr_wrap32 = HnxShortHeaderV3 {
+        key_phase: false,
+        spin_bit: false,
+        pn_byte_len: 4,
+        traffic_class: TrafficClass::P2Interactive,
+        path_id: 1,
+        key_epoch_lo: 1,
+        dcid: 0x1122,
+        truncated_pn: 0x0000_0003, // full_pn = 0x1_0000_0003 across 32-bit wrap boundary
+    };
+    let pkt_wrap32 = seal_short_packet(&hdr_wrap32, 0x1_0000_0003, &key, &iv, b"WRAP_32B_OK");
+    let (_, rec_pn32, dec32) = open_short_packet(&pkt_wrap32, &mut path1, &key, &iv).unwrap();
+    assert_eq!(rec_pn32, 0x1_0000_0003);
+    assert_eq!(dec32, b"WRAP_32B_OK");
+
+    // Corrupted datagram is dropped without corrupting path1 session state, and next valid packet succeeds
+    let mut corrupted = seal_short_packet(&hdr_wrap32, 0x1_0000_0004, &key, &iv, b"CORRUPT_ME");
+    corrupted[20] ^= 0xFF;
+    assert!(open_short_packet(&corrupted, &mut path1, &key, &iv).is_err());
+    let mut hdr_next = hdr_wrap32;
+    hdr_next.truncated_pn = 0x0000_0004;
+    let valid_next = seal_short_packet(&hdr_next, 0x1_0000_0004, &key, &iv, b"STILL_ALIVE");
+    let (_, rec_next, dec_next) = open_short_packet(&valid_next, &mut path1, &key, &iv).unwrap();
+    assert_eq!(rec_next, 0x1_0000_0004);
+    assert_eq!(dec_next, b"STILL_ALIVE");
+
+    // ADR-311: Flood P3Bulk with 100 MiB of requests; verify P0Control and P1RealtimeRpc still succeed in O(1)
     let mut pools = ClassCreditPools::new_standard();
+    for _ in 0..100 {
+        let _ = pools.try_acquire(TrafficClass::P3Bulk, 1_048_576);
+    }
+    assert!(!pools.try_acquire(TrafficClass::P3Bulk, 1));
     assert!(pools.try_acquire(TrafficClass::P0Control, 1024));
+    assert!(pools.try_acquire(TrafficClass::P1RealtimeRpc, 4096));
     pools.release(TrafficClass::P0Control, 1024);
+
+    let micro = ClassCreditPools::new_micro();
+    assert_eq!(micro.max_credits.iter().sum::<u64>(), 49_152); // 48 KiB MCU budget
 }
 
 #[test]
@@ -38,13 +99,40 @@ fn integration_flip_hcache_and_reconnect_jitter() {
     let mut flip = FlipGatekeeper::new();
     let key = 0x9988_7766u128;
     let params = [0xAAu8; 32];
+    // 1. Replica A acquires lease (fence = 10)
     assert_eq!(
         flip.check_and_fence(key, params, 10),
         FlipDecision::ExecuteFirstTime { fencing_token: 10 }
     );
-    flip.complete_execution(key, 10, [0xEE; 32]).unwrap();
+    // 2. Duplicate retry arrives while in-flight -> CoalesceInFlightLease
     assert_eq!(
         flip.check_and_fence(key, params, 10),
+        FlipDecision::CoalesceInFlightLease { fencing_token: 10 }
+    );
+    // 3. Same idempotency_key with different params_digest -> RejectParameterMismatch
+    assert_eq!(
+        flip.check_and_fence(key, [0xBBu8; 32], 10),
+        FlipDecision::RejectParameterMismatch
+    );
+    // 4. Lease expires, Replica B acquires lease (fence = 11) and commits
+    assert!(flip.expire_lease(key));
+    assert_eq!(
+        flip.check_and_fence(key, params, 11),
+        FlipDecision::ExecuteFirstTime { fencing_token: 11 }
+    );
+    // Late Replica A attempts to commit with stale fence = 10 -> rejected!
+    assert!(flip.complete_execution(key, 10, [0x11; 32]).is_err());
+    flip.complete_execution(key, 11, [0xEE; 32]).unwrap();
+    // Late Replica A check_and_fence (fence = 10) -> RejectStaleZombieFence
+    assert_eq!(
+        flip.check_and_fence(key, params, 10),
+        FlipDecision::RejectStaleZombieFence {
+            offered: 10,
+            required_min: 11
+        }
+    );
+    assert_eq!(
+        flip.check_and_fence(key, params, 11),
         FlipDecision::ReplayCachedResult([0xEE; 32])
     );
 
@@ -61,7 +149,12 @@ fn integration_flip_hcache_and_reconnect_jitter() {
     );
     assert!(manifest.verify(&origin_pk, &payload, 1_000));
 
-    let mut env = DualClockEnvelope::new(200_000, 1_000_000);
+    // ADR-320: +5s fast peer wall clock rejected while monotonic deadline budget continues unaffected
+    let mut env = DualClockEnvelope::new(200_000, 1_005_000);
+    assert_eq!(
+        env.observe_causal_hlc(1_000_000),
+        Err("CLOCK_DRIFT_TOO_LARGE")
+    );
     env.deduct_local_dwell_us(50_000, 10_000).unwrap();
     assert_eq!(env.remaining_budget_us, 140_000);
 

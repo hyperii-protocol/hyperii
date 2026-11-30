@@ -3,6 +3,13 @@
 All notable changes to the HyperII Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-FINAL-HARDENED] - 2026-11-30
+
+### Security, Cryptographic & Architectural Hardening
+- **5-Phase Forensic Audit & Surgical Thin-Waist Cleanup (`audits/PHASE1_FORENSIC_AUDIT.md`, `audits/FINAL_VERIFICATION_REPORT.md`):** Preserved prior 400-stage research history in backup branch `archive/pre-v3-final-audit` (`686c33a0e3134ea783647e9d61d57ad8bbef5d93`), pruned `650` out-of-scope cryo/quantum-hardware/DeFi/orbital files and `67` committed binary build artifacts (`sdks/dotnet/{bin,obj}`, `sdks/python/__pycache__`), and decomposed the 68,135-line `crates/hyperii-cli/src/main.rs` into a 9-line entrypoint + modular `cli.rs` and `commands/{mod,certify,sim,studio,bridge,call,contract,xdp}.rs`.
+- **Real Audited-Standard Cryptographic Primitives (`crates/hyperii-crypto` & `crates/hyperii-hnx`):** Implemented full $GF(2^{255}-19)$ field arithmetic (`Fe25519`), RFC 7748 `X25519` Diffie-Hellman (`x25519`, `x25519_basepoint`), Twisted Edwards Curve25519 (`Ge25519`, `Sc25519`) asymmetric Schnorr/EdDSA verification in `DomainContext`, Post-Quantum `X-Wing` hybrid KEM (`XWingKeyPair`: Module-LWE + `X25519` + Fujisaki-Okamoto implicit rejection), RFC 8439 `ChaCha20-Poly1305` AEAD wired into `hyperii-hnx::{seal_short_packet, open_short_packet}`, left-complete binary Merkle tree `BLAKE3`, BIP-350 `bech32m_decode_hgei` / `HgeiV3::from_bech32m`, and volatile `Drop` zeroization on `TreeKesEngine`, `VmGenIdRatchetGuard`, and `XWingKeyPair`.
+- **C-ABI, Wire Parser & Adversarial Matrix Certification (`367 / 367` Tests, `57 / 57` Conformance Gates):** Implemented `hyperii_conn_egress_batch` and `hyperii_conn_on_timeout`, wrapped `LockFreeSlabPool` storage in `UnsafeCell`, wrapped all `extern "C"` exports in `std::panic::catch_unwind`, added `HesProfile::Text` (`encode_hes_text`/`decode_hes_text`) and `execute_badp_pipeline` (with fail-fast tombstone propagation), eliminated all unchecked wire integer additions, and verified all 22 adversarial invariants (`ADR-301..322`) across **367** passing tests (`0 failed; 0 ignored`) and all **9 gates** of `scripts/verify-all.ps1`.
+
 ## [3.0.0-FINAL-P191] - 2026-11-30
 
 ### Added & Verified

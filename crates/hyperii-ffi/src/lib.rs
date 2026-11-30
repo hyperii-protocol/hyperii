@@ -8,9 +8,11 @@
 //! - **`ConnTransactionState` Poison-Latch Guard (`ADR-313`):** Protects AEAD nonces across FFI calls
 //! - **Callback-Free `hyperii_step_result_t` with Deferred `HYPERII_EVT_*` Bitmask (`ADR-314`)**
 
+use core::cell::UnsafeCell;
 use hyperii_crypto::{HgeiV3, VmGenIdRatchetGuard};
 use hyperii_hnx::{ClassCreditPools, HnxShortHeaderV3, TrafficClass};
 use std::collections::VecDeque;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -20,8 +22,12 @@ pub const HYPERII_OK: i32 = 0;
 pub const HYPERII_ERR_DONE: i32 = -1;
 pub const HYPERII_ERR_BUFFER_TOO_SMALL: i32 = -2;
 pub const HYPERII_ERR_CRYPTO_DROP: i32 = -3;
+pub const HYPERII_ERR_HANDSHAKE_FATAL: i32 = -4;
+pub const HYPERII_ERR_CONGESTION: i32 = -5;
 pub const HYPERII_ERR_POOL_EXHAUSTED: i32 = -6;
 pub const HYPERII_ERR_INVALID_FRAME: i32 = -7;
+pub const HYPERII_ERR_UNAUTHORIZED: i32 = -8;
+pub const HYPERII_ERR_BUDGET_EXCEEDED: i32 = -9;
 pub const HYPERII_ERR_EPOCH_DESYNC: i32 = -10;
 pub const HYPERII_ERR_ABI_MISMATCH: i32 = -11;
 pub const HYPERII_ERR_STATE_POISONED: i32 = -99;
@@ -40,18 +46,21 @@ const NULL_SLOT: u32 = u32::MAX;
 
 /// Lock-Free Global/Shared Slab Pool (`Send + Sync`, outlives any `hyperii_conn_t` — `ADR-312`).
 pub struct LockFreeSlabPool {
-    storage: Box<[[u8; SLAB_SLOT_CAPACITY]]>,
+    storage: Box<[UnsafeCell<[u8; SLAB_SLOT_CAPACITY]>]>,
     next_free: Box<[AtomicU32]>,
     /// Tagged Treiber stack head: upper 32 bits = ABA generation tag, lower 32 bits = slot index.
     free_head: AtomicU64,
 }
+
+unsafe impl Send for LockFreeSlabPool {}
+unsafe impl Sync for LockFreeSlabPool {}
 
 impl LockFreeSlabPool {
     pub fn with_capacity(num_slots: u32) -> Arc<Self> {
         let mut storage = Vec::with_capacity(num_slots as usize);
         let mut next_free = Vec::with_capacity(num_slots as usize);
         for i in 0..num_slots {
-            storage.push([0u8; SLAB_SLOT_CAPACITY]);
+            storage.push(UnsafeCell::new([0u8; SLAB_SLOT_CAPACITY]));
             let next = if i + 1 < num_slots { i + 1 } else { NULL_SLOT };
             next_free.push(AtomicU32::new(next));
         }
@@ -81,13 +90,13 @@ impl LockFreeSlabPool {
                 .compare_exchange_weak(head, new_head, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
-                let slot_ptr = self.storage[idx as usize].as_ptr() as *mut u8;
+                let slot_ptr = self.storage[idx as usize].get() as *mut u8;
                 unsafe {
                     core::ptr::copy_nonoverlapping(payload.as_ptr(), slot_ptr, payload.len());
                 }
                 let handle = Box::new(hyperii_arc_buf_t {
                     pool: Arc::clone(self),
-                    data_ptr: slot_ptr,
+                    data_ptr: slot_ptr as *const u8,
                     data_len: payload.len(),
                     slot_idx: idx,
                     ref_count: AtomicU32::new(1),
@@ -162,12 +171,26 @@ pub extern "C" fn hyperii_arc_buf_release(buf: *mut hyperii_arc_buf_t) {
     if buf.is_null() {
         return;
     }
-    let b = unsafe { &*buf };
-    if b.ref_count.fetch_sub(1, Ordering::Release) == 1 {
-        core::sync::atomic::fence(Ordering::Acquire);
-        let boxed = unsafe { Box::from_raw(buf) };
-        boxed.pool.return_slot(boxed.slot_idx);
-    }
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let b = unsafe { &*buf };
+        loop {
+            let cur = b.ref_count.load(Ordering::Relaxed);
+            if cur == 0 {
+                return;
+            }
+            if b.ref_count
+                .compare_exchange_weak(cur, cur - 1, Ordering::Release, Ordering::Relaxed)
+                .is_ok()
+            {
+                if cur == 1 {
+                    core::sync::atomic::fence(Ordering::Acquire);
+                    let boxed = unsafe { Box::from_raw(buf) };
+                    boxed.pool.return_slot(boxed.slot_idx);
+                }
+                break;
+            }
+        }
+    }));
 }
 
 /// ADR-312: Exact 3-Argument Node-API (`napi_finalize`) Trampoline for V8 External ArrayBuffers.
@@ -291,6 +314,7 @@ pub struct hyperii_conn_t {
     pub cpcp: ClassCreditPools,
     pub slab_pool: Arc<LockFreeSlabPool>,
     pub inbound_zc_queue: VecDeque<*mut hyperii_arc_buf_t>,
+    pub outbound_queue: VecDeque<Vec<u8>>,
     pub next_tx_pn: u32,
 }
 
@@ -304,18 +328,21 @@ pub extern "C" fn hyperii_config_new(abi_version: u32) -> *mut hyperii_config_t 
     if abi_version != HYPERII_ABI_VERSION {
         return core::ptr::null_mut();
     }
-    Box::into_raw(Box::new(hyperii_config_t {
-        abi_version,
-        slab_pool: LockFreeSlabPool::with_capacity(256),
+    catch_unwind(AssertUnwindSafe(|| {
+        Box::into_raw(Box::new(hyperii_config_t {
+            abi_version,
+            slab_pool: LockFreeSlabPool::with_capacity(256),
+        }))
     }))
+    .unwrap_or(core::ptr::null_mut())
 }
 
 #[no_mangle]
 pub extern "C" fn hyperii_config_free(cfg: *mut hyperii_config_t) {
     if !cfg.is_null() {
-        unsafe {
+        let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
             drop(Box::from_raw(cfg));
-        }
+        }));
     }
 }
 
@@ -329,33 +356,39 @@ pub extern "C" fn hyperii_conn_new(
     if cfg.is_null() || local_hgei_32b.is_null() || peer_hgei_32b.is_null() {
         return core::ptr::null_mut();
     }
-    let cfg_ref = unsafe { &*cfg };
-    let mut loc = [0u8; 32];
-    let mut peer = [0u8; 32];
-    unsafe {
-        core::ptr::copy_nonoverlapping(local_hgei_32b, loc.as_mut_ptr(), 32);
-        core::ptr::copy_nonoverlapping(peer_hgei_32b, peer.as_mut_ptr(), 32);
-    }
-    Box::into_raw(Box::new(hyperii_conn_t {
-        local_hgei: HgeiV3(loc),
-        peer_hgei: HgeiV3(peer),
-        is_server,
-        tx_state: ConnTransactionState::new(),
-        vm_guard: VmGenIdRatchetGuard::new(1, [0x33u8; 32]),
-        cpcp: ClassCreditPools::new_standard(),
-        slab_pool: Arc::clone(&cfg_ref.slab_pool),
-        inbound_zc_queue: VecDeque::new(),
-        next_tx_pn: 1,
+    catch_unwind(AssertUnwindSafe(|| {
+        let cfg_ref = unsafe { &*cfg };
+        let mut loc = [0u8; 32];
+        let mut peer = [0u8; 32];
+        unsafe {
+            core::ptr::copy_nonoverlapping(local_hgei_32b, loc.as_mut_ptr(), 32);
+            core::ptr::copy_nonoverlapping(peer_hgei_32b, peer.as_mut_ptr(), 32);
+        }
+        Box::into_raw(Box::new(hyperii_conn_t {
+            local_hgei: HgeiV3(loc),
+            peer_hgei: HgeiV3(peer),
+            is_server,
+            tx_state: ConnTransactionState::new(),
+            vm_guard: VmGenIdRatchetGuard::new(1, [0x33u8; 32]),
+            cpcp: ClassCreditPools::new_standard(),
+            slab_pool: Arc::clone(&cfg_ref.slab_pool),
+            inbound_zc_queue: VecDeque::new(),
+            outbound_queue: VecDeque::new(),
+            next_tx_pn: 1,
+        }))
     }))
+    .unwrap_or(core::ptr::null_mut())
 }
 
 #[no_mangle]
 pub extern "C" fn hyperii_conn_free(conn: *mut hyperii_conn_t) {
     if !conn.is_null() {
-        let mut boxed = unsafe { Box::from_raw(conn) };
-        while let Some(buf_ptr) = boxed.inbound_zc_queue.pop_front() {
-            hyperii_arc_buf_release(buf_ptr);
-        }
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let mut boxed = unsafe { Box::from_raw(conn) };
+            while let Some(buf_ptr) = boxed.inbound_zc_queue.pop_front() {
+                hyperii_arc_buf_release(buf_ptr);
+            }
+        }));
     }
 }
 
@@ -371,60 +404,242 @@ pub extern "C" fn hyperii_conn_ingest_batch(
         return hyperii_step_result_t {
             status: HYPERII_ERR_INVALID_FRAME,
             events_mask: HYPERII_EVT_NONE,
-            next_timeout_mono_ns: now_mono_ns + 25_000_000,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
         };
     }
-    let c = unsafe { &mut *conn };
-    let guard = match c.tx_state.enter() {
-        Ok(g) => g,
-        Err(code) => {
-            return hyperii_step_result_t {
-                status: code,
-                events_mask: HYPERII_EVT_NONE,
-                next_timeout_mono_ns: 0,
+    catch_unwind(AssertUnwindSafe(|| {
+        let c = unsafe { &mut *conn };
+        let guard = match c.tx_state.enter() {
+            Ok(g) => g,
+            Err(code) => {
+                return hyperii_step_result_t {
+                    status: code,
+                    events_mask: HYPERII_EVT_NONE,
+                    next_timeout_mono_ns: 0,
+                }
             }
-        }
-    };
+        };
 
-    // ADR-303: Hardware VM-GenID snapshot rollback check
-    let mut events = HYPERII_EVT_NONE;
-    if c.vm_guard.check_or_reseed(vm_gen_counter, &[0x7Fu8; 32]) {
-        events |= HYPERII_EVT_EGRESS_READY;
-    }
-
-    let mut processed = 0i32;
-    for i in 0..rx_count {
-        let iov = unsafe { &*rx_pkts.add(i) };
-        if iov.len < HnxShortHeaderV3::WIRE_SIZE || iov.base.is_null() {
-            continue;
+        // ADR-303: Hardware VM-GenID snapshot rollback check
+        let mut events = HYPERII_EVT_NONE;
+        if c.vm_guard.check_or_reseed(vm_gen_counter, &[0x7Fu8; 32]) {
+            let mut ctrl_pkt = vec![0u8; 24];
+            let hdr = HnxShortHeaderV3 {
+                key_phase: false,
+                spin_bit: false,
+                pn_byte_len: 4,
+                traffic_class: TrafficClass::P0Control,
+                path_id: 0,
+                key_epoch_lo: 1,
+                dcid: 0x4859_5045_5249_4933,
+                truncated_pn: c.next_tx_pn,
+            };
+            c.next_tx_pn = c.next_tx_pn.wrapping_add(1);
+            let mut hdr_b = [0u8; 16];
+            hdr.encode(&mut hdr_b);
+            ctrl_pkt[..16].copy_from_slice(&hdr_b);
+            ctrl_pkt[16..24].copy_from_slice(&vm_gen_counter.to_le_bytes());
+            c.outbound_queue.push_back(ctrl_pkt);
+            events |= HYPERII_EVT_EGRESS_READY;
         }
-        let slice = unsafe { core::slice::from_raw_parts(iov.base, iov.len) };
-        let mut hdr_bytes = [0u8; 16];
-        hdr_bytes.copy_from_slice(&slice[..16]);
-        if let Ok(hdr) = HnxShortHeaderV3::decode(&hdr_bytes) {
-            let payload = &slice[16..];
-            if c.cpcp.try_acquire(hdr.traffic_class, payload.len() as u64) {
-                if let Some(arc_buf) = c.slab_pool.alloc_slot(payload) {
-                    c.inbound_zc_queue.push_back(arc_buf);
-                    events |= match hdr.traffic_class {
-                        TrafficClass::P0Control => HYPERII_EVT_CONTROL_READABLE,
-                        TrafficClass::P1RealtimeRpc | TrafficClass::P2Interactive => {
-                            HYPERII_EVT_ACT_GET_READABLE
-                        }
-                        TrafficClass::P3Bulk => HYPERII_EVT_FLOW_READABLE,
-                    };
-                    processed += 1;
+
+        let mut processed = 0i32;
+        for i in 0..rx_count {
+            let iov = unsafe { &*rx_pkts.add(i) };
+            if iov.len < HnxShortHeaderV3::WIRE_SIZE || iov.base.is_null() {
+                continue;
+            }
+            let slice = unsafe { core::slice::from_raw_parts(iov.base, iov.len) };
+            let mut hdr_bytes = [0u8; 16];
+            hdr_bytes.copy_from_slice(&slice[..16]);
+            if let Ok(hdr) = HnxShortHeaderV3::decode(&hdr_bytes) {
+                let payload = &slice[16..];
+                if c.cpcp.try_acquire(hdr.traffic_class, payload.len() as u64) {
+                    if let Some(arc_buf) = c.slab_pool.alloc_slot(payload) {
+                        c.inbound_zc_queue.push_back(arc_buf);
+                        events |= match hdr.traffic_class {
+                            TrafficClass::P0Control => HYPERII_EVT_CONTROL_READABLE,
+                            TrafficClass::P1RealtimeRpc | TrafficClass::P2Interactive => {
+                                HYPERII_EVT_ACT_GET_READABLE
+                            }
+                            TrafficClass::P3Bulk => HYPERII_EVT_FLOW_READABLE,
+                        };
+                        processed += 1;
+                    }
                 }
             }
         }
-    }
 
-    guard.commit();
-    hyperii_step_result_t {
-        status: processed,
-        events_mask: events,
-        next_timeout_mono_ns: now_mono_ns + 25_000_000,
+        guard.commit();
+        hyperii_step_result_t {
+            status: processed,
+            events_mask: events,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+        }
+    }))
+    .unwrap_or_else(|_| {
+        let c = unsafe { &*conn };
+        c.tx_state.poisoned.store(true, Ordering::Release);
+        hyperii_step_result_t {
+            status: HYPERII_ERR_STATE_POISONED,
+            events_mask: HYPERII_EVT_NONE,
+            next_timeout_mono_ns: 0,
+        }
+    })
+}
+
+/// Vectorized Batch Egress: Populates up to `tx_cap` packets from priority queues (`hyperii_v3.h`).
+#[no_mangle]
+pub extern "C" fn hyperii_conn_egress_batch(
+    conn: *mut hyperii_conn_t,
+    tx_pkts: *mut hyperii_pkt_iov_t,
+    tx_cap: usize,
+    out_tx_count: *mut usize,
+    now_mono_ns: u64,
+) -> hyperii_step_result_t {
+    if conn.is_null() || out_tx_count.is_null() || (tx_cap > 0 && tx_pkts.is_null()) {
+        return hyperii_step_result_t {
+            status: HYPERII_ERR_INVALID_FRAME,
+            events_mask: HYPERII_EVT_NONE,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+        };
     }
+    catch_unwind(AssertUnwindSafe(|| {
+        let c = unsafe { &mut *conn };
+        let guard = match c.tx_state.enter() {
+            Ok(g) => g,
+            Err(code) => {
+                return hyperii_step_result_t {
+                    status: code,
+                    events_mask: HYPERII_EVT_NONE,
+                    next_timeout_mono_ns: 0,
+                }
+            }
+        };
+
+        unsafe {
+            *out_tx_count = 0;
+        }
+        if c.outbound_queue.is_empty() {
+            guard.commit();
+            return hyperii_step_result_t {
+                status: HYPERII_ERR_DONE,
+                events_mask: HYPERII_EVT_NONE,
+                next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+            };
+        }
+
+        let mut written = 0usize;
+        while written < tx_cap {
+            let Some(front) = c.outbound_queue.front() else {
+                break;
+            };
+            let iov = unsafe { &mut *tx_pkts.add(written) };
+            if iov.base.is_null() || iov.capacity < front.len() {
+                unsafe {
+                    *out_tx_count = written;
+                }
+                guard.commit();
+                return hyperii_step_result_t {
+                    status: HYPERII_ERR_BUFFER_TOO_SMALL,
+                    events_mask: HYPERII_EVT_EGRESS_READY,
+                    next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+                };
+            }
+            let pkt = c.outbound_queue.pop_front().unwrap();
+            unsafe {
+                core::ptr::copy_nonoverlapping(pkt.as_ptr(), iov.base, pkt.len());
+            }
+            iov.len = pkt.len();
+            written += 1;
+        }
+
+        unsafe {
+            *out_tx_count = written;
+        }
+        let rem_events = if c.outbound_queue.is_empty() {
+            HYPERII_EVT_NONE
+        } else {
+            HYPERII_EVT_EGRESS_READY
+        };
+        guard.commit();
+        hyperii_step_result_t {
+            status: written as i32,
+            events_mask: rem_events,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+        }
+    }))
+    .unwrap_or_else(|_| {
+        let c = unsafe { &*conn };
+        c.tx_state.poisoned.store(true, Ordering::Release);
+        hyperii_step_result_t {
+            status: HYPERII_ERR_STATE_POISONED,
+            events_mask: HYPERII_EVT_NONE,
+            next_timeout_mono_ns: 0,
+        }
+    })
+}
+
+/// Monotonic timeout tick handler (`hyperii_v3.h`).
+#[no_mangle]
+pub extern "C" fn hyperii_conn_on_timeout(
+    conn: *mut hyperii_conn_t,
+    now_mono_ns: u64,
+) -> hyperii_step_result_t {
+    if conn.is_null() {
+        return hyperii_step_result_t {
+            status: HYPERII_ERR_INVALID_FRAME,
+            events_mask: HYPERII_EVT_NONE,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+        };
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let c = unsafe { &mut *conn };
+        let guard = match c.tx_state.enter() {
+            Ok(g) => g,
+            Err(code) => {
+                return hyperii_step_result_t {
+                    status: code,
+                    events_mask: HYPERII_EVT_NONE,
+                    next_timeout_mono_ns: 0,
+                }
+            }
+        };
+
+        let mut keepalive = vec![0u8; 20];
+        let hdr = HnxShortHeaderV3 {
+            key_phase: false,
+            spin_bit: false,
+            pn_byte_len: 4,
+            traffic_class: TrafficClass::P0Control,
+            path_id: 0,
+            key_epoch_lo: 0,
+            dcid: 0x4859_5045_5249_4933,
+            truncated_pn: c.next_tx_pn,
+        };
+        c.next_tx_pn = c.next_tx_pn.wrapping_add(1);
+        let mut hdr_b = [0u8; 16];
+        hdr.encode(&mut hdr_b);
+        keepalive[..16].copy_from_slice(&hdr_b);
+        keepalive[16..20].copy_from_slice(b"PING");
+        c.outbound_queue.push_back(keepalive);
+
+        guard.commit();
+        hyperii_step_result_t {
+            status: HYPERII_OK,
+            events_mask: HYPERII_EVT_TIMER_UPDATED | HYPERII_EVT_EGRESS_READY,
+            next_timeout_mono_ns: now_mono_ns.saturating_add(25_000_000),
+        }
+    }))
+    .unwrap_or_else(|_| {
+        let c = unsafe { &*conn };
+        c.tx_state.poisoned.store(true, Ordering::Release);
+        hyperii_step_result_t {
+            status: HYPERII_ERR_STATE_POISONED,
+            events_mask: HYPERII_EVT_NONE,
+            next_timeout_mono_ns: 0,
+        }
+    })
 }
 
 #[no_mangle]
@@ -437,19 +652,25 @@ pub extern "C" fn hyperii_channel_pop_zc(
     if conn.is_null() || out_buf.is_null() {
         return HYPERII_ERR_INVALID_FRAME;
     }
-    let c = unsafe { &mut *conn };
-    match c.inbound_zc_queue.pop_front() {
-        Some(buf_ptr) => {
-            unsafe {
-                *out_buf = buf_ptr;
-                if !out_fin.is_null() {
-                    *out_fin = false;
-                }
-            }
-            HYPERII_OK
+    catch_unwind(AssertUnwindSafe(|| {
+        let c = unsafe { &mut *conn };
+        if c.tx_state.poisoned.load(Ordering::Acquire) {
+            return HYPERII_ERR_STATE_POISONED;
         }
-        None => HYPERII_ERR_DONE,
-    }
+        match c.inbound_zc_queue.pop_front() {
+            Some(buf_ptr) => {
+                unsafe {
+                    *out_buf = buf_ptr;
+                    if !out_fin.is_null() {
+                        *out_fin = false;
+                    }
+                }
+                HYPERII_OK
+            }
+            None => HYPERII_ERR_DONE,
+        }
+    }))
+    .unwrap_or(HYPERII_ERR_STATE_POISONED)
 }
 
 #[cfg(test)]

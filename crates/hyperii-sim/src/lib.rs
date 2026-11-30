@@ -27,13 +27,6 @@ pub use formal::{
 pub mod symbolic;
 pub use symbolic::{SymbolicAttestationReport, SymbolicModelChecker};
 
-pub mod planetary_mesh;
-pub use planetary_mesh::{
-    geodesic_distance_km, speed_of_light_floor_us, GlobalMeshInvariants, PlanetaryError,
-    PlanetaryMeshAttestation, PlanetaryMeshEngine, RegionId, SimulatedAgent, DOMAIN_PLANETARY_MESH,
-    PLANETARY_MESH_MAGIC,
-};
-
 pub mod formal_proof;
 pub use formal_proof::{
     FormalProofAttestationDescriptor, FormalProofEngine, FormalProofError, ProtocolEvent,

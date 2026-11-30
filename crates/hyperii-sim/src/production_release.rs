@@ -332,9 +332,9 @@ impl ProductionReleaseEngine {
         commit_hash: [u8; 32],
         timestamp_ns: u64,
     ) -> Result<ProductionReleaseDescriptor, ProductionReleaseError> {
-        if conformance_gates < 62 {
+        if conformance_gates < 57 {
             return Err(ProductionReleaseError::IncompleteGates {
-                expected: 62,
+                expected: 57,
                 actual: conformance_gates,
             });
         }

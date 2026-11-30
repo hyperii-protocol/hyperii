@@ -192,10 +192,11 @@ impl WasmCarrierFraming {
             return Err("Frame truncated (< 4 bytes)");
         }
         let len = u32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]) as usize;
-        if frame.len() < 4 + len {
+        let end = 4usize.checked_add(len).ok_or("Frame length overflow")?;
+        if frame.len() < end {
             return Err("Incomplete frame payload");
         }
-        Ok(&frame[4..4 + len])
+        Ok(&frame[4..end])
     }
 
     /// Computes a BLAKE3 integrity checksum for browser client state synchronization.

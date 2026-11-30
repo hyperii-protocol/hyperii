@@ -216,7 +216,8 @@ impl<'a> HesStructView<'a> {
         if !self.is_present(field_bit) {
             return None;
         }
-        let b = self.data_section.get(byte_offset..byte_offset + 4)?;
+        let end = byte_offset.checked_add(4)?;
+        let b = self.data_section.get(byte_offset..end)?;
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
@@ -225,7 +226,8 @@ impl<'a> HesStructView<'a> {
         if !self.is_present(field_bit) {
             return None;
         }
-        let b = self.data_section.get(byte_offset..byte_offset + 8)?;
+        let end = byte_offset.checked_add(8)?;
+        let b = self.data_section.get(byte_offset..end)?;
         Some(u64::from_le_bytes([
             b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
         ]))
@@ -242,7 +244,10 @@ pub fn verify_soa_column(
     count: usize,
     elem_size: usize,
 ) -> Result<(&[u8], usize), HesV3Error> {
-    if !(base_align_rem + col_offset).is_multiple_of(64) {
+    let aligned_pos = base_align_rem
+        .checked_add(col_offset)
+        .ok_or(HesV3Error::ArithmeticOverflow)?;
+    if !aligned_pos.is_multiple_of(64) {
         return Err(HesV3Error::UnalignedSimdColumn {
             offset: col_offset,
             required_align: 64,
@@ -267,7 +272,10 @@ pub fn verify_soa_column(
             end: col_end,
             cap: buf.len(),
         })?;
-    let next_aligned = (col_end + 63) & !63;
+    let next_aligned = col_end
+        .checked_add(63)
+        .ok_or(HesV3Error::ArithmeticOverflow)?
+        & !63;
     Ok((slice, next_aligned))
 }
 
@@ -362,10 +370,13 @@ pub fn decode_hes_record(
     for idx in 0..count {
         let (delta, u_tag) = decode_varint(buf)?;
         buf = &buf[u_tag..];
+        let delta_u32 = u32::try_from(delta).map_err(|_| HesV3Error::ArithmeticOverflow)?;
         cur_tag = if idx == 0 {
-            delta as u32
+            delta_u32
         } else {
-            cur_tag.wrapping_add(delta as u32)
+            cur_tag
+                .checked_add(delta_u32)
+                .ok_or(HesV3Error::ArithmeticOverflow)?
         };
         let kind = *buf.first().ok_or(HesV3Error::InvalidVarint)?;
         buf = &buf[1..];
@@ -444,6 +455,97 @@ pub fn decode_hes_record(
                 value: val,
             });
         }
+    }
+    Ok(out)
+}
+
+// ============================================================================
+// 4. PROFILE 0x04 (`HES-TEXT`) HUMAN-READABLE DIAGNOSTIC CODEC
+// ============================================================================
+
+fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0x0F) as usize] as char);
+    }
+    s
+}
+
+fn hex_decode(s: &str) -> Result<Vec<u8>, HesV3Error> {
+    if !s.len().is_multiple_of(2) {
+        return Err(HesV3Error::InvalidVarint);
+    }
+    let mut out = Vec::with_capacity(s.len() / 2);
+    let bytes = s.as_bytes();
+    for pair in bytes.as_chunks::<2>().0 {
+        let hi = (pair[0] as char)
+            .to_digit(16)
+            .ok_or(HesV3Error::InvalidVarint)? as u8;
+        let lo = (pair[1] as char)
+            .to_digit(16)
+            .ok_or(HesV3Error::InvalidVarint)? as u8;
+        out.push((hi << 4) | lo);
+    }
+    Ok(out)
+}
+
+/// Encode `HesField` slice into Profile `0x04` (`HES-Text`) line-delimited diagnostic representation.
+pub fn encode_hes_text(fields: &[HesField]) -> String {
+    let mut out = String::new();
+    for f in fields {
+        let line = match &f.value {
+            HesValue::Bool(b) => format!("{}:bool={}\n", f.tag, if *b { "true" } else { "false" }),
+            HesValue::U64(v) => format!("{}:u64={}\n", f.tag, v),
+            HesValue::I64(v) => format!("{}:i64={}\n", f.tag, v),
+            HesValue::Decimal { unscaled, scale } => {
+                format!("{}:dec={},scale={}\n", f.tag, unscaled, scale)
+            }
+            HesValue::Text(s) => format!("{}:text={}\n", f.tag, hex_encode(s.as_bytes())),
+            HesValue::Bytes(b) => format!("{}:bytes={}\n", f.tag, hex_encode(b)),
+        };
+        out.push_str(&line);
+    }
+    out
+}
+
+/// Decode Profile `0x04` (`HES-Text`) back into `Vec<HesField>`.
+pub fn decode_hes_text(input: &str) -> Result<Vec<HesField>, HesV3Error> {
+    let mut out = Vec::new();
+    for raw_line in input.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let (tag_str, rest) = line.split_once(':').ok_or(HesV3Error::InvalidVarint)?;
+        let tag: u32 = tag_str.parse().map_err(|_| HesV3Error::InvalidVarint)?;
+        let (kind, val_str) = rest.split_once('=').ok_or(HesV3Error::InvalidVarint)?;
+        let value = match kind {
+            "bool" => match val_str {
+                "true" => HesValue::Bool(true),
+                "false" => HesValue::Bool(false),
+                _ => return Err(HesV3Error::InvalidVarint),
+            },
+            "u64" => HesValue::U64(val_str.parse().map_err(|_| HesV3Error::InvalidVarint)?),
+            "i64" => HesValue::I64(val_str.parse().map_err(|_| HesV3Error::InvalidVarint)?),
+            "dec" => {
+                let (u_str, s_part) = val_str
+                    .split_once(",scale=")
+                    .ok_or(HesV3Error::InvalidVarint)?;
+                let unscaled: i128 = u_str.parse().map_err(|_| HesV3Error::InvalidVarint)?;
+                let scale: u8 = s_part.parse().map_err(|_| HesV3Error::InvalidVarint)?;
+                HesValue::Decimal { unscaled, scale }
+            }
+            "text" => {
+                let raw = hex_decode(val_str)?;
+                let s = String::from_utf8(raw).map_err(|_| HesV3Error::InvalidUtf8)?;
+                HesValue::Text(s)
+            }
+            "bytes" => HesValue::Bytes(hex_decode(val_str)?),
+            _ => return Err(HesV3Error::InvalidVarint),
+        };
+        out.push(HesField { tag, value });
     }
     Ok(out)
 }

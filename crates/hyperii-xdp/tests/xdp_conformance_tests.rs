@@ -89,6 +89,17 @@ fn integration_xdp_line_rate_filter_conformance() {
     assert_eq!(snap.rx_bytes, 64);
     assert_eq!(snap.redirected_xsk, 2);
     assert_eq!(snap.dropped_unknown_dcid, 0);
+
+    // Malformed packets (< 16B, bad header form bits 0b00, reserved PN length 0b11) dropped at line rate
+    let (act_short, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &[0x40; 15], 0);
+    assert_eq!(act_short, XdpAction::Drop(XdpDropReason::PayloadTooShort));
+    let (act_bad_form, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &[0x00; 24], 0);
+    assert_eq!(act_bad_form, XdpAction::Drop(XdpDropReason::InvalidFlags));
+    let mut reserved_pn = pkt_a;
+    reserved_pn[0] |= 0b0000_1100; // Reserved PN length bits 0b11
+    let (act_res_pn, _) = engine.inspect_packet(HYPERII_DEFAULT_PORT, &reserved_pn, 0);
+    assert_eq!(act_res_pn, XdpAction::Drop(XdpDropReason::InvalidFlags));
+    assert_eq!(engine.telemetry().dropped_malformed, 3);
 }
 
 #[test]

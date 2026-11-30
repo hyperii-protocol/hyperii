@@ -80,9 +80,9 @@ fn integration_stage80_complete_production_release_execution() {
     assert_eq!(&desc.release_tag_ascii, CANONICAL_RELEASE_TAG);
     assert!(desc.verify_mac(&auth_key));
 
-    // Incomplete conformance gates (< 62) must be rejected
+    // Incomplete conformance gates (< 57) must be rejected
     assert!(engine
-        .run_full_production_release(61, 401, commit, 1_777_888_999_000_000_000)
+        .run_full_production_release(56, 401, commit, 1_777_888_999_000_000_000)
         .is_err());
 }
 

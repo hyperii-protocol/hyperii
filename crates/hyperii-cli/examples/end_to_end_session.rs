@@ -2,12 +2,18 @@
 //! End-to-End Runnable Walkthrough of a Full HyperII v3.0 Session
 //! Run with: `cargo run --example end_to_end_session`
 
-use hyperii_crypto::{DomainContext, HgeiV3, MaheChunkPacket, TreeKesEngine};
+use hyperii_crypto::{DomainContext, HgeiV3, MaheChunkPacket, TreeKesEngine, XWingKeyPair};
 use hyperii_hcs::{
-    validate_badp_pipeline, verify_ai_human_hitl_gate, PipeRef, PipelineSlot, Tainted,
+    execute_badp_pipeline, validate_badp_pipeline, verify_ai_human_hitl_gate, BadpSlotOutcome,
+    PipeRef, PipelineSlot, Tainted,
 };
 use hyperii_hes::{encode_hes_slice_ptr, HesArenaVerifier, HesStructView};
-use hyperii_hnx::{ClassCreditPools, FlipDecision, FlipGatekeeper, HnxShortHeaderV3, TrafficClass};
+use hyperii_hnx::{
+    ClassCreditPools, FlipDecision, FlipGatekeeper, HnxLiveEndpoint, HnxShortHeaderV3, LiveRpcOp,
+    LiveRpcRequest, TrafficClass,
+};
+use std::net::UdpSocket;
+use std::thread;
 
 fn main() {
     println!("================================================================================");
@@ -17,6 +23,10 @@ fn main() {
     // Step 1: Self-Certifying 256-Bit (32B) HGEI v3 Identities (ADR-002)
     let client_hgei = HgeiV3::from_inception_bytes(b"client:mobile-wallet:genesis");
     let server_hgei = HgeiV3::from_inception_bytes(b"server:acme-order-service:genesis");
+    assert_eq!(
+        HgeiV3::from_bech32m(&client_hgei.to_bech32m()).unwrap(),
+        client_hgei
+    );
     println!(
         "1. [HGEI v3] Client Identity : {}",
         client_hgei.to_bech32m()
@@ -26,7 +36,12 @@ fn main() {
         server_hgei.to_bech32m()
     );
 
-    // Step 2: Post-Quantum X-Wing + MAHE Per-Chunk Bao Verification (ADR-003 & ADR-302)
+    // Step 2: Post-Quantum X-Wing KEM + MAHE Per-Chunk Bao Verification (ADR-003 & ADR-302)
+    let server_xwing = XWingKeyPair::generate(&[0x51u8; 32]);
+    let (xwing_ct, client_shared_secret) = server_xwing.encapsulate(&[0x62u8; 32]);
+    let server_shared_secret = server_xwing.decapsulate(&xwing_ct);
+    assert_eq!(client_shared_secret, server_shared_secret);
+
     let mut kes = TreeKesEngine::new(&[0x42; 32], 4);
     let pq_flight = vec![0xA5u8; 1600]; // 1.6 KB hybrid PQ flight
     let chunks = MaheChunkPacket::split_flight(1, &pq_flight);
@@ -36,9 +51,8 @@ fn main() {
     kes.advance_epoch_and_erase_past(1);
     assert!(kes.is_epoch_erased(0));
     println!(
-        "2. [MAHE + Tree-KES] Verified {} PQ chunks (Bao root {:02x?}) & erased epoch 0 seed.",
-        chunks.len(),
-        &chunks[0].flight_merkle_root[..4]
+        "2. [X-Wing + MAHE + Tree-KES] Established hybrid PQ secret, verified {} MAHE chunks & erased epoch 0.",
+        chunks.len()
     );
 
     // Step 3: HNX v3 16-Byte Short Header + 4-Pool CPCP Credit Acquisition (ADR-005, ADR-309, ADR-311)
@@ -101,7 +115,12 @@ fn main() {
         },
     ];
     validate_badp_pipeline(&pipeline).unwrap();
-    println!("5. [FLIP + BADP] Monotonic lease fence accepted & 2-step DAG pipeline verified.");
+    let outcomes = execute_badp_pipeline(&pipeline, |slot, inputs| {
+        Ok(vec![slot.slot_id; 16 + inputs.len()])
+    })
+    .unwrap();
+    assert!(matches!(outcomes[1], BadpSlotOutcome::Executed(_)));
+    println!("5. [FLIP + BADP] Monotonic lease fence accepted & 2-step DAG pipeline executed.");
 
     // Step 6: AI Agent Tainted<T> Sanitization & Dual-Signature HITL Gate (ADR-014)
     let untrusted_mcp_arg = Tainted::new_untrusted("ORD_2026_99812".to_string(), client_hgei);
@@ -124,7 +143,53 @@ fn main() {
         "6. [ADR-014 AI Safety] Sanitized Tainted<String> ({:?}) & verified FIDO2 HITL co-signature!",
         safe_order_id
     );
+
+    // Step 7: Live OS UDP Socket Loopback Exchange using X-Wing Derived Traffic Keys
+    let srv_udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let srv_addr = srv_udp.local_addr().unwrap();
+    let dcid = 0xCAFE_BABE_0000_0001u64;
+    let srv_thread = thread::spawn(move || {
+        let mut srv = HnxLiveEndpoint::new(dcid, &server_shared_secret, 1);
+        srv.serve_udp_requests(&srv_udp, 2).unwrap()
+    });
+    let cli_udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let mut cli = HnxLiveEndpoint::new(dcid, &client_shared_secret, 1);
+    let get_resp = cli
+        .call_udp(
+            &cli_udp,
+            srv_addr,
+            &LiveRpcRequest {
+                op: LiveRpcOp::Get,
+                op_id: 1,
+                idempotency_key: 0,
+                fencing_token: 0,
+                deadline_budget_us: 50_000,
+                payload: safe_order_id.as_bytes().to_vec(),
+            },
+        )
+        .unwrap();
+    assert_eq!(get_resp.status_code, 0);
+    let act_resp = cli
+        .call_udp(
+            &cli_udp,
+            srv_addr,
+            &LiveRpcRequest {
+                op: LiveRpcOp::Act,
+                op_id: 2,
+                idempotency_key: 0x5001,
+                fencing_token: 1,
+                deadline_budget_us: 50_000,
+                payload: arena,
+            },
+        )
+        .unwrap();
+    assert_eq!(act_resp.status_code, 0);
+    assert_eq!(srv_thread.join().unwrap(), 2);
+    println!(
+        "7. [Live UDP Socket] Completed 2 ChaCha20-Poly1305 encrypted HNX v3 RPCs over {}",
+        srv_addr
+    );
     println!("================================================================================");
-    println!("  ALL 6 PROTOCOL LAYERS EXECUTED & VERIFIED SUCCESSFULLY");
+    println!("  ALL 7 PROTOCOL LAYERS EXECUTED & VERIFIED OVER REAL UDP SOCKETS SUCCESSFULLY");
     println!("================================================================================");
 }

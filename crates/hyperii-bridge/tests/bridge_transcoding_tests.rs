@@ -107,10 +107,12 @@ fn integration_live_http_gateway_rest_graphql_mcp_and_a2a() {
     let r5 = send_http("GET /v3/health HTTP/1.1\r\nHost: localhost\r\n\r\n");
     assert!(r5.contains("\"status\":\"HEALTHY\""));
 
-    // 12. Interactive HyperII FUI Studio UI (/v3/studio)
+    // 12. Interactive HyperII FUI Studio UI (/v3/studio) — zero unresolved template placeholders
     let r7 = send_http("GET /v3/studio HTTP/1.1\r\nHost: localhost\r\n\r\n");
     assert!(r7.contains("HyperII v3.0.0-FINAL Interactive Studio"));
     assert!(r7.contains("border-radius: 0 !important"));
+    assert!(!r7.contains("{{"));
+    assert!(!r7.contains("}}"));
 
     assert_eq!(srv_handle.join().unwrap(), 12);
 }
