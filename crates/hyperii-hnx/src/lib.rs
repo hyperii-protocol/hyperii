@@ -2269,6 +2269,19 @@ pub use space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric::{
     MIN_HAOO_SITE_REROUTE_FIDELITY_PPM, PROFILE_AEROSOL_MIE_PHASE_CLEANUP,
     PROFILE_STRATO_SULFATE_LWIR_BYPASS, PROFILE_TEPHRA_PLUME_DIVERSITY_REROUTE,
 };
+pub mod space_ground_cv_anyonic_interplanetary_orographic_leewave_fabric;
+pub use space_ground_cv_anyonic_interplanetary_orographic_leewave_fabric::{
+    compute_haop_mac, derive_merkle_root_haop, derive_post_state_root_haop,
+    derive_telemetry_digest_haop, is_valid_haop_profile, make_test_haop_node, HaopDescriptor,
+    HaopError, HaopOrographicLeewaveEngine, HaopOrographicLeewaveNode, HaopValidatedBatch,
+    HAOP_DEFAULT_FLAGS, HAOP_DESCRIPTOR_BYTES, HAOP_DOMAIN_CONTEXT,
+    HAOP_FLAG_LEEWAVE_PHASE_CONJUGATED, HAOP_FLAG_PQ_AUTHENTICATED,
+    HAOP_FLAG_RIDGELINE_HANDOFF_ARMED, HAOP_FLAG_ROTOR_SHEAR_NULLIFIED, HAOP_MAGIC,
+    HAOP_WIRE_VERSION, MAX_HAOP_LATENCY_NS, MIN_HAOP_LEEWAVE_STREHL_LOCK_PPM,
+    MIN_HAOP_PHASE_CONJUGATION_FIDELITY_PPM, MIN_HAOP_RIDGELINE_LINK_MARGIN_DB_X100,
+    MIN_HAOP_ROTOR_SHEAR_REJECTION_PPM, PROFILE_DOWNWIND_RIDGE_DIVERSITY_MESH,
+    PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, PROFILE_ROTOR_EDDY_FEEDFORWARD_AO,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

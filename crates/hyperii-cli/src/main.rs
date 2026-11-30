@@ -506,6 +506,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_johnson_nyquist_guard::{
     make_test_snjn_node, SnjnDescriptor, SnjnJohnsonNyquistEngine, SnjnJohnsonNyquistNode,
     MAX_SNJN_LATENCY_NS, PROFILE_THREE_STAGE_TAN_THINFILM_RC, SNJN_DESCRIPTOR_BYTES, SNJN_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_seebeck_emf_guard::{
+    make_test_snse_node, SnseDescriptor, SnseSeebeckEmfEngine, SnseSeebeckEmfNode,
+    MAX_SNSE_LATENCY_NS, PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, SNSE_DESCRIPTOR_BYTES, SNSE_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1457,6 +1461,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric::{
     make_test_haoo_node, HaooDescriptor, HaooVolcanicPlumeEngine, HaooVolcanicPlumeNode,
     HAOO_DESCRIPTOR_BYTES, HAOO_MAGIC, MAX_HAOO_LATENCY_NS, PROFILE_STRATO_SULFATE_LWIR_BYPASS,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_orographic_leewave_fabric::{
+    make_test_haop_node, HaopDescriptor, HaopOrographicLeewaveEngine, HaopOrographicLeewaveNode,
+    HAOP_DESCRIPTOR_BYTES, HAOP_MAGIC, MAX_HAOP_LATENCY_NS, PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20195,6 +20203,78 @@ fn cmd_certify() {
         haoo_pass,
     );
 
+    let snse_mac_key = blake3_hash(b"CERTIFY-SNSE-MAC-KEY");
+    let snse_master = blake3_hash(b"CERTIFY-SNSE-MASTER");
+    let snse_target = blake3_hash(b"CERTIFY-SNSE-TARGET");
+    let mut snse_engine = SnseSeebeckEmfEngine::new(snse_mac_key, snse_master, snse_target);
+    let snse_genesis = snse_engine.last_state_root();
+    let snse_nodes: Vec<SnseSeebeckEmfNode> = (0..16).map(|i| make_test_snse_node(i, 1)).collect();
+    let (snse_desc, snse_wire) = snse_engine
+        .execute_and_latch(
+            PROFILE_CURRENT_REVERSAL_CHOPPER_NULL,
+            1,
+            &snse_nodes,
+            235_000,
+        )
+        .expect("Stage 387 SNSE lifecycle failure");
+    let snse_wire_ok = snse_wire.len() == SNSE_DESCRIPTOR_BYTES && snse_wire[0..4] == SNSE_MAGIC;
+    let mut snse_tampered = snse_wire;
+    snse_tampered[16] ^= 0x01;
+    let snse_tamper_ok = SnseDescriptor::verify_bytes(
+        &snse_tampered,
+        &snse_mac_key,
+        &snse_genesis,
+        Some(&snse_nodes),
+    )
+    .is_err();
+    let snse_pass = snse_wire_ok
+        && snse_tamper_ok
+        && snse_desc.epoch == 1
+        && snse_desc.profile_id == PROFILE_CURRENT_REVERSAL_CHOPPER_NULL
+        && snse_desc.evaluated_looms_count == 16
+        && snse_desc.tx_master_hgei == snse_master
+        && snse_desc.rx_target_hgei == snse_target
+        && snse_desc.execution_latency_ns <= MAX_SNSE_LATENCY_NS;
+    record_check(
+        "CONF-369",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Phosphor-Bronze Ribbon Loom & Seebeck Thermoelectric-EMF Nulling Guard Engine (ADR-001/004/005/011/302/304/309/419/618, Stage 387) [POST-CONF-300 ERA TELEMETRY GATE]",
+        snse_pass,
+    );
+
+    let haop_mac_key = blake3_hash(b"CERTIFY-HAOP-MAC-KEY");
+    let haop_master = blake3_hash(b"CERTIFY-HAOP-MASTER");
+    let haop_target = blake3_hash(b"CERTIFY-HAOP-TARGET");
+    let mut haop_engine = HaopOrographicLeewaveEngine::new(haop_mac_key, haop_master, haop_target);
+    let haop_genesis = haop_engine.last_state_root();
+    let haop_nodes: Vec<HaopOrographicLeewaveNode> =
+        (0..16).map(|i| make_test_haop_node(i, 1)).collect();
+    let (haop_desc, haop_wire) = haop_engine
+        .execute_and_latch(PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, 1, &haop_nodes, 255_000)
+        .expect("Stage 388 HAOP lifecycle failure");
+    let haop_wire_ok = haop_wire.len() == HAOP_DESCRIPTOR_BYTES && haop_wire[0..4] == HAOP_MAGIC;
+    let mut haop_tampered = haop_wire;
+    haop_tampered[16] ^= 0x01;
+    let haop_tamper_ok = HaopDescriptor::verify_bytes(
+        &haop_tampered,
+        &haop_mac_key,
+        &haop_genesis,
+        Some(&haop_nodes),
+    )
+    .is_err();
+    let haop_pass = haop_wire_ok
+        && haop_tamper_ok
+        && haop_desc.epoch == 1
+        && haop_desc.profile_id == PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ
+        && haop_desc.evaluated_nodes_count == 16
+        && haop_desc.tx_master_hgei == haop_master
+        && haop_desc.rx_target_hgei == haop_target
+        && haop_desc.execution_latency_ns <= MAX_HAOP_LATENCY_NS;
+    record_check(
+        "CONF-370",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Orographic Mountain-Lee-Wave & Standing Rotor Clear-Air Turbulence Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/420/619, Stage 388) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haop_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20204,7 +20284,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 368 / 368 MANDATORY GATES PASSED (100% Phase 184 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 370 / 370 MANDATORY GATES PASSED (100% Phase 185 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -54697,6 +54777,217 @@ fn run_haoo_volcanic_plume_stage386(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snse_seebeck_emf_stage387(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!(
+        "  HyperII Stage 387: Cryo Seebeck Thermoelectric-EMF Nulling Guard (SNSE) [CONF-369]"
+    );
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE387-SNSE-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE387-SNSE-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE387-SNSE-TARGET-HGEI");
+    let mut engine = SnseSeebeckEmfEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnseSeebeckEmfNode> = (0..8).map(|i| make_test_snse_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, 1, &nodes)
+            .expect("Stage 387 SNSE step1 validation failure");
+        println!("\n[1/3] Step 1: SNSE Ribbon-Loom & Seebeck EMF Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Ribbon Looms         : {} thermoelectric-compensated channels",
+            batch.evaluated_looms_count
+        );
+        println!(
+            "  • Mean Seebeck EMF Rejection          : {:.2} dB",
+            batch.mean_seebeck_emf_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Isothermal Anchor Fidelity     : {:.4}%",
+            batch.mean_isothermal_anchor_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Loom Merkle Root                    : {:02x?}...",
+            &batch.loom_merkle_root[..8]
+        );
+        println!("\nSNSE Seebeck EMF validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, 1, &nodes)
+            .expect("Stage 387 SNSE step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 235_000)
+            .expect("Stage 387 SNSE step2 failure");
+        println!("\n[2/3] Step 2: SNSE Zero-Trim Accuracy & Chopper Symmetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean DC Bias Zero-Trim Accuracy     : {:.4}%",
+            desc.mean_bias_zero_trim_accuracy_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Reversal Chopper Symmetry      : {:.4}%",
+            desc.mean_chopper_symmetry_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Residual EMF / Junction dT     : {} nV / {} mK",
+            desc.mean_residual_thermoelectric_nv, desc.mean_junction_delta_temp_mk
+        );
+        println!("\nSNSE telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, 1, &nodes, 235_000)
+        .expect("Stage 387 SNSE full lifecycle execution failure");
+    let decoded = SnseDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 387 SNSE wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNSE Seebeck EMF State Latching & MAC:");
+    println!(
+        "  • SNSE Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNSE, Seebeck Rejection = {:.2} dB)",
+        wire.len(),
+        desc.mean_seebeck_emf_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNSE-SEEBECK-EMF-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  SEEBECK THERMOELECTRIC-EMF GUARD (SNSE)               : CERTIFIED (Stage 387 / CONF-369)"
+    );
+    println!(
+        "  Total Stage 387 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haop_orographic_leewave_stage388(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 388: Orographic Mountain-Lee-Wave Fabric (HAOP) [CONF-370]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE388-HAOP-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE388-HAOP-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE388-HAOP-TARGET-HGEI");
+    let mut engine = HaopOrographicLeewaveEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaopOrographicLeewaveNode> = (0..8).map(|i| make_test_haop_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, 1, &nodes)
+            .expect("Stage 388 HAOP step1 validation failure");
+        println!("\n[1/3] Step 1: HAOP Orographic Lee-Wave Merkle Root:");
+        println!(
+            "  • Evaluated Ridgeline Ground Sites    : {} lee-wave compensated links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Lee-Wave Strehl Lock           : {:.4}%",
+            batch.mean_leewave_strehl_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Standing Rotor Shear Rejection : {:.4}%",
+            batch.mean_rotor_shear_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Lee-Wave Merkle Root                : {:02x?}...",
+            &batch.leewave_merkle_root[..8]
+        );
+        println!("\nHAOP orographic lee-wave validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, 1, &nodes)
+            .expect("Stage 388 HAOP step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 388 HAOP step2 failure");
+        println!("\n[2/3] Step 2: HAOP Ridgeline Margin & Phase Conjugation:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Ridgeline Optical Link Margin  : {:.2} dB",
+            desc.mean_ridgeline_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Phase-Conjugation Fidelity     : {:.4}%",
+            desc.mean_phase_conjugation_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Updraft / Lee Wavelength       : {:.1} m/s / {:.1} km",
+            desc.mean_vertical_updraft_dm_s as f64 / 10.0,
+            desc.mean_leewave_wavelength_hm as f64 / 10.0
+        );
+        println!("\nHAOP telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_OROG_TOMOGRAPHIC_PHASE_CONJ, 1, &nodes, 255_000)
+        .expect("Stage 388 HAOP full lifecycle execution failure");
+    let decoded = HaopDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 388 HAOP wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOP Orographic Lee-Wave State Latching & MAC:");
+    println!(
+        "  • HAOP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOP, Ridgeline Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_ridgeline_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOP-OROGRAPHIC-LEEWAVE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  OROGRAPHIC LEE-WAVE FABRIC (HAOP)                     : CERTIFIED (Stage 388 / CONF-370 - Phase 185 Complete)"
+    );
+    println!(
+        "  Total Stage 388 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -64914,6 +65205,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoo_volcanic_plume_stage386(action);
         }
+        "snse" | "seebeck-emf" | "thermoelectric-emf" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snse_seebeck_emf_stage387(action);
+        }
+        "haop" | "orographic-leewave" | "lee-wave" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haop_orographic_leewave_stage388(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -66019,7 +66318,13 @@ entity OrderGateway {
                 "  hyperii haoo [init|telemetry|latch]           Execute Space-Ground Volcanic Ash & Aerosol Plume Fabric (Stage 386)"
             );
             println!(
-                "  hyperii certify                               Run 368-gate IETF normative conformance attestation (100% Phase 184 Complete)"
+                "  hyperii snse [init|telemetry|latch]           Execute Cryo Seebeck Thermoelectric-EMF Nulling Guard Engine (Stage 387)"
+            );
+            println!(
+                "  hyperii haop [init|telemetry|latch]           Execute Space-Ground Orographic Mountain-Lee-Wave Fabric (Stage 388)"
+            );
+            println!(
+                "  hyperii certify                               Run 370-gate IETF normative conformance attestation (100% Phase 185 Complete)"
             );
         }
     }

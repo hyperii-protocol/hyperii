@@ -2296,6 +2296,18 @@ pub use nanowire_topological_braiding_cryo_johnson_nyquist_guard::{
     SNJN_DOMAIN_CONTEXT, SNJN_FLAG_NYQUIST_FLOOR_LOCKED, SNJN_FLAG_PQ_AUTHENTICATED,
     SNJN_FLAG_RC_LADDER_THERMALIZED, SNJN_FLAG_SHUNT_CAP_BYPASSED, SNJN_MAGIC, SNJN_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_seebeck_emf_guard;
+pub use nanowire_topological_braiding_cryo_seebeck_emf_guard::{
+    compute_snse_mac, derive_merkle_root_snse, derive_post_state_root_snse,
+    derive_telemetry_digest_snse, is_valid_snse_profile, make_test_snse_node, SnseDescriptor,
+    SnseError, SnseSeebeckEmfEngine, SnseSeebeckEmfNode, SnseValidatedBatch, MAX_SNSE_LATENCY_NS,
+    MIN_SNSE_BIAS_ZERO_TRIM_ACCURACY_PPM, MIN_SNSE_CHOPPER_SYMMETRY_PPM,
+    MIN_SNSE_ISOTHERMAL_ANCHOR_FIDELITY_PPM, MIN_SNSE_SEEBECK_EMF_REJECTION_DB_X100,
+    PROFILE_CURRENT_REVERSAL_CHOPPER_NULL, PROFILE_ISOTHERMAL_SAPPHIRE_ANCHOR_SHUNT,
+    PROFILE_NB_CRYO_RIBBON_SYMMETRIC_PAIR, SNSE_DEFAULT_FLAGS, SNSE_DESCRIPTOR_BYTES,
+    SNSE_DOMAIN_CONTEXT, SNSE_FLAG_ISOTHERMAL_ANCHOR_LOCKED, SNSE_FLAG_PQ_AUTHENTICATED,
+    SNSE_FLAG_REVERSAL_CHOPPED, SNSE_FLAG_SEEBECK_EMF_NULLED, SNSE_MAGIC, SNSE_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
