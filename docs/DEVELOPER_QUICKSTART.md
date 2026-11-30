@@ -81,7 +81,8 @@ entity OrderService {
 # 1. Lint contract for tag ordering, reserved tag safety & capability annotations
 cargo run --release --bin hyperii -- contract lint specs/contracts/commerce_and_agent.hcs
 
-# 2. Generate zero-copy bindings for Rust, TypeScript, Python, C#, and C99
+# 2. Generate zero-copy bindings or a complete 5-language bundle (Rust, TypeScript, Python, C#, C99)
+cargo run --release --bin hyperii -- contract bundle specs/contracts/commerce_and_agent.hcs --out-dir target/release/bundle_commerce
 cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs rust
 cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs ts
 cargo run --release --bin hyperii -- contract codegen specs/contracts/commerce_and_agent.hcs python
@@ -124,8 +125,11 @@ dotnet run --project sdks/dotnet/HyperII.Sdk.csproj --configuration Release
 ## 6. Step 4: Run Live Head-to-Head Benchmarks, Conformance Certification & Fuzzing
 
 ```powershell
-# Generate and verify the signed 13-gate IETF Conformance Certificate (CONF-001..CONF-013)
+# Generate and verify the signed 57-gate IETF Conformance Certificate (CONF-001..CONF-057)
 cargo run --release --bin hyperii -- certify
+
+# Verify real WebAssembly browser compilation (wasm32-unknown-unknown + wasm-bindgen)
+cargo check -p hyperii-wasm --target wasm32-unknown-unknown
 
 # Compare HyperII v3 against gRPC/Protobuf, REST/JSON, and GraphQL on your CPU
 cargo run --release --bin hyperii -- bench-compare
@@ -139,9 +143,9 @@ cargo run --release --bin hyperii -- fuzz 2026 5000
 
 ---
 
-## 7. Step 5: Run Automated 12-Endpoint Diagnostic Client Sweep
+## 7. Step 5: Run Automated 13-Endpoint Diagnostic Client Sweep
 
 ```powershell
-# Verify all 12 live protocol boundaries against any running Studio or Gateway
+# Verify all 13 live protocol boundaries against any running Studio or Gateway
 cargo run --release --bin hyperii -- client 127.0.0.1:8080
 ```

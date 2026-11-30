@@ -40,7 +40,7 @@ When modern companies build a real product using a **"Hybrid API System"** (REST
 
 HyperII v3.0 does not ask adopters for "blind trust in an author"—it provides **machine-verifiable mathematical proof**:
 
-1. **Memory Safety (`#![forbid(unsafe_code)]`):** Enforced by the Rust compiler across all 8 protocol, cryptographic, wire, routing, compiler, bridge, and simulator crates.
+1. **Memory Safety (`#![forbid(unsafe_code)]`):** Enforced by the Rust compiler across all 9 pure-Rust protocol, cryptographic, wire, routing, compiler, bridge, XDP, simulator, and CLI crates (plus `#![deny(unsafe_code)]` in `hyperii-wasm` for `wasm-bindgen` macro glue only, and an isolated, `catch_unwind`-guarded C-ABI boundary in `hyperii-ffi` — 11 workspace crates total).
 2. **Symbolic Cryptographic Proof ([`specs/tamarin/noise_xx_ik_xwing_v3.spthy`](../specs/tamarin/noise_xx_ik_xwing_v3.spthy)):** Proves post-quantum hybrid session key secrecy, forward secrecy (`Tree-KES`), and identity hiding.
 3. **Distributed State-Machine Proof ([`specs/tlaplus/HNX_FLIP_CPCP_v3.tla`](../specs/tlaplus/HNX_FLIP_CPCP_v3.tla)):** Proves `Safety_NoZombieSideEffects`, `Safety_NoDoubleExecution`, and `Liveness_P0P1NeverStarvedByP3`.
 4. **Bounded Model Checking ([`specs/kani/harnesses.rs`](../specs/kani/harnesses.rs)):** Proves zero arithmetic overflow or out-of-bounds slice access in `HesArenaVerifier` and `HnxShortHeaderV3::reconstruct_full_pn`.

@@ -20,6 +20,13 @@ Updated automatically at session end per `GEMINI.md` so work resumes seamlessly 
 2. **Real Browser WASM Bindings (`hyperii-wasm`):** Configured `crate-type = ["cdylib", "rlib"]` with `wasm-bindgen 0.2.130` and `js-sys 0.3.107`; exposed `#[wasm_bindgen] HyperIISession` with real `X-Wing` handshake, `HES-Aligned v3` framing, `ChaCha20-Poly1305` AEAD sealing/opening with replay-window enforcement, `CPCP` priority tagging (`P0`–`P3`), and `FLIP` idempotency/fencing. Verified via `cargo check -p hyperii-wasm --target wasm32-unknown-unknown`.
 3. **Doc Sync & Hygiene:** Rewrote `README.md` (9.8 KB) and trimmed `CHANGELOG.md` (4.0 KB) to match only the real thin-waist v3.0 core; upgraded `CONF-004` & `CONF-016` in `certify.rs`; updated `.dockerignore` to exclude `docs/` and `target/`; updated `deny.toml` and `scripts/verify-all.{ps1,sh}`.
 
+### Release Harmonization, Contract Bundles & Studio Verification (`v3.0.0-FINAL`)
+1. **Auxiliary Docs & Launchers Harmonized:** Updated `docs/DEVELOPER_QUICKSTART.md`, `audits/STANDARDS_SUBMISSION_AND_RELEASE_GUIDE.md`, `docs/ARCHITECTURE_COMPARISON_WHITEPAPER.md`, `run_studio.ps1`, and `run_studio.sh` to match the verified thin-waist v3.0 core (`11` crates, `371/371` tests, `57/57` conformance gates `CONF-001..CONF-057`, `13`-endpoint diagnostic sweep).
+2. **All 3 Normative `.hcs` Contract Bundles Verified:** Ran `hyperii contract lint` + `hyperii contract bundle` across `commerce_and_agent.hcs`, `mesh_iot_telemetry.hcs`, and `financial_settlement.hcs`, compiling generated Rust (`-D warnings`), C99 (`-Wall -Wextra -Werror`), and Python 3 outputs cleanly.
+3. **Live FUI Command Matrix Studio Verified:** Ran `run_studio.ps1 -NoBrowser` -> `hyperii client 127.0.0.1:8080` (`13/13` endpoints passed) -> `stop_studio.ps1` (clean PID termination, port release, and log cleanup).
+4. **POSIX Parity Verified:** Normalized `run_studio.sh` and `stop_studio.sh` to pure LF (`\n`), verified all 5 POSIX `.sh` scripts with `bash -n`, and passed all 9 enterprise gates of `scripts/verify-all.ps1`.
+5. **Release Tags:** `v3.0.0-core-locked` and `v3.0.0-FINAL` pushed to both `origin` (GitLab) and `github` (GitHub).
+
 ---
 
 ## 2. Cross-OS Sync & Untracked Local Exclusions
