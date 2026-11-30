@@ -2130,6 +2130,19 @@ pub use space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric::{
     PROFILE_LAGRANGE_HALO_KEEP_OUT_BRIDGE, PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH,
     PROFILE_MICROMETEOROID_FLUX_DODGE_ARRAY,
 };
+pub mod space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric;
+pub use space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric::{
+    compute_haoe_mac, derive_merkle_root_haoe, derive_post_state_root_haoe,
+    derive_telemetry_digest_haoe, is_valid_haoe_profile, make_test_haoe_node, HaoeDescriptor,
+    HaoeEarthshineGlareEngine, HaoeEarthshineGlareNode, HaoeError, HaoeValidatedBatch,
+    HAOE_DEFAULT_FLAGS, HAOE_DESCRIPTOR_BYTES, HAOE_DOMAIN_CONTEXT,
+    HAOE_FLAG_ALBEDO_CHOPPER_LOCKED, HAOE_FLAG_LYOT_STOP_ALIGNED, HAOE_FLAG_PQ_AUTHENTICATED,
+    HAOE_FLAG_SPATIAL_NOTCH_ACTIVE, HAOE_MAGIC, HAOE_WIRE_VERSION, MAX_HAOE_LATENCY_NS,
+    MIN_HAOE_ALBEDO_FILTER_STABILITY_PPM, MIN_HAOE_GLARE_REJECTION_PPM,
+    MIN_HAOE_TERMINATOR_LINK_MARGIN_DB_X100, MIN_HAOE_WAVEFRONT_CONTRAST_PPM,
+    PROFILE_ALBEDO_LYOT_CORONAGRAPH_NULL, PROFILE_PHASE_LOCKED_TERMINATOR_TRACK,
+    PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

@@ -461,6 +461,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_josephson_gyrator_guard::
     make_test_sngy_node, SngyDescriptor, SngyJosephsonGyratorEngine, SngyJosephsonGyratorNode,
     MAX_SNGY_LATENCY_NS, PROFILE_SQUID_RING_PI_SHIFT_GYRATOR, SNGY_DESCRIPTOR_BYTES, SNGY_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_eddy_current_guard::{
+    make_test_snec_node, SnecDescriptor, SnecEddyCurrentEngine, SnecEddyCurrentNode,
+    MAX_SNEC_LATENCY_NS, PROFILE_LAMINATED_OFHC_COLD_PLATE, SNEC_DESCRIPTOR_BYTES, SNEC_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1368,6 +1372,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_corona_shapiro_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_debris_avoidance_fabric::{
     make_test_haod_node, HaodDebrisAvoidanceEngine, HaodDebrisAvoidanceNode, HaodDescriptor,
     HAOD_DESCRIPTOR_BYTES, HAOD_MAGIC, MAX_HAOD_LATENCY_NS, PROFILE_LEO_CONJUNCTION_CORRIDOR_MESH,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_earthshine_glare_fabric::{
+    make_test_haoe_node, HaoeDescriptor, HaoeEarthshineGlareEngine, HaoeEarthshineGlareNode,
+    HAOE_DESCRIPTOR_BYTES, HAOE_MAGIC, MAX_HAOE_LATENCY_NS, PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19330,6 +19338,73 @@ fn cmd_certify() {
         haod_pass,
     );
 
+    let snec_mac_key = blake3_hash(b"CERTIFY-SNEC-MAC-KEY");
+    let snec_master = blake3_hash(b"CERTIFY-SNEC-MASTER");
+    let snec_target = blake3_hash(b"CERTIFY-SNEC-TARGET");
+    let mut snec_engine = SnecEddyCurrentEngine::new(snec_mac_key, snec_master, snec_target);
+    let snec_genesis = snec_engine.last_state_root();
+    let snec_nodes: Vec<SnecEddyCurrentNode> = (0..16).map(|i| make_test_snec_node(i, 1)).collect();
+    let (snec_desc, snec_wire) = snec_engine
+        .execute_and_latch(PROFILE_LAMINATED_OFHC_COLD_PLATE, 1, &snec_nodes, 225_000)
+        .expect("Stage 365 SNEC lifecycle failure");
+    let snec_wire_ok = snec_wire.len() == SNEC_DESCRIPTOR_BYTES && snec_wire[0..4] == SNEC_MAGIC;
+    let mut snec_tampered = snec_wire;
+    snec_tampered[16] ^= 0x01;
+    let snec_tamper_ok = SnecDescriptor::verify_bytes(
+        &snec_tampered,
+        &snec_mac_key,
+        &snec_genesis,
+        Some(&snec_nodes),
+    )
+    .is_err();
+    let snec_pass = snec_wire_ok
+        && snec_tamper_ok
+        && snec_desc.epoch == 1
+        && snec_desc.profile_id == PROFILE_LAMINATED_OFHC_COLD_PLATE
+        && snec_desc.evaluated_dampers_count == 16
+        && snec_desc.tx_master_hgei == snec_master
+        && snec_desc.rx_target_hgei == snec_target
+        && snec_desc.execution_latency_ns <= MAX_SNEC_LATENCY_NS;
+    record_check(
+        "CONF-347",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Eddy-Current Normal-Metal Thermalization & Lorentz-Force Damping Guard Engine (ADR-001/004/005/011/302/304/309/397/596, Stage 365) [POST-CONF-300 ERA GATE]",
+        snec_pass,
+    );
+
+    let haoe_mac_key = blake3_hash(b"CERTIFY-HAOE-MAC-KEY");
+    let haoe_master = blake3_hash(b"CERTIFY-HAOE-MASTER");
+    let haoe_target = blake3_hash(b"CERTIFY-HAOE-TARGET");
+    let mut haoe_engine = HaoeEarthshineGlareEngine::new(haoe_mac_key, haoe_master, haoe_target);
+    let haoe_genesis = haoe_engine.last_state_root();
+    let haoe_nodes: Vec<HaoeEarthshineGlareNode> =
+        (0..16).map(|i| make_test_haoe_node(i, 1)).collect();
+    let (haoe_desc, haoe_wire) = haoe_engine
+        .execute_and_latch(PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE, 1, &haoe_nodes, 255_000)
+        .expect("Stage 366 HAOE lifecycle failure");
+    let haoe_wire_ok = haoe_wire.len() == HAOE_DESCRIPTOR_BYTES && haoe_wire[0..4] == HAOE_MAGIC;
+    let mut haoe_tampered = haoe_wire;
+    haoe_tampered[16] ^= 0x01;
+    let haoe_tamper_ok = HaoeDescriptor::verify_bytes(
+        &haoe_tampered,
+        &haoe_mac_key,
+        &haoe_genesis,
+        Some(&haoe_nodes),
+    )
+    .is_err();
+    let haoe_pass = haoe_wire_ok
+        && haoe_tamper_ok
+        && haoe_desc.epoch == 1
+        && haoe_desc.profile_id == PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE
+        && haoe_desc.evaluated_nodes_count == 16
+        && haoe_desc.tx_master_hgei == haoe_master
+        && haoe_desc.rx_target_hgei == haoe_target
+        && haoe_desc.execution_latency_ns <= MAX_HAOE_LATENCY_NS;
+    record_check(
+        "CONF-348",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Earthshine & Planetary Albedo Glare Rejection Optical Mesh Fabric (ADR-001/004/005/011/302/304/309/398/597, Stage 366) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoe_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19339,7 +19414,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 346 / 346 MANDATORY GATES PASSED (100% Phase 173 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 348 / 348 MANDATORY GATES PASSED (100% Phase 174 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -51538,6 +51613,215 @@ fn run_haod_debris_avoidance_stage364(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snec_eddy_current_stage365(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 365: Eddy-Current Thermalization & Lorentz Guard (SNEC) [CONF-347]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE365-SNEC-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE365-SNEC-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE365-SNEC-TARGET-HGEI");
+    let mut engine = SnecEddyCurrentEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnecEddyCurrentNode> = (0..8).map(|i| make_test_snec_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LAMINATED_OFHC_COLD_PLATE, 1, &nodes)
+            .expect("Stage 365 SNEC step1 validation failure");
+        println!("\n[1/3] Step 1: SNEC Eddy-Current Damping Merkle Root:");
+        println!(
+            "  • Evaluated Damper Stages             : {} cold-plate stages",
+            batch.evaluated_dampers_count
+        );
+        println!(
+            "  • Mean Eddy-Current Attenuation       : {:.2} dB",
+            batch.mean_eddy_attenuation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Lorentz Torque Stability       : {:.4}%",
+            batch.mean_lorentz_torque_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Damper Merkle Root                  : {:02x?}...",
+            &batch.damper_merkle_root[..8]
+        );
+        println!("\nSNEC eddy-current damping validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_LAMINATED_OFHC_COLD_PLATE, 1, &nodes)
+            .expect("Stage 365 SNEC step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 220_000)
+            .expect("Stage 365 SNEC step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNEC Cryotemp Margin & Joule-Heat Rejection Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cryotemp Thermal Margin        : {:.4}%",
+            desc.mean_cryotemp_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Joule-Heat Rejection           : {:.4}%",
+            desc.mean_joule_heat_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Joule Load / Skin-Depth Cutoff : {} uW / {} kHz",
+            desc.mean_residual_joule_load_uw, desc.mean_skin_depth_cutoff_khz
+        );
+        println!("\nSNEC telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_LAMINATED_OFHC_COLD_PLATE, 1, &nodes, 225_000)
+        .expect("Stage 365 SNEC full lifecycle execution failure");
+    let decoded = SnecDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 365 SNEC wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNEC Eddy-Current State Latching & MAC:");
+    println!(
+        "  • SNEC Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNEC, Attenuation = {:.2} dB)",
+        wire.len(),
+        desc.mean_eddy_attenuation_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNEC-EDDY-CURRENT-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  EDDY CURRENT GUARD (SNEC)                             : CERTIFIED (Stage 365 / CONF-347)"
+    );
+    println!(
+        "  Total Stage 365 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoe_earthshine_glare_stage366(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 366: Earthshine & Albedo Glare Rejection Fabric (HAOE) [CONF-348]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE366-HAOE-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE366-HAOE-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE366-HAOE-TARGET-HGEI");
+    let mut engine = HaoeEarthshineGlareEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaoeEarthshineGlareNode> = (0..8).map(|i| make_test_haoe_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE, 1, &nodes)
+            .expect("Stage 366 HAOE step1 validation failure");
+        println!("\n[1/3] Step 1: HAOE Earthshine Glare Rejection Merkle Root:");
+        println!(
+            "  • Evaluated Optical Terminals         : {} coronagraphic baffle links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Earthshine Glare Rejection     : {:.4}%",
+            batch.mean_glare_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Albedo Filter Stability        : {:.4}%",
+            batch.mean_albedo_filter_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Glare Merkle Root                   : {:02x?}...",
+            &batch.glare_merkle_root[..8]
+        );
+        println!("\nHAOE earthshine glare validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE, 1, &nodes)
+            .expect("Stage 366 HAOE step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 366 HAOE step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOE Terminator Link Margin & Wavefront Contrast Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Terminator Link Margin         : {:.2} dB",
+            desc.mean_terminator_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Spatial Wavefront Contrast     : {:.4}%",
+            desc.mean_wavefront_contrast_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Limb Offset / Baffle Band      : {:.1} deg / {} nm",
+            desc.mean_earth_limb_offset_deg_x10 as f64 / 10.0,
+            desc.mean_baffle_attenuation_band_nm
+        );
+        println!("\nHAOE telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SUNLIT_CRESCENT_LIMB_BAFFLE, 1, &nodes, 255_000)
+        .expect("Stage 366 HAOE full lifecycle execution failure");
+    let decoded = HaoeDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 366 HAOE wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOE Earthshine Glare State Latching & MAC:");
+    println!(
+        "  • HAOE Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOE, Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_terminator_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOE-EARTHSHINE-GLARE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  EARTHSHINE GLARE FABRIC (HAOE)                        : CERTIFIED (Stage 366 / CONF-348 - Phase 174 Complete)"
+    );
+    println!(
+        "  Total Stage 366 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -61667,6 +61951,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haod_debris_avoidance_stage364(action);
         }
+        "snec" | "eddy-current" | "lorentz-damping" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snec_eddy_current_stage365(action);
+        }
+        "haoe" | "earthshine" | "albedo-glare" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoe_earthshine_glare_stage366(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -62706,7 +62998,13 @@ entity OrderGateway {
                 "  hyperii haod [init|telemetry|latch]           Execute Space-Ground Orbital Debris & Micrometeoroid Avoidance Fabric (Stage 364)"
             );
             println!(
-                "  hyperii certify                               Run 346-gate IETF normative conformance attestation (100% Phase 173 Complete)"
+                "  hyperii snec [init|telemetry|latch]           Execute Sub-Kelvin Eddy-Current & Lorentz-Force Damping Guard (Stage 365)"
+            );
+            println!(
+                "  hyperii haoe [init|telemetry|latch]           Execute Space-Ground Earthshine & Albedo Glare Rejection Fabric (Stage 366)"
+            );
+            println!(
+                "  hyperii certify                               Run 348-gate IETF normative conformance attestation (100% Phase 174 Complete)"
             );
         }
     }

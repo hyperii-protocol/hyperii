@@ -2160,6 +2160,18 @@ pub use nanowire_topological_braiding_cryo_josephson_gyrator_guard::{
     SNGY_DOMAIN_CONTEXT, SNGY_FLAG_NONRECIPROCAL_LOCKED, SNGY_FLAG_PQ_AUTHENTICATED,
     SNGY_FLAG_PUMP_ISOLATION_ACTIVE, SNGY_FLAG_QUARTER_WAVE_SHUNTED, SNGY_MAGIC, SNGY_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_eddy_current_guard;
+pub use nanowire_topological_braiding_cryo_eddy_current_guard::{
+    compute_snec_mac, derive_merkle_root_snec, derive_post_state_root_snec,
+    derive_telemetry_digest_snec, is_valid_snec_profile, make_test_snec_node, SnecDescriptor,
+    SnecEddyCurrentEngine, SnecEddyCurrentNode, SnecError, SnecValidatedBatch, MAX_SNEC_LATENCY_NS,
+    MIN_SNEC_CRYOTEMP_MARGIN_PPM, MIN_SNEC_EDDY_ATTENUATION_DB_X100,
+    MIN_SNEC_JOULE_HEAT_REJECTION_PPM, MIN_SNEC_LORENTZ_TORQUE_STABILITY_PPM,
+    PROFILE_HALBACH_LORENTZ_DAMPING_RING, PROFILE_LAMINATED_OFHC_COLD_PLATE,
+    PROFILE_SLOTTED_NB_SHIELD_SHUNT, SNEC_DEFAULT_FLAGS, SNEC_DESCRIPTOR_BYTES,
+    SNEC_DOMAIN_CONTEXT, SNEC_FLAG_EDDY_DAMPED, SNEC_FLAG_LORENTZ_BALANCED,
+    SNEC_FLAG_PQ_AUTHENTICATED, SNEC_FLAG_THERMAL_STRAPS_LOCKED, SNEC_MAGIC, SNEC_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
