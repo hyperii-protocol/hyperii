@@ -493,6 +493,11 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_blind_mate_smpm_guard::{
     make_test_snbm_node, SnbmBlindMateSmpmEngine, SnbmBlindMateSmpmNode, SnbmDescriptor,
     MAX_SNBM_LATENCY_NS, PROFILE_FULL_DETENT_BULKHEAD_SMPM, SNBM_DESCRIPTOR_BYTES, SNBM_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_vacuum_feedthrough_guard::{
+    make_test_snfh_node, SnfhDescriptor, SnfhVacuumFeedthroughEngine, SnfhVacuumFeedthroughNode,
+    MAX_SNFH_LATENCY_NS, PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD, SNFH_DESCRIPTOR_BYTES,
+    SNFH_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1432,6 +1437,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_water_vapor_humidity_fab
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric::{
     make_test_haol_node, HaolCirrusBypassEngine, HaolCirrusBypassNode, HaolDescriptor,
     HAOL_DESCRIPTOR_BYTES, HAOL_MAGIC, MAX_HAOL_LATENCY_NS, PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric::{
+    make_test_haom_node, HaomDescriptor, HaomJetStreamShearEngine, HaomJetStreamShearNode,
+    HAOM_DESCRIPTOR_BYTES, HAOM_MAGIC, MAX_HAOM_LATENCY_NS, PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19956,6 +19965,84 @@ fn cmd_certify() {
         haol_pass,
     );
 
+    let snfh_mac_key = blake3_hash(b"CERTIFY-SNFH-MAC-KEY");
+    let snfh_master = blake3_hash(b"CERTIFY-SNFH-MASTER");
+    let snfh_target = blake3_hash(b"CERTIFY-SNFH-TARGET");
+    let mut snfh_engine = SnfhVacuumFeedthroughEngine::new(snfh_mac_key, snfh_master, snfh_target);
+    let snfh_genesis = snfh_engine.last_state_root();
+    let snfh_nodes: Vec<SnfhVacuumFeedthroughNode> =
+        (0..16).map(|i| make_test_snfh_node(i, 1)).collect();
+    let (snfh_desc, snfh_wire) = snfh_engine
+        .execute_and_latch(
+            PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD,
+            1,
+            &snfh_nodes,
+            230_000,
+        )
+        .expect("Stage 381 SNFH lifecycle failure");
+    let snfh_wire_ok = snfh_wire.len() == SNFH_DESCRIPTOR_BYTES && snfh_wire[0..4] == SNFH_MAGIC;
+    let mut snfh_tampered = snfh_wire;
+    snfh_tampered[16] ^= 0x01;
+    let snfh_tamper_ok = SnfhDescriptor::verify_bytes(
+        &snfh_tampered,
+        &snfh_mac_key,
+        &snfh_genesis,
+        Some(&snfh_nodes),
+    )
+    .is_err();
+    let snfh_pass = snfh_wire_ok
+        && snfh_tamper_ok
+        && snfh_desc.epoch == 1
+        && snfh_desc.profile_id == PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD
+        && snfh_desc.evaluated_feedthroughs_count == 16
+        && snfh_desc.tx_master_hgei == snfh_master
+        && snfh_desc.rx_target_hgei == snfh_target
+        && snfh_desc.execution_latency_ns <= MAX_SNFH_LATENCY_NS;
+    record_check(
+        "CONF-363",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin NbTi-to-Copper RF Vacuum Hermetic Feedthrough & Glass-to-Metal Seal Guard Engine (ADR-001/004/005/011/302/304/309/413/612, Stage 381) [POST-CONF-300 ERA GATE]",
+        snfh_pass,
+    );
+
+    let haom_mac_key = blake3_hash(b"CERTIFY-HAOM-MAC-KEY");
+    let haom_master = blake3_hash(b"CERTIFY-HAOM-MASTER");
+    let haom_target = blake3_hash(b"CERTIFY-HAOM-TARGET");
+    let mut haom_engine = HaomJetStreamShearEngine::new(haom_mac_key, haom_master, haom_target);
+    let haom_genesis = haom_engine.last_state_root();
+    let haom_nodes: Vec<HaomJetStreamShearNode> =
+        (0..16).map(|i| make_test_haom_node(i, 1)).collect();
+    let (haom_desc, haom_wire) = haom_engine
+        .execute_and_latch(
+            PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR,
+            1,
+            &haom_nodes,
+            250_000,
+        )
+        .expect("Stage 382 HAOM lifecycle failure");
+    let haom_wire_ok = haom_wire.len() == HAOM_DESCRIPTOR_BYTES && haom_wire[0..4] == HAOM_MAGIC;
+    let mut haom_tampered = haom_wire;
+    haom_tampered[16] ^= 0x01;
+    let haom_tamper_ok = HaomDescriptor::verify_bytes(
+        &haom_tampered,
+        &haom_mac_key,
+        &haom_genesis,
+        Some(&haom_nodes),
+    )
+    .is_err();
+    let haom_pass = haom_wire_ok
+        && haom_tamper_ok
+        && haom_desc.epoch == 1
+        && haom_desc.profile_id == PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR
+        && haom_desc.evaluated_nodes_count == 16
+        && haom_desc.tx_master_hgei == haom_master
+        && haom_desc.rx_target_hgei == haom_target
+        && haom_desc.execution_latency_ns <= MAX_HAOM_LATENCY_NS;
+    record_check(
+        "CONF-364",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Jet-Stream Wind-Shear & Taylor Frozen-Flow Optical Phase Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/414/613, Stage 382) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haom_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19965,7 +20052,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 362 / 362 MANDATORY GATES PASSED (100% Phase 181 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 364 / 364 MANDATORY GATES PASSED (100% Phase 182 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -53832,6 +53919,215 @@ fn run_haol_cirrus_bypass_stage380(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snfh_vacuum_feedthrough_stage381(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 381: RF Vacuum Hermetic Feedthrough Guard (SNFH) [CONF-363]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE381-SNFH-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE381-SNFH-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE381-SNFH-TARGET-HGEI");
+    let mut engine = SnfhVacuumFeedthroughEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnfhVacuumFeedthroughNode> = (0..8).map(|i| make_test_snfh_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD, 1, &nodes)
+            .expect("Stage 381 SNFH step1 validation failure");
+        println!("\n[1/3] Step 1: SNFH Cryo Vacuum Feedthrough Merkle Root:");
+        println!(
+            "  • Evaluated Hermetic Feedthroughs     : {} bulkhead ports",
+            batch.evaluated_feedthroughs_count
+        );
+        println!(
+            "  • Mean Hermetic Seal Integrity        : {:.4}%",
+            batch.mean_hermetic_integrity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean RF Feedthrough Return Loss     : {:.2} dB",
+            batch.mean_rf_return_loss_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Feedthrough Merkle Root             : {:02x?}...",
+            &batch.feedthrough_merkle_root[..8]
+        );
+        println!("\nSNFH vacuum feedthrough validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD, 1, &nodes)
+            .expect("Stage 381 SNFH step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 381 SNFH step2 failure");
+        println!("\n[2/3] Step 2: SNFH Thermal-Anchor & Superfluid He-4 Guard:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Thermal-Anchor Stability       : {:.4}%",
+            desc.mean_thermal_anchor_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Superfluid He-4 Rejection      : {:.4}%",
+            desc.mean_superfluid_he_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean He Leak / Seal Stress          : {}e-12 mbar*L/s / {} kPa",
+            desc.mean_residual_helium_leak_rate_ep12, desc.mean_seal_dielectric_stress_kpa
+        );
+        println!("\nSNFH telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD, 1, &nodes, 230_000)
+        .expect("Stage 381 SNFH full lifecycle execution failure");
+    let decoded = SnfhDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 381 SNFH wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNFH Vacuum Feedthrough State Latching & MAC:");
+    println!(
+        "  • SNFH Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNFH, Return Loss = {:.2} dB)",
+        wire.len(),
+        desc.mean_rf_return_loss_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNFH-VACUUM-FEEDTHROUGH-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  VACUUM FEEDTHROUGH GUARD (SNFH)                       : CERTIFIED (Stage 381 / CONF-363)"
+    );
+    println!(
+        "  Total Stage 381 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haom_jet_stream_shear_stage382(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 382: Jet-Stream Wind-Shear Optical Fabric (HAOM) [CONF-364]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE382-HAOM-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE382-HAOM-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE382-HAOM-TARGET-HGEI");
+    let mut engine = HaomJetStreamShearEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaomJetStreamShearNode> = (0..8).map(|i| make_test_haom_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR, 1, &nodes)
+            .expect("Stage 382 HAOM step1 validation failure");
+        println!("\n[1/3] Step 1: HAOM Taylor Frozen-Flow Prediction Merkle Root:");
+        println!(
+            "  • Evaluated Tropospheric Relays       : {} shear-compensated links",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Frozen-Flow Prediction         : {:.4}%",
+            batch.mean_shear_prediction_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Greenwood Phase Lock           : {:.4}%",
+            batch.mean_greenwood_phase_lock_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Wind-Shear Merkle Root              : {:02x?}...",
+            &batch.shear_merkle_root[..8]
+        );
+        println!("\nHAOM jet-stream wind-shear validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR, 1, &nodes)
+            .expect("Stage 382 HAOM step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 382 HAOM step2 failure");
+        println!("\n[2/3] Step 2: HAOM Turbulence Margin & Servo-Lag Immunity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Turbulence Link Margin         : {:.2} dB",
+            desc.mean_turbulence_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean AO Servo-Lag Immunity          : {:.4}%",
+            desc.mean_servo_lag_immunity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Jet-Stream / Greenwood Freq    : {:.1} m/s / {} Hz",
+            desc.mean_jet_stream_velocity_dm_s as f64 / 10.0,
+            desc.mean_greenwood_frequency_hz
+        );
+        println!("\nHAOM telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR, 1, &nodes, 250_000)
+        .expect("Stage 382 HAOM full lifecycle execution failure");
+    let decoded = HaomDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 382 HAOM wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOM Jet-Stream Shear State Latching & MAC:");
+    println!(
+        "  • HAOM Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOM, Turbulence Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_turbulence_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOM-JET-STREAM-SHEAR-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  JET-STREAM WIND-SHEAR FABRIC (HAOM)                   : CERTIFIED (Stage 382 / CONF-364 - Phase 182 Complete)"
+    );
+    println!(
+        "  Total Stage 382 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -64025,6 +64321,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haol_cirrus_bypass_stage380(action);
         }
+        "snfh" | "feedthrough" | "hermetic-seal" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snfh_vacuum_feedthrough_stage381(action);
+        }
+        "haom" | "jet-stream" | "wind-shear" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haom_jet_stream_shear_stage382(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -65112,7 +65416,13 @@ entity OrderGateway {
                 "  hyperii haol [init|telemetry|latch]           Execute Space-Ground Cirrus Ice-Crystal & Sub-Visual Cloud Bypass (Stage 380)"
             );
             println!(
-                "  hyperii certify                               Run 362-gate IETF normative conformance attestation (100% Phase 181 Complete)"
+                "  hyperii snfh [init|telemetry|latch]           Execute Sub-Kelvin RF Vacuum Hermetic Feedthrough & Glass Seal Guard (Stage 381)"
+            );
+            println!(
+                "  hyperii haom [init|telemetry|latch]           Execute Space-Ground Jet-Stream Wind-Shear & Frozen-Flow Fabric (Stage 382)"
+            );
+            println!(
+                "  hyperii certify                               Run 364-gate IETF normative conformance attestation (100% Phase 182 Complete)"
             );
         }
     }

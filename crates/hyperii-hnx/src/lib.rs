@@ -2231,6 +2231,19 @@ pub use space_ground_cv_anyonic_interplanetary_cirrus_bypass_fabric::{
     PROFILE_CLOUD_FREE_LINE_OF_SIGHT_HANDOFF, PROFILE_ICE_PLATE_HALO_POLAR_FILTER,
     PROFILE_SUBVISUAL_CIRRUS_COHERENT_BYPASS,
 };
+pub mod space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric;
+pub use space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric::{
+    compute_haom_mac, derive_merkle_root_haom, derive_post_state_root_haom,
+    derive_telemetry_digest_haom, is_valid_haom_profile, make_test_haom_node, HaomDescriptor,
+    HaomError, HaomJetStreamShearEngine, HaomJetStreamShearNode, HaomValidatedBatch,
+    HAOM_DEFAULT_FLAGS, HAOM_DESCRIPTOR_BYTES, HAOM_DOMAIN_CONTEXT,
+    HAOM_FLAG_FROZEN_FLOW_PREDICTED, HAOM_FLAG_GREENWOOD_FREQ_LOCKED, HAOM_FLAG_PQ_AUTHENTICATED,
+    HAOM_FLAG_SHEAR_SLOPE_COMPENSATED, HAOM_MAGIC, HAOM_WIRE_VERSION, MAX_HAOM_LATENCY_NS,
+    MIN_HAOM_GREENWOOD_PHASE_LOCK_PPM, MIN_HAOM_SERVO_LAG_IMMUNITY_PPM,
+    MIN_HAOM_SHEAR_PREDICTION_FIDELITY_PPM, MIN_HAOM_TURBULENCE_MARGIN_DB_X100,
+    PROFILE_DUAL_LAYER_BOILING_COHERENCE, PROFILE_TAYLOR_FROZEN_FLOW_PREDICTOR,
+    PROFILE_TROPOPAUSE_SHEAR_FEEDFORWARD,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

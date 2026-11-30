@@ -2260,6 +2260,18 @@ pub use nanowire_topological_braiding_cryo_blind_mate_smpm_guard::{
     SNBM_FLAG_CRYO_CONTACT_THERMALIZED, SNBM_FLAG_PQ_AUTHENTICATED, SNBM_FLAG_SMPM_DETENT_SEATED,
     SNBM_FLAG_SPRING_PRELOAD_LOCKED, SNBM_MAGIC, SNBM_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_vacuum_feedthrough_guard;
+pub use nanowire_topological_braiding_cryo_vacuum_feedthrough_guard::{
+    compute_snfh_mac, derive_merkle_root_snfh, derive_post_state_root_snfh,
+    derive_telemetry_digest_snfh, is_valid_snfh_profile, make_test_snfh_node, SnfhDescriptor,
+    SnfhError, SnfhVacuumFeedthroughEngine, SnfhVacuumFeedthroughNode, SnfhValidatedBatch,
+    MAX_SNFH_LATENCY_NS, MIN_SNFH_HERMETIC_INTEGRITY_PPM, MIN_SNFH_RF_RETURN_LOSS_DB_X100,
+    MIN_SNFH_SUPERFLUID_HE_REJECTION_PPM, MIN_SNFH_THERMAL_ANCHOR_STABILITY_PPM,
+    PROFILE_ALUMINA_CERAMIC_GOLD_BRAZE_PIN, PROFILE_BOROSILICATE_GLASS_SMA_BULKHEAD,
+    PROFILE_CONFLAT_CU_GASKET_SMPM_CLUSTER, SNFH_DEFAULT_FLAGS, SNFH_DESCRIPTOR_BYTES,
+    SNFH_DOMAIN_CONTEXT, SNFH_FLAG_FLANGE_THERMALIZED, SNFH_FLAG_HERMETIC_SEAL_LOCKED,
+    SNFH_FLAG_PQ_AUTHENTICATED, SNFH_FLAG_SUPERFLUID_LEAK_GUARD, SNFH_MAGIC, SNFH_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
