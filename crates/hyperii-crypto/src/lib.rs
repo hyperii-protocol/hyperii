@@ -2284,6 +2284,18 @@ pub use nanowire_topological_braiding_cryo_faraday_gasket_guard::{
     SNFG_DOMAIN_CONTEXT, SNFG_FLAG_ECCOSORB_LIP_SEALED, SNFG_FLAG_FINGERSTOCK_GROUNDED,
     SNFG_FLAG_PQ_AUTHENTICATED, SNFG_FLAG_SEAM_GASKET_COMPRESSED, SNFG_MAGIC, SNFG_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_johnson_nyquist_guard;
+pub use nanowire_topological_braiding_cryo_johnson_nyquist_guard::{
+    compute_snjn_mac, derive_merkle_root_snjn, derive_post_state_root_snjn,
+    derive_telemetry_digest_snjn, is_valid_snjn_profile, make_test_snjn_node, SnjnDescriptor,
+    SnjnError, SnjnJohnsonNyquistEngine, SnjnJohnsonNyquistNode, SnjnValidatedBatch,
+    MAX_SNJN_LATENCY_NS, MIN_SNJN_BIAS_STABILITY_PPM, MIN_SNJN_LADDER_THERMALIZATION_PPM,
+    MIN_SNJN_NYQUIST_REJECTION_DB_X100, MIN_SNJN_SHUNT_PHASE_MARGIN_PPM,
+    PROFILE_CRYO_NPO_SHUNT_CHILL_BLOCK, PROFILE_MULTI_TIER_BIAS_PI_FILTER,
+    PROFILE_THREE_STAGE_TAN_THINFILM_RC, SNJN_DEFAULT_FLAGS, SNJN_DESCRIPTOR_BYTES,
+    SNJN_DOMAIN_CONTEXT, SNJN_FLAG_NYQUIST_FLOOR_LOCKED, SNJN_FLAG_PQ_AUTHENTICATED,
+    SNJN_FLAG_RC_LADDER_THERMALIZED, SNJN_FLAG_SHUNT_CAP_BYPASSED, SNJN_MAGIC, SNJN_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

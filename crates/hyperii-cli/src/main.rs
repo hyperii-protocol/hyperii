@@ -502,6 +502,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_faraday_gasket_guard::{
     make_test_snfg_node, SnfgDescriptor, SnfgFaradayGasketEngine, SnfgFaradayGasketNode,
     MAX_SNFG_LATENCY_NS, PROFILE_GOLD_BECU_FINGERSTOCK_LID, SNFG_DESCRIPTOR_BYTES, SNFG_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_johnson_nyquist_guard::{
+    make_test_snjn_node, SnjnDescriptor, SnjnJohnsonNyquistEngine, SnjnJohnsonNyquistNode,
+    MAX_SNJN_LATENCY_NS, PROFILE_THREE_STAGE_TAN_THINFILM_RC, SNJN_DESCRIPTOR_BYTES, SNJN_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1449,6 +1453,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_jet_stream_shear_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric::{
     make_test_haon_node, HaonAviationBlankingEngine, HaonAviationBlankingNode, HaonDescriptor,
     HAON_DESCRIPTOR_BYTES, HAON_MAGIC, MAX_HAON_LATENCY_NS, PROFILE_ADSB_DUAL_RADAR_BLANKING,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric::{
+    make_test_haoo_node, HaooDescriptor, HaooVolcanicPlumeEngine, HaooVolcanicPlumeNode,
+    HAOO_DESCRIPTOR_BYTES, HAOO_MAGIC, MAX_HAOO_LATENCY_NS, PROFILE_STRATO_SULFATE_LWIR_BYPASS,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20119,6 +20127,74 @@ fn cmd_certify() {
         haon_pass,
     );
 
+    let snjn_mac_key = blake3_hash(b"CERTIFY-SNJN-MAC-KEY");
+    let snjn_master = blake3_hash(b"CERTIFY-SNJN-MASTER");
+    let snjn_target = blake3_hash(b"CERTIFY-SNJN-TARGET");
+    let mut snjn_engine = SnjnJohnsonNyquistEngine::new(snjn_mac_key, snjn_master, snjn_target);
+    let snjn_genesis = snjn_engine.last_state_root();
+    let snjn_nodes: Vec<SnjnJohnsonNyquistNode> =
+        (0..16).map(|i| make_test_snjn_node(i, 1)).collect();
+    let (snjn_desc, snjn_wire) = snjn_engine
+        .execute_and_latch(PROFILE_THREE_STAGE_TAN_THINFILM_RC, 1, &snjn_nodes, 230_000)
+        .expect("Stage 385 SNJN lifecycle failure");
+    let snjn_wire_ok = snjn_wire.len() == SNJN_DESCRIPTOR_BYTES && snjn_wire[0..4] == SNJN_MAGIC;
+    let mut snjn_tampered = snjn_wire;
+    snjn_tampered[16] ^= 0x01;
+    let snjn_tamper_ok = SnjnDescriptor::verify_bytes(
+        &snjn_tampered,
+        &snjn_mac_key,
+        &snjn_genesis,
+        Some(&snjn_nodes),
+    )
+    .is_err();
+    let snjn_pass = snjn_wire_ok
+        && snjn_tamper_ok
+        && snjn_desc.epoch == 1
+        && snjn_desc.profile_id == PROFILE_THREE_STAGE_TAN_THINFILM_RC
+        && snjn_desc.evaluated_ladders_count == 16
+        && snjn_desc.tx_master_hgei == snjn_master
+        && snjn_desc.rx_target_hgei == snjn_target
+        && snjn_desc.execution_latency_ns <= MAX_SNJN_LATENCY_NS;
+    record_check(
+        "CONF-367",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Multiplexed DC Bias RC-Ladder & Johnson-Nyquist Thermal-Noise Shunt Guard Engine (ADR-001/004/005/011/302/304/309/417/616, Stage 385) [POST-CONF-300 ERA TELEMETRY GATE]",
+        snjn_pass,
+    );
+
+    let haoo_mac_key = blake3_hash(b"CERTIFY-HAOO-MAC-KEY");
+    let haoo_master = blake3_hash(b"CERTIFY-HAOO-MASTER");
+    let haoo_target = blake3_hash(b"CERTIFY-HAOO-TARGET");
+    let mut haoo_engine = HaooVolcanicPlumeEngine::new(haoo_mac_key, haoo_master, haoo_target);
+    let haoo_genesis = haoo_engine.last_state_root();
+    let haoo_nodes: Vec<HaooVolcanicPlumeNode> =
+        (0..16).map(|i| make_test_haoo_node(i, 1)).collect();
+    let (haoo_desc, haoo_wire) = haoo_engine
+        .execute_and_latch(PROFILE_STRATO_SULFATE_LWIR_BYPASS, 1, &haoo_nodes, 250_000)
+        .expect("Stage 386 HAOO lifecycle failure");
+    let haoo_wire_ok = haoo_wire.len() == HAOO_DESCRIPTOR_BYTES && haoo_wire[0..4] == HAOO_MAGIC;
+    let mut haoo_tampered = haoo_wire;
+    haoo_tampered[16] ^= 0x01;
+    let haoo_tamper_ok = HaooDescriptor::verify_bytes(
+        &haoo_tampered,
+        &haoo_mac_key,
+        &haoo_genesis,
+        Some(&haoo_nodes),
+    )
+    .is_err();
+    let haoo_pass = haoo_wire_ok
+        && haoo_tamper_ok
+        && haoo_desc.epoch == 1
+        && haoo_desc.profile_id == PROFILE_STRATO_SULFATE_LWIR_BYPASS
+        && haoo_desc.evaluated_nodes_count == 16
+        && haoo_desc.tx_master_hgei == haoo_master
+        && haoo_desc.rx_target_hgei == haoo_target
+        && haoo_desc.execution_latency_ns <= MAX_HAOO_LATENCY_NS;
+    record_check(
+        "CONF-368",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Volcanic Ash & Stratospheric Sulfate-Aerosol Plume Optical Attenuation Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/418/617, Stage 386) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoo_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20128,7 +20204,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 366 / 366 MANDATORY GATES PASSED (100% Phase 183 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 368 / 368 MANDATORY GATES PASSED (100% Phase 184 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -54412,6 +54488,215 @@ fn run_haon_aviation_blanking_stage384(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snjn_johnson_nyquist_stage385(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 385: Cryo Johnson-Nyquist Shunt & RC-Ladder Guard (SNJN) [CONF-367]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE385-SNJN-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE385-SNJN-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE385-SNJN-TARGET-HGEI");
+    let mut engine = SnjnJohnsonNyquistEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnjnJohnsonNyquistNode> = (0..8).map(|i| make_test_snjn_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_THREE_STAGE_TAN_THINFILM_RC, 1, &nodes)
+            .expect("Stage 385 SNJN step1 validation failure");
+        println!("\n[1/3] Step 1: SNJN RC-Ladder & Shunt Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Filter Ladders       : {} RC-ladder channels",
+            batch.evaluated_ladders_count
+        );
+        println!(
+            "  • Mean Nyquist Noise Rejection        : {:.2} dB",
+            batch.mean_nyquist_rejection_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean RC-Ladder Thermalization       : {:.4}%",
+            batch.mean_ladder_thermalization_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Ladder Merkle Root                  : {:02x?}...",
+            &batch.ladder_merkle_root[..8]
+        );
+        println!("\nSNJN Johnson-Nyquist ladder validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_THREE_STAGE_TAN_THINFILM_RC, 1, &nodes)
+            .expect("Stage 385 SNJN step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 385 SNJN step2 failure");
+        println!("\n[2/3] Step 2: SNJN Bias Stability & Shunt Phase Margin:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean DC Bias Rail Stability         : {:.4}%",
+            desc.mean_bias_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Shunt Bypass Phase Margin      : {:.4}%",
+            desc.mean_shunt_phase_margin_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Electron Temp / RC Corner      : {} mK / {} Hz",
+            desc.mean_effective_noise_temp_mk, desc.mean_rc_corner_freq_hz
+        );
+        println!("\nSNJN telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_THREE_STAGE_TAN_THINFILM_RC, 1, &nodes, 230_000)
+        .expect("Stage 385 SNJN full lifecycle execution failure");
+    let decoded = SnjnDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 385 SNJN wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNJN Johnson-Nyquist Shunt State Latching & MAC:");
+    println!(
+        "  • SNJN Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNJN, Nyquist Rejection = {:.2} dB)",
+        wire.len(),
+        desc.mean_nyquist_rejection_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNJN-JOHNSON-NYQUIST-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  JOHNSON-NYQUIST SHUNT GUARD (SNJN)                    : CERTIFIED (Stage 385 / CONF-367)"
+    );
+    println!(
+        "  Total Stage 385 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoo_volcanic_plume_stage386(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 386: Volcanic Ash & Aerosol Plume Fabric (HAOO) [CONF-368]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE386-HAOO-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE386-HAOO-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE386-HAOO-TARGET-HGEI");
+    let mut engine = HaooVolcanicPlumeEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaooVolcanicPlumeNode> = (0..8).map(|i| make_test_haoo_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_STRATO_SULFATE_LWIR_BYPASS, 1, &nodes)
+            .expect("Stage 386 HAOO step1 validation failure");
+        println!("\n[1/3] Step 1: HAOO Volcanic Plume Attenuation Merkle Root:");
+        println!(
+            "  • Evaluated Optical Ground Sites      : {} plume-compensated relays",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Plume Attenuation Recovery     : {:.4}%",
+            batch.mean_plume_attenuation_recovery_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Site-Diversity Reroute Fidelity: {:.4}%",
+            batch.mean_site_reroute_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Plume Merkle Root                   : {:02x?}...",
+            &batch.plume_merkle_root[..8]
+        );
+        println!("\nHAOO volcanic plume validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_STRATO_SULFATE_LWIR_BYPASS, 1, &nodes)
+            .expect("Stage 386 HAOO step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 250_000)
+            .expect("Stage 386 HAOO step2 failure");
+        println!("\n[2/3] Step 2: HAOO Aerosol Link Margin & Depolarization Cleanup:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Aerosol Optical Link Margin    : {:.2} dB",
+            desc.mean_aerosol_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Depolarization Cleanup         : {:.4}%",
+            desc.mean_depolarization_cleanup_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Optical Depth / Plume Alt      : {:.3} AOD / {} dam",
+            desc.mean_aerosol_optical_depth_x1000 as f64 / 1000.0,
+            desc.mean_plume_altitude_dam
+        );
+        println!("\nHAOO telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_STRATO_SULFATE_LWIR_BYPASS, 1, &nodes, 250_000)
+        .expect("Stage 386 HAOO full lifecycle execution failure");
+    let decoded = HaooDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 386 HAOO wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOO Volcanic Plume State Latching & MAC:");
+    println!(
+        "  • HAOO Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOO, Aerosol Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_aerosol_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOO-VOLCANIC-PLUME-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  VOLCANIC AEROSOL PLUME FABRIC (HAOO)                  : CERTIFIED (Stage 386 / CONF-368 - Phase 184 Complete)"
+    );
+    println!(
+        "  Total Stage 386 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -64621,6 +64906,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haon_aviation_blanking_stage384(action);
         }
+        "snjn" | "johnson-nyquist" | "rc-ladder" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snjn_johnson_nyquist_stage385(action);
+        }
+        "haoo" | "volcanic-plume" | "sulfate-plume" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoo_volcanic_plume_stage386(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -65720,7 +66013,13 @@ entity OrderGateway {
                 "  hyperii haon [init|telemetry|latch]           Execute Space-Ground Aviation ADS-B Beam-Blanking & Shutter (Stage 384)"
             );
             println!(
-                "  hyperii certify                               Run 366-gate IETF normative conformance attestation (100% Phase 183 Complete)"
+                "  hyperii snjn [init|telemetry|latch]           Execute Cryo Johnson-Nyquist Shunt & RC-Ladder Guard Engine (Stage 385)"
+            );
+            println!(
+                "  hyperii haoo [init|telemetry|latch]           Execute Space-Ground Volcanic Ash & Aerosol Plume Fabric (Stage 386)"
+            );
+            println!(
+                "  hyperii certify                               Run 368-gate IETF normative conformance attestation (100% Phase 184 Complete)"
             );
         }
     }

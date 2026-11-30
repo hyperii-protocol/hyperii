@@ -2257,6 +2257,18 @@ pub use space_ground_cv_anyonic_interplanetary_aviation_blanking_fabric::{
     MIN_HAON_RADAR_ADSB_TRACK_LOCK_PPM, PROFILE_ADSB_DUAL_RADAR_BLANKING,
     PROFILE_PREDICTIVE_GROUND_HANDOFF_SHUTTER, PROFILE_THERMAL_LWIR_WINGTIP_GUARD,
 };
+pub mod space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric;
+pub use space_ground_cv_anyonic_interplanetary_volcanic_plume_fabric::{
+    compute_haoo_mac, derive_merkle_root_haoo, derive_post_state_root_haoo,
+    derive_telemetry_digest_haoo, is_valid_haoo_profile, make_test_haoo_node, HaooDescriptor,
+    HaooError, HaooValidatedBatch, HaooVolcanicPlumeEngine, HaooVolcanicPlumeNode,
+    HAOO_DEFAULT_FLAGS, HAOO_DESCRIPTOR_BYTES, HAOO_DOMAIN_CONTEXT, HAOO_FLAG_LWIR_AEROSOL_BYPASS,
+    HAOO_FLAG_PLUME_VECTOR_ROUTED, HAOO_FLAG_POLARIMETRIC_CLEANED, HAOO_FLAG_PQ_AUTHENTICATED,
+    HAOO_MAGIC, HAOO_WIRE_VERSION, MAX_HAOO_LATENCY_NS, MIN_HAOO_AEROSOL_LINK_MARGIN_DB_X100,
+    MIN_HAOO_DEPOLARIZATION_CLEANUP_PPM, MIN_HAOO_PLUME_ATTENUATION_RECOVERY_PPM,
+    MIN_HAOO_SITE_REROUTE_FIDELITY_PPM, PROFILE_AEROSOL_MIE_PHASE_CLEANUP,
+    PROFILE_STRATO_SULFATE_LWIR_BYPASS, PROFILE_TEPHRA_PLUME_DIVERSITY_REROUTE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
