@@ -2181,6 +2181,19 @@ pub use space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabric::{
     MIN_HAOH_GRAZING_LINK_MARGIN_DB_X100, PROFILE_FIRST_FRESNEL_ZONE_CLEAR,
     PROFILE_GRAZING_HORIZON_RELAY_ARC, PROFILE_KNIFE_EDGE_APODIZED_MASK,
 };
+pub mod space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric;
+pub use space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric::{
+    compute_haoi_mac, derive_merkle_root_haoi, derive_post_state_root_haoi,
+    derive_telemetry_digest_haoi, is_valid_haoi_profile, make_test_haoi_node, HaoiDescriptor,
+    HaoiError, HaoiThermalBloomingEngine, HaoiThermalBloomingNode, HaoiValidatedBatch,
+    HAOI_DEFAULT_FLAGS, HAOI_DESCRIPTOR_BYTES, HAOI_DOMAIN_CONTEXT,
+    HAOI_FLAG_CROSSWIND_SLEW_ACTIVE, HAOI_FLAG_KERR_SELF_FOCUS_NULLED, HAOI_FLAG_PQ_AUTHENTICATED,
+    HAOI_FLAG_THERMAL_BLOOM_LOCKED, HAOI_MAGIC, HAOI_WIRE_VERSION, MAX_HAOI_LATENCY_NS,
+    MIN_HAOI_CENTROID_STABILITY_PPM, MIN_HAOI_SELF_FOCUSING_SUPPRESSION_PPM,
+    MIN_HAOI_STREHL_RECOVERY_PPM, MIN_HAOI_THERMAL_LINK_MARGIN_DB_X100,
+    PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL, PROFILE_ANNULAR_VORTEX_SELF_DEFOCUS,
+    PROFILE_PULSED_DUTY_THERMAL_CLEARING,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

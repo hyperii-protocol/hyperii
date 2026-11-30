@@ -2210,6 +2210,18 @@ pub use nanowire_topological_braiding_cryo_copper_powder_filter_guard::{
     SNCP_FLAG_ECCOSORB_THZ_DAMPED, SNCP_FLAG_PAIR_BREAKING_NULLED, SNCP_FLAG_PQ_AUTHENTICATED,
     SNCP_MAGIC, SNCP_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_tsv_boxmode_guard;
+pub use nanowire_topological_braiding_cryo_tsv_boxmode_guard::{
+    compute_sntv_mac, derive_merkle_root_sntv, derive_post_state_root_sntv,
+    derive_telemetry_digest_sntv, is_valid_sntv_profile, make_test_sntv_node, SntvDescriptor,
+    SntvError, SntvTsvBoxmodeGuardEngine, SntvTsvBoxmodeNode, SntvValidatedBatch,
+    MAX_SNTV_LATENCY_NS, MIN_SNTV_BOXMODE_SUPPRESSION_DB_X100, MIN_SNTV_GROUND_STITCHING_PPM,
+    MIN_SNTV_SLOTLINE_ISOLATION_PPM, MIN_SNTV_TSV_CONTINUITY_PPM,
+    PROFILE_DUAL_GROUND_VIA_CAGE_SHIELD, PROFILE_INDIUM_BUMP_CAVITY_STITCH,
+    PROFILE_NB_LINED_SILICON_TSV_FENCE, SNTV_DEFAULT_FLAGS, SNTV_DESCRIPTOR_BYTES,
+    SNTV_DOMAIN_CONTEXT, SNTV_FLAG_BOXMODE_SUPPRESSED, SNTV_FLAG_PQ_AUTHENTICATED,
+    SNTV_FLAG_SLOTLINE_ISOLATED, SNTV_FLAG_TSV_FENCE_LOCKED, SNTV_MAGIC, SNTV_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

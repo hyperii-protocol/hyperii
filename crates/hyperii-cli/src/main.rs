@@ -477,6 +477,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_copper_powder_filter_guar
     make_test_sncp_node, SncpCopperPowderFilterEngine, SncpCopperPowderNode, SncpDescriptor,
     MAX_SNCP_LATENCY_NS, PROFILE_SINTERED_CU_POWDER_MATRIX, SNCP_DESCRIPTOR_BYTES, SNCP_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_tsv_boxmode_guard::{
+    make_test_sntv_node, SntvDescriptor, SntvTsvBoxmodeGuardEngine, SntvTsvBoxmodeNode,
+    MAX_SNTV_LATENCY_NS, PROFILE_NB_LINED_SILICON_TSV_FENCE, SNTV_DESCRIPTOR_BYTES, SNTV_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1400,6 +1404,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_speckle_combining_fabric
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabric::{
     make_test_haoh_node, HaohDescriptor, HaohFresnelDiffractionEngine, HaohFresnelDiffractionNode,
     HAOH_DESCRIPTOR_BYTES, HAOH_MAGIC, MAX_HAOH_LATENCY_NS, PROFILE_FIRST_FRESNEL_ZONE_CLEAR,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric::{
+    make_test_haoi_node, HaoiDescriptor, HaoiThermalBloomingEngine, HaoiThermalBloomingNode,
+    HAOI_DESCRIPTOR_BYTES, HAOI_MAGIC, MAX_HAOI_LATENCY_NS, PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19643,6 +19651,78 @@ fn cmd_certify() {
         haoh_pass,
     );
 
+    let sntv_mac_key = blake3_hash(b"CERTIFY-SNTV-MAC-KEY");
+    let sntv_master = blake3_hash(b"CERTIFY-SNTV-MASTER");
+    let sntv_target = blake3_hash(b"CERTIFY-SNTV-TARGET");
+    let mut sntv_engine = SntvTsvBoxmodeGuardEngine::new(sntv_mac_key, sntv_master, sntv_target);
+    let sntv_genesis = sntv_engine.last_state_root();
+    let sntv_nodes: Vec<SntvTsvBoxmodeNode> = (0..16).map(|i| make_test_sntv_node(i, 1)).collect();
+    let (sntv_desc, sntv_wire) = sntv_engine
+        .execute_and_latch(PROFILE_NB_LINED_SILICON_TSV_FENCE, 1, &sntv_nodes, 235_000)
+        .expect("Stage 373 SNTV lifecycle failure");
+    let sntv_wire_ok = sntv_wire.len() == SNTV_DESCRIPTOR_BYTES && sntv_wire[0..4] == SNTV_MAGIC;
+    let mut sntv_tampered = sntv_wire;
+    sntv_tampered[16] ^= 0x01;
+    let sntv_tamper_ok = SntvDescriptor::verify_bytes(
+        &sntv_tampered,
+        &sntv_mac_key,
+        &sntv_genesis,
+        Some(&sntv_nodes),
+    )
+    .is_err();
+    let sntv_pass = sntv_wire_ok
+        && sntv_tamper_ok
+        && sntv_desc.epoch == 1
+        && sntv_desc.profile_id == PROFILE_NB_LINED_SILICON_TSV_FENCE
+        && sntv_desc.evaluated_vias_count == 16
+        && sntv_desc.tx_master_hgei == sntv_master
+        && sntv_desc.rx_target_hgei == sntv_target
+        && sntv_desc.execution_latency_ns <= MAX_SNTV_LATENCY_NS;
+    record_check(
+        "CONF-355",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Through-Silicon Via (TSV) Box-Mode Suppression & Ground-Plane Shield Guard Engine (ADR-001/004/005/011/302/304/309/405/604, Stage 373) [POST-CONF-300 ERA GATE]",
+        sntv_pass,
+    );
+
+    let haoi_mac_key = blake3_hash(b"CERTIFY-HAOI-MAC-KEY");
+    let haoi_master = blake3_hash(b"CERTIFY-HAOI-MASTER");
+    let haoi_target = blake3_hash(b"CERTIFY-HAOI-TARGET");
+    let mut haoi_engine = HaoiThermalBloomingEngine::new(haoi_mac_key, haoi_master, haoi_target);
+    let haoi_genesis = haoi_engine.last_state_root();
+    let haoi_nodes: Vec<HaoiThermalBloomingNode> =
+        (0..16).map(|i| make_test_haoi_node(i, 1)).collect();
+    let (haoi_desc, haoi_wire) = haoi_engine
+        .execute_and_latch(
+            PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL,
+            1,
+            &haoi_nodes,
+            265_000,
+        )
+        .expect("Stage 374 HAOI lifecycle failure");
+    let haoi_wire_ok = haoi_wire.len() == HAOI_DESCRIPTOR_BYTES && haoi_wire[0..4] == HAOI_MAGIC;
+    let mut haoi_tampered = haoi_wire;
+    haoi_tampered[16] ^= 0x01;
+    let haoi_tamper_ok = HaoiDescriptor::verify_bytes(
+        &haoi_tampered,
+        &haoi_mac_key,
+        &haoi_genesis,
+        Some(&haoi_nodes),
+    )
+    .is_err();
+    let haoi_pass = haoi_wire_ok
+        && haoi_tamper_ok
+        && haoi_desc.epoch == 1
+        && haoi_desc.profile_id == PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL
+        && haoi_desc.evaluated_nodes_count == 16
+        && haoi_desc.tx_master_hgei == haoi_master
+        && haoi_desc.rx_target_hgei == haoi_target
+        && haoi_desc.execution_latency_ns <= MAX_HAOI_LATENCY_NS;
+    record_check(
+        "CONF-356",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Thermal-Blooming & Nonlinear Self-Focusing Compensation Mesh Fabric (ADR-001/004/005/011/302/304/309/406/605, Stage 374) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoi_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19652,7 +19732,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 354 / 354 MANDATORY GATES PASSED (100% Phase 177 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 356 / 356 MANDATORY GATES PASSED (100% Phase 178 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -52685,6 +52765,214 @@ fn run_haoh_fresnel_diffraction_stage372(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sntv_tsv_boxmode_stage373(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 373: TSV Box-Mode Suppression Shield Guard (SNTV) [CONF-355]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE373-SNTV-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE373-SNTV-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE373-SNTV-TARGET-HGEI");
+    let mut engine = SntvTsvBoxmodeGuardEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SntvTsvBoxmodeNode> = (0..8).map(|i| make_test_sntv_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NB_LINED_SILICON_TSV_FENCE, 1, &nodes)
+            .expect("Stage 373 SNTV step1 validation failure");
+        println!("\n[1/3] Step 1: SNTV Through-Silicon Via Box-Mode Shield Merkle Root:");
+        println!(
+            "  • Evaluated Cryo TSV Shield Vias      : {} TSV via arrays",
+            batch.evaluated_vias_count
+        );
+        println!(
+            "  • Mean Box-Mode Suppression           : {:.2} dB",
+            batch.mean_boxmode_suppression_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Ground-Plane Stitching         : {:.4}%",
+            batch.mean_ground_plane_stitching_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • TSV Merkle Root                     : {:02x?}...",
+            &batch.tsv_merkle_root[..8]
+        );
+        println!("\nSNTV TSV box-mode validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_NB_LINED_SILICON_TSV_FENCE, 1, &nodes)
+            .expect("Stage 373 SNTV step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 373 SNTV step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNTV TSV Continuity & Slotline Mode Isolation:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean TSV Superconducting Continuity : {:.4}%",
+            desc.mean_tsv_superconducting_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Slotline Mode Isolation        : {:.4}%",
+            desc.mean_slotline_mode_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Box-Mode Cutoff / Inductance   : {} GHz / {} pH",
+            desc.mean_boxmode_cutoff_ghz, desc.mean_tsv_parasitic_inductance_ph
+        );
+        println!("\nSNTV telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_NB_LINED_SILICON_TSV_FENCE, 1, &nodes, 235_000)
+        .expect("Stage 373 SNTV full lifecycle execution failure");
+    let decoded = SntvDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 373 SNTV wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNTV TSV Box-Mode Shield State Latching & MAC:");
+    println!(
+        "  • SNTV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNTV, Suppression = {:.2} dB)",
+        wire.len(),
+        desc.mean_boxmode_suppression_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNTV-TSV-BOXMODE-SHIELD-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  TSV BOX-MODE SHIELD GUARD (SNTV)                      : CERTIFIED (Stage 373 / CONF-355)"
+    );
+    println!(
+        "  Total Stage 373 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoi_thermal_blooming_stage374(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 374: Thermal-Blooming & Self-Focusing Fabric (HAOI) [CONF-356]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE374-HAOI-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE374-HAOI-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE374-HAOI-TARGET-HGEI");
+    let mut engine = HaoiThermalBloomingEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaoiThermalBloomingNode> = (0..8).map(|i| make_test_haoi_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL, 1, &nodes)
+            .expect("Stage 374 HAOI step1 validation failure");
+        println!("\n[1/3] Step 1: HAOI Thermal-Blooming & Self-Focusing Merkle Root:");
+        println!(
+            "  • Evaluated Optical Uplink Relays     : {} thermal-blooming nodes",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Blooming Strehl Recovery       : {:.4}%",
+            batch.mean_blooming_strehl_recovery_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Self-Focusing Suppression      : {:.4}%",
+            batch.mean_self_focusing_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Blooming Merkle Root                : {:02x?}...",
+            &batch.blooming_merkle_root[..8]
+        );
+        println!("\nHAOI thermal-blooming validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL, 1, &nodes)
+            .expect("Stage 374 HAOI step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 374 HAOI step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOI Uplink Link Margin & Centroid Stability:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Uplink Thermal Link Margin     : {:.2} dB",
+            desc.mean_uplink_thermal_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Beam-Centroid Stability        : {:.4}%",
+            desc.mean_centroid_drift_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Distortion / Crosswind Slew    : {} mrad / {} dm/s",
+            desc.mean_distortion_phase_mrad, desc.mean_crosswind_clearing_dms
+        );
+        println!("\nHAOI telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL, 1, &nodes, 265_000)
+        .expect("Stage 374 HAOI full lifecycle execution failure");
+    let decoded = HaoiDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 374 HAOI wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOI Thermal-Blooming State Latching & MAC:");
+    println!(
+        "  • HAOI Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOI, Thermal Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_uplink_thermal_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOI-THERMAL-BLOOMING-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  THERMAL-BLOOMING FABRIC (HAOI)                        : CERTIFIED (Stage 374 / CONF-356 - Phase 178 Complete)"
+    );
+    println!(
+        "  Total Stage 374 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -62846,6 +63134,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoh_fresnel_diffraction_stage372(action);
         }
+        "sntv" | "tsv-boxmode" | "tsv-shield" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sntv_tsv_boxmode_stage373(action);
+        }
+        "haoi" | "thermal-blooming" | "self-focusing" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoi_thermal_blooming_stage374(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -63909,7 +64205,13 @@ entity OrderGateway {
                 "  hyperii haoh [init|telemetry|latch]           Execute Space-Ground Fresnel-Zone Knife-Edge Diffraction Relay Fabric (Stage 372)"
             );
             println!(
-                "  hyperii certify                               Run 354-gate IETF normative conformance attestation (100% Phase 177 Complete)"
+                "  hyperii sntv [init|telemetry|latch]           Execute Sub-Kelvin TSV Box-Mode Suppression & Ground Shield Guard (Stage 373)"
+            );
+            println!(
+                "  hyperii haoi [init|telemetry|latch]           Execute Space-Ground Thermal-Blooming & Self-Focusing Compensation Fabric (Stage 374)"
+            );
+            println!(
+                "  hyperii certify                               Run 356-gate IETF normative conformance attestation (100% Phase 178 Complete)"
             );
         }
     }
