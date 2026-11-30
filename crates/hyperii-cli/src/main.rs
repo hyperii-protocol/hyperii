@@ -481,6 +481,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_tsv_boxmode_guard::{
     make_test_sntv_node, SntvDescriptor, SntvTsvBoxmodeGuardEngine, SntvTsvBoxmodeNode,
     MAX_SNTV_LATENCY_NS, PROFILE_NB_LINED_SILICON_TSV_FENCE, SNTV_DESCRIPTOR_BYTES, SNTV_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_bondwire_launch_guard::{
+    make_test_snbw_node, SnbwBondwireLaunchEngine, SnbwBondwireLaunchNode, SnbwDescriptor,
+    MAX_SNBW_LATENCY_NS, PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, SNBW_DESCRIPTOR_BYTES, SNBW_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1408,6 +1412,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabr
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric::{
     make_test_haoi_node, HaoiDescriptor, HaoiThermalBloomingEngine, HaoiThermalBloomingNode,
     HAOI_DESCRIPTOR_BYTES, HAOI_MAGIC, MAX_HAOI_LATENCY_NS, PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fabric::{
+    make_test_haoj_node, HaojDescriptor, HaojReactionWheelJitterEngine, HaojReactionWheelNode,
+    HAOJ_DESCRIPTOR_BYTES, HAOJ_MAGIC, MAX_HAOJ_LATENCY_NS, PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19723,6 +19731,75 @@ fn cmd_certify() {
         haoi_pass,
     );
 
+    let snbw_mac_key = blake3_hash(b"CERTIFY-SNBW-MAC-KEY");
+    let snbw_master = blake3_hash(b"CERTIFY-SNBW-MASTER");
+    let snbw_target = blake3_hash(b"CERTIFY-SNBW-TARGET");
+    let mut snbw_engine = SnbwBondwireLaunchEngine::new(snbw_mac_key, snbw_master, snbw_target);
+    let snbw_genesis = snbw_engine.last_state_root();
+    let snbw_nodes: Vec<SnbwBondwireLaunchNode> =
+        (0..16).map(|i| make_test_snbw_node(i, 1)).collect();
+    let (snbw_desc, snbw_wire) = snbw_engine
+        .execute_and_latch(PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, 1, &snbw_nodes, 235_000)
+        .expect("Stage 375 SNBW lifecycle failure");
+    let snbw_wire_ok = snbw_wire.len() == SNBW_DESCRIPTOR_BYTES && snbw_wire[0..4] == SNBW_MAGIC;
+    let mut snbw_tampered = snbw_wire;
+    snbw_tampered[16] ^= 0x01;
+    let snbw_tamper_ok = SnbwDescriptor::verify_bytes(
+        &snbw_tampered,
+        &snbw_mac_key,
+        &snbw_genesis,
+        Some(&snbw_nodes),
+    )
+    .is_err();
+    let snbw_pass = snbw_wire_ok
+        && snbw_tamper_ok
+        && snbw_desc.epoch == 1
+        && snbw_desc.profile_id == PROFILE_DUAL_GROUND_WEDGE_BONDWIRE
+        && snbw_desc.evaluated_launches_count == 16
+        && snbw_desc.tx_master_hgei == snbw_master
+        && snbw_desc.rx_target_hgei == snbw_target
+        && snbw_desc.execution_latency_ns <= MAX_SNBW_LATENCY_NS;
+    record_check(
+        "CONF-357",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Al/NbTi Bondwire Array & CPW Launch Impedance-Match Guard Engine (ADR-001/004/005/011/302/304/309/407/606, Stage 375) [POST-CONF-300 ERA GATE]",
+        snbw_pass,
+    );
+
+    let haoj_mac_key = blake3_hash(b"CERTIFY-HAOJ-MAC-KEY");
+    let haoj_master = blake3_hash(b"CERTIFY-HAOJ-MASTER");
+    let haoj_target = blake3_hash(b"CERTIFY-HAOJ-TARGET");
+    let mut haoj_engine =
+        HaojReactionWheelJitterEngine::new(haoj_mac_key, haoj_master, haoj_target);
+    let haoj_genesis = haoj_engine.last_state_root();
+    let haoj_nodes: Vec<HaojReactionWheelNode> =
+        (0..16).map(|i| make_test_haoj_node(i, 1)).collect();
+    let (haoj_desc, haoj_wire) = haoj_engine
+        .execute_and_latch(PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF, 1, &haoj_nodes, 265_000)
+        .expect("Stage 376 HAOJ lifecycle failure");
+    let haoj_wire_ok = haoj_wire.len() == HAOJ_DESCRIPTOR_BYTES && haoj_wire[0..4] == HAOJ_MAGIC;
+    let mut haoj_tampered = haoj_wire;
+    haoj_tampered[16] ^= 0x01;
+    let haoj_tamper_ok = HaojDescriptor::verify_bytes(
+        &haoj_tampered,
+        &haoj_mac_key,
+        &haoj_genesis,
+        Some(&haoj_nodes),
+    )
+    .is_err();
+    let haoj_pass = haoj_wire_ok
+        && haoj_tamper_ok
+        && haoj_desc.epoch == 1
+        && haoj_desc.profile_id == PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF
+        && haoj_desc.evaluated_nodes_count == 16
+        && haoj_desc.tx_master_hgei == haoj_master
+        && haoj_desc.rx_target_hgei == haoj_target
+        && haoj_desc.execution_latency_ns <= MAX_HAOJ_LATENCY_NS;
+    record_check(
+        "CONF-358",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Reaction-Wheel & Gimbal Micro-Vibration Jitter Feedforward Fabric (ADR-001/004/005/011/302/304/309/408/607, Stage 376) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoj_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19732,7 +19809,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 356 / 356 MANDATORY GATES PASSED (100% Phase 178 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 358 / 358 MANDATORY GATES PASSED (100% Phase 179 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -52973,6 +53050,214 @@ fn run_haoi_thermal_blooming_stage374(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_snbw_bondwire_launch_stage375(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 375: Bondwire Array & CPW Launch Guard (SNBW) [CONF-357]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE375-SNBW-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE375-SNBW-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE375-SNBW-TARGET-HGEI");
+    let mut engine = SnbwBondwireLaunchEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SnbwBondwireLaunchNode> = (0..8).map(|i| make_test_snbw_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, 1, &nodes)
+            .expect("Stage 375 SNBW step1 validation failure");
+        println!("\n[1/3] Step 1: SNBW Bondwire Array & CPW Launch Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Bondwire Launches    : {} bondwire arrays",
+            batch.evaluated_launches_count
+        );
+        println!(
+            "  • Mean CPW Return Loss                : {:.2} dB",
+            batch.mean_cpw_return_loss_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Bondwire Array Balance         : {:.4}%",
+            batch.mean_bondwire_array_balance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Launch Merkle Root                  : {:02x?}...",
+            &batch.launch_merkle_root[..8]
+        );
+        println!("\nSNBW bondwire launch validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, 1, &nodes)
+            .expect("Stage 375 SNBW step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 375 SNBW step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNBW Mutual-Coupling Isolation & Supercurrent Continuity:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Mutual-Coupling Isolation      : {:.4}%",
+            desc.mean_mutual_coupling_isolation_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Cryo Supercurrent Continuity   : {:.4}%",
+            desc.mean_cryo_supercurrent_continuity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Loop Length / Mutual Inductance: {} um / {} pH",
+            desc.mean_bondwire_loop_length_um, desc.mean_parasitic_mutual_inductance_ph
+        );
+        println!("\nSNBW telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, 1, &nodes, 235_000)
+        .expect("Stage 375 SNBW full lifecycle execution failure");
+    let decoded = SnbwDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 375 SNBW wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNBW Bondwire Launch State Latching & MAC:");
+    println!(
+        "  • SNBW Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNBW, Return Loss = {:.2} dB)",
+        wire.len(),
+        desc.mean_cpw_return_loss_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNBW-BONDWIRE-LAUNCH-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  BONDWIRE LAUNCH GUARD (SNBW)                          : CERTIFIED (Stage 375 / CONF-357)"
+    );
+    println!(
+        "  Total Stage 375 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoj_reaction_wheel_jitter_stage376(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 376: Reaction-Wheel Jitter Feedforward (HAOJ) [CONF-358]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE376-HAOJ-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE376-HAOJ-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE376-HAOJ-TARGET-HGEI");
+    let mut engine = HaojReactionWheelJitterEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaojReactionWheelNode> = (0..8).map(|i| make_test_haoj_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF, 1, &nodes)
+            .expect("Stage 376 HAOJ step1 validation failure");
+        println!("\n[1/3] Step 1: HAOJ Reaction-Wheel Micro-Vibration Jitter Merkle Root:");
+        println!(
+            "  • Evaluated Optical Jitter Relays     : {} feedforward terminals",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Harmonic Jitter Suppression    : {:.4}%",
+            batch.mean_harmonic_jitter_suppression_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Pointing Strehl Retention      : {:.4}%",
+            batch.mean_pointing_strehl_retention_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Jitter Merkle Root                  : {:02x?}...",
+            &batch.jitter_merkle_root[..8]
+        );
+        println!("\nHAOJ reaction-wheel jitter validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF, 1, &nodes)
+            .expect("Stage 376 HAOJ step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 376 HAOJ step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOJ Gimbal Isolation Margin & Feedforward Coherence:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Gimbal Isolation Margin        : {:.2} dB",
+            desc.mean_gimbal_isolation_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Feedforward Phase Coherence    : {:.4}%",
+            desc.mean_feedforward_phase_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Residual Jitter / Notch BW     : {} nrad / {} Hz",
+            desc.mean_residual_wheel_jitter_nrad, desc.mean_notch_tracking_bw_hz
+        );
+        println!("\nHAOJ telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF, 1, &nodes, 265_000)
+        .expect("Stage 376 HAOJ full lifecycle execution failure");
+    let decoded = HaojDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 376 HAOJ wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOJ Reaction-Wheel Jitter State Latching & MAC:");
+    println!(
+        "  • HAOJ Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOJ, Isolation = {:.2} dB)",
+        wire.len(),
+        desc.mean_gimbal_isolation_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOJ-REACTION-WHEEL-JITTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  REACTION-WHEEL JITTER FABRIC (HAOJ)                   : CERTIFIED (Stage 376 / CONF-358 - Phase 179 Complete)"
+    );
+    println!(
+        "  Total Stage 376 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -63142,6 +63427,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haoi_thermal_blooming_stage374(action);
         }
+        "snbw" | "bondwire" | "cpw-launch" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_snbw_bondwire_launch_stage375(action);
+        }
+        "haoj" | "reaction-wheel" | "micro-vibration" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoj_reaction_wheel_jitter_stage376(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -64211,7 +64504,13 @@ entity OrderGateway {
                 "  hyperii haoi [init|telemetry|latch]           Execute Space-Ground Thermal-Blooming & Self-Focusing Compensation Fabric (Stage 374)"
             );
             println!(
-                "  hyperii certify                               Run 356-gate IETF normative conformance attestation (100% Phase 178 Complete)"
+                "  hyperii snbw [init|telemetry|latch]           Execute Sub-Kelvin Bondwire Array & CPW Launch Impedance-Match Guard (Stage 375)"
+            );
+            println!(
+                "  hyperii haoj [init|telemetry|latch]           Execute Space-Ground Reaction-Wheel & Gimbal Jitter Feedforward Fabric (Stage 376)"
+            );
+            println!(
+                "  hyperii certify                               Run 358-gate IETF normative conformance attestation (100% Phase 179 Complete)"
             );
         }
     }

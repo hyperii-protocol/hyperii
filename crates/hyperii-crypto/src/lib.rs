@@ -2222,6 +2222,19 @@ pub use nanowire_topological_braiding_cryo_tsv_boxmode_guard::{
     SNTV_DOMAIN_CONTEXT, SNTV_FLAG_BOXMODE_SUPPRESSED, SNTV_FLAG_PQ_AUTHENTICATED,
     SNTV_FLAG_SLOTLINE_ISOLATED, SNTV_FLAG_TSV_FENCE_LOCKED, SNTV_MAGIC, SNTV_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_bondwire_launch_guard;
+pub use nanowire_topological_braiding_cryo_bondwire_launch_guard::{
+    compute_snbw_mac, derive_merkle_root_snbw, derive_post_state_root_snbw,
+    derive_telemetry_digest_snbw, is_valid_snbw_profile, make_test_snbw_node,
+    SnbwBondwireLaunchEngine, SnbwBondwireLaunchNode, SnbwDescriptor, SnbwError,
+    SnbwValidatedBatch, MAX_SNBW_LATENCY_NS, MIN_SNBW_ARRAY_BALANCE_PPM,
+    MIN_SNBW_CPW_RETURN_LOSS_DB_X100, MIN_SNBW_MUTUAL_ISOLATION_PPM,
+    MIN_SNBW_SUPERCURRENT_CONTINUITY_PPM, PROFILE_AIRBRIDGE_CROSS_BOND_GUARD,
+    PROFILE_DUAL_GROUND_WEDGE_BONDWIRE, PROFILE_RIBBON_TAPER_CPW_LAUNCH, SNBW_DEFAULT_FLAGS,
+    SNBW_DESCRIPTOR_BYTES, SNBW_DOMAIN_CONTEXT, SNBW_FLAG_BONDWIRE_BRIDGED,
+    SNBW_FLAG_CPW_LAUNCH_MATCHED, SNBW_FLAG_MUTUAL_COUPLE_NULLED, SNBW_FLAG_PQ_AUTHENTICATED,
+    SNBW_MAGIC, SNBW_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

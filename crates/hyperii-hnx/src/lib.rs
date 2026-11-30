@@ -2194,6 +2194,18 @@ pub use space_ground_cv_anyonic_interplanetary_thermal_blooming_fabric::{
     PROFILE_ADAPTIVE_PREDISTORT_BLOOM_NULL, PROFILE_ANNULAR_VORTEX_SELF_DEFOCUS,
     PROFILE_PULSED_DUTY_THERMAL_CLEARING,
 };
+pub mod space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fabric;
+pub use space_ground_cv_anyonic_interplanetary_reaction_wheel_jitter_fabric::{
+    compute_haoj_mac, derive_merkle_root_haoj, derive_post_state_root_haoj,
+    derive_telemetry_digest_haoj, is_valid_haoj_profile, make_test_haoj_node, HaojDescriptor,
+    HaojError, HaojReactionWheelJitterEngine, HaojReactionWheelNode, HaojValidatedBatch,
+    HAOJ_DEFAULT_FLAGS, HAOJ_DESCRIPTOR_BYTES, HAOJ_DOMAIN_CONTEXT, HAOJ_FLAG_FSM_FEEDFORWARD_LOCK,
+    HAOJ_FLAG_GIMBAL_NOTCH_ARMED, HAOJ_FLAG_PQ_AUTHENTICATED, HAOJ_FLAG_WHEEL_HARMONIC_NULLED,
+    HAOJ_MAGIC, HAOJ_WIRE_VERSION, MAX_HAOJ_LATENCY_NS, MIN_HAOJ_FEEDFORWARD_COHERENCE_PPM,
+    MIN_HAOJ_HARMONIC_SUPPRESSION_PPM, MIN_HAOJ_ISOLATION_MARGIN_DB_X100,
+    MIN_HAOJ_STREHL_RETENTION_PPM, PROFILE_ADAPTIVE_HARMONIC_NOTCH_FF,
+    PROFILE_COUPLED_SADA_FLEX_DAMPING, PROFILE_CRYOCOOLER_COMBAT_SERVO_LOOP,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
