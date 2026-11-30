@@ -2197,6 +2197,19 @@ pub use nanowire_topological_braiding_cryo_dielectric_passivation_guard::{
     SNTL_DOMAIN_CONTEXT, SNTL_FLAG_LOSS_TANGENT_LOCKED, SNTL_FLAG_OXIDE_PASSIVATED,
     SNTL_FLAG_PQ_AUTHENTICATED, SNTL_FLAG_TLS_SATURATION_NULLED, SNTL_MAGIC, SNTL_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_copper_powder_filter_guard;
+pub use nanowire_topological_braiding_cryo_copper_powder_filter_guard::{
+    compute_sncp_mac, derive_merkle_root_sncp, derive_post_state_root_sncp,
+    derive_telemetry_digest_sncp, is_valid_sncp_profile, make_test_sncp_node,
+    SncpCopperPowderFilterEngine, SncpCopperPowderNode, SncpDescriptor, SncpError,
+    SncpValidatedBatch, MAX_SNCP_LATENCY_NS, MIN_SNCP_CRYO_THERMALIZATION_PPM,
+    MIN_SNCP_PAIR_BREAKING_REJECTION_PPM, MIN_SNCP_PASSBAND_INSTABILITY_PPM,
+    MIN_SNCP_THZ_ABSORPTION_DB_X100, PROFILE_COAX_HELIX_THZ_BLACKBODY_TRAP,
+    PROFILE_ECCOSORB_LOSSY_SLEEVE_CHOKE, PROFILE_SINTERED_CU_POWDER_MATRIX, SNCP_DEFAULT_FLAGS,
+    SNCP_DESCRIPTOR_BYTES, SNCP_DOMAIN_CONTEXT, SNCP_FLAG_COPPER_POWDER_FILLED,
+    SNCP_FLAG_ECCOSORB_THZ_DAMPED, SNCP_FLAG_PAIR_BREAKING_NULLED, SNCP_FLAG_PQ_AUTHENTICATED,
+    SNCP_MAGIC, SNCP_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES

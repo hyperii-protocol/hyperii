@@ -473,6 +473,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_dielectric_passivation_gu
     make_test_sntl_node, SntlDescriptor, SntlDielectricNode, SntlDielectricPassivationEngine,
     MAX_SNTL_LATENCY_NS, PROFILE_TA_OXIDE_PASSIVATION_TRENCH, SNTL_DESCRIPTOR_BYTES, SNTL_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_copper_powder_filter_guard::{
+    make_test_sncp_node, SncpCopperPowderFilterEngine, SncpCopperPowderNode, SncpDescriptor,
+    MAX_SNCP_LATENCY_NS, PROFILE_SINTERED_CU_POWDER_MATRIX, SNCP_DESCRIPTOR_BYTES, SNCP_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1392,6 +1396,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_faraday_rotation_fabric:
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_speckle_combining_fabric::{
     make_test_haog_node, HaogDescriptor, HaogSpeckleCombiningEngine, HaogSpeckleCombiningNode,
     HAOG_DESCRIPTOR_BYTES, HAOG_MAGIC, MAX_HAOG_LATENCY_NS, PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabric::{
+    make_test_haoh_node, HaohDescriptor, HaohFresnelDiffractionEngine, HaohFresnelDiffractionNode,
+    HAOH_DESCRIPTOR_BYTES, HAOH_MAGIC, MAX_HAOH_LATENCY_NS, PROFILE_FIRST_FRESNEL_ZONE_CLEAR,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -19567,6 +19575,74 @@ fn cmd_certify() {
         haog_pass,
     );
 
+    let sncp_mac_key = blake3_hash(b"CERTIFY-SNCP-MAC-KEY");
+    let sncp_master = blake3_hash(b"CERTIFY-SNCP-MASTER");
+    let sncp_target = blake3_hash(b"CERTIFY-SNCP-TARGET");
+    let mut sncp_engine = SncpCopperPowderFilterEngine::new(sncp_mac_key, sncp_master, sncp_target);
+    let sncp_genesis = sncp_engine.last_state_root();
+    let sncp_nodes: Vec<SncpCopperPowderNode> =
+        (0..16).map(|i| make_test_sncp_node(i, 1)).collect();
+    let (sncp_desc, sncp_wire) = sncp_engine
+        .execute_and_latch(PROFILE_SINTERED_CU_POWDER_MATRIX, 1, &sncp_nodes, 235_000)
+        .expect("Stage 371 SNCP lifecycle failure");
+    let sncp_wire_ok = sncp_wire.len() == SNCP_DESCRIPTOR_BYTES && sncp_wire[0..4] == SNCP_MAGIC;
+    let mut sncp_tampered = sncp_wire;
+    sncp_tampered[16] ^= 0x01;
+    let sncp_tamper_ok = SncpDescriptor::verify_bytes(
+        &sncp_tampered,
+        &sncp_mac_key,
+        &sncp_genesis,
+        Some(&sncp_nodes),
+    )
+    .is_err();
+    let sncp_pass = sncp_wire_ok
+        && sncp_tamper_ok
+        && sncp_desc.epoch == 1
+        && sncp_desc.profile_id == PROFILE_SINTERED_CU_POWDER_MATRIX
+        && sncp_desc.evaluated_filters_count == 16
+        && sncp_desc.tx_master_hgei == sncp_master
+        && sncp_desc.rx_target_hgei == sncp_target
+        && sncp_desc.execution_latency_ns <= MAX_SNCP_LATENCY_NS;
+    record_check(
+        "CONF-353",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Copper-Powder & Eccosorb GHz-THz Cavity Filter Guard Engine (ADR-001/004/005/011/302/304/309/403/602, Stage 371) [POST-CONF-300 ERA GATE]",
+        sncp_pass,
+    );
+
+    let haoh_mac_key = blake3_hash(b"CERTIFY-HAOH-MAC-KEY");
+    let haoh_master = blake3_hash(b"CERTIFY-HAOH-MASTER");
+    let haoh_target = blake3_hash(b"CERTIFY-HAOH-TARGET");
+    let mut haoh_engine = HaohFresnelDiffractionEngine::new(haoh_mac_key, haoh_master, haoh_target);
+    let haoh_genesis = haoh_engine.last_state_root();
+    let haoh_nodes: Vec<HaohFresnelDiffractionNode> =
+        (0..16).map(|i| make_test_haoh_node(i, 1)).collect();
+    let (haoh_desc, haoh_wire) = haoh_engine
+        .execute_and_latch(PROFILE_FIRST_FRESNEL_ZONE_CLEAR, 1, &haoh_nodes, 265_000)
+        .expect("Stage 372 HAOH lifecycle failure");
+    let haoh_wire_ok = haoh_wire.len() == HAOH_DESCRIPTOR_BYTES && haoh_wire[0..4] == HAOH_MAGIC;
+    let mut haoh_tampered = haoh_wire;
+    haoh_tampered[16] ^= 0x01;
+    let haoh_tamper_ok = HaohDescriptor::verify_bytes(
+        &haoh_tampered,
+        &haoh_mac_key,
+        &haoh_genesis,
+        Some(&haoh_nodes),
+    )
+    .is_err();
+    let haoh_pass = haoh_wire_ok
+        && haoh_tamper_ok
+        && haoh_desc.epoch == 1
+        && haoh_desc.profile_id == PROFILE_FIRST_FRESNEL_ZONE_CLEAR
+        && haoh_desc.evaluated_nodes_count == 16
+        && haoh_desc.tx_master_hgei == haoh_master
+        && haoh_desc.rx_target_hgei == haoh_target
+        && haoh_desc.execution_latency_ns <= MAX_HAOH_LATENCY_NS;
+    record_check(
+        "CONF-354",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Fresnel-Zone Knife-Edge Diffraction & Grazing-Horizon Optical Relay Mesh Fabric (ADR-001/004/005/011/302/304/309/404/603, Stage 372) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haoh_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -19576,7 +19652,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 352 / 352 MANDATORY GATES PASSED (100% Phase 176 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 354 / 354 MANDATORY GATES PASSED (100% Phase 177 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -52400,6 +52476,215 @@ fn run_haog_speckle_combining_stage370(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sncp_copper_powder_filter_stage371(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 371: Copper-Powder & Eccosorb Filter Guard (SNCP) [CONF-353]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE371-SNCP-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE371-SNCP-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE371-SNCP-TARGET-HGEI");
+    let mut engine = SncpCopperPowderFilterEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SncpCopperPowderNode> = (0..8).map(|i| make_test_sncp_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SINTERED_CU_POWDER_MATRIX, 1, &nodes)
+            .expect("Stage 371 SNCP step1 validation failure");
+        println!("\n[1/3] Step 1: SNCP Copper-Powder & Eccosorb THz Filter Merkle Root:");
+        println!(
+            "  • Evaluated Cryo Cavity Filters       : {} sintered THz absorbers",
+            batch.evaluated_filters_count
+        );
+        println!(
+            "  • Mean GHz-THz Absorption Attenuation : {:.2} dB",
+            batch.mean_thz_absorption_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Pair-Breaking Rejection        : {:.4}%",
+            batch.mean_pair_breaking_rejection_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Filter Merkle Root                  : {:02x?}...",
+            &batch.filter_merkle_root[..8]
+        );
+        println!("\nSNCP copper-powder cavity filter validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_SINTERED_CU_POWDER_MATRIX, 1, &nodes)
+            .expect("Stage 371 SNCP step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 230_000)
+            .expect("Stage 371 SNCP step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: SNCP Cryo Thermalization & Passband Insertion Stability:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Cryo Thermalization Eff.       : {:.4}%",
+            desc.mean_cryo_thermalization_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Passband Stability             : {:.4}%",
+            desc.mean_passband_insertion_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Rolloff / Stray THz Leakage    : {} GHz / {} pW",
+            desc.mean_cutoff_rolloff_ghz, desc.mean_stray_thz_leakage_pw
+        );
+        println!("\nSNCP telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_SINTERED_CU_POWDER_MATRIX, 1, &nodes, 235_000)
+        .expect("Stage 371 SNCP full lifecycle execution failure");
+    let decoded = SncpDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 371 SNCP wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCP Copper-Powder Filter State Latching & MAC:");
+    println!(
+        "  • SNCP Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCP, Attenuation = {:.2} dB)",
+        wire.len(),
+        desc.mean_thz_absorption_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCP-COPPER-POWDER-FILTER-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  COPPER-POWDER FILTER GUARD (SNCP)                     : CERTIFIED (Stage 371 / CONF-353)"
+    );
+    println!(
+        "  Total Stage 371 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haoh_fresnel_diffraction_stage372(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 372: Fresnel Diffraction & Grazing Relay (HAOH) [CONF-354]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE372-HAOH-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE372-HAOH-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE372-HAOH-TARGET-HGEI");
+    let mut engine = HaohFresnelDiffractionEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaohFresnelDiffractionNode> =
+        (0..8).map(|i| make_test_haoh_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FIRST_FRESNEL_ZONE_CLEAR, 1, &nodes)
+            .expect("Stage 372 HAOH step1 validation failure");
+        println!("\n[1/3] Step 1: HAOH Fresnel-Zone Knife-Edge Diffraction Merkle Root:");
+        println!(
+            "  • Evaluated Grazing Relay Links       : {} knife-edge diffraction relays",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean First-Fresnel Clearance        : {:.4}%",
+            batch.mean_fresnel_zone_clearance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Diffraction Sidelobe Nulling   : {:.4}%",
+            batch.mean_diffraction_sidelobe_null_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Fresnel Merkle Root                 : {:02x?}...",
+            &batch.fresnel_merkle_root[..8]
+        );
+        println!("\nHAOH Fresnel diffraction validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_FIRST_FRESNEL_ZONE_CLEAR, 1, &nodes)
+            .expect("Stage 372 HAOH step1 validation failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 260_000)
+            .expect("Stage 372 HAOH step2 descriptor synthesis failure");
+        println!("\n[2/3] Step 2: HAOH Grazing Link Margin & Knife-Edge Phase Coherence:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Grazing-Horizon Link Margin    : {:.2} dB",
+            desc.mean_grazing_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Edge Wavefront Coherence       : {:.4}%",
+            desc.mean_edge_phase_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Fresnel Radius / Limb Angle    : {} m / {} mdeg",
+            desc.mean_fresnel_radius_m, desc.mean_limb_grazing_angle_mdeg
+        );
+        println!("\nHAOH telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_FIRST_FRESNEL_ZONE_CLEAR, 1, &nodes, 265_000)
+        .expect("Stage 372 HAOH full lifecycle execution failure");
+    let decoded = HaohDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 372 HAOH wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOH Fresnel Diffraction State Latching & MAC:");
+    println!(
+        "  • HAOH Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOH, Grazing Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_grazing_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOH-FRESNEL-DIFFRACTION-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  FRESNEL DIFFRACTION FABRIC (HAOH)                     : CERTIFIED (Stage 372 / CONF-354 - Phase 177 Complete)"
+    );
+    println!(
+        "  Total Stage 372 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -62553,6 +62838,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haog_speckle_combining_stage370(action);
         }
+        "sncp" | "copper-powder" | "cavity-filter" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sncp_copper_powder_filter_stage371(action);
+        }
+        "haoh" | "fresnel-diffraction" | "fresnel-zone" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haoh_fresnel_diffraction_stage372(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -63610,7 +63903,13 @@ entity OrderGateway {
                 "  hyperii haog [init|telemetry|latch]           Execute Space-Ground Speckle-Interferometry & Aperture Combining Fabric (Stage 370)"
             );
             println!(
-                "  hyperii certify                               Run 352-gate IETF normative conformance attestation (100% Phase 176 Complete)"
+                "  hyperii sncp [init|telemetry|latch]           Execute Sub-Kelvin Copper-Powder & Eccosorb THz Cavity Filter Guard (Stage 371)"
+            );
+            println!(
+                "  hyperii haoh [init|telemetry|latch]           Execute Space-Ground Fresnel-Zone Knife-Edge Diffraction Relay Fabric (Stage 372)"
+            );
+            println!(
+                "  hyperii certify                               Run 354-gate IETF normative conformance attestation (100% Phase 177 Complete)"
             );
         }
     }

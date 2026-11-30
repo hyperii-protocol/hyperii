@@ -2169,6 +2169,18 @@ pub use space_ground_cv_anyonic_interplanetary_speckle_combining_fabric::{
     PROFILE_DIVERSITY_LUCKY_IMAGING_SUM, PROFILE_HEX_MULTI_APERTURE_PISTON,
     PROFILE_SPECKLE_BISPECTRUM_RECONSTRUCT,
 };
+pub mod space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabric;
+pub use space_ground_cv_anyonic_interplanetary_fresnel_diffraction_fabric::{
+    compute_haoh_mac, derive_merkle_root_haoh, derive_post_state_root_haoh,
+    derive_telemetry_digest_haoh, is_valid_haoh_profile, make_test_haoh_node, HaohDescriptor,
+    HaohError, HaohFresnelDiffractionEngine, HaohFresnelDiffractionNode, HaohValidatedBatch,
+    HAOH_DEFAULT_FLAGS, HAOH_DESCRIPTOR_BYTES, HAOH_DOMAIN_CONTEXT, HAOH_FLAG_FRESNEL_CLEAR_LOCKED,
+    HAOH_FLAG_GRAZING_HORIZON_ARC, HAOH_FLAG_PQ_AUTHENTICATED, HAOH_FLAG_SIDELOBE_DIFFRACT_NULL,
+    HAOH_MAGIC, HAOH_WIRE_VERSION, MAX_HAOH_LATENCY_NS, MIN_HAOH_DIFFRACTION_NULL_PPM,
+    MIN_HAOH_EDGE_PHASE_COHERENCE_PPM, MIN_HAOH_FRESNEL_CLEARANCE_PPM,
+    MIN_HAOH_GRAZING_LINK_MARGIN_DB_X100, PROFILE_FIRST_FRESNEL_ZONE_CLEAR,
+    PROFILE_GRAZING_HORIZON_RELAY_ARC, PROFILE_KNIFE_EDGE_APODIZED_MASK,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)
