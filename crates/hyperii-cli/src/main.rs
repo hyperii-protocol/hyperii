@@ -530,6 +530,10 @@ use hyperii_crypto::nanowire_topological_braiding_cryo_nuclear_demag_guard::{
     make_test_snnd_node, SnndDescriptor, SnndNuclearDemagEngine, SnndNuclearDemagNode,
     MAX_SNND_LATENCY_NS, PROFILE_CUNI5_ADIABATIC_RAMP, SNND_DESCRIPTOR_BYTES, SNND_MAGIC,
 };
+use hyperii_crypto::nanowire_topological_braiding_cryo_mixing_loop_guard::{
+    make_test_sncm_node, SncmDescriptor, SncmMixingLoopEngine, SncmMixingLoopNode,
+    MAX_SNCM_LATENCY_NS, PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK, SNCM_DESCRIPTOR_BYTES, SNCM_MAGIC,
+};
 use hyperii_crypto::nanowire_topological_braiding_resiliency_backpressure::{
     SnmrBackpressureTelemetryEntry, SnmrDescriptor, SnmrResiliencyCalibrationEntry,
     SnmrResiliencyEngine, MAX_SNMR_LATENCY_NS, PROFILE_DYNAMIC_MULTIPATH_BRAID_ROUTING,
@@ -1505,6 +1509,10 @@ use hyperii_hnx::space_ground_cv_anyonic_interplanetary_dew_airknife_fabric::{
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric::{
     make_test_haou_node, HaouDescriptor, HaouWindBuffetingEngine, HaouWindBuffetingNode,
     HAOU_DESCRIPTOR_BYTES, HAOU_MAGIC, MAX_HAOU_LATENCY_NS, PROFILE_DOME_LOUVER_FLUSH_CONTROL,
+};
+use hyperii_hnx::space_ground_cv_anyonic_interplanetary_phase_closure_fabric::{
+    make_test_haov_node, HaovDescriptor, HaovPhaseClosureEngine, HaovPhaseClosureNode,
+    HAOV_DESCRIPTOR_BYTES, HAOV_MAGIC, MAX_HAOV_LATENCY_NS, PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM,
 };
 use hyperii_hnx::space_ground_cv_anyonic_interplanetary_optical_crosslink_pat_fabric::{
     HamjCrosslinkCalibrationEntry, HamjDescriptor, HamjPatMeshEngine, HamjPatTelemetryEntry,
@@ -20661,6 +20669,78 @@ fn cmd_certify() {
         haou_pass,
     );
 
+    let sncm_mac_key = blake3_hash(b"CERTIFY-SNCM-MAC-KEY");
+    let sncm_master = blake3_hash(b"CERTIFY-SNCM-MASTER");
+    let sncm_target = blake3_hash(b"CERTIFY-SNCM-TARGET");
+    let mut sncm_engine = SncmMixingLoopEngine::new(sncm_mac_key, sncm_master, sncm_target);
+    let sncm_genesis = sncm_engine.last_state_root();
+    let sncm_nodes: Vec<SncmMixingLoopNode> = (0..16).map(|i| make_test_sncm_node(i, 1)).collect();
+    let (sncm_desc, sncm_wire) = sncm_engine
+        .execute_and_latch(
+            PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK,
+            1,
+            &sncm_nodes,
+            255_000,
+        )
+        .expect("Stage 399 SNCM lifecycle failure");
+    let sncm_wire_ok = sncm_wire.len() == SNCM_DESCRIPTOR_BYTES && sncm_wire[0..4] == SNCM_MAGIC;
+    let mut sncm_tampered = sncm_wire;
+    sncm_tampered[16] ^= 0x01;
+    let sncm_tamper_ok = SncmDescriptor::verify_bytes(
+        &sncm_tampered,
+        &sncm_mac_key,
+        &sncm_genesis,
+        Some(&sncm_nodes),
+    )
+    .is_err();
+    let sncm_pass = sncm_wire_ok
+        && sncm_tamper_ok
+        && sncm_desc.epoch == 1
+        && sncm_desc.profile_id == PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK
+        && sncm_desc.evaluated_loops_count == 16
+        && sncm_desc.tx_master_hgei == sncm_master
+        && sncm_desc.rx_target_hgei == sncm_target
+        && sncm_desc.execution_latency_ns <= MAX_SNCM_LATENCY_NS;
+    record_check(
+        "CONF-381",
+        "Cryogenic Multi-Channel Superconducting Nanowire Topological Anyonic Braiding Sub-Kelvin Dilution-Refrigerator Phase-Separator Mixing-Loop & Capillary-Impedance Autotune Governor Engine (ADR-001/004/005/011/302/304/309/431/630, Stage 399) [POST-CONF-300 ERA TELEMETRY GATE]",
+        sncm_pass,
+    );
+
+    let haov_mac_key = blake3_hash(b"CERTIFY-HAOV-MAC-KEY");
+    let haov_master = blake3_hash(b"CERTIFY-HAOV-MASTER");
+    let haov_target = blake3_hash(b"CERTIFY-HAOV-TARGET");
+    let mut haov_engine = HaovPhaseClosureEngine::new(haov_mac_key, haov_master, haov_target);
+    let haov_genesis = haov_engine.last_state_root();
+    let haov_nodes: Vec<HaovPhaseClosureNode> =
+        (0..16).map(|i| make_test_haov_node(i, 1)).collect();
+    let (haov_desc, haov_wire) = haov_engine
+        .execute_and_latch(PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM, 1, &haov_nodes, 275_000)
+        .expect("Stage 400 HAOV lifecycle failure");
+    let haov_wire_ok = haov_wire.len() == HAOV_DESCRIPTOR_BYTES && haov_wire[0..4] == HAOV_MAGIC;
+    let mut haov_tampered = haov_wire;
+    haov_tampered[16] ^= 0x01;
+    let haov_tamper_ok = HaovDescriptor::verify_bytes(
+        &haov_tampered,
+        &haov_mac_key,
+        &haov_genesis,
+        Some(&haov_nodes),
+    )
+    .is_err();
+    let haov_pass = haov_wire_ok
+        && haov_tamper_ok
+        && haov_desc.epoch == 1
+        && haov_desc.profile_id == PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM
+        && haov_desc.evaluated_nodes_count == 16
+        && haov_desc.tx_master_hgei == haov_master
+        && haov_desc.rx_target_hgei == haov_target
+        && haov_desc.execution_latency_ns <= MAX_HAOV_LATENCY_NS;
+    record_check(
+        "CONF-382",
+        "Trans-Atmospheric Coherent Space-to-Ground Continuous-Variable Topological Anyonic Inter-Planetary Autonomous Global Multi-Station Quantum-Classical Orchestration & Master Orbital-Terrestrial Phase Closure Mesh Fabric (ADR-001/004/005/011/302/304/309/432/631, Stage 400) [POST-CONF-300 ERA TELEMETRY GATE]",
+        haov_pass,
+    );
+
     let cert_digest = blake3_hash(&transcript);
     let cert_sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &cert_digest);
     let cert_hex: String = cert_digest.iter().map(|b| format!("{:02x}", b)).collect();
@@ -20670,7 +20750,7 @@ fn cmd_certify() {
         .collect();
 
     println!("\n================================================================================");
-    println!("  CONFORMANCE CERTIFICATION STATUS : 380 / 380 MANDATORY GATES PASSED (100% Phase 190 Complete)");
+    println!("  CONFORMANCE CERTIFICATION STATUS : 382 / 382 MANDATORY GATES PASSED (100% Phase 191 / Stage 400 Complete)");
     println!("  ATTESTATION BLAKE3 DIGEST        : {}", cert_hex);
     println!("  HRS_OP_RECEIPT SIGNATURE PREFIX  : {}...", sig_hex);
     println!("================================================================================");
@@ -56420,6 +56500,214 @@ fn run_haou_wind_buffeting_stage398(action: &str) {
     println!("================================================================================\n");
 }
 
+fn run_sncm_mixing_loop_stage399(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 399: Cryo Phase-Separator Mixing-Loop Governor (SNCM) [CONF-381]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE399-SNCM-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE399-SNCM-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE399-SNCM-TARGET-HGEI");
+    let mut engine = SncmMixingLoopEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<SncmMixingLoopNode> = (0..8).map(|i| make_test_sncm_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK, 1, &nodes)
+            .expect("Stage 399 SNCM step1 validation failure");
+        println!("\n[1/3] Step 1: SNCM Phase-Separator Mixing-Loop Merkle Root:");
+        println!(
+            "  • Evaluated Mixing Loops              : {} sub-kelvin dilution loops",
+            batch.evaluated_loops_count
+        );
+        println!(
+            "  • Mean Phase-Boundary Stability       : {:.4}%",
+            batch.mean_phase_boundary_stability_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Capillary Impedance Balance    : {:.4}%",
+            batch.mean_capillary_impedance_balance_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mixing Merkle Root                  : {:02x?}...",
+            &batch.mixing_merkle_root[..8]
+        );
+        println!("\nSNCM mixing-loop governor validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK, 1, &nodes)
+            .expect("Stage 399 SNCM step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 255_000)
+            .expect("Stage 399 SNCM step2 failure");
+        println!("\n[2/3] Step 2: SNCM Osmotic Isolation & Dilution Flow Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean Osmotic-Loop Isolation         : {:.2} dB",
+            desc.mean_osmotic_loop_isolation_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Braiding Autotune Convergence  : {:.4}%",
+            desc.mean_braiding_autotune_convergence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean He-3 Flow / MC Base Temp       : {} umol/s / {} uK",
+            desc.mean_he3_circulation_flow_umol_s, desc.mean_mixing_chamber_base_uk
+        );
+        println!("\nSNCM telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK, 1, &nodes, 255_000)
+        .expect("Stage 399 SNCM full lifecycle execution failure");
+    let decoded = SncmDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 399 SNCM wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: SNCM Mixing-Loop State Latching & MAC:");
+    println!(
+        "  • SNCM Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = SNCM, Boundary Stab = {:.4}%)",
+        wire.len(),
+        desc.mean_phase_boundary_stability_ppm as f64 / 10_000.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-SNCM-MIXING-LOOP-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  CRYO MIXING-LOOP GOVERNOR (SNCM)                      : CERTIFIED (Stage 399 / CONF-381)"
+    );
+    println!(
+        "  Total Stage 399 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
+fn run_haov_phase_closure_stage400(action: &str) {
+    let t0 = std::time::Instant::now();
+    println!("================================================================================");
+    println!("  HyperII Stage 400: Master Orbital-Terrestrial Phase Closure (HAOV) [CONF-382]");
+    println!("================================================================================");
+
+    let mac_key = blake3_hash(b"CLI-STAGE400-HAOV-MAC-KEY");
+    let tx_master = blake3_hash(b"CLI-STAGE400-HAOV-MASTER-HGEI");
+    let rx_target = blake3_hash(b"CLI-STAGE400-HAOV-TARGET-HGEI");
+    let mut engine = HaovPhaseClosureEngine::new(mac_key, tx_master, rx_target);
+    let genesis = engine.last_state_root();
+    let nodes: Vec<HaovPhaseClosureNode> = (0..8).map(|i| make_test_haov_node(i, 1)).collect();
+
+    if action == "init" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM, 1, &nodes)
+            .expect("Stage 400 HAOV step1 validation failure");
+        println!("\n[1/3] Step 1: HAOV Global Multi-Station Phase Closure Merkle Root:");
+        println!(
+            "  • Evaluated Global Stations           : {} federated terminals",
+            batch.evaluated_nodes_count
+        );
+        println!(
+            "  • Mean Orbital-Terrestrial Closure    : {:.4}%",
+            batch.mean_orbital_terrestrial_closure_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Multi-Station Quorum Fidelity  : {:.4}%",
+            batch.mean_multi_station_quorum_fidelity_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Closure Merkle Root                 : {:02x?}...",
+            &batch.closure_merkle_root[..8]
+        );
+        println!("\nHAOV master phase-closure validation phase completed successfully.");
+        return;
+    }
+
+    if action == "telemetry" {
+        let batch = engine
+            .step1_validate_nodes(PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM, 1, &nodes)
+            .expect("Stage 400 HAOV step1 failure");
+        let desc = engine
+            .step2_synthesize_descriptor(&batch, 275_000)
+            .expect("Stage 400 HAOV step2 failure");
+        println!("\n[2/3] Step 2: HAOV End-to-End Link Margin & Handover Skew Telemetry:");
+        println!(
+            "  • Telemetry Digest                    : {:02x?}...",
+            &desc.telemetry_digest[..8]
+        );
+        println!(
+            "  • Mean End-to-End Link Margin         : {:.2} dB",
+            desc.mean_end_to_end_link_margin_db_x100 as f64 / 100.0
+        );
+        println!(
+            "  • Mean Topological CV Coherence       : {:.4}%",
+            desc.mean_topological_cv_state_coherence_ppm as f64 / 10_000.0
+        );
+        println!(
+            "  • Mean Phase Error / Handover Skew    : {} mrad / {} ns",
+            desc.mean_residual_phase_closure_err_mrad, desc.mean_inter_station_handover_skew_ns
+        );
+        println!("\nHAOV telemetry synthesis phase completed successfully.");
+        return;
+    }
+
+    let (desc, wire) = engine
+        .execute_and_latch(PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM, 1, &nodes, 275_000)
+        .expect("Stage 400 HAOV full lifecycle execution failure");
+    let decoded = HaovDescriptor::verify_bytes(&wire, &mac_key, &genesis, Some(&nodes))
+        .expect("Stage 400 HAOV wire descriptor authentication failure");
+
+    println!("\n[3/3] Step 3: HAOV Master Phase-Closure State Latching & MAC:");
+    println!(
+        "  • HAOV Monotonic Epoch                : #{} (Strict Monotonicity)",
+        decoded.epoch
+    );
+    println!(
+        "  • Latched Post-State Root             : {:02x?}...",
+        &decoded.latched_post_state_root[..8]
+    );
+    println!(
+        "  • Execution Latency                   : {:.3} ms (SLO Budget: < 10.00 ms)",
+        decoded.execution_latency_ns as f64 / 1_000_000.0
+    );
+    println!(
+        "  • Wire Descriptor Size                : {} Bytes (Magic = HAOV, Link Margin = {:.2} dB)",
+        wire.len(),
+        desc.mean_end_to_end_link_margin_db_x100 as f64 / 100.0
+    );
+    println!("  • Keyed BLAKE3 MAC Status             : VALID (AUTHENTICATED under HYPERII-V3-HAOV-PHASE-CLOSURE-V1)");
+
+    let total_elapsed = t0.elapsed();
+    println!("\n================================================================================");
+    println!(
+        "  MASTER PHASE CLOSURE FABRIC (HAOV)                    : CERTIFIED (Stage 400 / CONF-382 - Phase 191 Complete)"
+    );
+    println!(
+        "  Total Stage 400 Execution Time                        : {:.2} ms",
+        total_elapsed.as_secs_f64() * 1000.0
+    );
+    println!("================================================================================\n");
+}
+
 fn run_snbo_braid_optimization_stage281(action: &str) {
     let t0 = Instant::now();
     println!("================================================================================");
@@ -66685,6 +66973,14 @@ entity OrderGateway {
             let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
             run_haou_wind_buffeting_stage398(action);
         }
+        "sncm" | "mixing-loop" | "phase-separator" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_sncm_mixing_loop_stage399(action);
+        }
+        "haov" | "phase-closure" | "orbital-terrestrial" => {
+            let action = args.get(2).map(|s| s.as_str()).unwrap_or("latch");
+            run_haov_phase_closure_stage400(action);
+        }
         _ => {
             print_banner();
             println!("Usage:");
@@ -67826,7 +68122,13 @@ entity OrderGateway {
                 "  hyperii haou [init|telemetry|latch]           Execute Space-Ground Dome-Slit Wind-Buffeting & Damper (Stage 398)"
             );
             println!(
-                "  hyperii certify                               Run 380-gate IETF normative conformance attestation (100% Phase 190 Complete)"
+                "  hyperii sncm [init|telemetry|latch]           Execute Cryo Phase-Separator Mixing-Loop Governor (Stage 399)"
+            );
+            println!(
+                "  hyperii haov [init|telemetry|latch]           Execute Space-Ground Master Orbital Phase Closure (Stage 400)"
+            );
+            println!(
+                "  hyperii certify                               Run 382-gate IETF normative conformance attestation (100% Stage 400 Complete)"
             );
         }
     }

@@ -2342,6 +2342,19 @@ pub use space_ground_cv_anyonic_interplanetary_wind_buffeting_fabric::{
     MIN_HAOU_PISTON_PHASE_LOCK_PPM, PROFILE_DOME_LOUVER_FLUSH_CONTROL,
     PROFILE_LIDAR_GUST_SLIT_ORIENTATION, PROFILE_PIEZOPAD_MIRROR_EDGE_DAMPER,
 };
+pub mod space_ground_cv_anyonic_interplanetary_phase_closure_fabric;
+pub use space_ground_cv_anyonic_interplanetary_phase_closure_fabric::{
+    compute_haov_mac, derive_merkle_root_haov, derive_post_state_root_haov,
+    derive_telemetry_digest_haov, is_valid_haov_profile, make_test_haov_node, HaovDescriptor,
+    HaovError, HaovPhaseClosureEngine, HaovPhaseClosureNode, HaovValidatedBatch,
+    HAOV_DEFAULT_FLAGS, HAOV_DESCRIPTOR_BYTES, HAOV_DOMAIN_CONTEXT,
+    HAOV_FLAG_HORIZON_QUORUM_SEALED, HAOV_FLAG_MULTI_STATION_SYNCED,
+    HAOV_FLAG_PHASE_CLOSURE_LOCKED, HAOV_FLAG_PQ_AUTHENTICATED, HAOV_MAGIC, HAOV_WIRE_VERSION,
+    MAX_HAOV_LATENCY_NS, MIN_HAOV_END_TO_END_LINK_MARGIN_DB_X100,
+    MIN_HAOV_MULTI_STATION_QUORUM_FIDELITY_PPM, MIN_HAOV_ORBITAL_TERRESTRIAL_CLOSURE_PPM,
+    MIN_HAOV_TOPOLOGICAL_CV_COHERENCE_PPM, PROFILE_CONTINUOUS_VARIABLE_HANDOFF_MESH,
+    PROFILE_GLOBAL_PHASE_CLOSURE_QUORUM, PROFILE_ORBITAL_TERRESTRIAL_CARRIER_TIE,
+};
 
 // ============================================================================
 // 1. TRAFFIC CLASSES & 16-BYTE HNX v3 SHORT HEADER (ADR-005 & ADR-309)

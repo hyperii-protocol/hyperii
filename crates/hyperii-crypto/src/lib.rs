@@ -2371,6 +2371,18 @@ pub use nanowire_topological_braiding_cryo_nuclear_demag_guard::{
     SNND_FLAG_EDDY_SHIELD_ACTIVE, SNND_FLAG_PQ_AUTHENTICATED, SNND_FLAG_SALT_PILL_ANCHORED,
     SNND_MAGIC, SNND_WIRE_VERSION,
 };
+pub mod nanowire_topological_braiding_cryo_mixing_loop_guard;
+pub use nanowire_topological_braiding_cryo_mixing_loop_guard::{
+    compute_sncm_mac, derive_merkle_root_sncm, derive_post_state_root_sncm,
+    derive_telemetry_digest_sncm, is_valid_sncm_profile, make_test_sncm_node, SncmDescriptor,
+    SncmError, SncmMixingLoopEngine, SncmMixingLoopNode, SncmValidatedBatch, MAX_SNCM_LATENCY_NS,
+    MIN_SNCM_BRAIDING_AUTOTUNE_CONVERGENCE_PPM, MIN_SNCM_CAPILLARY_IMPEDANCE_BALANCE_PPM,
+    MIN_SNCM_OSMOTIC_LOOP_ISOLATION_DB_X100, MIN_SNCM_PHASE_BOUNDARY_STABILITY_PPM,
+    PROFILE_CRIMPED_CAPILLARY_IMPEDANCE_TUNE, PROFILE_HE3_HE4_PHASE_SEPARATOR_LOCK,
+    PROFILE_STILL_HEATER_CIRCULATION_PID, SNCM_DEFAULT_FLAGS, SNCM_DESCRIPTOR_BYTES,
+    SNCM_DOMAIN_CONTEXT, SNCM_FLAG_CAPILLARY_BALANCED, SNCM_FLAG_OSMOTIC_HEAD_REGULATED,
+    SNCM_FLAG_PHASE_BOUNDARY_LOCKED, SNCM_FLAG_PQ_AUTHENTICATED, SNCM_MAGIC, SNCM_WIRE_VERSION,
+};
 
 // ============================================================================
 // 1. GENUINE BLAKE3 ENGINE & BAO MERKLE TREE PRIMITIVES
