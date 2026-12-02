@@ -1,0 +1,74 @@
+# OpenTelemetry Collector Contrib — Docker Engine Cgroup Telemetry Collector
+#
+# Scrapes container CPU, memory, throttling, network I/O, and block I/O directly from
+# the Docker Engine API every 2 seconds and ships OTLP metrics to grafana/otel-lgtm.
+
+receivers:
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 2s
+    api_version: "1.44"
+    timeout: 10s
+    excluded_images:
+      - "*grafana/otel-lgtm*"
+      - "*grafana-image-renderer*"
+      - "*opentelemetry-collector-contrib*"
+      - "*netdata*"
+      - "*docker/lsp*"
+      - "*mcp/docker*"
+    container_labels_to_metric_labels:
+      com.docker.compose.project: compose_project
+      com.docker.compose.service: compose_service
+    metrics:
+      container.cpu.utilization:
+        enabled: true
+      container.cpu.percent:
+        enabled: true
+      container.cpu.throttling_data.throttled_periods:
+        enabled: true
+      container.cpu.throttling_data.throttled_time:
+        enabled: true
+      container.memory.usage.total:
+        enabled: true
+      container.memory.usage.limit:
+        enabled: true
+      container.memory.percent:
+        enabled: true
+      container.network.io.usage.rx_bytes:
+        enabled: true
+      container.network.io.usage.tx_bytes:
+        enabled: true
+      container.blockio.io_service_bytes_recursive:
+        enabled: true
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+
+  # Promote container identity & Docker Compose labels directly onto every Prometheus metric datapoint
+  # so PromQL filters cleanly by `container_name="standarddispatch-api"` / `container_name="hyperii-backend"`.
+  transform/promote_container:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(datapoint.attributes["container_name"], resource.attributes["container.name"]) where resource.attributes["container.name"] != nil
+          - set(datapoint.attributes["container_image"], resource.attributes["container.image.name"]) where resource.attributes["container.image.name"] != nil
+
+  batch:
+    timeout: 2s
+    send_batch_size: 1024
+
+exporters:
+  otlp_http:
+    endpoint: http://lgtm:4318
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    metrics:
+      receivers: [docker_stats]
+      processors: [memory_limiter, transform/promote_container, batch]
+      exporters: [otlp_http]

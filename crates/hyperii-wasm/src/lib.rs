@@ -21,7 +21,8 @@
 #![deny(clippy::all)]
 
 use hyperii_crypto::{
-    blake3_derive_key, blake3_hash, secure_zeroize, HgeiV3, XWingCiphertext, XWingKeyPair,
+    blake3_derive_key, blake3_hash, secure_zeroize, DomainContext, HCapTokenV3, HgeiV3,
+    XWingCiphertext, XWingKeyPair,
 };
 use hyperii_hcs::{lint_hcs_contract, parse_hcs_contract, Tainted};
 use hyperii_hes::{encode_hes_slice_ptr, HesArenaVerifier, HesStructView};
@@ -34,14 +35,154 @@ use wasm_bindgen::prelude::*;
 pub mod plugin;
 pub use plugin::*;
 
+/// Derive a self-certifying 256-bit `HgeiV3` binding both the entity's `TransportKeyCert`
+/// public key and `HcapCapabilityToken` public key (`ADR-002`, `ADR-304`, `ADR-319`).
+pub fn derive_session_hgei(transport_pk: &[u8; 32], hcap_pk: &[u8; 32]) -> HgeiV3 {
+    let mut inception = [0u8; 64];
+    inception[0..32].copy_from_slice(transport_pk);
+    inception[32..64].copy_from_slice(hcap_pk);
+    HgeiV3::from_inception_bytes(&inception)
+}
+
+/// Build the canonical fresh handshake Proof-of-Possession transcript bound to `SERVER_HELLO`:
+/// `BLAKE3(server_ek) || client_ct || dcid.to_le_bytes() || hcap_pk`.
+pub fn build_handshake_pop_transcript(
+    server_ek: &[u8],
+    client_ct: &[u8],
+    dcid: u64,
+    hcap_pk: &[u8; 32],
+) -> Vec<u8> {
+    let server_ek_digest = blake3_hash(server_ek);
+    let mut out = Vec::with_capacity(32 + client_ct.len() + 8 + 32);
+    out.extend_from_slice(&server_ek_digest);
+    out.extend_from_slice(client_ct);
+    out.extend_from_slice(&dcid.to_le_bytes());
+    out.extend_from_slice(hcap_pk);
+    out
+}
+
+/// Deterministically derive the parameter-committed 16-byte `msg_id` for `@ai_tool` HITL gates:
+/// `BLAKE3("hyperii.hitl.v3.commit" || client_nonce_16b || op_id.to_le_bytes() || target_post_id.to_le_bytes())[0..16]`.
+///
+/// Binding `target_post_id` into `msg_id` closes TOCTOU parameter-swap attacks where a valid
+/// human enclave signature for one target resource is replayed against a different resource.
+pub fn compute_hitl_committed_msg_id(
+    client_nonce: &[u8; 16],
+    op_id: u32,
+    target_post_id: i32,
+) -> [u8; 16] {
+    let mut material = Vec::with_capacity(22 + 16 + 4 + 4);
+    material.extend_from_slice(b"hyperii.hitl.v3.commit");
+    material.extend_from_slice(client_nonce);
+    material.extend_from_slice(&op_id.to_le_bytes());
+    material.extend_from_slice(&target_post_id.to_le_bytes());
+    let digest = blake3_hash(&material);
+    let mut msg_id = [0u8; 16];
+    msg_id.copy_from_slice(&digest[0..16]);
+    msg_id
+}
+
+/// Serialize an `HCapTokenV3` into canonical binary wire bytes (`canonical_bytes || signature[64]`).
+pub fn encode_hcap_wire(token: &HCapTokenV3) -> Vec<u8> {
+    let body = token.canonical_bytes();
+    let mut out = Vec::with_capacity(body.len() + 64);
+    out.extend_from_slice(&body);
+    out.extend_from_slice(&token.signature);
+    out
+}
+
+/// Parse an `HCapTokenV3` from canonical binary wire bytes (`canonical_bytes || signature[64]`).
+pub fn decode_hcap_wire(wire: &[u8]) -> Result<HCapTokenV3, String> {
+    // Fixed prefix: token_id(16) + 3*hgei(96) + ops_len(4) = 116 bytes
+    // Fixed suffix: max_cost(8) + expiry(8) + heartbeat(2) + sig(64) = 82 bytes
+    if wire.len() < 116 + 82 {
+        return Err("HCAP_WIRE_TOO_SHORT".to_string());
+    }
+    let mut token_id = [0u8; 16];
+    token_id.copy_from_slice(&wire[0..16]);
+    let mut issuer = [0u8; 32];
+    issuer.copy_from_slice(&wire[16..48]);
+    let mut audience = [0u8; 32];
+    audience.copy_from_slice(&wire[48..80]);
+    let mut target_service = [0u8; 32];
+    target_service.copy_from_slice(&wire[80..112]);
+    let ops_len = u32::from_le_bytes([wire[112], wire[113], wire[114], wire[115]]) as usize;
+    if ops_len > 64 {
+        return Err("HCAP_TOO_MANY_ALLOWED_OPS".to_string());
+    }
+    let ops_bytes = ops_len
+        .checked_mul(4)
+        .ok_or_else(|| "HCAP_OPS_LEN_OVERFLOW".to_string())?;
+    let expected_len = 116 + ops_bytes + 82;
+    if wire.len() != expected_len {
+        return Err(format!(
+            "HCAP_WIRE_LENGTH_MISMATCH: expected {expected_len}, got {}",
+            wire.len()
+        ));
+    }
+    let mut allowed_ops = Vec::with_capacity(ops_len);
+    let mut cursor = 116;
+    for _ in 0..ops_len {
+        let op = u32::from_le_bytes([
+            wire[cursor],
+            wire[cursor + 1],
+            wire[cursor + 2],
+            wire[cursor + 3],
+        ]);
+        allowed_ops.push(op);
+        cursor += 4;
+    }
+    let max_cost_budget = u64::from_le_bytes([
+        wire[cursor],
+        wire[cursor + 1],
+        wire[cursor + 2],
+        wire[cursor + 3],
+        wire[cursor + 4],
+        wire[cursor + 5],
+        wire[cursor + 6],
+        wire[cursor + 7],
+    ]);
+    cursor += 8;
+    let grant_expiry_utc_s = u64::from_le_bytes([
+        wire[cursor],
+        wire[cursor + 1],
+        wire[cursor + 2],
+        wire[cursor + 3],
+        wire[cursor + 4],
+        wire[cursor + 5],
+        wire[cursor + 6],
+        wire[cursor + 7],
+    ]);
+    cursor += 8;
+    let heartbeat_window_s = u16::from_le_bytes([wire[cursor], wire[cursor + 1]]);
+    cursor += 2;
+    let mut signature = [0u8; 64];
+    signature.copy_from_slice(&wire[cursor..cursor + 64]);
+
+    Ok(HCapTokenV3 {
+        token_id,
+        issuer_hgei: HgeiV3(issuer),
+        audience_hgei: HgeiV3(audience),
+        target_service_hgei: HgeiV3(target_service),
+        allowed_ops,
+        max_cost_budget,
+        grant_expiry_utc_s,
+        heartbeat_window_s,
+        signature,
+    })
+}
+
 /// Interactive browser/edge `HyperII v3.0` cryptographic session exported via `wasm-bindgen`.
 ///
-/// Performs real `X-Wing` (`ML-KEM-768` + `X25519`) handshakes, `HES-Aligned v3` binary
-/// frame encoding/decoding, RFC 8439 `ChaCha20-Poly1305` AEAD sealing/opening with sliding
-/// replay-window protection, 4-pool `CPCP` priority tagging (`P0`–`P3`), and `FLIP`
-/// idempotency / monotonic lease fencing.
+/// Performs real `X-Wing` (`ML-KEM-768` + `X25519`) handshakes with Ed25519 Proof-of-Possession,
+/// `HCapTokenV3` offline monotonic attenuation, `HES-Aligned v3` binary frame encoding/decoding,
+/// RFC 8439 `ChaCha20-Poly1305` AEAD sealing/opening with sliding replay-window protection,
+/// 4-pool `CPCP` priority tagging (`P0`–`P3`), and `FLIP` idempotency / monotonic lease fencing.
 #[wasm_bindgen]
 pub struct HyperIISession {
+    identity_sk: [u8; 32],
+    transport_pk: [u8; 32],
+    hcap_pk: [u8; 32],
     local_hgei: HgeiV3,
     dcid: u64,
     xwing: XWingKeyPair,
@@ -62,6 +203,7 @@ pub struct HyperIISession {
 
 impl Drop for HyperIISession {
     fn drop(&mut self) {
+        secure_zeroize(&mut self.identity_sk);
         if let Some(ref mut key) = self.tx_key {
             secure_zeroize(key);
         }
@@ -89,11 +231,19 @@ fn parse_traffic_class(tc: u8) -> Result<TrafficClass, String> {
 
 #[wasm_bindgen]
 impl HyperIISession {
-    /// Create a new `HyperIISession` with a fresh OS/WebCrypto CSPRNG `X-Wing` hybrid keypair.
+    /// Create a new `HyperIISession` with a fresh OS/WebCrypto CSPRNG `X-Wing` hybrid keypair
+    /// and a self-certifying Ed25519 identity derived from `identity_seed`.
     #[wasm_bindgen(constructor)]
     pub fn new(identity_seed: &[u8], dcid: u64) -> Self {
+        let identity_sk = blake3_derive_key("hyperii.wasm.v3.identity_sk", identity_seed);
+        let transport_pk = DomainContext::TransportKeyCert.derive_public_key(&identity_sk);
+        let hcap_pk = DomainContext::HcapCapabilityToken.derive_public_key(&identity_sk);
+        let local_hgei = derive_session_hgei(&transport_pk, &hcap_pk);
         Self {
-            local_hgei: HgeiV3::from_inception_bytes(identity_seed),
+            identity_sk,
+            transport_pk,
+            hcap_pk,
+            local_hgei,
             dcid,
             xwing: XWingKeyPair::generate_random(),
             tx_key: None,
@@ -125,8 +275,15 @@ impl HyperIISession {
         seed.copy_from_slice(xwing_seed);
         let xwing = XWingKeyPair::generate(&seed);
         secure_zeroize(&mut seed);
+        let identity_sk = blake3_derive_key("hyperii.wasm.v3.identity_sk", identity_seed);
+        let transport_pk = DomainContext::TransportKeyCert.derive_public_key(&identity_sk);
+        let hcap_pk = DomainContext::HcapCapabilityToken.derive_public_key(&identity_sk);
+        let local_hgei = derive_session_hgei(&transport_pk, &hcap_pk);
         Ok(Self {
-            local_hgei: HgeiV3::from_inception_bytes(identity_seed),
+            identity_sk,
+            transport_pk,
+            hcap_pk,
+            local_hgei,
             dcid,
             xwing,
             tx_key: None,
@@ -148,6 +305,128 @@ impl HyperIISession {
     /// Return this session's canonical Bech32m `hgei1...` identity string.
     pub fn local_hgei_bech32m(&self) -> String {
         self.local_hgei.to_bech32m()
+    }
+
+    /// Export this session's 32-byte `DomainContext::TransportKeyCert` Ed25519 public key.
+    pub fn identity_transport_pk(&self) -> Vec<u8> {
+        self.transport_pk.to_vec()
+    }
+
+    /// Export this session's 32-byte `DomainContext::HcapCapabilityToken` Ed25519 public key.
+    pub fn identity_hcap_pk(&self) -> Vec<u8> {
+        self.hcap_pk.to_vec()
+    }
+
+    /// Sign the fresh per-connection handshake Proof-of-Possession transcript after receiving
+    /// `SERVER_HELLO`, binding `BLAKE3(server_ek) || client_ct || dcid || hcap_pk` under
+    /// `DomainContext::TransportKeyCert` (`ADR-002`, `ADR-304`).
+    pub fn sign_handshake_pop(
+        &self,
+        server_ek: &[u8],
+        client_ct: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        if server_ek.len() != hyperii_crypto::XWING_PUBLIC_KEY_SIZE {
+            return Err("Invalid server X-Wing public key length (expected 1216B)".to_string());
+        }
+        if client_ct.len() != hyperii_crypto::XWING_CIPHERTEXT_SIZE {
+            return Err("Invalid client X-Wing ciphertext length (expected 1120B)".to_string());
+        }
+        let transcript =
+            build_handshake_pop_transcript(server_ek, client_ct, self.dcid, &self.hcap_pk);
+        let sig = DomainContext::TransportKeyCert.sign_domain(&self.identity_sk, &transcript);
+        Ok(sig.to_vec())
+    }
+
+    /// Offline monotonic capability attenuation (`HCapTokenV3::attenuate`, `ADR-319`).
+    ///
+    /// Mints and signs a strictly narrower child `HCapTokenV3` inside browser WebAssembly using
+    /// this session holder's Ed25519 key—with zero server or IdP round-trips.
+    pub fn attenuate_hcap_offline(
+        &self,
+        parent_wire_bytes: &[u8],
+        new_token_id: &[u8],
+        sub_agent_hgei_bech32m: &str,
+        subset_ops: &[u32],
+        narrower_budget: u64,
+        narrower_expiry_s: u64,
+    ) -> Result<Vec<u8>, String> {
+        if new_token_id.len() != 16 {
+            return Err("new_token_id must be exactly 16 bytes".to_string());
+        }
+        let mut tid = [0u8; 16];
+        tid.copy_from_slice(new_token_id);
+        let parent = decode_hcap_wire(parent_wire_bytes)?;
+        let sub_hgei = HgeiV3::from_bech32m(sub_agent_hgei_bech32m).map_err(|e| e.to_string())?;
+        let child = parent
+            .attenuate(
+                &self.identity_sk,
+                tid,
+                sub_hgei,
+                subset_ops.to_vec(),
+                narrower_budget,
+                narrower_expiry_s,
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(encode_hcap_wire(&child))
+    }
+
+    /// Derive the 32-byte `DomainContext::HrsOpReceipt` public key for a browser-isolated
+    /// human enclave signing key (`ADR-014`).
+    pub fn derive_human_approver_pk(human_sk_32b: &[u8]) -> Result<Vec<u8>, String> {
+        if human_sk_32b.len() != 32 {
+            return Err("human_sk_32b must be exactly 32 bytes".to_string());
+        }
+        let mut sk = [0u8; 32];
+        sk.copy_from_slice(human_sk_32b);
+        let pk = DomainContext::HrsOpReceipt.derive_public_key(&sk);
+        secure_zeroize(&mut sk);
+        Ok(pk.to_vec())
+    }
+
+    /// Compute the deterministic parameter-committed 16-byte `msg_id` for `@ai_tool` HITL gates.
+    pub fn compute_hitl_msg_id(
+        client_nonce_16b: &[u8],
+        op_id: u32,
+        target_post_id: i32,
+    ) -> Result<Vec<u8>, String> {
+        if client_nonce_16b.len() != 16 {
+            return Err("client_nonce_16b must be exactly 16 bytes".to_string());
+        }
+        let mut nonce = [0u8; 16];
+        nonce.copy_from_slice(client_nonce_16b);
+        Ok(compute_hitl_committed_msg_id(&nonce, op_id, target_post_id).to_vec())
+    }
+
+    /// Sign a parameter-committed `@ai_tool(approval = HUMAN_ENCLAVE_SIGNATURE)` invocation
+    /// locally in the Admin browser's WebAssembly enclave (`ADR-014`).
+    ///
+    /// Computes `msg_id = BLAKE3("hyperii.hitl.v3.commit" || nonce || op_id || target_post_id)[0..16]`
+    /// and signs `msg_id[0..16] || op_id.to_le_bytes()[16..20]` under `DomainContext::HrsOpReceipt`.
+    pub fn sign_human_hitl_approval(
+        human_sk_32b: &[u8],
+        client_nonce_16b: &[u8],
+        op_id: u32,
+        target_post_id: i32,
+    ) -> Result<Vec<u8>, String> {
+        if human_sk_32b.len() != 32 {
+            return Err("human_sk_32b must be exactly 32 bytes".to_string());
+        }
+        if client_nonce_16b.len() != 16 {
+            return Err("client_nonce_16b must be exactly 16 bytes".to_string());
+        }
+        let mut sk = [0u8; 32];
+        sk.copy_from_slice(human_sk_32b);
+        let mut nonce = [0u8; 16];
+        nonce.copy_from_slice(client_nonce_16b);
+
+        let msg_id = compute_hitl_committed_msg_id(&nonce, op_id, target_post_id);
+        let mut payload = [0u8; 20];
+        payload[0..16].copy_from_slice(&msg_id);
+        payload[16..20].copy_from_slice(&op_id.to_le_bytes());
+
+        let sig = DomainContext::HrsOpReceipt.sign_domain(&sk, &payload);
+        secure_zeroize(&mut sk);
+        Ok(sig.to_vec())
     }
 
     /// Export this session's canonical 1,216-byte `X-Wing` (`ML-KEM-768` + `X25519`) public key.

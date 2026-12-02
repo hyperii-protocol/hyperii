@@ -1,0 +1,43 @@
+[workspace]
+
+[package]
+name = "standarddispatch-hyperii-server"
+version = "3.0.0"
+edition = "2021"
+description = "Modular Rust HyperII v3.0 Post-Quantum Backend for StandardDispatch (X-Wing, ChaCha20-Poly1305, HES-Aligned, CPCP, FLIP, HCapTokenV3/CCBF, Tainted<T>/HITL, PostgreSQL 18)"
+
+[lib]
+name = "standarddispatch_hyperii_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hyperii-backend"
+path = "src/main.rs"
+
+[dependencies]
+# Real locked HyperII v3.0 core crates from the HyperII workspace
+hyperii-crypto = { path = "../../../crates/hyperii-crypto" }
+hyperii-hcs = { path = "../../../crates/hyperii-hcs" }
+hyperii-hes = { path = "../../../crates/hyperii-hes" }
+hyperii-hnx = { path = "../../../crates/hyperii-hnx" }
+hyperii-wasm = { path = "../../../crates/hyperii-wasm" }
+
+# Async HTTP/TLS/WebSocket carrier & PostgreSQL driver
+axum = { version = "0.7", features = ["ws", "json"] }
+axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tower-http = { version = "0.5", features = ["cors"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+futures-util = "0.3"
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1", "with-chrono-0_4"] }
+deadpool-postgres = "0.14"
+
+# Serialization, auth password hashing, structured logging & UUID slugs
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+bcrypt = "0.15"
+jsonwebtoken = "9"
+uuid = { version = "1", features = ["v4"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

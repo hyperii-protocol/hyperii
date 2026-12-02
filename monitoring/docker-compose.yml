@@ -1,0 +1,59 @@
+# Standalone Enterprise Observability Stack — Legacy vs. HyperII Resource & Load Benchmark
+#
+# Stays running independently while running Legacy and/or HyperII webapps:
+#   - Legacy Webapp  : standarddispatch-api, standarddispatch-postgres, standarddispatch-frontend
+#   - HyperII Webapp : hyperii-backend, hyperii-postgres, hyperii-frontend
+#
+# Ports (zero collisions with Legacy :3001/:3002/:5175/:5433 & HyperII :4000/:5176/:5434):
+#   - Grafana UI   : http://localhost:3005  (login: admin / admin, Image Renderer enabled)
+#   - Prometheus   : http://localhost:9090
+#   - OTLP gRPC    : localhost:4317
+#   - OTLP HTTP    : http://localhost:4318  (for k6 & OpenTelemetry Collector ingestion)
+#   - Renderer     : internal http://renderer:8081/render (headless Chromium PNG export)
+
+services:
+  renderer:
+    image: grafana/grafana-image-renderer:latest
+    container_name: monitoring-image-renderer
+    environment:
+      AUTH_TOKEN: "${GF_RENDERER_TOKEN:-standarddispatch-renderer-token-2026}"
+      BROWSER_FLAGS: "--disable-dev-shm-usage"
+    restart: unless-stopped
+
+  lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: monitoring-lgtm
+    depends_on:
+      - renderer
+    ports:
+      - "3005:3000"
+      - "9090:9090"
+      - "4317:4317"
+      - "4318:4318"
+    environment:
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/custom/legacy-vs-hyperii.json
+      GF_RENDERING_SERVER_URL: http://renderer:8081/render
+      GF_RENDERING_CALLBACK_URL: http://lgtm:3000/
+      GF_RENDERING_RENDERER_TOKEN: "${GF_RENDERER_TOKEN:-standarddispatch-renderer-token-2026}"
+      GF_LOG_FILTERS: rendering:debug
+      PROMETHEUS_EXTRA_ARGS: "--storage.tsdb.retention.time=30d"
+    volumes:
+      - lgtm_data:/data
+      - ./provisioning/dashboards/custom-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/custom-dashboards.yaml:ro
+      - ./provisioning/dashboards/custom:/otel-lgtm/grafana/conf/provisioning/dashboards/custom:ro
+    restart: unless-stopped
+
+  otel-docker-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: monitoring-otel-docker-collector
+    user: "0:0"
+    depends_on:
+      - lgtm
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./otel-docker-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    restart: unless-stopped
+
+volumes:
+  lgtm_data:

@@ -1,0 +1,14 @@
+apiVersion: 1
+
+providers:
+  - name: 'Legacy vs HyperII Benchmarks'
+    orgId: 1
+    folder: 'Benchmarks'
+    folderUid: 'benchmarks'
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /otel-lgtm/grafana/conf/provisioning/dashboards/custom

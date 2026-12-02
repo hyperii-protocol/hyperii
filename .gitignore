@@ -64,3 +64,14 @@ npm-debug.log*
 Thumbs.db
 /error_arch/
 /ui_skills/
+
+# 9. Demo Webapps Secrets, Runtime Caches & Frontend Builds
+**/.env
+!**/.env.example
+demo_site/*/certs/*.key
+demo_site/*/certs/*.crt
+demo_site/*/.runtime/
+demo_site/**/dist/
+demo_site/**/node_modules/
+demo_site/**/target/
+demo_site/legacy-webapp/.git/

@@ -1,0 +1,87 @@
+# StandardDispatch HyperII v3.0 — Full-Stack Docker Compose Topology
+#
+# Architecture parity with the standalone Legacy Webapp benchmark environment:
+#   - PostgreSQL 18 (127.0.0.1:5434) with exact 2,012-row relational + JSONB dataset
+#   - Modular Rust HyperII v3.0 Server (:4000, strictly capped at 1.0 vCPU / 512 MiB RAM)
+#   - React/Vite + Compiled hyperii-wasm SPA via Nginx (:5176, zero legacy REST/WS)
+#   (Observability is provided by the standalone Grafana/OTel LGTM stack in ../../monitoring/)
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: hyperii-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-standarddispatch}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - hyperii_pgdata:/var/lib/postgresql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-standarddispatch}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  hyperii-backend:
+    container_name: hyperii-backend
+    build:
+      context: ../..
+      dockerfile: demo_site/hyperii-webapp/hyperii-backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIND_HOST: "0.0.0.0"
+      HYPERII_PORT: "4000"
+      TLS_ENABLED: "true"
+      TLS_CERT_PATH: "/app/certs/server.crt"
+      TLS_KEY_PATH: "/app/certs/server.key"
+      INIT_SQL_PATH: "/app/db/init.sql"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-standarddispatch}"
+      JWT_SECRET: "${JWT_SECRET:-standarddispatch-hyperii-v3-secret-2026}"
+      RUST_LOG: "${RUST_LOG:-standarddispatch_hyperii_server=info,hyperii_backend=info}"
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./certs:/app/certs:ro
+    labels:
+      - "com.standarddispatch.stack=hyperii"
+      - "com.standarddispatch.service=hyperii-backend"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -ksSf https://127.0.0.1:4000/api/hyperii/health > /dev/null"]
+      interval: 5s
+      timeout: 4s
+      start_period: 10s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    container_name: hyperii-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_USE_PROXY: "true"
+    depends_on:
+      hyperii-backend:
+        condition: service_healthy
+    ports:
+      - "5176:5176"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5176/ > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  hyperii_pgdata:

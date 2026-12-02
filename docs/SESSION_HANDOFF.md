@@ -48,6 +48,12 @@ Updated automatically at session end per `GEMINI.md` so work resumes seamlessly 
 ## 3. Session-End Commit & Dual-Remote Sync Status
 
 - **Branch:** `main` (active) | `archive/pre-v3-final-audit` (anchored at `686c33a0e3134ea783647e9d61d57ad8bbef5d93`)
+- **Latest Viva & Dual-Stack Verification Baseline (2026-12-03):**
+  - **Simultaneous Non-Colliding Topology Verified:** `monitoring/` (`:3005`, `:9090`, `:4317`, `:4318`) + `demo_site/legacy-webapp` (`:5175`, `:3001`, `:3002`, `127.0.0.1:5433`, `1.0 vCPU / 512 MiB`) + `demo_site/hyperii-webapp` (`:5176`, `:4000`, `127.0.0.1:5434`, `1.0 vCPU / 512 MiB`) with `:8080` free for Burp Suite Pro.
+  - **Upgrades Applied:** Added `SessionCapabilityPanel` (offline WASM read-only delegation + CCBF revoke) & `OP_AI_MODERATE_DELETE` Human Enclave deletion in `hyperii-webapp`, parity `Policy:` triage selector (`clean_summary` vs. `none`) + `Export 50 MiB Archive` label across both frontends, `.env.production` proxy build parity, readable single-line `hyperii-backend` security log tags, Grafana Panel 1/2 `lastNotNull` fix, `k6` WS ping fix, and external harness `scripts/viva-demo-harness/{run-viva-demo.ps1,viva_probe.mjs,dbeaver-viva-queries.sql}`.
+  - **Remote Push Status:**
+    - `DulanDhanush/FinalTestSite` (`isPrivate: true`): Pushed & SHA-verified across `legacyapi-arch`, `hyperiiapi-arch`, and `main`.
+    - `NimnaOfficial/HyperII-Core-Private` (`isPrivate: false` PUBLIC) & `nimnaofficials/HyperII-API` (`visibility: public` PUBLIC): **Halted remote push of `HyperII_API`** per Guardrail #3 until repository visibility is switched to Private.
 - **Dual-Remote Push Target:**
   - `origin` (GitLab: `https://gitlab.com/nimnaofficials/HyperII-API.git`) -> `main`
   - `github` (GitHub: `https://github.com/NimnaOfficial/HyperII-Core-Private.git`) -> `main`

@@ -1,0 +1,45 @@
+{
+  "contract": "org.standarddispatch.editorial",
+  "version": "3.0.0",
+  "protocol": "HyperII/3.0",
+  "transport": {
+    "tunnel": "/hyperii",
+    "kem": "X-Wing (FIPS 203 ML-KEM-768 + X25519)",
+    "aead": "RFC 8439 ChaCha20-Poly1305 (16B HnxShortHeaderV3 AAD + 64-packet replay window)",
+    "wireCodec": "HES-Aligned v3 (monotonic forward arena verifier)",
+    "priorityPools": ["P0 Control", "P1 Realtime RPC", "P2 Interactive", "P3 Bulk Stream"],
+    "idempotency": "FLIP Fenced Lease-Idempotency Protocol",
+    "capabilityAuth": "Holder-of-Key HCapTokenV3 + Offline Monotonic Attenuation + O(1) CCBF",
+    "aiSafety": "Wire-level Tainted<T> IFC (0x05) + Parameter-Committed HUMAN_ENCLAVE_SIGNATURE (0x04)"
+  },
+  "opcodes": [
+    { "opId": 1, "name": "OP_HEALTH_GET", "trafficClass": 0, "auth": "public" },
+    { "opId": 2, "name": "OP_ROUTES_MANIFEST", "trafficClass": 1, "auth": "public" },
+    { "opId": 3, "name": "OP_AUTH_REGISTER", "trafficClass": 1, "auth": "public" },
+    { "opId": 4, "name": "OP_AUTH_LOGIN", "trafficClass": 1, "auth": "public" },
+    { "opId": 5, "name": "OP_AUTH_ME", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 6, "name": "OP_AUTH_PROFILE", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 7, "name": "OP_AUTH_PASSWORD", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 8, "name": "OP_POSTS_LIST", "trafficClass": 2, "auth": "public_or_hcap" },
+    { "opId": 9, "name": "OP_POSTS_GET", "trafficClass": 1, "auth": "public" },
+    { "opId": 10, "name": "OP_POSTS_CREATE", "trafficClass": 1, "auth": "admin_hcap_flip" },
+    { "opId": 11, "name": "OP_POSTS_UPDATE", "trafficClass": 1, "auth": "admin_hcap" },
+    { "opId": 12, "name": "OP_POSTS_DELETE", "trafficClass": 1, "auth": "admin_hcap" },
+    { "opId": 13, "name": "OP_POSTS_EXPORT_STREAM", "trafficClass": 3, "auth": "public" },
+    { "opId": 14, "name": "OP_POSTS_EXPORT_CSV", "trafficClass": 2, "auth": "public_or_admin" },
+    { "opId": 15, "name": "OP_BOOKMARKS_LIST", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 16, "name": "OP_BOOKMARKS_ADD", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 17, "name": "OP_BOOKMARKS_REMOVE", "trafficClass": 1, "auth": "authenticated" },
+    { "opId": 18, "name": "OP_STATS_OVERVIEW", "trafficClass": 2, "auth": "public" },
+    { "opId": 19, "name": "OP_HCAP_REVOKE", "trafficClass": 1, "auth": "admin_hcap" },
+    { "opId": 20, "name": "OP_AI_PROCESS_SUBMISSION", "trafficClass": 1, "auth": "tainted_ifc" },
+    { "opId": 21, "name": "OP_AI_MODERATE_DELETE", "trafficClass": 1, "auth": "human_enclave_hitl" },
+    { "opId": 22, "name": "OP_ADMIN_REGISTER_ENCLAVE_PK", "trafficClass": 1, "auth": "admin_hcap" }
+  ],
+  "serverPushOpcodes": [
+    { "opId": 100, "name": "OP_RPC_RESPONSE", "trafficClass": "0..2" },
+    { "opId": 101, "name": "OP_BULK_CHUNK", "trafficClass": 3 },
+    { "opId": 200, "name": "OP_LIVE_EVENT", "trafficClass": 1 },
+    { "opId": 201, "name": "OP_TELEMETRY_UPDATE", "trafficClass": 0 }
+  ]
+}
