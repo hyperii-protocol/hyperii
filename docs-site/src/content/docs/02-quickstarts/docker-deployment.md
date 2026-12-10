@@ -8,7 +8,7 @@ HyperII builds a reproducible, multi-stage **distroless non-root** OCI container
 ## Pull & Run from GHCR
 
 ```bash
-docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
 
 docker run --rm -d \
   --name hyperii-server \
@@ -20,7 +20,7 @@ docker run --rm -d \
   -p 8080:8080 \
   -p 4433:4433/tcp \
   -p 4433:4433/udp \
-  ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4
+  ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
 ```
 
 ## Verify Container Conformance Locally
@@ -28,8 +28,8 @@ docker run --rm -d \
 Every container image runs both `hyperii verify-vectors` and `hyperii certify` during its Docker build stage before the binary is copied into the final distroless runtime layer. You can re-run the self-check at any time:
 
 ```bash
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4 verify-vectors
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4 certify
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
 ```
 
 ## Recommended Docker Compose Resource Profile
@@ -39,7 +39,7 @@ HyperII sustains **`2,875.90 req/s`** and **`2.254 MiB`** steady-state streaming
 ```yaml
 services:
   hyperii-server:
-    image: ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4
+    image: ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
     restart: unless-stopped
     read_only: true
     user: "65532:65532"

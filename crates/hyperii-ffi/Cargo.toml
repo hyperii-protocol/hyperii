@@ -17,8 +17,8 @@ exclude = ["target/*", "*.log", "*.tmp"]
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.4", path = "../hyperii-crypto" }
-hyperii-hnx = { version = "=3.0.0-rc.4", path = "../hyperii-hnx" }
+hyperii-crypto = { version = "=3.0.0", path = "../hyperii-crypto" }
+hyperii-hnx = { version = "=3.0.0", path = "../hyperii-hnx" }
 
 [lints]
 workspace = true

@@ -36,7 +36,7 @@
 #![deny(clippy::all)]
 
 /// Canonical HyperII protocol wire version string exposed by this facade.
-pub const PROTOCOL_VERSION: &str = "3.0.0-rc.4";
+pub const PROTOCOL_VERSION: &str = "3.0.0";
 
 /// Core cryptographic primitives: `HgeiV3`, `X-Wing` KEM, `ChaCha20-Poly1305`, `BLAKE3`,
 /// `HCapTokenV3`, and 512-byte Cascading Bloom Filter revocation.

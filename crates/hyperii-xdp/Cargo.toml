@@ -14,7 +14,7 @@ description = "HyperII v3 Hardware Acceleration & Kernel-Bypass Offload Engine (
 exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.4", path = "../hyperii-crypto" }
+hyperii-crypto = { version = "=3.0.0", path = "../hyperii-crypto" }
 
 [lints]
 workspace = true

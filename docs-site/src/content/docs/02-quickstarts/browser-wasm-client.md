@@ -8,10 +8,8 @@ description: Install @hyperii/client to run post-quantum X-Wing handshakes, ChaC
 ## 1. Install `@hyperii/client`
 
 ```bash
-npm install @hyperii/client@next
+npm install @hyperii/client
 ```
-
-*(Once `3.0.0` stable is published, use `npm install @hyperii/client`.)*
 
 ## 2. Initialize WASM & Establish a Post-Quantum Session
 

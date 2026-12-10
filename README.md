@@ -299,6 +299,14 @@ Head-to-Head Live CPU & Wire Benchmark (250,000 iterations):
 
 ## 11. Developer Quickstart & Verification Playbook
 
+```bash
+# Install HyperII v3.0 GA (Rust, Browser WASM/TS, Universal Starter Scaffolder, Docker)
+cargo add hyperii
+npm install @hyperii/client
+npx @hyperii/client init my-app --preset web-app
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+```
+
 ```powershell
 # 1. Run the full 9-gate enterprise verification suite (Windows / Linux-macOS)
 powershell -ExecutionPolicy Bypass -File .\scripts\verify-all.ps1   # or: ./scripts/verify-all.sh

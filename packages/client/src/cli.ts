@@ -79,7 +79,7 @@ function getPackageRoot(): string {
 function getPackageVersion(): string {
   const pkgPath = path.join(getPackageRoot(), "package.json");
   const raw = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
-  return raw.version ?? "3.0.0-rc.4";
+  return raw.version ?? "3.0.0";
 }
 
 function includesBackend(preset: TemplatePreset): boolean {

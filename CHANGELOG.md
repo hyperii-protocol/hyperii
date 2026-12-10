@@ -3,6 +3,13 @@
 All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-10
+
+### Official General Availability (GA) Release
+- **Multi-Artifact `3.0.0` GA Promotion:** Promoted all 12 Rust crates (`cargo add hyperii`), the Browser WASM & TypeScript SDK (`npm install @hyperii/client` under `latest` with SLSA Build Level 3 provenance), the universal 4-preset starter scaffolder (`hyperii init` & `npx @hyperii/client init`), the OCI server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0` and `:latest`), and the enterprise documentation portal (`https://hyperii.pages.dev/`) to official `3.0.0` GA.
+- **Line-Rate XDP Hot-Path Consolidation (`crates/hyperii-xdp`):** Consolidated `XdpFilterEngine` routing state behind a single read-mostly `RwLock` with fast integer hashing and direct queue indexing (`75.41 Mpps`), and amortized per-queue ring locking and atomic counters across 64-packet bursts in `XdpBatchEngine` (`76.12 Mpps` / `13.14 ns/pkt`), passing 6/6 cross-platform conformance & polyglot SDK gates across Ubuntu, Windows, and macOS.
+- **Zero-Trust OIDC Trusted Publishing End-to-End:** Verified 100% keyless OIDC Trusted Publishing across all 12 `crates.io` crates and `@hyperii/client` on `npmjs.com` (SLSA Provenance v1 + Rekor transparency log), zero static registry tokens, and Node 24 actions across all GitHub Actions workflows.
+
 ## [3.0.0-rc.4] - 2026-12-10
 
 ### Complete CI & Zero-Trust OIDC Hardening
