@@ -10,8 +10,8 @@ This runbook covers routine production operations and incident response for Hype
 1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:vX.Y.Z`).
 2. Run built-in self-verification before shifting traffic:
    ```bash
-   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.2 verify-vectors
-   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.2 certify
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4 verify-vectors
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.4 certify
    ```
 3. Verify reverse proxy has `proxy_buffering off` and `gzip off` on `/hyperii`.
 4. Confirm database connection pool limits match container memory quotas (`512 MiB` minimum recommended).

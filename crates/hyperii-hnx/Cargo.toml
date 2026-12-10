@@ -14,7 +14,7 @@ description = "HyperII v3 Native Exchange Transport (16B Short Header, Per-Path 
 exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.2", path = "../hyperii-crypto" }
+hyperii-crypto = { version = "=3.0.0-rc.4", path = "../hyperii-crypto" }
 
 [lints]
 workspace = true

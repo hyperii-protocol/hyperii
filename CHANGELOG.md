@@ -3,6 +3,13 @@
 All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-rc.4] - 2026-12-10
+
+### Complete CI & Zero-Trust OIDC Hardening
+- **All Workflows Upgraded to Node 24 Actions (`.github/workflows/*.yml`):** Upgraded `actions/checkout@v4` -> `actions/checkout@v6` across all 5 workflows, eliminating all Node 20 deprecation warnings.
+- **Active `crates.io` Propagation Polling & npm OIDC Hardening (`.github/workflows/release.yml`):** Added 120s active API polling between published crates in `publish-crates`; added npm `>= 11.5.1` guard, blank-token `.npmrc` cleanup, and explicit `--registry https://registry.npmjs.org` in `publish-npm`.
+- **Legacy CI & Supply-Chain Fixes:** Updated yanked `pin-project-lite 0.2.18 -> 0.2.19` in `Cargo.lock` (resolving `security-audit.yml` `cargo-deny` advisory failure), switched `ci-conformance.yml` to `--release --locked` (resolving Windows debug latency benchmark timeouts), and removed unused `[workspace.package].documentation` in `Cargo.toml` (zero Cargo manifest warnings).
+
 ## [3.0.0-rc.3] - 2026-12-10
 
 ### Zero-Warning OIDC Release Hardening

@@ -17,10 +17,10 @@ exclude = ["pkg/*", "target/*", "*.log", "*.tmp"]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.2", path = "../hyperii-crypto" }
-hyperii-hes = { version = "=3.0.0-rc.2", path = "../hyperii-hes" }
-hyperii-hnx = { version = "=3.0.0-rc.2", path = "../hyperii-hnx" }
-hyperii-hcs = { version = "=3.0.0-rc.2", path = "../hyperii-hcs" }
+hyperii-crypto = { version = "=3.0.0-rc.4", path = "../hyperii-crypto" }
+hyperii-hes = { version = "=3.0.0-rc.4", path = "../hyperii-hes" }
+hyperii-hnx = { version = "=3.0.0-rc.4", path = "../hyperii-hnx" }
+hyperii-hcs = { version = "=3.0.0-rc.4", path = "../hyperii-hcs" }
 wasm-bindgen.workspace = true
 js-sys.workspace = true
 

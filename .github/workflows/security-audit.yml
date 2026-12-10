@@ -20,13 +20,13 @@ jobs:
     name: Supply-Chain Gate (cargo-deny & forbid(unsafe_code))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check
           arguments: --all-features
-      - name: Verify #![forbid(unsafe_code)] in all 8 non-FFI crates
+      - name: Verify #![forbid(unsafe_code)] in all non-FFI/XDP crates
         run: |
-          for crate in hyperii-crypto hyperii-hes hyperii-hnx hyperii-hds-hnr hyperii-hcs hyperii-bridge hyperii-sim hyperii-cli; do
+          for crate in hyperii hyperii-crypto hyperii-hes hyperii-hnx hyperii-hds-hnr hyperii-hcs hyperii-bridge hyperii-sim hyperii-cli; do
             grep -q '#!\[forbid(unsafe_code)\]' "crates/$crate/src/lib.rs" || grep -q '#!\[forbid(unsafe_code)\]' "crates/$crate/src/main.rs"
           done
