@@ -14,16 +14,16 @@ description = "HyperII v3 Seeded Deterministic Simulation Test Runner (Foundatio
 exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
-hyperii-hes = { version = "=3.0.0-rc.1", path = "../hyperii-hes" }
-hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
-hyperii-hds-hnr = { version = "=3.0.0-rc.1", path = "../hyperii-hds-hnr" }
-hyperii-hcs = { version = "=3.0.0-rc.1", path = "../hyperii-hcs" }
-hyperii-xdp = { version = "=3.0.0-rc.1", path = "../hyperii-xdp" }
+hyperii-crypto = { version = "=3.0.0-rc.2", path = "../hyperii-crypto" }
+hyperii-hes = { version = "=3.0.0-rc.2", path = "../hyperii-hes" }
+hyperii-hnx = { version = "=3.0.0-rc.2", path = "../hyperii-hnx" }
+hyperii-hds-hnr = { version = "=3.0.0-rc.2", path = "../hyperii-hds-hnr" }
+hyperii-hcs = { version = "=3.0.0-rc.2", path = "../hyperii-hcs" }
+hyperii-xdp = { version = "=3.0.0-rc.2", path = "../hyperii-xdp" }
 
 [dev-dependencies]
-hyperii-wasm = { version = "=3.0.0-rc.1", path = "../hyperii-wasm" }
-hyperii-bridge = { version = "=3.0.0-rc.1", path = "../hyperii-bridge" }
+hyperii-wasm = { version = "=3.0.0-rc.2", path = "../hyperii-wasm" }
+hyperii-bridge = { version = "=3.0.0-rc.2", path = "../hyperii-bridge" }
 
 [lints]
 workspace = true

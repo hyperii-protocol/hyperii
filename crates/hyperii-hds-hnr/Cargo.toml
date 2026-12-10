@@ -14,8 +14,8 @@ description = "HyperII v3 Discovery & Native Routing (Signed Locators, BLE 5.4 P
 exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
-hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
+hyperii-crypto = { version = "=3.0.0-rc.2", path = "../hyperii-crypto" }
+hyperii-hnx = { version = "=3.0.0-rc.2", path = "../hyperii-hnx" }
 
 [lints]
 workspace = true

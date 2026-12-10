@@ -5,7 +5,7 @@
 
 # --- Stage 1: Hermetic Rust Build Environment (MSRV >= 1.93) ---
 FROM rust:1-bookworm AS builder
-ARG HYPERII_VERSION=3.0.0-rc.1
+ARG HYPERII_VERSION=3.0.0-rc.2
 WORKDIR /usr/src/hyperii
 COPY . .
 
@@ -16,7 +16,7 @@ RUN cargo build --release --workspace --locked && \
 
 # --- Stage 2: Distroless Minimal Non-Root Runtime ---
 FROM gcr.io/distroless/cc-debian12:nonroot
-ARG HYPERII_VERSION=3.0.0-rc.1
+ARG HYPERII_VERSION=3.0.0-rc.2
 LABEL org.opencontainers.image.title="HyperII Protocol Gateway" \
       org.opencontainers.image.description="Unified Identity-First, Post-Quantum, Capability-Secured Communication Architecture" \
       org.opencontainers.image.version="${HYPERII_VERSION}" \

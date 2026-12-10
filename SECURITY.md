@@ -4,7 +4,7 @@
 
 | Version | Status | Cryptographic Suite | Memory Safety Guarantee |
 | :--- | :--- | :--- | :--- |
-| **`3.0.x` (`3.0.0-rc.1` / `v3.0.0`)** | **Supported (Normative)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across protocol, facade, and CLI crates |
+| **`3.0.x` (`3.0.0-rc.2` / `v3.0.0`)** | **Supported (Normative)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across protocol, facade, and CLI crates |
 | `2.0.x` | Deprecated (Draft) | Pre-unification draft | Superseded by `3.0.0` |
 | `1.0.x` | Unsupported | Initial research prototype | Superseded by `3.0.0` |
 

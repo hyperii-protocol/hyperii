@@ -1,6 +1,6 @@
 {
   "name": "@hyperii/client",
-  "version": "3.0.0-rc.1",
+  "version": "3.0.0-rc.2",
   "description": "Official Browser WebAssembly & TypeScript SDK for HyperII v3.0 (X-Wing Post-Quantum KEM, ChaCha20-Poly1305 AEAD, HES-Aligned Zero-Copy, CPCP, FLIP, HCapTokenV3 & Human Enclave HITL)",
   "license": "Apache-2.0 OR MIT",
   "type": "module",

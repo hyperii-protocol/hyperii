@@ -13,14 +13,14 @@ The unified **`hyperii`** facade crate re-exports the core HyperII v3.0 subsyste
 ## 1. Add the `hyperii` Crate
 
 ```bash
-cargo add hyperii@3.0.0-rc.1
+cargo add hyperii@3.0.0-rc.2
 ```
 
 Or add it directly to `Cargo.toml`:
 
 ```toml
 [dependencies]
-hyperii = "3.0.0-rc.1"
+hyperii = "3.0.0-rc.2"
 ```
 
 ### Feature Flags
@@ -72,7 +72,7 @@ fn main() {
 If you also install `hyperii-cli`, you can run all golden test vectors and conformance checks locally:
 
 ```bash
-cargo install hyperii-cli --version 3.0.0-rc.1
+cargo install hyperii-cli --version 3.0.0-rc.2
 hyperii verify-vectors
 hyperii certify
 ```

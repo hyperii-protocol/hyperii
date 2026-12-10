@@ -3,6 +3,13 @@
 All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-rc.2] - 2026-12-10
+
+### Universal Starter Template Scaffolder, Enterprise Docs UI & OIDC Verification
+- **Opt-In Universal Project Scaffolder (`hyperii init` & `npx @hyperii/client init`):** Added a self-contained, heavily-commented 4-preset starter template (`web-app`, `api-service`, `tool-cli`, `ai-agent`) embedded offline in `hyperii-cli` and mirrored byte-for-byte in `@hyperii/client` (enforced by Vitest parity tests), with `--dry-run`, atomic overwrite protection (`--force`), `TEMPLATE_NOTICE.md`, `hyperii.template.json`, and project-level `AGENTS.md` — zero `postinstall` or `build.rs` install-time mutations.
+- **Enterprise Documentation Portal Overhaul (`docs-site/`):** Upgraded the Astro Starlight documentation site (`https://hyperii.pages.dev/`) with a 1:1 dual-theme Dark/Light design system (`80/80` matched CSS tokens), plain-English executive landing page, interactive `InstallBar`, 5-Layer Defense Explorer, `ErrorExplorer`, developer/AI utility toolbar, reading progress indicator, and `Universal Starter Template` guide.
+- **Zero-Trust OIDC Release Pipeline (`3.0.0-rc.2`):** Synchronized all 12 Rust crates, `@hyperii/client`, and OCI container defaults for end-to-end GitHub Actions OIDC Trusted Publishing and npm SLSA Build Level 3 provenance verification.
+
 ## [3.0.0-rc.1] - 2026-12-10
 
 ### Release Packaging, Unified Facade Crate & Browser SDK Bootstrap
