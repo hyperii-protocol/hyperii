@@ -1,28 +1,87 @@
 ---
 title: X-Wing Post-Quantum & AEAD Handshake
-description: Cryptographic specification of the hybrid X-Wing (ML-KEM-768 + X25519) key exchange, Proof-of-Possession binding, HgeiV3 identity derivation, and ChaCha20-Poly1305 AEAD.
+description: Technical specification of HyperII's Layer 1 hybrid X-Wing (ML-KEM-768 + X25519) key encapsulation, Proof-of-Possession, and ChaCha20-Poly1305 key schedule.
 ---
 
-HyperII v3.0 protects every session against both classical and future quantum adversaries ("Harvest-Now, Decrypt-Later") using the **X-Wing hybrid Key Encapsulation Mechanism** paired with **ChaCha20-Poly1305 AEAD** (RFC 8439).
+:::note[Plain-English Summary]
+**Why HyperII uses two locks instead of one:** Classical encryption (`X25519`) is fast and battle-tested today, while lattice cryptography (`ML-KEM-768`) resists future quantum computers. **X-Wing** combines both into a single hybrid handshake—so an attacker would have to break **both** classical elliptic-curve math **and** post-quantum lattice math to read your traffic.
+:::
 
-## Cryptographic Primitives
+## 1. Handshake Overview & Threat Model
 
-| Function | Algorithm | Standard / Security Basis |
-| :--- | :--- | :--- |
-| **Hybrid KEM** | **X-Wing** (`ML-KEM-768` + `X25519`) | NIST FIPS 203 lattice KEM + RFC 7748 ECDH |
-| **Authenticated Encryption** | **ChaCha20-Poly1305** | RFC 8439 (`256-bit` key, `96-bit` nonce, `128-bit` tag) |
-| **Identity & Enclave Signatures** | **Ed25519** | RFC 8032 constant-time Edwards-curve signatures |
-| **KDF, Transcript & FLIP Hashing** | **BLAKE3** | Keyed & domain-separated `256-bit` hashing |
-| **Human-Readable Identity Encoding** | **Bech32m** (`HgeiV3`) | BIP-350 error-detecting identity encoding |
+### What "Harvest Now, Decrypt Later" Means
+Adversaries can record encrypted network traffic today and store it cheaply until sufficiently powerful quantum computers arrive years from now. By negotiating hybrid **X-Wing (`ML-KEM-768 + X25519`)** keys inside Layer 1, every HyperII session is quantum-resistant from day one—even across untrusted networks or classical TLS proxies.
 
-## Session Establishment Sequence
+### Handshake Flow Diagram
 
-1. **Identity Binding (`HgeiV3`):** Both client and server derive their self-certifying `HgeiV3` directly from their transport and handshake public keys via domain-separated BLAKE3 hashing.
-2. **ClientHello + Proof-of-Possession:** The client generates ephemeral X-Wing encapsulation keys and attaches an Ed25519 Proof-of-Possession (PoP) signature binding the client's `HgeiV3` to the handshake transcript.
-3. **ServerHello + X-Wing Encapsulation:** The server validates the client PoP, encapsulates a hybrid shared secret combining both `ML-KEM-768` and `X25519` secrets, signs the transcript, and returns `ServerHello`.
-4. **Directional Key Schedule:** Both endpoints derive independent transmit (`tx`) and receive (`rx`) `ChaCha20-Poly1305` keys via domain-separated BLAKE3 KDF, initializing monotonic packet numbers (`pn = 0`) and the 64-packet sliding anti-replay window.
+<div class="h2-flow-box">
+Client (@hyperii/client WASM / Rust)                          Server (crates/hyperii)
+   │                                                               │
+   │ ◀─── Server X-Wing Encapsulation Key (1,216 bytes) ────────── │ (ML-KEM-768 ek + X25519 pk)
+   │                                                               │
+   ├─ 1. Encapsulate fresh X-Wing shared secret (32B SS)           │
+   ├─ 2. Sign fresh transcript Proof-of-Possession (Ed25519)       │
+   │ ──── Client X-Wing Ciphertext (1,120 bytes) + PoP ──────────▶ │
+   │                                                               ├─ 3. Decapsulate X-Wing ciphertext → same 32B SS
+   │                                                               ├─ 4. Verify Ed25519 PoP & derive peer HgeiV3
+   ├─ 5. Derive directional c2s / s2c keys via keyed BLAKE3 ──────▶├─ 5. Install matching directional c2s / s2c keys
+   │                                                               │
+   │ ◀════════════ ChaCha20-Poly1305 AEAD Frames (32B OH) ═══════▶ │
+</div>
 
-## Nonce & Key-Epoch Safety
+---
 
-- Nonces are derived deterministically from the monotonic `packet_number` and `key_epoch` — never randomly generated on the wire, eliminating nonce reuse risk.
-- Any single-bit mutation in the `16-byte` AAD header, ciphertext, or `16-byte` Poly1305 tag fails verification in constant time (`AEAD_TAG_FAIL`) without advancing the replay window.
+## 2. Exact Cryptographic Primitives & Sizes
+
+| Component | Algorithm / Standard | Exact Size | Purpose |
+| :--- | :--- | :---: | :--- |
+| **Hybrid PQ KEM** | **X-Wing** (`ML-KEM-768` FIPS 203 + `X25519`) | `1,216 B` pubkey / `1,120 B` ciphertext | Quantum-resistant + classical shared secret |
+| **Identity & PoP Signing** | **Ed25519** (RFC 8032) | `32 B` pubkey / `64 B` signature | Binds session transcript to `HgeiV3` identity |
+| **Key Derivation (KDF)** | **BLAKE3** domain-separated KDF (`9` ASCII domains) | `32 B` directional keys | Prevents cross-protocol / cross-direction key reuse |
+| **Frame Encryption (AEAD)** | **`ChaCha20-Poly1305`** (RFC 8439) | `16 B` tag (`32 B` total with header) | Confidentiality + 1-bit tamper rejection |
+| **Memory Hygiene** | `zeroize` on drop | Ephemeral secrets wiped | Minimizes residual key exposure in RAM |
+
+### Directional Key Isolation (`c2s` vs. `s2c`)
+Client-to-server (`c2s`) and server-to-client (`s2c`) frames use **strictly separate derived keys and independent monotonic packet counters**. A reflection attack attempting to bounce a client's own encrypted packet back at the client fails AEAD tag verification immediately ([`AEAD_TAG_FAIL`](/05-errors/aead-tag-fail/)).
+
+---
+
+## 3. Minimal Handshake Example (`@hyperii/client`)
+
+```ts
+import { HyperIIClient, TrafficClass } from '@hyperii/client';
+
+const client = await HyperIIClient.create({ dcid: 777n });
+const server = await HyperIIClient.create({ dcid: 777n });
+
+// 1. Server exports its 1,216-byte X-Wing encapsulation key
+const serverEk = server.handshakePublicKey();
+
+// 2. Client encapsulates and produces the 1,120-byte X-Wing ciphertext
+const ciphertext = client.initiateHandshake(serverEk);
+
+// 3. Server decapsulates and installs matching directional session keys
+server.completeHandshake(ciphertext);
+
+// 4. Both sides can now exchange ChaCha20-Poly1305 AEAD frames!
+const frame = client.sealFrame({
+  trafficClass: TrafficClass.RealtimeRpc,
+  flipKey: 0n,
+  fencingToken: 0n,
+  opId: 1n,
+  payload: new TextEncoder().encode('quantum-safe hello'),
+});
+const opened = new TextDecoder().decode(server.openFrame(frame));
+```
+
+---
+
+## 4. Common Handshake Pitfalls
+
+- **Mismatched `dcid` values:** Both peers must bind the same 64-bit `dcid` for the connection.
+- **Skipping `dispose()` in long-lived test loops:** In browser/Node apps that spin up many short-lived sessions, call `client.dispose()` when closing a session to release WASM linear memory cleanly.
+- **Proxy tampering with raw binary bytes:** Ensure proxies disable gzip and buffering—see [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/).
+
+## Related Documentation
+- Wire header layout: [HES-Aligned v3 Wire Format](/04-specification/wire-format/)
+- Error troubleshooting: [`AEAD_TAG_FAIL`](/05-errors/aead-tag-fail/)

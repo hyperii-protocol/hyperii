@@ -1,47 +1,80 @@
 ---
 title: HCapTokenV3 & Offline WASM Attenuation
-description: Issue holder-of-key cryptographic capabilities bound to HgeiV3 identities and delegate narrower child tokens offline inside WebAssembly.
+description: Replace stealable bearer JWTs with holder-of-key HCapTokenV3 capabilities bound to HgeiV3 identities and monotonic offline WebAssembly attenuation.
 ---
 
 :::note[Plain-English Summary]
-Standard web login tokens act like copied house keys — anyone who steals one can walk right in. HyperII locks each digital pass to the exact device session and lets users mint strictly narrower sub-passes offline inside WebAssembly.
+**Why bearer tokens break:** If an attacker steals a normal JWT from browser storage or logs, they can immediately replay it from their own laptop. **HyperII `HCapTokenV3`** locks every permission token cryptographically to the specific device/session identity (`HgeiV3`)—and lets apps mint **strictly narrower** temporary sub-tokens completely offline inside WebAssembly.
 :::
 
-HyperII v3.0 replaces stealable bearer tokens (JWT/OAuth2) with **`HCapTokenV3`** — a **Holder-of-Key cryptographic capability** bound directly to the holder's self-certifying **`HgeiV3`** identity.
+## 1. Plain-English Analogy & Why Bearer JWTs Fail
 
-<pre class="h2-flow-box" aria-label="HCapTokenV3 Holder Binding and Offline Attenuation">
-Root Issuer ──► Signs Root HCapTokenV3 (scope: admin:rw, audience: Alice HgeiV3)
-                      │
-                      ├── Alice WASM (offline, 0 round-trips) ──► Attenuates Child Token
-                      │                                           (scope: read-only, audience: Worker HgeiV3)
-                      │                                                  │
-                      │                                                  ▼
-                      │                                           Worker Session (HgeiV3 matches) ──► ALLOWED
-                      │
-                      └── Stolen Token Replayed by Attacker Session (HgeiV3 mismatch) ──► HCAP_HOLDER_MISMATCH
-</pre>
+### Everyday Analogy
+- A **traditional JWT** is like a **movie ticket**: whoever holds the paper stub walks right into the theater, even if they stole it from someone's pocket.
+- An **`HCapTokenV3`** is like a **passport-bound boarding pass**: the gate checks that the cryptographic passport (`HgeiV3`) presenting the pass matches the exact name printed inside the signed pass. Even if a thief copies the pass byte-for-byte, the gate rejects them instantly.
+- **Offline Attenuation** is like writing a **signed, single-purpose guest pass** for an assistant (*"You may ONLY read folder #4, max 5 calls, expires in 60 seconds"*) without phoning corporate headquarters—and the assistant can never cross out your limits to give themselves write access.
 
-## Why Bearer Tokens Fail
+---
 
-If a bearer JWT leaks through a compromised proxy, browser extension, or log file, any remote attacker can replay that token from a different host until expiration.
+## 2. How Holder-of-Key Binding & Delegation Work
 
-## Holder-of-Key Enforcement (`HgeiV3`)
+<div class="h2-flow-box">
+Authority Root Token (Audience = User HgeiV3, Ops = [READ, WRITE, DELETE], Budget = 100)
+   │
+   ├─[Offline inside Browser WASM — Zero Server Roundtrip!]
+   │  client.attenuateCapabilityOffline(subsetOps=[READ], narrowerBudget=5, narrowerExpiry=60s)
+   ▼
+Child HCapTokenV3 (Audience = Sub-Agent HgeiV3, Ops = [READ], Budget = 5)
+   │
+   ├── Sub-Agent presents token over its own HgeiV3 session ──▶ Verified (Allowed: READ only)
+   ├── Sub-Agent attempts WRITE or DELETE                    ──▶ Rejected (Escalation blocked!)
+   └── Attacker steals token & replays from Attacker HgeiV3  ──▶ Rejected (HCAP_HOLDER_MISMATCH)
+</div>
 
-Every `HCapTokenV3` embeds the recipient's `audience_hgei` derived from their X-Wing/Ed25519 session keys. On every privileged frame, the server verifies:
+### The Three Non-Negotiable Cryptographic Rules
+1. **Strict Holder Binding (`HgeiV3`):** The server derives the authenticated peer's `HgeiV3` directly from the completed Layer 1 X-Wing + Proof-of-Possession handshake and verifies it equals the token's `audience_hgei`. Any mismatch fails immediately with [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/).
+2. **Monotonic Narrowing Only:** Every child token in a delegation chain **must** satisfy:
+   - `child.ops ⊆ parent.ops` (no new operations can ever be added)
+   - `child.budget <= parent.budget`
+   - `child.expires_at <= parent.expires_at`
+   Any attempt to widen scope or extend expiry fails chain verification mathematically.
+3. **Zero Central Bottleneck:** Delegation happens completely offline inside browser WebAssembly (`@hyperii/client`) or local Rust services—zero extra roundtrip to an OAuth/OIDC server.
 
-1. The token's Ed25519 signature chain back to the trusted issuer.
-2. That the active session's cryptographic `HgeiV3` **exactly matches** the leaf capability's `audience_hgei`.
-3. That the requested opcode is permitted by the capability's attenuated scope and cost budget.
-4. That no token ID in the delegation chain appears in the **512-byte CCBF** revocation filter.
+---
 
-If an attacker steals the serialized token and replays it from another host (for example, from an external attacker session), verification fails immediately with **`HCAP_HOLDER_MISMATCH`** (`74.31 µs/op`).
+## 3. Hands-On Code Walkthrough
 
-## Offline WASM Attenuation (Zero Round-Trips)
+### Offline Attenuation in the Browser (`@hyperii/client`)
 
-An authenticated holder can mint a strictly narrower **child capability** locally inside the browser's `@hyperii/client` WebAssembly sandbox without calling the server:
+```ts
+import { HyperIIClient } from '@hyperii/client';
 
-- **Monotonic Narrowing Only:** A child token can only *restrict* allowed opcodes (e.g., from `admin:read+write` to `editorial:read`), *lower* the maximum cost budget, or *shorten* the expiry timestamp.
-- **Anti-Escalation Proof:** Any attempt to widen permissions, extend expiry, or forge a parent signature fails deterministic chain verification on the server.
-- **Delegation Binding:** The parent signs the child token targeting the delegate's `HgeiV3`, so the child token is also holder-bound.
+const parentClient = await HyperIIClient.create();
+const subAgent = await HyperIIClient.create();
 
-Continue to [CCBF Instant Revocation](/03-guides/ccbf-instant-revocation/) to see how delegated chains are revoked globally in sub-millisecond time.
+// Mint a strictly narrower child capability offline inside WebAssembly
+const childTokenBytes = parentClient.attenuateCapabilityOffline({
+  parentWireBytes: rootCapabilityWireBytes,
+  newTokenId: crypto.getRandomValues(new Uint8Array(16)),
+  subAgentHgeiBech32m: subAgent.hgei, // Bound strictly to subAgent's HgeiV3
+  subsetOps: [10],                    // Allow ONLY op 10 (e.g. READ_POST)
+  narrowerBudget: 5n,                 // Max 5 invocations
+  narrowerExpirySeconds: 60n,         // Expires in 60 seconds
+});
+```
+
+### Checking Capabilities on the Server (Rust)
+- Ensure your server validates **both** the token's signature chain **and** that the active session's authenticated `HgeiV3` matches the leaf token's audience.
+- Pair `HCapTokenV3` with the Layer 4 **512-byte `CCBF`** so any leaked or misbehaving child token can also be revoked globally in under a millisecond.
+
+---
+
+## 4. Common Pitfalls & Verification Checklist
+
+- **Pitfall 1 — Passing a freshly rotated session's token over an old connection:** If a client creates a new `HyperIIClient` instance with a new random `identitySeed`, its `HgeiV3` changes! Re-issue or delegate the capability to the new session's `client.hgei`.
+- **Pitfall 2 — Trying to delegate an operation not present in the parent token:** Even if the parent user is an admin in the database, offline attenuation checks the *parent wire token's* allowed ops list strictly.
+- **Verification Test:** Present a valid `HCapTokenV3` over a second independent `HyperIIClient` session—confirm the server rejects it deterministically with [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/).
+
+## Related Documentation
+- Instant kill switch: [CCBF — 512-Byte Instant Revocation](/03-guides/ccbf-instant-revocation/)
+- Error troubleshooting: [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/)

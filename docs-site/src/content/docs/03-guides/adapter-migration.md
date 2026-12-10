@@ -1,29 +1,94 @@
 ---
 title: Incremental Adapter Migration
-description: Migrate an existing REST/WebSocket web application to HyperII v3.0 without rewriting UI components or database schemas.
+description: Migrate an existing REST/JSON web application to HyperII v3.0 gradually via a single transport adapter boundary without rewriting your UI or database.
 ---
 
 :::note[Plain-English Summary]
-You do not have to throw away your existing React frontend or PostgreSQL schema to adopt HyperII. By routing network calls through one thin adapter interface, you can migrate endpoints incrementally with instant feature-flag rollback.
+**You do NOT need a risky "big-bang rewrite" to adopt HyperII.** Keep your existing React/Next.js/Vue frontend components and your existing PostgreSQL/SQL/MongoDB database 100% untouched. Replace only the single thin network client file (`apiClient.ts`) and migrate one sensitive endpoint at a time.
 :::
 
-Adopting HyperII v3.0 does **not** require rewriting your React/Vue frontend or migrating away from PostgreSQL. HyperII's controlled reference architecture (**StandardDispatch**) proves that an entire production web application can move from REST + plain WebSockets to full post-quantum HyperII by swapping **one transport abstraction boundary**.
+## 1. The Single-Boundary Adapter Pattern
 
-## The Single-Boundary Adapter Pattern
+### Why Big-Bang Rewrites Fail
+Teams often hesitate to upgrade API security because they assume it requires rewriting every UI screen, state store, and database table at once. HyperII is designed specifically to sit behind **one clean adapter interface**:
 
-1. **Isolate Network Calls Behind a Transport Interface:**
-   Keep all React components, hooks, forms, and state management strictly agnostic to HTTP or WebSockets. Route every read, write, triage, and export call through a single TypeScript interface (for example, `AppTransport`).
-2. **Swap the Transport Driver:**
-   Replace the legacy `fetch` / `WebSocket` implementation with a `@hyperii/client` WASM driver that runs the X-Wing handshake on boot and seals all operations into encrypted binary frames.
-3. **Reuse Your Existing PostgreSQL Schema & `JSONB`:**
-   HyperII's Rust backend connects directly to your existing PostgreSQL database (`users`, `posts`, `bookmarks`, `metadata_jsonb`). Custom attributes added dynamically by end users persist cleanly in `JSONB` with zero schema migrations.
+<div class="h2-flow-box">
+Existing UI Components (React / Next.js / Vue / Svelte — ZERO UI Changes)
+        │
+        ▼
+Single Transport Adapter (src/services/apiClient.ts)
+   ├─ Feature flag OFF ──▶ Existing fetch('/api/...') REST endpoint
+   └─ Feature flag ON  ──▶ @hyperii/client (X-Wing + AEAD + FLIP + HCapTokenV3)
+                                  │
+                                  ▼
+                         HyperII Rust Gateway ──▶ Existing PostgreSQL / SQL Database (ZERO Schema Changes)
+</div>
 
-## Zero-Disruption Rollout Strategy
+---
 
-| Phase | Traffic Path | Rollback Cost |
-| :--- | :--- | :--- |
-| **Phase 1 — Shadow Dual-Stack** | Run HyperII backend alongside legacy REST on a separate port against the same PostgreSQL schema | Instant (zero user impact) |
-| **Phase 2 — Canary Browser Flag** | Toggle the `AppTransport` driver to `@hyperii/client` for internal & canary cohorts | Instant feature-flag toggle |
-| **Phase 3 — Full Cutover** | Route 100% of authenticated first-party traffic over HyperII; retire legacy bearer endpoints | Keep read-only public REST if needed |
+## 2. Step-by-Step Migration Playbook
 
-See [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/) for a step-by-step checklist.
+### Step 1 — Isolate Your Current HTTP Calls
+If your UI components call `fetch()` directly inside buttons or hooks, centralize them behind a typed service module (for example `src/services/apiClient.ts`) exporting clean domain methods:
+- `listItems()`
+- `createItem(payload)`
+- `deleteItem(id, humanApproval)`
+
+### Step 2 — Define Your `.hcs` Service Contract
+Map each domain method to an explicit binary operation ID (`opId`) and safety tier inside `contracts/app.hcs`:
+- Read queries → `P1` / `P2` lane, `flipKey = 0n`
+- Create / Update mutations → `P2` lane + Layer 2 **`FLIP`** `flipKey`
+- Destructive / AI-triggered actions → Layer 5 **`Tainted<T>` (`0x05`)** + **Human Enclave (`0x04`)**
+- Large exports / downloads → `P3` bulk streaming lane
+
+### Step 3 — Swap the Adapter Implementation Behind a Flag
+Install `@hyperii/client` in your frontend and route high-value operations through `HyperIIClient` while legacy read-only endpoints continue working side-by-side:
+
+```ts
+import { HyperIIClient, TrafficClass } from '@hyperii/client';
+
+let session: HyperIIClient | null = null;
+
+async function getHyperIISession(): Promise<HyperIIClient> {
+  if (!session) {
+    session = await HyperIIClient.create({ dcid: BigInt(Date.now()) });
+    // Complete X-Wing handshake with your HyperII gateway endpoint
+  }
+  return session;
+}
+
+export async function createOrder(orderPayload: unknown, flipKey: bigint) {
+  const client = await getHyperIISession();
+  const frame = client.sealFrame({
+    trafficClass: TrafficClass.Interactive,
+    flipKey,
+    fencingToken: 1n,
+    opId: 10n,
+    payload: new TextEncoder().encode(JSON.stringify(orderPayload)),
+  });
+  // Transmit raw binary `frame` over WebSocket/HTTPS binary endpoint & open response
+  return frame;
+}
+```
+
+### Step 4 — Keep Your Existing Database Schema Untouched
+HyperII gateways read and write directly to your existing PostgreSQL, MySQL, or SQLite tables (including native `JSONB` columns). You only optionally store `fencing_token` or audit columns where your compliance team wants durable history.
+
+### Step 5 — Validate Parity & Cut Over Traffic
+1. Run your existing end-to-end UI tests (Playwright/Cypress) against the HyperII adapter—every user flow should behave identically on screen.
+2. Verify security upgrades live: confirm 1-bit tamper drops (`AEAD_TAG_FAIL`), 5× retries coalesce (`FLIP_DEDUPLICATED`), and stolen tokens fail (`HCAP_HOLDER_MISMATCH`).
+3. Shift traffic incrementally (10% → 50% → 100%) and retire the legacy REST handler once telemetry confirms zero errors.
+
+---
+
+## 3. Recommended Migration Order (Lowest Risk First)
+
+1. **First:** Authentication, session revocation (`CCBF`), and write/payment endpoints (`FLIP`) — highest immediate security ROI.
+2. **Second:** AI assistant / tool-calling endpoints (`0x05` taint + `0x04` human enclave).
+3. **Third:** Heavy bulk exports (`P3` lane) to immediately cut server memory consumption.
+4. **Last:** Remaining read-only catalog endpoints.
+
+## Related Documentation
+- Start fresh with the template: [Universal Starter Template & Scaffolder](/02-quickstarts/starter-template/)
+- AI coding agent playbook: [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/)
+- Reverse proxy setup: [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/)

@@ -1,9 +1,0 @@
-.env
-.runtime/
-certs/*.key
-certs/*.crt
-certs/*.tmp
-frontend/node_modules/
-frontend/dist/
-hyperii-backend/target/
-*.log

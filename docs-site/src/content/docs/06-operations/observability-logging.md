@@ -1,22 +1,59 @@
 ---
 title: Observability & Structured Logging
-description: Monitor HyperII v3.0 latency, RAM, CPCP priority lanes, and five-layer security events with OpenTelemetry, Prometheus, and Grafana LGTM.
+description: Monitor HyperII v3.0 in production using OpenTelemetry, Prometheus counters, privacy-preserving HMAC trace forking, and safe zero-secret structured logs.
 ---
 
-HyperII is built for zero-blindspot observability using **OpenTelemetry (OTLP)**, **Prometheus**, and **Grafana LGTM** (`docker_stats`, structured JSON logs, and per-layer security counters).
+:::note[Plain-English Summary]
+**See everything without leaking secrets:** HyperII exposes clean counters for every security layer (tamper drops, replay drops, FLIP deduplications, CCBF revocations, and AI `0x04`/`0x05` blocks) so your Grafana or Prometheus dashboards spot attacks immediately—while strictly forbidding raw private keys, capability tokens, or plaintext payloads from ever appearing in logs.
+:::
 
-## Key Telemetry Signals to Dashboards
+## 1. Core Telemetry Counters to Watch in Production
 
-| Category | Signals to Monitor | Healthy Production Target |
-| :--- | :--- | :--- |
-| **Throughput & Latency** | Request rate (`req/s`), `p50` / `p95` / `p99` frame latency | `< 20 ms` p95 under `1.0 vCPU` saturation |
-| **Resource Envelope** | Container RSS RAM, CPU throttling (`ms/s`), open tunnels | `< 64 MiB` steady-state RAM; `0 ms/s` throttling |
-| **Layer 1 & 2 Security** | `AEAD_TAG_FAIL`, `REPLAY_DROPPED`, `FLIP_DEDUPLICATED` | Alert on spikes in `AEAD_TAG_FAIL` or `REPLAY_DROPPED` |
-| **Layer 4 Capabilities** | `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`, CCBF epoch | Immediate alert on `HCAP_HOLDER_MISMATCH` |
-| **Layer 5 AI Safety** | `0x05` Taint rejections, `0x04` Enclave rejections | Audit trail persisted for every `0x04` / `0x05` event |
+Every layer of the HyperII Five-Layer Defense Model emits explicit operational signals you can wire directly into **Prometheus**, **OpenTelemetry (OTLP)**, and **Grafana**:
 
-## Structured Security Logging Best Practices
+| Layer | Metric / Signal | Healthy Baseline | Alert Trigger & Meaning |
+| :---: | :--- | :--- | :--- |
+| **Layer 1** | `aead_tag_fail_total` | `0` | Any sudden spike indicates wire corruption, proxy misconfiguration (`gzip on`), or active packet tampering |
+| **Layer 2** | `replay_dropped_total` | `0` (rare UDP dupes) | Sustained burst indicates packet replay attack or broken client reconnect state |
+| **Layer 2** | `flip_deduplicated_total` | Low / proportional to mobile retries | High rate confirms FLIP is actively preventing double writes during client retry storms |
+| **Layer 4** | `hcap_holder_mismatch_total` | `0` | **High-severity security alert:** a stolen `HCapTokenV3` is being replayed from another device/session |
+| **Layer 4** | `hcap_revoked_ccbf_total` | Low (post-logout) | Confirms 512 B `CCBF` kill switch is blocking revoked tokens cleanly |
+| **Layer 5** | `ai_taint_blocked_0x05_total` | `0` (or expected red-team tests) | Untrusted external input attempted to reach a privileged sink without sanitization |
+| **Layer 5** | `hitl_enclave_rejected_0x04_total` | `0` | Missing, expired, agent-forged, or TOCTOU-tampered human approval blocked |
 
-- Emit structured JSON logs containing `event_code`, `layer`, `session_hgei`, `opcode`, and `decision` — **never** log plaintext payloads, raw `HCapTokenV3` secrets, X-Wing private keys, or `.env` credentials.
-- Alert on sustained `AEAD_TAG_FAIL` or `HCAP_HOLDER_MISMATCH` bursts per source IP to detect active MITM or credential-stuffing probes.
-- Track `P3` bulk export memory separately from `P1` interactive latency to verify CPCP priority isolation continuously.
+---
+
+## 2. Privacy-Preserving Distributed Tracing (`HMAC Trace Forking`)
+
+### Why Standard Trace IDs Leak Correlation Across Trust Boundaries
+Standard W3C `traceparent` headers pass the same global `trace_id` verbatim across organizations, letting external partners correlate internal call graphs.
+
+### How HyperII Solves It (`TV-4`)
+HyperII derives cross-domain child trace IDs via **keyed BLAKE3 trace forking** (verified by Golden Vector `TV-4`). Internal engineers with the organization's tracing key can reconstruct the full end-to-end call graph, while external peers see unlinkable 16-byte trace IDs.
+
+---
+
+## 3. Zero-Secret Structured Logging Rules
+
+When emitting structured JSON logs from your HyperII handlers:
+
+### Always Log (Safe Metadata)
+- `op_id`, `traffic_class` (`P0`..`P3`), `latency_us`, `flip_status`, `error_category` (`0x04`, `0x05`, `AEAD_TAG_FAIL`), and short anonymized `hgei_prefix` (first 12 chars of `hgei1...`).
+
+### NEVER Log (Strictly Prohibited)
+- Raw `X-Wing` private keys, Ed25519 signing keys, or derived `c2s`/`s2c` AEAD session keys.
+- Full serialized `HCapTokenV3` capability wire bytes.
+- Unsanitized `Tainted<T>` external user prompts containing PII or credentials.
+
+---
+
+## 4. Recommended Observability Stack
+
+HyperII integrates seamlessly with any OpenTelemetry-compatible backend:
+- **Metrics:** Prometheus scraping `/metrics` or OTLP push (`:4317` / `:4318`)
+- **Dashboards:** Grafana LGTM (`Loki` logs + `Grafana` dashboards + `Tempo` traces + `Mimir`/Prometheus metrics)
+- **Container Resource Tracking:** Monitor container CPU throttling and steady-state RSS memory (HyperII targets `< 10 MiB` baseline RSS inside a `1.0 vCPU / 512 MiB` cap)
+
+## Related Documentation
+- Pre-deployment checklist: [Production Runbook](/06-operations/production-runbook/)
+- Error code catalog: [Error Reference Explorer](/05-errors/)

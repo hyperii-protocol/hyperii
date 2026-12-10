@@ -88,3 +88,25 @@ packages/client/dist/
 packages/client/wasm/
 docs-site/dist/
 docs-site/.astro/
+
+# 11. Private Academic, Viva, Internal Research & Local Lab Assets (Never Publish to Public GitHub)
+/docs/
+/demo_site/
+/monitoring/
+/audits/
+/scratch/
+/scripts/
+/.vscode/
+/GEMINI.md
+/agy_session_log.md
+/run_studio.ps1
+/run_studio.sh
+/stop_studio.ps1
+/stop_studio.sh
+/HyperII_v3_Academic_Presentation.pptx
+/HyperII_v3_Comprehensive_Architecture_and_Roadmap_Report.pdf
+/HyperII_v3_Eraser_IO_Architecture_Diagram_Guide.txt
+/HyperII_v3_Visual_Demo_and_Studio_UI_Guide.pdf
+*.pptx
+*.docx
+*.drawio

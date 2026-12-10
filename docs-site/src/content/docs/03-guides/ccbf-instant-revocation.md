@@ -1,35 +1,73 @@
 ---
 title: CCBF — 512-Byte Instant Revocation
-description: Revoke compromised capabilities globally in under a millisecond using HyperII's fixed-size 512-byte Cascading Bloom Filter (CCBF).
+description: Revoke compromised sessions and delegated capabilities globally in sub-millisecond time using HyperII's fixed 512-byte Cascading Bloom Filter (CCBF) over P0.
 ---
 
 :::note[Plain-English Summary]
-When a laptop or API credential is stolen, waiting 15 minutes for a JWT to expire is too slow. HyperII broadcasts a compact **512-byte kill switch** over its highest-priority control lane so every server rejects the stolen pass — and all sub-passes minted from it — in under a millisecond.
+**Why normal logout isn't truly instant:** Stateless JWTs stay valid until they expire (often 15–60 minutes) unless every single API call queries a central Redis/SQL blacklist. HyperII solves this by broadcasting a tiny **512-byte `CCBF` revocation filter** over the highest-priority `P0` wire lane—cancelling compromised tokens across every server in under a millisecond with **zero database lookups per request**.
 :::
 
-Traditional stateless JWTs cannot be revoked immediately without adding a synchronous Redis or database lookup to every request. HyperII solves this with the **Cascading Bloom Filter (CCBF)** — a fixed **`512-byte` (`4,096-bit`)** probabilistic membership filter verified inline at Layer 4.
+## 1. Plain-English Analogy & The Revocation Dilemma
 
-<pre class="h2-flow-box" aria-label="CCBF Sub-Millisecond Revocation Flow">
-Admin / Anomaly Detector ──► Insert compromised token_id into 512 B CCBF
-                                      │
-                                      ▼ Broadcast over CPCP Lane P0 (preempts P1..P3 bulk traffic)
-                           Edge Gateways &amp; Workers
-                                      │
-                                      ├── Root token presented          ──► HCAP_REVOKED_CCBF (74.31 µs)
-                                      └── Delegated child token presented ──► HCAP_REVOKED_CCBF (cascade)
-</pre>
+### Everyday Analogy
+Think of **512 bytes** as a single **index card** distributed instantly over an emergency intercom (`P0` lane) to every security guard at every door of a building:
+- When an employee loses their badge or an AI sub-agent misbehaves, the security desk updates that tiny 512-byte index card and pushes it on the emergency channel—skipping ahead of all delivery trucks (`P3` bulk downloads).
+- Every guard checks the card in their pocket in nanoseconds without ever calling the main office database.
 
-## Key Properties
+### Why Traditional Revocation Struggles at Scale
+- **Short JWT TTLs only:** Still leave a 5–15 minute window where an attacker can drain data after logout or compromise.
+- **Database / Redis revocation checks on every request:** Turn stateless auth back into a centralized database bottleneck and add tail latency to every API call.
 
-- **Tiny Wire Footprint:** Exactly `512 bytes`, enabling immediate distribution over `P0` control frames across edge gateways and worker nodes without heavy CRL downloads.
-- **Constant-Time Verification:** Layer 4 verification (full `HCapTokenV3` chain + `CCBF` check) executes in **`74.31 µs/op`**.
-- **Chain-Wide Invalidations:** Revoking a root token ID invalidates both the parent capability and every offline-attenuated child token derived from it.
-- **Deterministic Rejection:** Any request presenting a revoked capability immediately returns **`HCAP_REVOKED_CCBF`** before touching application handlers.
+---
 
-## Operational Revocation Flow
+## 2. How the 512-Byte `CCBF` Works Under the Hood
 
-1. An administrator or automated anomaly detector triggers capability revocation for a compromised `token_id`.
-2. The gateway inserts `token_id` into the active `512-byte` CCBF bitset and broadcasts the updated filter epoch on **CPCP Lane `P0` (Control)** so bulk traffic cannot delay revocation.
-3. Subsequent requests bearing the revoked token — or any child token delegated from it — are rejected immediately with `HCAP_REVOKED_CCBF`.
+<div class="h2-flow-box">
+Security Desk / Admin Revokes Compromised Token ID
+   │
+   ├─ 1. Insert revoked capability ID into fixed 512-byte Cascading Bloom Filter (CCBF)
+   ├─ 2. Broadcast 512B CCBF frame on CPCP P0 (Highest-Priority Control Lane)
+   │     └─ Preempts all P1 RPC, P2 Interactive, and P3 50 MiB Bulk Streams!
+   ▼
+Every HyperII Gateway Node
+   ├─ 3. Atomically swaps in-memory 512B filter (O(1) memory, 0 DB lookups)
+   └─ 4. Next frame using revoked token (or child token) ──▶ Instant drop: HCAP_REVOKED_CCBF
+</div>
 
-See [Error Catalog: HCAP_REVOKED_CCBF](/05-errors/hcap-revoked-ccbf/) for triage steps and telemetry counters.
+### Key Engineering Properties
+- **Fixed Size (`512 bytes` / `4,096 bits`):** Small enough to fit inside a single standard network packet (`MTU 1500 B`) with zero fragmentation.
+- **Cascading False-Positive Elimination:** Standard single-layer Bloom filters can suffer false positives when crowded; HyperII's cascading verification structure eliminates false rejections on active valid sibling tokens while keeping constant memory bounds.
+- **`P0` Lane Preemption:** Even while a gateway is streaming a 50 MiB archive export on `P3`, the 512-byte `CCBF` broadcast travels on `P0` and applies immediately.
+
+---
+
+## 3. Operational Lifecycle — Step by Step
+
+### Step 1: Trigger Revocation on Logout or Compromise
+When a user signs out, rotates keys, or an administrator terminates a runaway AI agent:
+1. Extract the compromised `token_id` (16 bytes) or root delegation lineage ID.
+2. Insert the ID into the authority's `CCBF` revocation epoch.
+3. Increment the revocation epoch and publish the 512-byte `CCBF` delta on `P0`.
+
+### Step 2: Constant-Time Enforcement at Layer 4
+Before executing any authorized handler, Layer 4 checks the presented `HCapTokenV3` (and every parent link in a delegated chain) against the active 512-byte `CCBF`:
+- **Not revoked + valid `HgeiV3` holder** → proceeds to Layer 5.
+- **Revoked in `CCBF`** → drops immediately with [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/) and increments telemetry counter `hcap_revoked_ccbf_total`.
+
+### Step 3: Clean Client Recovery
+When a legitimate client receives `HCAP_REVOKED_CCBF` (for example, after an admin force-logout across devices):
+1. Discard the cached `HCapTokenV3` and clear local session state.
+2. Redirect the user to re-authenticate and establish a fresh Layer 1 X-Wing session.
+3. **Never** blindly retry a revoked token in a tight loop!
+
+---
+
+## 4. Common Pitfalls & Checklist
+
+- **Pitfall 1 — Sending revocations on `P2`/`P3`:** Always route `CCBF` broadcasts on **`TrafficClass::Control` (`P0`)** so bulk traffic can never delay a kill switch.
+- **Pitfall 2 — Revoking only the child token when the parent was compromised:** Always revoke the **parent token ID**—HyperII verifies the entire delegation chain so revoking a parent invalidates all offline-delegated children simultaneously.
+- **Verification Check:** Trigger a revocation while a valid session is active, send 1 more request with the revoked token, and verify immediate rejection with [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/).
+
+## Related Documentation
+- Error reference: [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/)
+- Next layer: [AI Taint (0x05) & Human Enclave (0x04)](/03-guides/ai-taint-and-human-enclave/)
