@@ -126,21 +126,21 @@ impl std::error::Error for AdversarialAuditError {}
 /// Canonical 240-Byte Wire Descriptor for Stage 82 Security Audit Certification.
 ///
 /// Wire Binary Format:
-/// - `0..4`: `magic` (`HSEC` = `[0x48, 0x53, 0x45, 0x43]`) [4B]
-/// - `4`: `version` (1) [1B]
-/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) [1B]
-/// - `6..8`: `tested_adversary_bitmask` (`u16`, 0x00FF) [2B]
-/// - `8..12`: `stride_categories_covered` (`u32`, 6) [4B]
-/// - `12..16`: `reserved_hdr` (`[0u8; 4]`) [4B]
-/// - `16..24`: `attacks_launched_count` (`u64`, 80,000) [8B]
-/// - `24..32`: `attacks_mitigated_count` (`u64`, 80,000) [8B]
-/// - `32..64`: `security_auditor_hgei` [32B]
-/// - `64..96`: `target_gateway_hgei` [32B]
-/// - `96..128`: `adversary_probe_digest` [32B]
-/// - `128..160`: `stride_matrix_digest` [32B]
-/// - `160..192`: `redteam_findings_root` [32B]
-/// - `192..208`: `audit_run_id` [16B]
-/// - `208..240`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-SECURITY-AUDIT-V1`) [32B]
+/// - `0..4`: `magic` (`HSEC` = `[0x48, 0x53, 0x45, 0x43]`) `[4B]`
+/// - `4`: `version` (1) `[1B]`
+/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) `[1B]`
+/// - `6..8`: `tested_adversary_bitmask` (`u16`, 0x00FF) `[2B]`
+/// - `8..12`: `stride_categories_covered` (`u32`, 6) `[4B]`
+/// - `12..16`: `reserved_hdr` (`[0u8; 4]`) `[4B]`
+/// - `16..24`: `attacks_launched_count` (`u64`, 80,000) `[8B]`
+/// - `24..32`: `attacks_mitigated_count` (`u64`, 80,000) `[8B]`
+/// - `32..64`: `security_auditor_hgei` `[32B]`
+/// - `64..96`: `target_gateway_hgei` `[32B]`
+/// - `96..128`: `adversary_probe_digest` `[32B]`
+/// - `128..160`: `stride_matrix_digest` `[32B]`
+/// - `160..192`: `redteam_findings_root` `[32B]`
+/// - `192..208`: `audit_run_id` `[16B]`
+/// - `208..240`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-SECURITY-AUDIT-V1`) `[32B]`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdversarialSecurityAuditDescriptor {
     pub magic: [u8; 4],

@@ -3,8 +3,9 @@
 # Conforms to OCI Image Spec & CIS Hardened Container Benchmarks
 # =============================================================================
 
-# --- Stage 1: Hermetic Rust Build Environment ---
-FROM rust:1.82-bookworm AS builder
+# --- Stage 1: Hermetic Rust Build Environment (MSRV >= 1.93) ---
+FROM rust:1-bookworm AS builder
+ARG HYPERII_VERSION=3.0.0-rc.1
 WORKDIR /usr/src/hyperii
 COPY . .
 
@@ -15,9 +16,12 @@ RUN cargo build --release --workspace --locked && \
 
 # --- Stage 2: Distroless Minimal Non-Root Runtime ---
 FROM gcr.io/distroless/cc-debian12:nonroot
+ARG HYPERII_VERSION=3.0.0-rc.1
 LABEL org.opencontainers.image.title="HyperII Protocol Gateway" \
-      org.opencontainers.image.description="Unified Identity-First Communication Architecture (v3.0.0-FINAL)" \
-      org.opencontainers.image.version="3.0.0-final" \
+      org.opencontainers.image.description="Unified Identity-First, Post-Quantum, Capability-Secured Communication Architecture" \
+      org.opencontainers.image.version="${HYPERII_VERSION}" \
+      org.opencontainers.image.source="https://github.com/hyperii-protocol/hyperii" \
+      org.opencontainers.image.url="https://github.com/hyperii-protocol/hyperii" \
       org.opencontainers.image.authors="HyperII Architecture Working Group" \
       org.opencontainers.image.licenses="Apache-2.0 OR MIT"
 

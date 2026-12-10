@@ -9,7 +9,7 @@
 //!    verify any single 1 KiB chunk with an $O(\log N)$ 64-byte Merkle proof without downloading
 //!    the multi-gigabyte historical archive.
 //! 2. **Post-Quantum Lattice Commitment (`ADR-330`)**: Archive roots are cryptographically
-//!    bound using Module-LWE / Ring-SIS cyclotomic polynomial commitments ($R_q = \mathbb{Z}_q[X]/(X^{256} + 1)$),
+//!    bound using Module-LWE / Ring-SIS cyclotomic polynomial commitments ($R_q = \mathbb{Z}_q\[X\]/(X^{256} + 1)$),
 //!    rendering the archive immune to future Shor's algorithm quantum forgery.
 //! 3. **Decentralized Cold-Storage Pinning**: Shards are pinned across edge mesh nodes with
 //!    configurable replication factors ($R \ge 3$), monitored via a 64-bit node pinning bitmask.

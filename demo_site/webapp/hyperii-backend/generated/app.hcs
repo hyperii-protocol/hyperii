@@ -1,0 +1,7 @@
+// Stub HyperII compiled schema target (`hyperii migrate` output)
+// Source manifest: legacy-backend/src/routeManifest.ts
+// Domain: StandardDispatch Blog
+schema standarddispatch_blog_v1 {
+  generated_by = "stub";
+  source_manifest = "legacy-backend/src/routeManifest.ts";
+}

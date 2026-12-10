@@ -561,9 +561,9 @@ pub struct LocalFirstSyncEngine {
     pub node_id: u32,
     /// Active distributed counters: partition_id -> PnCounter.
     pub counters: HashMap<[u8; 32], PnCounter>,
-    /// Active observed-remove sets: partition_id -> OrSet<String>.
+    /// Active observed-remove sets: partition_id -> `OrSet<String>`.
     pub sets: HashMap<[u8; 32], OrSet<String>>,
-    /// Active last-write-wins registers: partition_id -> LwwRegister<Vec<u8>>.
+    /// Active last-write-wins registers: partition_id -> `LwwRegister<Vec<u8>>`.
     pub registers: HashMap<[u8; 32], LwwRegister<Vec<u8>>>,
     /// Hierarchical Merkle DAG synchronizers.
     pub dags: HashMap<[u8; 32], MerkleDagSync>,

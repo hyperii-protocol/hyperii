@@ -67,7 +67,14 @@ Thumbs.db
 
 # 9. Demo Webapps Secrets, Runtime Caches & Frontend Builds
 **/.env
+**/.env.*
 !**/.env.example
+*.key
+*.pem
+.npmrc
+**/.npmrc
+.cargo/credentials
+.cargo/credentials.toml
 demo_site/*/certs/*.key
 demo_site/*/certs/*.crt
 demo_site/*/.runtime/
@@ -75,3 +82,9 @@ demo_site/**/dist/
 demo_site/**/node_modules/
 demo_site/**/target/
 demo_site/legacy-webapp/.git/
+
+# 10. Published TypeScript Client & Astro Starlight Docs Build Outputs
+packages/client/dist/
+packages/client/wasm/
+docs-site/dist/
+docs-site/.astro/

@@ -1,0 +1,95 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: standarddispatch-pg18
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: standarddispatch
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d standarddispatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  legacy-api:
+    build:
+      context: ./legacy-backend
+      dockerfile: Dockerfile
+    container_name: standarddispatch-legacy-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+      - "3002:3002"
+    environment:
+      BIND_HOST: "0.0.0.0"
+      REST_PORT: "3001"
+      WS_PORT: "3002"
+      TLS_ENABLED: "true"
+      TLS_CERT_PATH: /app/certs/server.crt
+      TLS_KEY_PATH: /app/certs/server.key
+      CORS_ORIGINS: "http://localhost:5175,https://localhost:5175,http://127.0.0.1:5175,https://127.0.0.1:5175,http://192.168.19.1:5175,https://192.168.19.1:5175"
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/standarddispatch
+      JWT_SECRET: standarddispatch-jwt-secret-2026
+    volumes:
+      - ./certs:/app/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+
+  hyperii-api:
+    build:
+      context: ../..
+      dockerfile: demo_site/webapp/hyperii-backend/Dockerfile
+    container_name: standarddispatch-hyperii-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      BIND_HOST: "0.0.0.0"
+      HYPERII_PORT: "4000"
+      TLS_ENABLED: "true"
+      TLS_CERT_PATH: /app/certs/server.crt
+      TLS_KEY_PATH: /app/certs/server.key
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/standarddispatch
+      JWT_SECRET: standarddispatch-jwt-secret-2026
+    volumes:
+      - ./certs:/app/certs:ro
+      - ./hyperii-backend/generated:/app/generated:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: "512M"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_TLS_ENABLED: "true"
+    container_name: standarddispatch-frontend
+    restart: unless-stopped
+    depends_on:
+      - legacy-api
+      - hyperii-api
+    ports:
+      - "5175:5175"
+
+volumes:
+  pg_data:

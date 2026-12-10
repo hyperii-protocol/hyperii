@@ -2,9 +2,16 @@
 name = "hyperii-hes"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-hes"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Wire Encoding System (HES-Compact, HES-Aligned Zero-Copy, HES-Deterministic, HES-Text & 64B SoA Columns)"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [lints]
 workspace = true

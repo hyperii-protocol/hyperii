@@ -94,24 +94,24 @@ impl std::error::Error for ProductionReleaseError {}
 /// Canonical 240-Byte Wire Descriptor for Stage 80 Production Release Certification.
 ///
 /// Wire Binary Format:
-/// - `0..4`: `magic` (`HREL` = `[0x48, 0x52, 0x45, 0x4C]`) [4B]
-/// - `4`: `version` (1) [1B]
-/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) [1B]
-/// - `6`: `major_version` (3) [1B]
-/// - `7`: `minor_version` (0) [1B]
-/// - `8`: `patch_version` (0) [1B]
-/// - `9`: `reserved_ver` (0) [1B]
-/// - `10..12`: `polyglot_language_count` (8) [2B]
-/// - `12..16`: `conformance_gates_passed` (62) [4B]
-/// - `16..24`: `release_timestamp_ns` [8B]
-/// - `24..32`: `total_tests_passed` (401) [8B]
-/// - `32..64`: `release_authority_hgei` [32B]
-/// - `64..96`: `provenance_slsa_digest` [32B]
-/// - `96..128`: `formal_synthesis_digest` [32B]
-/// - `128..160`: `polyglot_matrix_digest` [32B]
-/// - `160..192`: `release_commit_digest` [32B]
-/// - `192..208`: `release_tag_ascii` (16B, "v3.0.0-FINAL\0\0\0\0") [16B]
-/// - `208..240`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-RELEASE-AUDIT-V1`) [32B]
+/// - `0..4`: `magic` (`HREL` = `[0x48, 0x52, 0x45, 0x4C]`) `[4B]`
+/// - `4`: `version` (1) `[1B]`
+/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) `[1B]`
+/// - `6`: `major_version` (3) `[1B]`
+/// - `7`: `minor_version` (0) `[1B]`
+/// - `8`: `patch_version` (0) `[1B]`
+/// - `9`: `reserved_ver` (0) `[1B]`
+/// - `10..12`: `polyglot_language_count` (8) `[2B]`
+/// - `12..16`: `conformance_gates_passed` (62) `[4B]`
+/// - `16..24`: `release_timestamp_ns` `[8B]`
+/// - `24..32`: `total_tests_passed` (401) `[8B]`
+/// - `32..64`: `release_authority_hgei` `[32B]`
+/// - `64..96`: `provenance_slsa_digest` `[32B]`
+/// - `96..128`: `formal_synthesis_digest` `[32B]`
+/// - `128..160`: `polyglot_matrix_digest` `[32B]`
+/// - `160..192`: `release_commit_digest` `[32B]`
+/// - `192..208`: `release_tag_ascii` (16B, "v3.0.0-FINAL\0\0\0\0") `[16B]`
+/// - `208..240`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-RELEASE-AUDIT-V1`) `[32B]`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProductionReleaseDescriptor {
     pub magic: [u8; 4],

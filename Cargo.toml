@@ -12,13 +12,24 @@ members = [
     "crates/hyperii-xdp",
     "crates/hyperii-wasm",
     "crates/hyperii-cli",
+    "crates/hyperii",
+]
+exclude = [
+    "demo_site/hyperii-webapp/hyperii-backend",
+    "demo_site/webapp/hyperii-backend",
 ]
 
 [workspace.package]
-version = "3.0.0"
+version = "3.0.0-rc.1"
 edition = "2021"
+rust-version = "1.93"
 license = "Apache-2.0 OR MIT"
-repository = "https://github.com/NimnaOfficial/HyperII-API"
+repository = "https://github.com/hyperii-protocol/hyperii"
+homepage = "https://github.com/hyperii-protocol/hyperii"
+documentation = "https://docs.rs/hyperii"
+readme = "README.md"
+keywords = ["post-quantum", "protocol", "rpc", "security", "api"]
+categories = ["network-programming", "cryptography", "web-programming"]
 
 [workspace.dependencies]
 blake3 = "1.8"

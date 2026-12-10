@@ -1,0 +1,95 @@
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+export default defineConfig({
+  site: 'https://docs.hyperii.dev',
+  integrations: [
+    starlight({
+      title: 'HyperII v3.0',
+      description:
+        'Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.',
+      defaultLocale: 'root',
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/hyperii-protocol/hyperii',
+        },
+      ],
+      editLink: {
+        baseUrl: 'https://github.com/hyperii-protocol/hyperii/edit/main/docs-site/',
+      },
+      customCss: ['./src/styles/custom.css'],
+      sidebar: [
+        {
+          label: '01 — Overview',
+          items: [
+            { label: 'Introduction to HyperII', slug: '01-overview' },
+            { label: 'Five-Layer Defense Model', slug: '01-overview/five-layer-defense' },
+            { label: 'Comparison: REST, GraphQL & gRPC', slug: '01-overview/comparison-rest-graphql-grpc' },
+          ],
+        },
+        {
+          label: '02 — Quickstarts',
+          items: [
+            { label: 'Rust Server Quickstart', slug: '02-quickstarts/rust-server' },
+            { label: 'Browser WASM & TypeScript Client', slug: '02-quickstarts/browser-wasm-client' },
+            { label: 'Docker & GHCR Deployment', slug: '02-quickstarts/docker-deployment' },
+          ],
+        },
+        {
+          label: '03 — Engineering Guides',
+          items: [
+            { label: 'HCS v3 Contracts', slug: '03-guides/hcs-contracts' },
+            { label: 'FLIP Fenced Idempotency', slug: '03-guides/flip-idempotency' },
+            { label: 'HCapTokenV3 Offline Delegation', slug: '03-guides/hcap-offline-delegation' },
+            { label: 'CCBF Instant Revocation', slug: '03-guides/ccbf-instant-revocation' },
+            { label: 'AI Taint & Human Enclave (HITL)', slug: '03-guides/ai-taint-and-human-enclave' },
+            { label: 'Incremental Adapter Migration', slug: '03-guides/adapter-migration' },
+            { label: 'Nginx & TLS Hardening', slug: '03-guides/nginx-tls-hardening' },
+          ],
+        },
+        {
+          label: '04 — Protocol Specification',
+          items: [
+            { label: 'HES-Aligned v3 Wire Format', slug: '04-specification/wire-format' },
+            { label: 'X-Wing & AEAD Handshake', slug: '04-specification/xwing-aead-handshake' },
+            { label: 'Golden Conformance Vectors', slug: '04-specification/conformance-vectors' },
+            { label: 'Versioning & Stability Contract', slug: '04-specification/versioning-stability-contract' },
+          ],
+        },
+        {
+          label: '05 — Error Catalog',
+          items: [
+            { label: 'Error Reference Overview', slug: '05-errors' },
+            { label: 'AEAD_TAG_FAIL', slug: '05-errors/aead-tag-fail' },
+            { label: 'REPLAY_DROPPED', slug: '05-errors/replay-dropped' },
+            { label: 'FLIP_DEDUPLICATED', slug: '05-errors/flip-deduplicated' },
+            { label: 'HCAP_HOLDER_MISMATCH', slug: '05-errors/hcap-holder-mismatch' },
+            { label: 'HCAP_REVOKED_CCBF', slug: '05-errors/hcap-revoked-ccbf' },
+            { label: '0x04 — Human Enclave Gate', slug: '05-errors/0x04-human-enclave' },
+            { label: '0x05 — AI Taint Violation', slug: '05-errors/0x05-ai-taint' },
+          ],
+        },
+        {
+          label: '06 — Operations & Governance',
+          items: [
+            { label: 'Observability & Structured Logging', slug: '06-operations/observability-logging' },
+            { label: 'Production Runbook', slug: '06-operations/production-runbook' },
+            { label: 'Security Policy & Disclosure', slug: '06-operations/security-policy' },
+            { label: 'Licensing & Governance', slug: '06-operations/licensing-governance' },
+          ],
+        },
+        {
+          label: '07 — AI Agent Recipes',
+          items: [
+            { label: 'Using AI Coding Agents with HyperII', slug: '07-agents/using-ai-agents' },
+            { label: 'Recipe: Add a New Protocol Operation', slug: '07-agents/recipe-add-operation' },
+            { label: 'Recipe: Wire a Human Enclave Gate', slug: '07-agents/recipe-wire-human-enclave' },
+            { label: 'Recipe: Migrate a Legacy REST Endpoint', slug: '07-agents/recipe-migrate-rest' },
+          ],
+        },
+      ],
+    }),
+  ],
+});

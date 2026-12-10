@@ -1,0 +1,253 @@
+name: HyperII — Zero-Trust OIDC Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Release Gate & Version Parity Verification
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      is_prerelease: ${{ steps.ver.outputs.is_prerelease }}
+      npm_tag: ${{ steps.ver.outputs.npm_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Verify Git tag matches Cargo.toml and packages/client/package.json
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          CARGO_VER=$(python3 -c '
+          import tomllib
+          data = tomllib.load(open("Cargo.toml", "rb"))
+          print(data["workspace"]["package"]["version"])
+          ')
+          NPM_VER=$(node -p "require('./packages/client/package.json').version")
+          echo "Tag version:   ${TAG_VER}"
+          echo "Cargo version: ${CARGO_VER}"
+          echo "npm version:   ${NPM_VER}"
+          if [[ "${TAG_VER}" != "${CARGO_VER}" || "${TAG_VER}" != "${NPM_VER}" ]]; then
+            echo "::error::Version mismatch across git tag (${TAG_VER}), Cargo.toml (${CARGO_VER}), and packages/client/package.json (${NPM_VER})."
+            exit 1
+          fi
+          echo "version=${TAG_VER}" >> "$GITHUB_OUTPUT"
+          if [[ "${TAG_VER}" == *-* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "npm_tag=next" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "npm_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Rust formatting, clippy, release tests, and rustdoc
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          cargo test --workspace --release --locked
+          cargo doc --workspace --no-deps --all-features
+
+      - name: Build WASM and verify @hyperii/client
+        shell: bash
+        run: |
+          set -euo pipefail
+          WBG_VER=$(python3 -c '
+          import re
+          txt = open("Cargo.lock", "r", encoding="utf-8").read()
+          m = re.search(r"name = \"wasm-bindgen\"\nversion = \"([^\"]+)\"", txt)
+          assert m
+          print(m.group(1))
+          ')
+          cargo install --locked wasm-bindgen-cli --version "${WBG_VER}"
+          cargo build --release --target wasm32-unknown-unknown -p hyperii-wasm --locked
+          wasm-bindgen --target bundler \
+            --out-dir packages/client/wasm \
+            target/wasm32-unknown-unknown/release/hyperii_wasm.wasm
+          cd packages/client
+          npm ci
+          npm run build
+          npm test
+
+      - name: Verify Astro Starlight docs build
+        working-directory: docs-site
+        run: |
+          npm ci
+          npm run build
+
+  publish-crates:
+    name: Publish Rust Crates to crates.io (OIDC Trusted Publishing)
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Mint short-lived crates.io OIDC token
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish workspace crates in topological order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CRATES=(
+            hyperii-hes
+            hyperii-crypto
+            hyperii-hnx
+            hyperii-xdp
+            hyperii-hds-hnr
+            hyperii-hcs
+            hyperii-ffi
+            hyperii-bridge
+            hyperii-wasm
+            hyperii-sim
+            hyperii-cli
+            hyperii
+          )
+          for crate in "${CRATES[@]}"; do
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+              -H "User-Agent: hyperii-oidc-release/${RELEASE_VERSION}" \
+              "https://crates.io/api/v1/crates/${crate}/${RELEASE_VERSION}")
+            if [[ "${HTTP_CODE}" == "200" ]]; then
+              echo "Skipping ${crate}@${RELEASE_VERSION} (already published on crates.io)."
+              continue
+            fi
+            echo "Publishing ${crate}@${RELEASE_VERSION}..."
+            cargo publish -p "${crate}" --locked
+            echo "Waiting 25s for crates.io index propagation..."
+            sleep 25
+          done
+
+  publish-npm:
+    name: Publish @hyperii/client to npm (OIDC Trusted Publishing + SLSA Provenance)
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Build browser WASM bindings
+        shell: bash
+        run: |
+          set -euo pipefail
+          WBG_VER=$(python3 -c '
+          import re
+          txt = open("Cargo.lock", "r", encoding="utf-8").read()
+          m = re.search(r"name = \"wasm-bindgen\"\nversion = \"([^\"]+)\"", txt)
+          assert m
+          print(m.group(1))
+          ')
+          cargo install --locked wasm-bindgen-cli --version "${WBG_VER}"
+          cargo build --release --target wasm32-unknown-unknown -p hyperii-wasm --locked
+          wasm-bindgen --target bundler \
+            --out-dir packages/client/wasm \
+            target/wasm32-unknown-unknown/release/hyperii_wasm.wasm
+
+      - name: Build, test, and publish @hyperii/client via OIDC (no static token)
+        working-directory: packages/client
+        env:
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+          NPM_TAG: ${{ needs.verify.outputs.npm_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --version
+          npm ci
+          npm run build
+          npm test
+          if npm view "@hyperii/client@${RELEASE_VERSION}" version >/dev/null 2>&1; then
+            echo "Skipping @hyperii/client@${RELEASE_VERSION} (already published on npm)."
+            exit 0
+          fi
+          npm publish --provenance --access public --tag "${NPM_TAG}"
+
+  publish-release:
+    name: Publish Container Image (GHCR) & GitHub Release
+    needs: [publish-crates, publish-npm]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push ghcr.io/hyperii-protocol/hyperii-server
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: true
+          build-args: |
+            HYPERII_VERSION=${{ needs.verify.outputs.version }}
+          tags: |
+            ghcr.io/hyperii-protocol/hyperii-server:${{ github.ref_name }}
+            ${{ needs.verify.outputs.is_prerelease == 'false' && 'ghcr.io/hyperii-protocol/hyperii-server:latest' || '' }}
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_PRERELEASE: ${{ needs.verify.outputs.is_prerelease }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "GitHub Release ${GITHUB_REF_NAME} already exists."
+            exit 0
+          fi
+          ARGS=(--generate-notes --title "HyperII ${GITHUB_REF_NAME}")
+          if [[ "${IS_PRERELEASE}" == "true" ]]; then
+            ARGS+=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" "${ARGS[@]}"

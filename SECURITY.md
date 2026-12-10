@@ -4,7 +4,7 @@
 
 | Version | Status | Cryptographic Suite | Memory Safety Guarantee |
 | :--- | :--- | :--- | :--- |
-| **`3.0.x` (`v3.0.0-FINAL`)** | **Supported (Normative)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across all 10 protocol & CLI crates |
+| **`3.0.x` (`3.0.0-rc.1` / `v3.0.0`)** | **Supported (Normative)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across protocol, facade, and CLI crates |
 | `2.0.x` | Deprecated (Draft) | Pre-unification draft | Superseded by `3.0.0` |
 | `1.0.x` | Unsupported | Initial research prototype | Superseded by `3.0.0` |
 
@@ -33,7 +33,7 @@
 
 Please **DO NOT** open a public GitHub issue for suspected security vulnerabilities in cryptographic handshakes (`MAHE` / `Tree-KES`), wire framing (`HNX` / `HES`), or `hyperii-ffi` memory management.
 
-- **Disclosure Channel:** Report privately via GitHub Security Advisories (`Security -> Report a vulnerability`) or encrypted email to the HyperII Security Response Team.
+- **Disclosure Channel:** Report privately via GitHub Private Vulnerability Reporting (`https://github.com/hyperii-protocol/hyperii/security/advisories/new` -> `Security -> Report a vulnerability`). Do not open public issues or pull requests for unpatched vulnerabilities.
 - **Acknowledgement SLA:** Within **24 hours**.
 - **Triage & Reproduction SLA:** Within **72 hours** (including a deterministic reproduction test case in `hyperii-sim` or `fuzz/`).
 - **Patch & CVE Issuance SLA:** Within **14 days** for Critical/High severity issues.

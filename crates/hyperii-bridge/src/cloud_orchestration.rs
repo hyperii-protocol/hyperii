@@ -101,22 +101,22 @@ impl std::error::Error for CloudOrchestrationError {}
 /// Canonical 224-Byte Wire Descriptor for Stage 81 Cloud Orchestration Certification.
 ///
 /// Wire Binary Format:
-/// - `0..4`: `magic` (`HCLD` = `[0x48, 0x43, 0x4C, 0x44]`) [4B]
-/// - `4`: `version` (1) [1B]
-/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) [1B]
-/// - `6..8`: `active_cloud_providers_bitmask` (`u16`, 0x000F) [2B]
-/// - `8..16`: `cluster_pod_replicas` (`u64`, 64) [8B]
-/// - `16..24`: `ingress_p99_latency_ns` (`u64`, 1_450_000 ns = 1.45 ms) [8B]
-/// - `24..32`: `ebpf_processed_packets` (`u64`, 10_000_000) [8B]
-/// - `32..40`: `hpa_target_credit_utilization_pct` (`u64`, 75%) [8B]
-/// - `40..48`: `container_cve_count` (`u64`, strictly 0) [8B]
-/// - `48..56`: `anycast_pop_count` (`u64`, 16) [8B]
-/// - `56..64`: `orchestration_epoch_ns` (`u64`) [8B]
-/// - `64..96`: `cluster_authority_hgei` [32B]
-/// - `96..128`: `cloud_orchestration_root` [32B]
-/// - `128..160`: `helm_release_digest` [32B]
-/// - `160..192`: `terraform_state_digest` [32B]
-/// - `192..224`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-CLOUD-ORCHESTRATION-V1`) [32B]
+/// - `0..4`: `magic` (`HCLD` = `[0x48, 0x43, 0x4C, 0x44]`) `[4B]`
+/// - `4`: `version` (1) `[1B]`
+/// - `5`: `stage_flags` (`0x0F` = all 4 milestones sealed) `[1B]`
+/// - `6..8`: `active_cloud_providers_bitmask` (`u16`, 0x000F) `[2B]`
+/// - `8..16`: `cluster_pod_replicas` (`u64`, 64) `[8B]`
+/// - `16..24`: `ingress_p99_latency_ns` (`u64`, 1_450_000 ns = 1.45 ms) `[8B]`
+/// - `24..32`: `ebpf_processed_packets` (`u64`, 10_000_000) `[8B]`
+/// - `32..40`: `hpa_target_credit_utilization_pct` (`u64`, 75%) `[8B]`
+/// - `40..48`: `container_cve_count` (`u64`, strictly 0) `[8B]`
+/// - `48..56`: `anycast_pop_count` (`u64`, 16) `[8B]`
+/// - `56..64`: `orchestration_epoch_ns` (`u64`) `[8B]`
+/// - `64..96`: `cluster_authority_hgei` `[32B]`
+/// - `96..128`: `cloud_orchestration_root` `[32B]`
+/// - `128..160`: `helm_release_digest` `[32B]`
+/// - `160..192`: `terraform_state_digest` `[32B]`
+/// - `192..224`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-CLOUD-ORCHESTRATION-V1`) `[32B]`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloudOrchestrationDescriptor {
     pub magic: [u8; 4],

@@ -1,0 +1,76 @@
+/* HyperII v3.0 — High-Contrast Enterprise Dark Theme
+ * Pure dark obsidian surfaces paired with deep sea blue, dark crimson, and subtle violet accents.
+ */
+
+:root,
+:root[data-theme='dark'] {
+  --sl-color-white: #f8fafc;
+  --sl-color-gray-1: #e2e8f0;
+  --sl-color-gray-2: #cbd5e1;
+  --sl-color-gray-3: #94a3b8;
+  --sl-color-gray-4: #475569;
+  --sl-color-gray-5: #1e293b;
+  --sl-color-gray-6: #0d1320;
+  --sl-color-black: #070a10;
+
+  /* Deep Sea Blue primary interactive accent */
+  --sl-color-accent-low: #0c2340;
+  --sl-color-accent: #1d63b8;
+  --sl-color-accent-high: #7cc4ff;
+
+  /* Dark Crimson & Subtle Violet semantic accents */
+  --hyperii-crimson: #9e1b32;
+  --hyperii-crimson-soft: rgba(158, 27, 50, 0.18);
+  --hyperii-violet: #6d3fa8;
+  --hyperii-violet-soft: rgba(109, 63, 168, 0.16);
+
+  --sl-color-bg: #070a10;
+  --sl-color-bg-nav: #090d16;
+  --sl-color-bg-sidebar: #090d16;
+  --sl-color-bg-inline-code: #11192a;
+  --sl-color-hairline-light: #1a2438;
+  --sl-color-hairline-shade: #111827;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dceafe;
+  --sl-color-accent: #144e94;
+  --sl-color-accent-high: #0c2d59;
+  --hyperii-crimson: #8f162b;
+  --hyperii-violet: #5a2e94;
+}
+
+/* Sharp enterprise card framing */
+.card {
+  border: 1px solid var(--sl-color-hairline-light) !important;
+  background: linear-gradient(160deg, rgba(29, 99, 184, 0.08), rgba(109, 63, 168, 0.05) 55%, rgba(158, 27, 50, 0.06)) !important;
+}
+
+/* Security callout accents */
+.starlight-aside--danger {
+  border-color: var(--hyperii-crimson) !important;
+  background-color: var(--hyperii-crimson-soft) !important;
+}
+
+.starlight-aside--tip {
+  border-color: var(--hyperii-violet) !important;
+  background-color: var(--hyperii-violet-soft) !important;
+}
+
+/* Crisp technical tables */
+.sl-markdown-content table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.sl-markdown-content th {
+  background-color: var(--sl-color-gray-6);
+  border-bottom: 2px solid var(--sl-color-accent);
+  color: var(--sl-color-white);
+  font-weight: 700;
+}
+
+.sl-markdown-content code {
+  border: 1px solid rgba(124, 196, 255, 0.14);
+  border-radius: 4px;
+}

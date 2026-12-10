@@ -94,22 +94,22 @@ impl std::error::Error for SoakChaosError {}
 /// Canonical 224-Byte Wire Descriptor for Stage 79 Planetary Soak & Chaos Certification.
 ///
 /// Wire Binary Format:
-/// - `0..4`: `magic` (`HSOK` = `[0x48, 0x53, 0x4F, 0x4B]`) [4B]
-/// - `4`: `version` (1) [1B]
-/// - `5`: `stage_flags` (`0x0F` = all 4 invariants confirmed) [1B]
-/// - `6..8`: `reserved_hdr` [2B]
-/// - `8..16`: `iteration_count` [8B]
-/// - `16..24`: `dropped_packet_tally` [8B]
-/// - `24..32`: `partition_heal_duration_us` [8B]
-/// - `32..40`: `allocated_slab_buffers` [8B]
-/// - `40..48`: `recycled_slab_buffers` [8B]
-/// - `48..56`: `memory_growth_bytes` (strictly 0) [8B]
-/// - `56..64`: `simulated_clock_skew_ms` [8B]
-/// - `64..96`: `initiator_hgei` [32B]
-/// - `96..128`: `coordinator_hgei` [32B]
-/// - `128..160`: `mesh_partition_digest` [32B]
-/// - `160..192`: `soak_invariant_root` [32B]
-/// - `192..224`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-SOAK-CHAOS-V1`) [32B]
+/// - `0..4`: `magic` (`HSOK` = `[0x48, 0x53, 0x4F, 0x4B]`) `[4B]`
+/// - `4`: `version` (1) `[1B]`
+/// - `5`: `stage_flags` (`0x0F` = all 4 invariants confirmed) `[1B]`
+/// - `6..8`: `reserved_hdr` `[2B]`
+/// - `8..16`: `iteration_count` `[8B]`
+/// - `16..24`: `dropped_packet_tally` `[8B]`
+/// - `24..32`: `partition_heal_duration_us` `[8B]`
+/// - `32..40`: `allocated_slab_buffers` `[8B]`
+/// - `40..48`: `recycled_slab_buffers` `[8B]`
+/// - `48..56`: `memory_growth_bytes` (strictly 0) `[8B]`
+/// - `56..64`: `simulated_clock_skew_ms` `[8B]`
+/// - `64..96`: `initiator_hgei` `[32B]`
+/// - `96..128`: `coordinator_hgei` `[32B]`
+/// - `128..160`: `mesh_partition_digest` `[32B]`
+/// - `160..192`: `soak_invariant_root` `[32B]`
+/// - `192..224`: `mac` (keyed BLAKE3 MAC under `HYPERII-V3-SOAK-CHAOS-V1`) `[32B]`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanetarySoakChaosDescriptor {
     pub magic: [u8; 4],

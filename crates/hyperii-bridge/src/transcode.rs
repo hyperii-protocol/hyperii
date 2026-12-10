@@ -195,10 +195,10 @@ impl TranscodeSessionDescriptor {
     /// Encode into fixed 128-byte canonical wire slice.
     /// Wire layout:
     /// - [0..4]   : Magic "HXC1" (4 bytes)
-    /// - [4]      : Source protocol (1 byte)
-    /// - [5]      : Target protocol (1 byte)
-    /// - [6]      : Tainted flags (1 byte)
-    /// - [7]      : Reserved (1 byte)
+    /// - `[4]`      : Source protocol (1 byte)
+    /// - `[5]`      : Target protocol (1 byte)
+    /// - `[6]`      : Tainted flags (1 byte)
+    /// - `[7]`      : Reserved (1 byte)
     /// - [8..10]  : Field count (2 bytes)
     /// - [10..12] : Reserved (2 bytes)
     /// - [12..16] : Source bytes length (4 bytes)

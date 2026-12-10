@@ -2,13 +2,20 @@
 name = "hyperii-hds-hnr"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-hds-hnr"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Discovery & Native Routing (Signed Locators, BLE 5.4 PAwR, RFC 5780 NAT Matrix, 1 KiB DRR Relay & GP-GFR Mesh)"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
-hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
+hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
+hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
 
 [lints]
 workspace = true

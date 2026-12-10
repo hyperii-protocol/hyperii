@@ -1,0 +1,64 @@
+{
+  "name": "@hyperii/client",
+  "version": "3.0.0-rc.1",
+  "description": "Official Browser WebAssembly & TypeScript SDK for HyperII v3.0 (X-Wing Post-Quantum KEM, ChaCha20-Poly1305 AEAD, HES-Aligned Zero-Copy, CPCP, FLIP, HCapTokenV3 & Human Enclave HITL)",
+  "license": "Apache-2.0 OR MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./wasm": {
+      "types": "./wasm/hyperii_wasm.d.ts",
+      "import": "./wasm/hyperii_wasm.js"
+    }
+  },
+  "files": [
+    "dist",
+    "wasm",
+    "README.md",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
+  ],
+  "keywords": [
+    "hyperii",
+    "post-quantum",
+    "x-wing",
+    "ml-kem",
+    "wasm",
+    "webassembly",
+    "aead",
+    "zero-copy",
+    "capability-security",
+    "ai-safety"
+  ],
+  "author": "HyperII Protocol Working Group",
+  "homepage": "https://github.com/hyperii-protocol/hyperii",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hyperii-protocol/hyperii.git",
+    "directory": "packages/client"
+  },
+  "bugs": {
+    "url": "https://github.com/hyperii-protocol/hyperii/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}

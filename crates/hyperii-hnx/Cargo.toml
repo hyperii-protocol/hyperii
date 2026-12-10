@@ -2,12 +2,19 @@
 name = "hyperii-hnx"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-hnx"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Native Exchange Transport (16B Short Header, Per-Path PN Spaces, 4-Pool CPCP, FLIP Fencing, Dual-Clock & HCache)"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
+hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
 
 [lints]
 workspace = true

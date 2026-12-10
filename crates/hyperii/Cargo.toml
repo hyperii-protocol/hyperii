@@ -1,0 +1,37 @@
+[package]
+name = "hyperii"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+description = "Unified facade for HyperII v3.0: identity-first, post-quantum (X-Wing), zero-copy (HES-Aligned), capability-secured, and AI-safe binary application transport"
+exclude = ["target/*", "*.log", "*.tmp"]
+
+[features]
+default = ["client", "server", "ai-safety"]
+client = ["routing"]
+server = ["dep:hyperii-bridge", "routing"]
+routing = ["dep:hyperii-hds-hnr"]
+ai-safety = ["dep:hyperii-hcs"]
+xdp = ["dep:hyperii-xdp"]
+sim = ["dep:hyperii-sim", "ai-safety", "routing", "xdp"]
+full = ["client", "server", "ai-safety", "xdp", "sim"]
+
+[dependencies]
+hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
+hyperii-hes = { version = "=3.0.0-rc.1", path = "../hyperii-hes" }
+hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
+hyperii-hds-hnr = { version = "=3.0.0-rc.1", path = "../hyperii-hds-hnr", optional = true }
+hyperii-hcs = { version = "=3.0.0-rc.1", path = "../hyperii-hcs", optional = true }
+hyperii-bridge = { version = "=3.0.0-rc.1", path = "../hyperii-bridge", optional = true }
+hyperii-xdp = { version = "=3.0.0-rc.1", path = "../hyperii-xdp", optional = true }
+hyperii-sim = { version = "=3.0.0-rc.1", path = "../hyperii-sim", optional = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,102 @@
+name: HyperII — Continuous Integration (Rust, WASM, TypeScript & Docs)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust-workspace:
+    name: Rust Workspace (fmt, clippy, release tests, docs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy with -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Run full release test suite
+        run: cargo test --workspace --release --locked
+
+      - name: Build rustdoc with zero warnings
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --all-features
+
+  wasm-and-ts-sdk:
+    name: Browser WASM & @hyperii/client SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Extract pinned wasm-bindgen version from Cargo.lock
+        id: wbg
+        shell: bash
+        run: |
+          WBG_VER=$(python3 -c '
+          import re
+          txt = open("Cargo.lock", "r", encoding="utf-8").read()
+          m = re.search(r"name = \"wasm-bindgen\"\nversion = \"([^\"]+)\"", txt)
+          assert m, "wasm-bindgen version not found in Cargo.lock"
+          print(m.group(1))
+          ')
+          echo "version=${WBG_VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved wasm-bindgen-cli version: ${WBG_VER}"
+
+      - name: Install matching wasm-bindgen-cli
+        run: cargo install --locked wasm-bindgen-cli --version "${{ steps.wbg.outputs.version }}"
+
+      - name: Compile hyperii-wasm to wasm32-unknown-unknown and generate bundler bindings
+        run: |
+          cargo build --release --target wasm32-unknown-unknown -p hyperii-wasm --locked
+          wasm-bindgen --target bundler \
+            --out-dir packages/client/wasm \
+            target/wasm32-unknown-unknown/release/hyperii_wasm.wasm
+
+      - name: Build, test, and dry-run pack @hyperii/client
+        working-directory: packages/client
+        run: |
+          npm ci
+          npm run build
+          npm test
+          npm pack --dry-run
+
+  docs-site:
+    name: Astro Starlight Documentation Site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install and build docs-site
+        working-directory: docs-site
+        run: |
+          npm ci
+          npm run build

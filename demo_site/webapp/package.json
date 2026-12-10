@@ -1,0 +1,17 @@
+{
+  "name": "standard-dispatch",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Full-stack blog website with TypeScript, PostgreSQL 18, Express, WebSockets, and React 19",
+  "workspaces": [
+    "legacy-backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm --workspace=legacy-backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "build": "npm --workspace=legacy-backend run build && npm --workspace=frontend run build",
+    "start": "npm --workspace=legacy-backend run start"
+  }
+}

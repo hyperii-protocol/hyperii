@@ -2,7 +2,7 @@
 //! # `lattice_zk` — Hardware-Accelerated Post-Quantum Lattice Zero-Knowledge Verifier (Stage 44 / ADR-330)
 //!
 //! Implements a quantum-resistant zero-knowledge proof of knowledge system over the cyclotomic
-//! polynomial ring $R_q = \mathbb{Z}_q[X] / (X^{256} + 1)$ with $N = 256$ and prime modulus
+//! polynomial ring $R_q = \mathbb{Z}_q\[X\] / (X^{256} + 1)$ with $N = 256$ and prime modulus
 //! $q = 8380417 = 2^{23} - 2^{13} + 1$ (aligned with NIST FIPS 204 / ML-DSA).
 //!
 //! - **Number Theoretic Transform (NTT):** Transforms negacyclic polynomial multiplications
@@ -117,7 +117,7 @@ pub fn mod_pow(base: u32, mut exp: u32) -> u32 {
     res as u32
 }
 
-/// Degree-256 polynomial over $R_q = \mathbb{Z}_q[X] / (X^{256} + 1)$.
+/// Degree-256 polynomial over $R_q = \mathbb{Z}_q\[X\] / (X^{256} + 1)$.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqPoly256(pub [u32; N]);
 
@@ -232,7 +232,7 @@ impl PqPoly256 {
         Self(out)
     }
 
-    /// Forward decimation-in-time NTT over $\mathbb{Z}_q[X] / (X^{256} + 1)$.
+    /// Forward decimation-in-time NTT over $\mathbb{Z}_q\[X\] / (X^{256} + 1)$.
     ///
     /// Pre-multiplies by twiddle powers $\psi^i = \omega^i \pmod q$, applies standard 256-point
     /// Cooley-Tukey cyclic butterflies, and bit-reverses.
@@ -290,7 +290,7 @@ impl PqPoly256 {
         Self(a)
     }
 
-    /// Inverse decimation-in-frequency INTT over $\mathbb{Z}_q[X] / (X^{256} + 1)$.
+    /// Inverse decimation-in-frequency INTT over $\mathbb{Z}_q\[X\] / (X^{256} + 1)$.
     ///
     /// Reverses the butterfly network, scales by $N^{-1} \pmod q$, and post-multiplies by $\psi^{-i}$.
     pub fn intt(&self) -> Self {

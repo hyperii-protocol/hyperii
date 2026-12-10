@@ -1,0 +1,52 @@
+# HyperII v3.0 — Documentation Index (llms.txt)
+
+> Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.
+> Dual-licensed Apache-2.0 OR MIT | Repository: https://github.com/hyperii-protocol/hyperii
+> Rust Crate: `hyperii` (MSRV 1.93) | npm SDK: `@hyperii/client` | Container: `ghcr.io/hyperii-protocol/hyperii-server`
+
+## 01 — Overview
+- [Introduction to HyperII v3.0](/01-overview/): Architecture goals, core design principles, and problem statement.
+- [Five-Layer Defense Model](/01-overview/five-layer-defense/): Complete breakdown of Layers 1 through 5 and deterministic rejection signals.
+- [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/): Architectural matrix and verified 40-VU symmetric benchmark results (`2,875.90 req/s`, `15.79 ms` p95, `2.254 MiB` post-50 MiB export RAM).
+
+## 02 — Quickstarts
+- [Rust Server Quickstart](/02-quickstarts/rust-server/): Installing `hyperii`, feature flags, HgeiV3/FLIP/Tainted example, and `hyperii-cli`.
+- [Browser WASM & TypeScript Client](/02-quickstarts/browser-wasm-client/): Installing `@hyperii/client`, X-Wing handshake, AEAD framing, and HITL signing.
+- [Docker & GHCR Deployment](/02-quickstarts/docker-deployment/): Pulling and running the distroless non-root `ghcr.io/hyperii-protocol/hyperii-server` container.
+
+## 03 — Engineering Guides
+- [HCS v3 Contracts](/03-guides/hcs-contracts/): Authoring, linting, and compiling declarative security contracts.
+- [FLIP Fenced Idempotency](/03-guides/flip-idempotency/): BLAKE3 content-bound deduplication for retry storms.
+- [HCapTokenV3 Offline Delegation](/03-guides/hcap-offline-delegation/): Holder-of-key capabilities bound to `HgeiV3` and offline WASM attenuation.
+- [CCBF Instant Revocation](/03-guides/ccbf-instant-revocation/): `512-byte` Cascading Bloom Filter sub-millisecond global revocation.
+- [AI Taint & Human Enclave (HITL)](/03-guides/ai-taint-and-human-enclave/): Protocol-level `Tainted<T>` (`0x05`) and parameter-committed Ed25519 HITL (`0x04`).
+- [Incremental Adapter Migration](/03-guides/adapter-migration/): Single-boundary transport swap preserving existing React UI and PostgreSQL `JSONB` schemas.
+- [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/): Reverse proxy configuration (`proxy_buffering off`, `gzip off`, TLS 1.3).
+
+## 04 — Protocol Specification
+- [HES-Aligned v3 Wire Format](/04-specification/wire-format/): `32-byte` compact envelope (`16 B` header + `16 B` Poly1305 tag) and 4-Tier CPCP lanes.
+- [X-Wing & AEAD Handshake](/04-specification/xwing-aead-handshake/): Hybrid `ML-KEM-768 + X25519` KEM, Proof-of-Possession, and directional ChaCha20-Poly1305 key schedule.
+- [Golden Conformance Vectors](/04-specification/conformance-vectors/): Normative `TV-1`..`TV-4` vectors and `CONF-001`..`CONF-057` certification suite.
+- [Versioning & Stability Contract](/04-specification/versioning-stability-contract/): SemVer parity across Cargo/npm/GHCR, MSRV `1.93`, and OIDC Trusted Publishing provenance.
+
+## 05 — Error Catalog
+- [Error Reference Overview](/05-errors/): Master index of all deterministic HyperII error codes.
+- [AEAD_TAG_FAIL](/05-errors/aead-tag-fail/): Layer 1 ChaCha20-Poly1305 authentication failure.
+- [REPLAY_DROPPED](/05-errors/replay-dropped/): Layer 2 64-packet anti-replay window rejection.
+- [FLIP_DEDUPLICATED](/05-errors/flip-deduplicated/): Layer 2 concurrent retry coalescing signal.
+- [HCAP_HOLDER_MISMATCH](/05-errors/hcap-holder-mismatch/): Layer 4 stolen-token / holder identity mismatch.
+- [HCAP_REVOKED_CCBF](/05-errors/hcap-revoked-ccbf/): Layer 4 512-byte CCBF revocation rejection.
+- [0x04 — Human Enclave Gate](/05-errors/0x04-human-enclave/): Layer 5 missing/expired/TOCTOU human approval violation.
+- [0x05 — AI Taint Violation](/05-errors/0x05-ai-taint/): Layer 5 unsanitized `Tainted<T>` provenance rejection.
+
+## 06 — Operations & Governance
+- [Observability & Structured Logging](/06-operations/observability-logging/): OpenTelemetry, Prometheus, Grafana LGTM metrics, and safe structured logs.
+- [Production Runbook](/06-operations/production-runbook/): Pre-deployment checklist and incident response playbooks.
+- [Security Policy & Disclosure](/06-operations/security-policy/): Private vulnerability reporting and zero-trust supply chain guarantees.
+- [Licensing & Governance](/06-operations/licensing-governance/): Dual `Apache-2.0 OR MIT` license and contribution gates.
+
+## 07 — AI Agent Recipes
+- [Using AI Coding Agents with HyperII](/07-agents/using-ai-agents/): Machine-readable entry points (`AGENTS.md`, `llms.txt`) and non-negotiable invariants.
+- [Recipe: Add a New Protocol Operation](/07-agents/recipe-add-operation/): End-to-end checklist for adding a verified binary operation.
+- [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/): End-to-end checklist for `0x05` taint + `0x04` HITL commitment gates.
+- [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/): Incremental single-boundary REST-to-HyperII migration playbook.

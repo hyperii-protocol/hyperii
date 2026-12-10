@@ -332,8 +332,8 @@ impl DtnBundleDescriptor {
     /// - [140..148]: Expiration Epoch (8 bytes)
     /// - [148..156]: Payload Bytes (8 bytes)
     /// - [156..160]: Hop Count (4 bytes)
-    /// - [160]     : Priority Class (1 byte)
-    /// - [161]     : Custody Status (1 byte)
+    /// - `[160]`   : Priority Class (1 byte)
+    /// - `[161]`   : Custody Status (1 byte)
     /// - [162..164]: Reserved Flags (2 bytes)
     /// - [164..176]: Reserved Padding [0u8; 12] (12 bytes)
     /// - [176..208]: Custody Auth MAC (32 bytes)
@@ -427,7 +427,7 @@ pub struct DtnCustodyRouter {
     pub max_capacity_bytes: usize,
     /// Current allocated buffer storage in bytes.
     pub current_bytes: usize,
-    /// Active custodial store: bundle_id -> (DtnBundleDescriptor, Vec<u8> payload).
+    /// Active custodial store: bundle_id -> (DtnBundleDescriptor, `Vec<u8>` payload).
     pub custody_store: HashMap<[u8; 32], (DtnBundleDescriptor, Vec<u8>)>,
     /// Registered sleepy edge devices: node_hgei -> SleepSchedule.
     pub sleepy_schedules: HashMap<HgeiV3, SleepSchedule>,

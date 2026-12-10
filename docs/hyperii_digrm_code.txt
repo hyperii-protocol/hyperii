@@ -1,0 +1,221 @@
+title HyperII v3.0 (v3.0.0-FINAL) — Unified Identity-First Communication Architecture
+direction down
+typeface clean
+textSize medium
+styleMode shadow
+
+// =========================================================================
+// TIER 1: CLIENT APPLICATIONS, FUI STUDIO & POLYGLOT SDK LAYER (sdks/)
+// =========================================================================
+group Clients_and_SDKs [color: blue] {
+  Client_App [icon: user, label: "Client Applications / Autonomous AI Swarms"]
+  CPP_SDK [icon: cplusplus, label: "C99 / C++20 SDK\n(sdks/c-cpp - std::span RAII)"]
+  TS_SDK [icon: typescript, label: "TypeScript / Node.js SDK\n(sdks/typescript - DataView Zero-Copy)"]
+  PY_SDK [icon: python, label: "Python 3.13 SDK\n(sdks/python - memoryview ctypes)"]
+  CS_SDK [icon: csharp, label: ".NET 9 C# SDK\n(sdks/dotnet - Native SafeHandle)"]
+  GO_SDK [icon: go, label: "Go 1.22+ SDK\n(sdks/go - cgo Zero-Copy Slab)"]
+  JAVA_SDK [icon: java, label: "Java 22+ / Kotlin SDK\n(sdks/java-kotlin - Panama FFM API)"]
+  SWIFT_SDK [icon: swift, label: "Swift Mobile SDK\n(sdks/swift-mobile - iOS/macOS)"]
+  FUI_Studio [icon: monitor, label: "Tactical FUI Studio\n(crates/hyperii-bridge - /v3/studio)"]
+}
+
+// =========================================================================
+// TIER 2: UNIVERSAL C-ABI SLAB POOL & 5-IN-1 TRANSCODING GATEWAY
+// =========================================================================
+group FFI_and_Bridge [color: purple] {
+  Slab_Pool [icon: server, label: "Lock-Free Slab Buffer Pool\n(crates/hyperii-ffi - hyperii_arc_buf_t)"]
+  Poison_Latch [icon: shield, label: "Transaction Poison Latch\n(crates/hyperii-ffi - Panic Guard)"]
+  Bridge_Gateway [icon: globe, label: "5-in-1 Transcoding Gateway\n(crates/hyperii-bridge - 13 Live Endpoints)"]
+  Legacy_REST [icon: code, label: "REST GET/POST\n(HCache & HCS Act)"]
+  Legacy_GRPC [icon: terminal, label: "gRPC / HTTP2\n(16B HNX + FLIP)"]
+  Legacy_GraphQL [icon: share-2, label: "GraphQL\n(O(1) Bitmask)"]
+  Legacy_SOAP [icon: file-text, label: "SOAP / XML\n(HES-Det Receipt)"]
+  Legacy_WS [icon: activity, label: "WebSocket & Webhook\n(RFC 6455 60 FPS / DRR)"]
+  Legacy_MCP [icon: cpu, label: "MCP & LF A2A Protocols\n(AI Tool & Agent 202)"]
+}
+
+// =========================================================================
+// TIER 3: CONTRACT COMPILER, GRAMMAR & AI SAFETY FIREWALL (hyperii-hcs)
+// =========================================================================
+group Contract_and_Safety [color: red] {
+  EBNF_Parser [icon: file-text, label: "ISO/IEC 14977 EBNF Parser\n(crates/hyperii-hcs / specs/ebnf)"]
+  Verbs_Engine [icon: command, label: "5 Orthogonal Verbs\n(GET, ACT, FLOW, SIGNAL, SYNC)"]
+  BADP_DAG [icon: git-commit, label: "BADP Promise Pipelining\n(1-RTT Acyclic Dataflow DAG)"]
+  Taint_Guard [icon: alert-triangle, label: "Wire-Level Tainted<T> Guard\n(ADR-014 AI Prompt Firewall)"]
+  HITL_Gate [icon: check-circle, label: "Human-In-The-Loop Gate\n(Cryptographic Authorization)"]
+}
+
+// =========================================================================
+// TIER 4: ZERO-COPY POLY-MODAL WIRE CODEC (hyperii-hes)
+// =========================================================================
+group Wire_Codec_HES [color: green] {
+  HES_Router [icon: shuffle, label: "Poly-Modal Codec Router\n(crates/hyperii-hes)"]
+  HES_Aligned [icon: zap, label: "HES-Aligned (1.55 ns/op)\n(64-bit Cache-Line Word Aligned)"]
+  HES_Compact [icon: minimize-2, label: "HES-Compact\n(Huffman / LEB128 Low-Bandwidth)"]
+  HES_Columnar [icon: columns, label: "HES-Columnar\n(SIMD Vectorized Batch Slices)"]
+  Arena_Cursor [icon: database, label: "Monotonic Arena Allocator\n(Zero Heap Allocations)"]
+}
+
+// =========================================================================
+// TIER 5: POST-QUANTUM IDENTITY & TRUST SUBSYSTEM (hyperii-crypto)
+// =========================================================================
+group Post_Quantum_Crypto [color: purple] {
+  HGEI_Identity [icon: key, label: "Self-Certifying HGEI v3\n(256-Bit BLAKE3 Bech32m hgei1...)"]
+  Domain_Separation [icon: lock, label: "9-Domain ASCII Separation\n(HYPERII-V3-* Context Registry)"]
+  XWing_KEM [icon: key, label: "X-Wing Hybrid PQ KEM\n(ML-KEM-768 + X25519 - CNSA 2.0)"]
+  ML_DSA_Sign [icon: edit-3, label: "PQ Digital Signatures\n(ML-DSA-65 + Ed25519ph)"]
+  Tree_KES [icon: refresh-cw, label: "Tree-KES Ratchet\n(15-Minute Past Key Zeroization)"]
+  VM_GenID [icon: hard-drive, label: "Hardware VM-GenID Guard\n(Anti-Rollback Ratchet Protection)"]
+  HCAP_Tokens [icon: shield, label: "Attenuated Capabilities & CCBF\n(Delegated HCAP + Bloom Revocation)"]
+  Bao_Chunk [icon: check-square, label: "Bao Merkle Chunk Proofs\n(1 KiB Pre-Allocation Verification)"]
+}
+
+// =========================================================================
+// TIER 6: MULTIPLEXED TRANSPORT & KERNEL-BYPASS INGRESS (hyperii-hnx & xdp)
+// =========================================================================
+group Transport_and_Kernel [color: orange] {
+  HNX_ShortHeader [icon: box, label: "16-Byte Short Header\n(Flags, PathID, Epoch, DCID, PN)"]
+  CPCP_Pools [icon: layers, label: "4-Pool Credit System (CPCP)\n(P0 Control, P1 Realtime, P2, P3 Bulk)"]
+  DRR_Relay [icon: fast-forward, label: "1 KiB DRR Relay Preemption\n(Head-of-Line Blocking Shield)"]
+  Dual_Clock [icon: clock, label: "Dual Clock Envelope (HLC)\n(Monotonic Budget + 500ms Causal Guard)"]
+  FLIP_Lease [icon: anchor, label: "FLIP Lease Fencing\n(Monotonic Zombie Write Rejection)"]
+  HCache_Edge [icon: hard-drive, label: "HCache Blind Edge Caching\n(Encrypted Bao-Verified Slices)"]
+  AF_XDP_Driver [icon: cpu, label: "Linux AF_XDP Driver (crates/hyperii-xdp)\n(UMEM Ring Buffer, 100 Mpps Line-Rate)"]
+}
+
+// =========================================================================
+// TIER 7: DECENTRALIZED DISCOVERY & MESH ROUTING (hyperii-hds-hnr)
+// =========================================================================
+group Mesh_and_Discovery [color: gray] {
+  NAT_Matrix [icon: filter, label: "RFC 5780 2D NAT Matrix\n(Full Cone to Symmetric Relays)"]
+  GP_GFR_Router [icon: map-pin, label: "GP-GFR Geometric Routing\n(Gravity-Pressure Greedy-Face Routing)"]
+  Sphinx_Onion [icon: eye-off, label: "Sphinx 256-Byte Onion Relay\n(Multi-Hop Anonymous Mixnet)"]
+  Kademlia_DHT [icon: git-branch, label: "Sovereign Kademlia DHT\n(Autonomous Node Discovery)"]
+  Mesh_Healing [icon: tool, label: "Self-Healing Mesh & DTN\n(Dynamic Failover & Delta-CRDTs)"]
+}
+
+// =========================================================================
+// TIER 8: SANDBOXED RUNTIME, SMR & CHAOS SIMULATION (wasm & sim)
+// =========================================================================
+group Wasm_and_State [color: yellow] {
+  Wasm_Runtime [icon: play, label: "WebAssembly Micro-Kernel\n(crates/hyperii-wasm Component Engine)"]
+  Fuel_Limiter [icon: gauge, label: "Deterministic Fuel Limiter\n(Memory Sandbox Page Clamp)"]
+  FROST_SMR [icon: users, label: "FROST-BFT Asymmetric SMR\n(Byzantine Fault-Tolerant Consensus)"]
+  ZK_Rollup [icon: file-text, label: "Recursive ZK-SNARK Rollups\n(Cross-Shard Atomic Settlement)"]
+  Bao_Archives [icon: archive, label: "Merkle-Bao Cold Archives\n(Decentralized Immutable Pinning)"]
+  Chaos_Sim [icon: activity, label: "Deterministic Chaos Simulator\n(crates/hyperii-sim - 300-Stage Invariants)"]
+}
+
+// =========================================================================
+// TIER 9: ADVANCED PHYSICAL & QUANTUM SUBSTRATES (STAGES 100 TO 300)
+// =========================================================================
+group Quantum_Substrates [color: blue] {
+  LEO_Constellation [icon: radio, label: "LEO Satellite Orbital ISL\n(Doppler Phase Sync & PAT Handover)"]
+  Turbulence_Mitigation [icon: wind, label: "Atmospheric Scintillation Mitigation\n(Phase-Screen Compensation Optics)"]
+  Soliton_Waveguide [icon: activity, label: "Soliton Kerr Waveguide\n(Dispersion Compensation Fabric)"]
+  Anyon_Memory [icon: cpu, label: "Topological Anyon Braiding\n(Superconducting Nanowire Quantum Memory)"]
+  Stage299_SNMU [icon: award, label: "Stage 299: SNMU Circuit Synthesis\n(CONF-281 / ADR-530 - 240B Wire MAC)"]
+  Stage300_HAMU [icon: star, label: "Stage 300: HAMU Frequency Comb\n(CONF-282 / ADR-531 - 240B Wire MAC)"]
+}
+
+// =========================================================================
+// TIER 10: ENTERPRISE CONFORMANCE, FORMAL PROOFS & DEPLOYMENT
+// =========================================================================
+group Enterprise_Certifier [color: green] {
+  Formal_Proofs [icon: book-open, label: "Formal Specifications (specs/)\n(TLA+, Kani, Tamarin, 531 ADRs, IETF-03)"]
+  Deploy_OTel [icon: cloud, label: "Cloud & Observability (deploy/)\n(Distroless OCI, K8s, Keyed BLAKE3 OTel)"]
+  CLI_Certify [icon: check-circle, label: "hyperii certify (crates/hyperii-cli)\n(282 / 282 Mandatory Gates PASSED)"]
+  CLI_Vectors [icon: crosshair, label: "hyperii verify-vectors\n(TV-1..TV-4 Spec Test Vectors PASSED)"]
+  Stage_Runners [icon: play-circle, label: "300 Stage Latch Runners\n(hyperii snmu latch, hyperii hamu latch)"]
+  Verify_All [icon: shield, label: "Enterprise Gate (scripts/verify-all.ps1)\n(ALL 9 GATES PASSED: 1,941 Tests, 0 Warnings)"]
+}
+
+// =========================================================================
+// CONNECTIONS AND DATAFLOW RELATIONSHIPS
+// =========================================================================
+Client_App > CPP_SDK: Invokes native
+Client_App > TS_SDK: Invokes native
+Client_App > PY_SDK: Invokes native
+Client_App > CS_SDK: Invokes native
+Client_App > GO_SDK: Invokes native
+Client_App > JAVA_SDK: Invokes native
+Client_App > SWIFT_SDK: Invokes native
+Client_App > FUI_Studio: Live UI Monitoring
+
+Legacy_REST > Bridge_Gateway: JSON / HTTP1
+Legacy_GRPC > Bridge_Gateway: Protobuf / HTTP2
+Legacy_GraphQL > Bridge_Gateway: Query / Bitmask
+Legacy_SOAP > Bridge_Gateway: XML / HES-Det
+Legacy_WS > Bridge_Gateway: Telemetry / QUIC DRR
+Legacy_MCP > Bridge_Gateway: AI Tool / LF A2A
+FUI_Studio <> Bridge_Gateway: RFC 6455 60 FPS Telemetry
+
+CPP_SDK > Slab_Pool: Pins zero-copy memory
+TS_SDK > Slab_Pool: Pins zero-copy memory
+PY_SDK > Slab_Pool: Pins zero-copy memory
+CS_SDK > Slab_Pool: Pins zero-copy memory
+GO_SDK > Slab_Pool: Pins zero-copy memory
+JAVA_SDK > Slab_Pool: Pins zero-copy memory
+SWIFT_SDK > Slab_Pool: Pins zero-copy memory
+Bridge_Gateway > Slab_Pool: Normalizes into slab
+
+Slab_Pool > Poison_Latch: Verifies memory safety
+Poison_Latch > EBNF_Parser: Passes validated buffer
+
+EBNF_Parser > Verbs_Engine: Maps to 5 Verbs
+Verbs_Engine > BADP_DAG: Builds acyclic call DAG
+BADP_DAG > Taint_Guard: Inspects prompt taint
+Taint_Guard > HITL_Gate: Halts on untrusted LLM
+HITL_Gate > BADP_DAG: Authorized execution
+
+BADP_DAG > HES_Router: Negotiates wire mode
+HES_Router > HES_Aligned: Zero-copy 64-bit alignment
+HES_Router > HES_Compact: Encodes IoT / BLE
+HES_Router > HES_Columnar: Batches analytical slices
+HES_Aligned > Arena_Cursor: Monotonic memory layout
+HES_Compact > Arena_Cursor: Monotonic memory layout
+HES_Columnar > Arena_Cursor: Monotonic memory layout
+
+Arena_Cursor > HGEI_Identity: Incepts 256-bit identity
+HGEI_Identity > Domain_Separation: Binds BLAKE3 domain
+Domain_Separation > XWing_KEM: Hybrid PQ handshake
+XWing_KEM > ML_DSA_Sign: Signs session payload
+ML_DSA_Sign > Tree_KES: Ratchets past key erase
+Tree_KES > VM_GenID: Verifies anti-rollback
+VM_GenID > HCAP_Tokens: Attenuates capabilities
+HCAP_Tokens > Bao_Chunk: Pre-verifies 1 KiB chunks
+
+Bao_Chunk > HNX_ShortHeader: Prepends 16B header
+HNX_ShortHeader > CPCP_Pools: Schedules into P0..P3
+CPCP_Pools > DRR_Relay: 1 KiB preemption slicing
+DRR_Relay > Dual_Clock: Attaches HLC timestamps
+Dual_Clock > FLIP_Lease: Fences zombie writes
+FLIP_Lease > HCache_Edge: Encrypted slice caching
+
+HCache_Edge > AF_XDP_Driver: Kernel-bypass UMEM
+AF_XDP_Driver > NAT_Matrix: Inspects endpoint NAT
+NAT_Matrix > GP_GFR_Router: Geometric packet forwarding
+GP_GFR_Router > Sphinx_Onion: Multi-hop onion wrapper
+Sphinx_Onion > Kademlia_DHT: Discovers peer routes
+Kademlia_DHT > Mesh_Healing: Recovers severed links
+
+Mesh_Healing > Wasm_Runtime: Executes plugin logic
+Wasm_Runtime > Fuel_Limiter: Meters gas & pages
+Fuel_Limiter > FROST_SMR: Byzantine SMR finality
+FROST_SMR > ZK_Rollup: Compresses batch states
+ZK_Rollup > Bao_Archives: Cold Merkle-Bao storage
+Bao_Archives > Chaos_Sim: Seeded fault injection
+
+Chaos_Sim > LEO_Constellation: Uplinks to orbit
+LEO_Constellation > Turbulence_Mitigation: Wavefront correction
+Turbulence_Mitigation > Soliton_Waveguide: Kerr dispersion comp
+Soliton_Waveguide > Anyon_Memory: Cryogenic braiding
+Anyon_Memory > Stage299_SNMU: Unitary circuit synthesis
+Stage299_SNMU > Stage300_HAMU: Frequency comb multiplexing
+
+Stage300_HAMU > CLI_Certify: Validates CONF-282
+Formal_Proofs > CLI_Certify: Constrains invariants
+CLI_Certify > CLI_Vectors: Validates TV-1..TV-4
+CLI_Vectors > Stage_Runners: Executes latch sweeps
+Stage_Runners > Deploy_OTel: Streams W3C telemetry
+Deploy_OTel > Verify_All: Seals 9 Enterprise Gates

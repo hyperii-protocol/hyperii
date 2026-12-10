@@ -2,13 +2,20 @@
 name = "hyperii-hcs"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-hcs"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Contract System (HCS v3 EBNF Parser, Linter, Differ, Multi-Target Compiler, BADP Pipelining & AI Taint Governance)"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
-hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
-hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
+hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
+hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
 
 [lints]
 workspace = true

@@ -2,16 +2,23 @@
 name = "hyperii-ffi"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-ffi"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Safe C-ABI (hyperii_v3.h), Lock-Free Atomic Slab Buffer (hyperii_arc_buf_t), 3-Arg N-API Finalizer & Sans-IO Connection Engine"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [lib]
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-hyperii-crypto = { version = "3.0.0", path = "../hyperii-crypto" }
-hyperii-hnx = { version = "3.0.0", path = "../hyperii-hnx" }
+hyperii-crypto = { version = "=3.0.0-rc.1", path = "../hyperii-crypto" }
+hyperii-hnx = { version = "=3.0.0-rc.1", path = "../hyperii-hnx" }
 
 [lints]
 workspace = true

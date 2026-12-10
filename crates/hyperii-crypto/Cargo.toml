@@ -2,9 +2,16 @@
 name = "hyperii-crypto"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/hyperii-crypto"
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "HyperII v3 Cryptographic Identity (HGEI v3), Tree-KES, FROST Checkpoints, X-Wing Combiner, MAHE Bao Merkle Proofs, VM-GenID Ratchet & HCAP Capabilities"
+exclude = ["target/*", "*.log", "*.tmp"]
 
 [dependencies]
 blake3.workspace = true

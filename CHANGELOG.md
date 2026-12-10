@@ -3,6 +3,14 @@
 All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-rc.1] - 2026-12-10
+
+### Release Packaging, Unified Facade Crate & Browser SDK Bootstrap
+- **Unified `hyperii` Rust Facade Crate (`crates/hyperii`):** Added idiomatic top-level `hyperii` crate (`cargo add hyperii`) re-exporting `crypto`, `hes`, `hnx`, and optional feature-gated subsystems (`default = ["client", "server", "ai-safety"]`, `xdp`, `sim`, `full`) with zero unsafe code (`#![forbid(unsafe_code)]`).
+- **Standardized `crates.io` Workspace Metadata (`Cargo.toml`, `crates/*/Cargo.toml`):** Standardized `[workspace.package]` metadata targeting `https://github.com/hyperii-protocol/hyperii`, verified MSRV `rust-version = "1.89"`, dual `Apache-2.0 OR MIT` licensing, strict exact internal version pins (`=3.0.0-rc.1`), and clean tarball exclusions.
+- **Browser WASM + TypeScript SDK (`packages/client`, `@hyperii/client`):** Added modern ESM + TypeScript client wrapping `hyperii-wasm` (`wasm-pack` bundler target) with strict tarball whitelisting and SLSA provenance repository metadata.
+- **Zero-Trust OIDC CI/Release & Documentation Infrastructure:** Added GitHub Actions CI and OIDC Trusted Publishing release workflows (`crates.io`, `npm`, `ghcr.io`) plus Astro Starlight enterprise documentation (`docs-site/`) and AI-agent coding guides (`AGENTS.md`, `llms.txt`).
+
 ## [3.0.0-FINAL-PHASE3B] - 2026-11-30
 
 ### Real Audited Cryptographic Crates, Browser WASM & Documentation Sync
