@@ -81,7 +81,7 @@ demo_site/*/.runtime/
 demo_site/**/dist/
 demo_site/**/node_modules/
 demo_site/**/target/
-demo_site/legacy-webapp/.git/
+demo_site/legacy-webapp/
 
 # 10. Published TypeScript Client & Astro Starlight Docs Build Outputs
 packages/client/dist/
