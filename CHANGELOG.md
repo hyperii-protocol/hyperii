@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
+This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+
+## [3.0.0-rc.1] - 2026-12-10
+
+### Release Packaging, Unified Facade Crate & Browser SDK Bootstrap
+- **Unified `hyperii` Rust Facade Crate (`crates/hyperii`):** Added idiomatic top-level `hyperii` crate (`cargo add hyperii`) re-exporting `crypto`, `hes`, `hnx`, and optional feature-gated subsystems (`default = ["client", "server", "ai-safety"]`, `xdp`, `sim`, `full`) with zero unsafe code (`#![forbid(unsafe_code)]`).
+- **Standardized `crates.io` Workspace Metadata (`Cargo.toml`, `crates/*/Cargo.toml`):** Standardized `[workspace.package]` metadata targeting `https://github.com/hyperii-protocol/hyperii`, verified MSRV `rust-version = "1.89"`, dual `Apache-2.0 OR MIT` licensing, strict exact internal version pins (`=3.0.0-rc.1`), and clean tarball exclusions.
+- **Browser WASM + TypeScript SDK (`packages/client`, `@hyperii/client`):** Added modern ESM + TypeScript client wrapping `hyperii-wasm` (`wasm-pack` bundler target) with strict tarball whitelisting and SLSA provenance repository metadata.
+- **Zero-Trust OIDC CI/Release & Documentation Infrastructure:** Added GitHub Actions CI and OIDC Trusted Publishing release workflows (`crates.io`, `npm`, `ghcr.io`) plus Astro Starlight enterprise documentation (`docs-site/`) and AI-agent coding guides (`AGENTS.md`, `llms.txt`).
+
+## [3.0.0-FINAL-PHASE3B] - 2026-11-30
+
+### Real Audited Cryptographic Crates, Browser WASM & Documentation Sync
+- **Real Vetted Cryptographic Crates (`crates/hyperii-crypto`, `Cargo.toml`, `Cargo.lock`):** Replaced all hand-rolled cryptographic math in `hyperii-crypto` with pinned crates from `crates.io` (`blake3`, `ed25519-dalek`, `x25519-dalek`, `x-wing` (`ml-kem` FIPS 203 ML-KEM-768 + X25519), `chacha20poly1305`, `aes-gcm`, `zeroize`, `subtle`, `bech32`, `rand_core`, and `getrandom` with `wasm_js`) aligned with zero duplicate crate versions in the cryptographic dependency tree.
+- **Explicit Post-Quantum Audit Posture (`SECURITY.md`):** Documented the audit status of every cryptographic dependency and explicitly noted that `x-wing` and `ml-kem` are RustCrypto PQ crates whose independent third-party audit is pending.
+- **Real Browser WebAssembly Bindings (`crates/hyperii-wasm`):** Configured `crate-type = ["cdylib", "rlib"]` with `wasm-bindgen` and `js-sys`, exposing `#[wasm_bindgen] HyperIISession` with real `X-Wing` hybrid handshake initiation/completion, `HES-Aligned v3` binary framing, RFC 8439 `ChaCha20-Poly1305` frame sealing/opening with 64-packet anti-replay window enforcement, 4-pool `CPCP` priority tagging (`P0`–`P3`), and `FLIP` idempotency / monotonic lease fencing. Verified clean compilation under `cargo check -p hyperii-wasm --target wasm32-unknown-unknown`.
+- **Normative Conformance & Documentation Hygiene:** Upgraded `CONF-004` and `CONF-016` in `crates/hyperii-cli/src/commands/certify.rs` to exercise real `x-wing` KEM, `aes-gcm`, and `HyperIISession` end-to-end; rewrote `README.md` into a concise architecture guide matching the thin-waist v3.0 workspace; trimmed stale pruned-stage entries from `CHANGELOG.md`; updated `.dockerignore` to exclude `docs/` and `target/`.
+
+## [3.0.0-FINAL-HARDENED] - 2026-11-30
+
+### 5-Phase Forensic Audit, Thin-Waist Cleanup & Adversarial Hardening
+- **Forensic Audit & Thin-Waist Consolidation (`audits/PHASE1_FORENSIC_AUDIT.md`, `audits/FINAL_VERIFICATION_REPORT.md`):** Anchored prior 400-stage exploratory research history on backup branch `archive/pre-v3-final-audit` (`686c33a0e3134ea783647e9d61d57ad8bbef5d93`), pruned `650` out-of-scope non-core files and `67` committed binary SDK build artifacts (`sdks/dotnet/{bin,obj}`, `sdks/python/__pycache__`), and modularized `crates/hyperii-cli/src/main.rs` into `cli.rs` and `commands/{mod,certify,sim,studio,bridge,call,contract,xdp}.rs`.
+- **Memory Safety, C-ABI & Wire Hardening:** Enforced `#![forbid(unsafe_code)]` across core protocol crates; isolated `unsafe` to `hyperii-ffi` with `UnsafeCell` lock-free slab storage (`ADR-312`), `hyperii_conn_egress_batch`, `hyperii_conn_on_timeout`, and `std::panic::catch_unwind` poison latches (`ADR-313`); added `HesProfile::Text` and `execute_badp_pipeline` fail-fast tombstones (`ADR-318`); eliminated unchecked integer arithmetic across wire parsers.
+- **Adversarial & Chaos Verification Matrix (`ADR-301`–`ADR-322`):** Verified all 22 adversarial invariants, 10,000-input fuzz smoke across all 4 `HES` profiles, 16/32-bit PN wrap-around, 9-combination RFC 5780 NAT matrix, 8-thread FFI slab lifetime stress, C99 header validation, and live OS UDP/TCP loopback sessions.
+
+## [3.0.0-FINAL] - 2026-11-30
+
+### Initial v3.0.0-FINAL Baseline
+- Unified 11-crate Rust reference implementation of IETF `draft-hyperii-core-protocol-03` covering `HGEI v3`, `HES-Aligned v3`, `HNX v3`, `HDS`/`HNR`, `HCS v3`, `FFI` C-ABI, `Bridge`/`Studio`, `Sim`, `XDP`, `WASM`, and `CLI`, plus C99, TypeScript, Python 3, and .NET SDKs.
+- Prior exploratory stage history (`Stages 1`–`400`, `Phases 1`–`191`) is preserved intact on git branch `archive/pre-v3-final-audit`.
