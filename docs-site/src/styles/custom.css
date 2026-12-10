@@ -344,6 +344,35 @@ header.header::before {
   border-inline-end: 1px solid var(--h2-border) !important;
 }
 
+/* Smooth Minimizable Desktop Left Sidebar (min-width: 50rem) */
+@media (min-width: 50rem) {
+  .sidebar-pane {
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease,
+      visibility 260ms ease;
+    will-change: transform, opacity;
+  }
+
+  .main-frame {
+    transition: padding-inline-start 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[data-h2-sidebar='collapsed'] .sidebar-pane {
+    transform: translateX(-100%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html[data-h2-sidebar='collapsed'] .main-frame {
+    padding-inline-start: 0 !important;
+  }
+
+  html[data-h2-sidebar='collapsed'] .main-pane {
+    margin-inline: auto;
+  }
+}
+
 nav.sidebar a {
   min-height: 2.2rem;
   display: flex;
@@ -374,14 +403,7 @@ nav.sidebar a:hover:not([aria-current='page']) {
   padding: 0.1rem 0.45rem !important;
 }
 
-/* Search button -> soft pill; selects -> sharp boxed */
-site-search button {
-  border: 1px solid var(--h2-border-strong) !important;
-  border-radius: var(--h2-radius-pill) !important;
-  background-color: var(--h2-bg-surface) !important;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
+/* Search trigger/modal overrides now handled cleanly inside Search.astro */
 starlight-theme-select select,
 starlight-lang-select select {
   border: 1px solid var(--h2-border) !important;
@@ -390,15 +412,8 @@ starlight-lang-select select {
   transition: border-color 140ms ease;
 }
 
-site-search button:hover,
 starlight-theme-select select:hover {
   border-color: var(--h2-border-accent) !important;
-}
-
-/* Search modal -> controlled soft corners */
-site-search dialog {
-  border-radius: var(--h2-radius-panel) !important;
-  border: 1px solid var(--h2-border-strong) !important;
 }
 
 .pagination-links a {
@@ -437,17 +452,37 @@ starlight-toc a[aria-current='true'] {
 }
 
 /* -----------------------------------------------------------------------------
- * 5. PROSE, SHARP ARCHITECTURAL TABLES, EXPRESSIVE CODE & ASIDES
+ * 5. PROSE, DOCUMENTARY RHYTHM, SHARP TABLES, EXPRESSIVE CODE & ASIDES
  * ----------------------------------------------------------------------------- */
 .sl-markdown-content {
   color: var(--sl-color-text);
   overflow-wrap: break-word;
+  line-height: 1.72;
+}
+
+.sl-markdown-content h2 {
+  padding-bottom: 0.42rem;
+  border-bottom: 1px solid var(--h2-border);
+  scroll-margin-top: calc(var(--sl-nav-height) + 1.4rem);
+}
+
+.sl-markdown-content h3 {
+  scroll-margin-top: calc(var(--sl-nav-height) + 1.2rem);
+}
+
+.sl-markdown-content blockquote {
+  border-inline-start: 3px solid var(--h2-purple);
+  background: var(--h2-bg-surface);
+  padding: 0.75rem 1.05rem;
+  border-radius: 0 var(--h2-radius-box-md) var(--h2-radius-box-md) 0;
+  color: var(--h2-text-secondary);
 }
 
 .sl-markdown-content a {
   color: var(--h2-blue);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+  transition: color 140ms ease;
 }
 
 .sl-markdown-content a:hover {

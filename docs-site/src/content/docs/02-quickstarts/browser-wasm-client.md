@@ -18,46 +18,53 @@ npm install @hyperii/client
 ## 2. Initialize WASM & Establish a Post-Quantum Session
 
 ```ts
-import { initHyperII, TrafficClass } from '@hyperii/client';
+import { HyperIIClient, TrafficClass, FlipStatus } from '@hyperii/client';
 
-// 1. Load the embedded WASM cryptographic engine once at app startup
-const { HyperIIClient, computeHitlCommitDigest, signHitlApproval } =
-  await initHyperII();
+// 1. Construct an authenticated browser client session (loads WASM automatically)
+const client = await HyperIIClient.create({ dcid: 777n });
 
-// 2. Construct an authenticated browser client session
-const client = new HyperIIClient('web.example.internal');
+// 2. Perform hybrid X-Wing (ML-KEM-768 + X25519) key exchange
+// -> Receive the server's 1,216-byte X-Wing encapsulation key
+const clientCiphertext = client.initiateHandshake(serverEncapsulationKey);
+// -> Transmit `clientCiphertext` (1,120 bytes) to your HyperII server endpoint
+//    (or call `server.completeHandshake(clientCiphertext)` on the peer)
 
-// 3. Perform hybrid X-Wing (ML-KEM-768 + X25519) key exchange
-const clientHello = client.createClientHello();
-// -> Transmit `clientHello` bytes to your HyperII server endpoint
-// <- Receive `serverHello` bytes from the server
-client.completeHandshake(serverHello);
+// 3. Seal an interactive mutation (P2 lane) with FLIP + ChaCha20-Poly1305 AEAD
+const sealedFrame = client.sealFrame({
+  trafficClass: TrafficClass.Interactive,
+  flipKey: 1001n,
+  fencingToken: 1n,
+  opId: 10n,
+  payload: new TextEncoder().encode(JSON.stringify({ op: 'POST_CREATE', title: 'Hello HyperII' })),
+});
 
-// 4. Seal an interactive mutation (P1 lane) with ChaCha20-Poly1305 AEAD
-const sealedFrame = client.sealFrame(
-  TrafficClass.Interactive,
-  new TextEncoder().encode(JSON.stringify({ op: 'POST_CREATE', title: 'Hello HyperII' })),
-);
-
-// 5. Open an encrypted response frame (rejects any 1-bit tamper or replay)
+// 4. Open an encrypted response frame (rejects any 1-bit tamper or replay)
 const plaintextBytes = client.openFrame(serverResponseFrame);
+const flipOutcome = client.lastReceivedFlipStatus(); // e.g. FlipStatus.ExecuteFirstTime
+
+// 5. Release WASM linear memory when finished
+client.dispose();
 ```
 
 ## 3. Sign a Parameter-Committed Human Enclave Approval (`0x04`)
 
-When an AI agent proposes a destructive action (such as archiving or deleting a resource), the browser computes a deterministic BLAKE3 digest committing to the exact operation, target resource ID, nonce, and expiry, and signs it with the approver's Ed25519 key:
+When an AI agent proposes a destructive action (such as archiving or deleting a resource), the browser computes a deterministic 16-byte BLAKE3 message digest committing to the exact nonce, operation ID, and target resource ID, and signs it with the approver's Ed25519 key:
 
 ```ts
-const digest = computeHitlCommitDigest(
-  'DELETE_POST',
-  'post-42',
+const msgId = await HyperIIClient.computeHitlMsgId(
   nonce16Bytes,
-  BigInt(Date.now() + 60_000),
+  42, // opId (e.g. DELETE_POST)
+  99, // targetResourceId
 );
-const approvalSignature = signHitlApproval(approverSecretKey32, digest);
+const approvalSignature = await HyperIIClient.signHumanEnclaveApproval(
+  approverSecretKey32,
+  nonce16Bytes,
+  42,
+  99,
+);
 ```
 
-If an attacker intercepts the request and alters `post-42` to `post-99`, the server's Layer 5 enclave guard rejects the request immediately with **`0x04`**.
+If an attacker intercepts the request and alters target resource `99` to `100`, the server's Layer 5 enclave guard rejects the request immediately with **`0x04`**.
 
 ## Bundler Compatibility
 
@@ -65,9 +72,9 @@ If an attacker intercepts the request and alters `post-42` to `post-99`, the ser
 
 ### Expected Runtime Verification
 
-After calling `initHyperII()` and `completeHandshake(serverHello)`, `client.sealFrame(...)` returns a binary `Uint8Array` with `32 B` overhead (`16 B` header + `16 B` Poly1305 tag), and `client.openFrame(...)` returns the exact UTF-8 response bytes.
+After `HyperIIClient.create(...)` and `initiateHandshake(...)` / `completeHandshake(...)`, `client.sealFrame(...)` returns a binary `Uint8Array` with `32 B` overhead (`16 B` header + `16 B` Poly1305 tag), and `client.openFrame(...)` returns the exact UTF-8 response bytes.
 
 :::tip[Troubleshooting Common Issues]
-- **`AEAD_TAG_FAIL` on first response:** Confirm both client and server completed `completeHandshake(...)` on the same session and no HTTP proxy altered the raw binary WebSocket/HTTP body.
-- **`0x04` Human Enclave rejected:** Ensure the exact `op`, `targetId`, `nonce`, and `expiresAtMs` passed to `computeHitlCommitDigest(...)` match the payload submitted to the server byte-for-byte.
+- **`AEAD_TAG_FAIL` on first response:** Confirm both peers completed the X-Wing handshake on the same session and no HTTP proxy altered the raw binary WebSocket/HTTP body.
+- **`0x04` Human Enclave rejected:** Ensure the exact `nonce16Bytes`, `opId`, and `targetResourceId` passed to `HyperIIClient.signHumanEnclaveApproval(...)` match the payload submitted to the server byte-for-byte.
 :::

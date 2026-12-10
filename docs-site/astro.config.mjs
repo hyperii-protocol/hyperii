@@ -56,6 +56,11 @@ export default defineConfig({
           tag: 'meta',
           attrs: { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
         },
+        {
+          tag: 'script',
+          content:
+            "try{if(localStorage.getItem('h2-sidebar-collapsed')==='1'){document.documentElement.dataset.h2Sidebar='collapsed';}}catch{}",
+        },
       ],
       expressiveCode: {
         themes: ['github-dark-default', 'github-light-default'],
@@ -80,6 +85,7 @@ export default defineConfig({
       customCss: ['./src/styles/custom.css'],
       components: {
         Header: './src/components/overrides/Header.astro',
+        Search: './src/components/overrides/Search.astro',
         PageTitle: './src/components/overrides/PageTitle.astro',
         Hero: './src/components/overrides/Hero.astro',
         Footer: './src/components/overrides/Footer.astro',
