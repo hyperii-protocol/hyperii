@@ -1,0 +1,42 @@
+name: Feature / Protocol RFC
+description: Propose a new feature, SDK enhancement, or normative wire/HCS protocol RFC.
+title: "[RFC]: "
+labels: ["type: rfc"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        All normative wire-format, cryptographic, `.hcs`, and C-ABI proposals follow the RFC/ADR lifecycle defined in [`GOVERNANCE.md`](https://github.com/hyperii-protocol/hyperii/blob/main/GOVERNANCE.md).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What engineering or security problem does this proposal solve? Include concrete use cases.
+    validations:
+      required: true
+
+  - type: textarea
+    id: stability
+    attributes:
+      label: Stability & Wire-Compatibility Impact
+      description: Does this affect the frozen 3.x wire format (`16 B` HNX header, `32 B` HgeiV3, HES-Aligned v3), error codes, C-ABI v3, or MSRV (`1.93`)?
+      placeholder: "Fully backward-compatible with 3.0.x wire framing and SemVer."
+    validations:
+      required: true
+
+  - type: textarea
+    id: security_layer5
+    attributes:
+      label: Security & Layer-5 Defense Impact
+      description: Analyze impact on `#![forbid(unsafe_code)]`, X-Wing/AEAD, FLIP, HCapTokenV3/CCBF, `Tainted<T>` (`0x05`), and Human Enclave (`0x04`).
+    validations:
+      required: true
+
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Design & Verification Plan
+      description: Outline the API/protocol design, test vectors, and documentation updates needed.
+    validations:
+      required: true

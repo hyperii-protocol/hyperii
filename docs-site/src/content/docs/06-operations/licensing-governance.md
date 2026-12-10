@@ -26,3 +26,13 @@ Before merging to `main`, every change must pass:
 5. `@hyperii/client` WASM + TypeScript build and test suite
 6. `docs-site` Astro Starlight clean production build
 7. Zero `unsafe` code added to protocol crates (`#![forbid(unsafe_code)]`)
+
+## Repository Governance Documents
+
+- [`CONTRIBUTING.md`](https://github.com/hyperii-protocol/hyperii/blob/main/CONTRIBUTING.md) — Environment setup, Conventional Commits, and pre-PR gates
+- [`GOVERNANCE.md`](https://github.com/hyperii-protocol/hyperii/blob/main/GOVERNANCE.md) — Maintainer governance, RFC process, and SemVer stability contract
+- [`MAINTAINERS.md`](https://github.com/hyperii-protocol/hyperii/blob/main/MAINTAINERS.md) — Core maintainers and subsystem ownership
+- [`ROADMAP.md`](https://github.com/hyperii-protocol/hyperii/blob/main/ROADMAP.md) — Post-GA LTS maintenance and `v3.x` horizon
+- [`CODE_OF_CONDUCT.md`](https://github.com/hyperii-protocol/hyperii/blob/main/CODE_OF_CONDUCT.md) — Contributor Covenant v2.1
+- [`SUPPORT.md`](https://github.com/hyperii-protocol/hyperii/blob/main/SUPPORT.md) — Support channels and issue routing
+- [`CITATION.cff`](https://github.com/hyperii-protocol/hyperii/blob/main/CITATION.cff) — Academic and industry citation metadata

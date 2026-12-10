@@ -26,7 +26,7 @@ Please report all suspected cryptographic flaws, wire-parsing issues, capability
 | Version | Security Updates |
 | :--- | :---: |
 | `3.0.x` (`v3.0.0` GA) | Supported |
-| `< 3.0.0-rc.1` | Unsupported |
+| `< 3.0.0` (pre-releases & drafts) | Unsupported |
 
 ## Zero-Trust Release Supply Chain
 

@@ -1,0 +1,82 @@
+name: Bug Report
+description: Report a reproducible defect in the HyperII Rust crates, @hyperii/client WASM/TS SDK, CLI scaffolder, Docker container, or CI.
+title: "[Bug]: "
+labels: ["type: bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! **Do NOT use this form for security vulnerabilities** — submit suspected vulnerabilities privately via [GitHub Security Advisories](https://github.com/hyperii-protocol/hyperii/security/advisories/new).
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which subsystem is affected?
+      options:
+        - Rust Workspace
+        - "@hyperii/client WASM/TS"
+        - hyperii-cli / Scaffolder
+        - Docker / GHCR
+        - Docs Portal
+        - CI / Release
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System / Runtime
+      options:
+        - Linux
+        - Windows
+        - macOS
+        - Browser
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: HyperII Version
+      description: Exact crate, npm package, or container version (e.g., 3.0.0).
+      placeholder: "3.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: error_code
+    attributes:
+      label: Protocol Error Code
+      description: Select the deterministic HyperII error signal observed, if applicable.
+      options:
+        - "N/A"
+        - "0x04 (Human Enclave Gate)"
+        - "0x05 (AI Taint Violation)"
+        - "AEAD_TAG_FAIL"
+        - "REPLAY_DROPPED"
+        - "FLIP_DEDUPLICATED"
+        - "HCAP_HOLDER_MISMATCH"
+        - "HCAP_REVOKED_CCBF"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Provide exact commands, inputs, or a minimal code snippet that reproduces the bug.
+      placeholder: |
+        1. Run `...`
+        2. Send payload `...`
+        3. Observe error `...`
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Clearly describe what you expected to happen and what actually happened, including relevant logs (redacting any secrets or private keys).
+    validations:
+      required: true

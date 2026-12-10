@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you reference or build upon HyperII v3.0 in academic research, standards work, or technical publications, please cite it using the metadata below."
+type: software
+title: "HyperII v3.0: Unified Identity-First, Post-Quantum, AI-Safe Communication Protocol"
+version: "3.0.0"
+date-released: "2026-12-10"
+authors:
+  - family-names: "Sandanimne"
+    given-names: "K. G. L."
+    alias: "NimnaOfficial"
+repository-code: "https://github.com/hyperii-protocol/hyperii"
+url: "https://hyperii.pages.dev/"
+license:
+  - Apache-2.0
+  - MIT
+abstract: >-
+  HyperII v3.0 is a unified identity-first, post-quantum hybrid (X-Wing: ML-KEM-768 + X25519),
+  zero-copy (HES-Aligned v3), capability-secured (HCapTokenV3 + 512-byte CCBF), and AI-safe
+  (Tainted<T> provenance barrier and parameter-committed Ed25519 Human Enclave) binary
+  communication architecture implemented in memory-safe Rust with a compiled browser
+  WebAssembly and TypeScript SDK.
+keywords:
+  - hyperii
+  - post-quantum
+  - x-wing
+  - ml-kem-768
+  - rust
+  - webassembly
+  - zero-copy
+  - capability-security
+  - ai-security
+  - communication-protocol

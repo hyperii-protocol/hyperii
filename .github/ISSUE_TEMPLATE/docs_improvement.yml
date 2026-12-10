@@ -1,0 +1,33 @@
+name: Documentation Improvement
+description: Report a broken link, unclear guide, or request a new quickstart or AI-agent recipe on hyperii.pages.dev.
+title: "[Docs]: "
+labels: ["area: docs"]
+body:
+  - type: input
+    id: page_url
+    attributes:
+      label: Page URL or File Path
+      description: Link to the page on https://hyperii.pages.dev/ or path inside docs-site/ / README.md.
+      placeholder: "https://hyperii.pages.dev/02-quickstarts/rust-server/"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Request Type
+      options:
+        - Fix broken link or outdated snippet
+        - Clarify existing guide or error runbook
+        - Request new integration guide
+        - Request new AI-agent recipe (07-agents / llms.txt)
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details & Suggested Improvement
+      description: Describe what is unclear, inaccurate, or missing.
+    validations:
+      required: true

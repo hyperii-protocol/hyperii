@@ -44,7 +44,7 @@
 - [Observability & Structured Logging](/06-operations/observability-logging/): OpenTelemetry, Prometheus, Grafana LGTM metrics, and safe structured logs.
 - [Production Runbook](/06-operations/production-runbook/): Pre-deployment checklist and incident response playbooks.
 - [Security Policy & Disclosure](/06-operations/security-policy/): Private vulnerability reporting and zero-trust supply chain guarantees.
-- [Licensing & Governance](/06-operations/licensing-governance/): Dual `Apache-2.0 OR MIT` license and contribution gates.
+- [Licensing & Governance](/06-operations/licensing-governance/): Dual `Apache-2.0 OR MIT` license, `CONTRIBUTING.md`, `GOVERNANCE.md`, `MAINTAINERS.md`, `ROADMAP.md`, `SUPPORT.md`, and `CITATION.cff`.
 
 ## 07 — AI Agent Recipes
 - [Using AI Coding Agents with HyperII](/07-agents/using-ai-agents/): Machine-readable entry points (`AGENTS.md`, `llms.txt`) and non-negotiable invariants.

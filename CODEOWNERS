@@ -1,6 +1,0 @@
-# HyperII v3.0 — Code Ownership & Security Review Boundaries
-*                                   @hyperii-core-maintainers
-/crates/hyperii-crypto/             @hyperii-crypto-reviewers
-/crates/hyperii-ffi/                @hyperii-ffi-safety-reviewers
-/specs/                             @hyperii-spec-editors
-/audits/                            @hyperii-security-team

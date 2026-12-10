@@ -1,0 +1,10 @@
+# HyperII v3.0 — Canonical Code Ownership & Security Review Boundaries
+
+*                                   @NimnaOfficial
+/crates/                            @NimnaOfficial
+/packages/client/                   @NimnaOfficial
+/.github/workflows/                 @NimnaOfficial
+/deploy/                            @NimnaOfficial
+/docs-site/                         @NimnaOfficial
+/specs/                             @NimnaOfficial
+/audits/                            @NimnaOfficial
