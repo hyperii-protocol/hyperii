@@ -1,6 +1,6 @@
 //! CLI Banner, Golden Vector Verification, Micro-Benchmarks & Command Router for `hyperii-cli`.
 
-use crate::commands::{bridge, call, certify, contract, sim, studio, xdp};
+use crate::commands::{bridge, call, certify, contract, init, sim, studio, xdp};
 use hyperii_crypto::{resolve_outbound_trace_id, HgeiV3, MaheChunkPacket};
 use hyperii_hes::{
     decode_hes_record, encode_hes_record, encode_hes_slice_ptr, HesArenaVerifier, HesField,
@@ -289,6 +289,10 @@ pub fn print_help() {
     print_banner();
     println!("Usage: hyperii <command> [options]\n");
     println!("Core Commands:");
+    println!("  init [dir] [--preset web-app|api-service|tool-cli|ai-agent] [--dry-run] [--force]");
+    println!(
+        "                                      Scaffold a universal commented HyperII v3 starter project"
+    );
     println!(
         "  certify                             Run IETF normative conformance certification (CONF-001..057)"
     );
@@ -329,6 +333,7 @@ pub fn run_cli() {
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
 
     match cmd {
+        "init" => init::cmd_init(&args),
         "verify-vectors" => cmd_verify_vectors(),
         "bench" => cmd_bench(),
         "bench-compare" => cmd_bench_compare(),

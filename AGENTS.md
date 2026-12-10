@@ -33,6 +33,12 @@ This repository (`hyperii-protocol/hyperii`) contains the **HyperII v3.0** Unifi
 11. `hyperii-cli`
 12. `hyperii`
 
+## Universal Project Scaffolder (Opt-In Only)
+
+- Rust CLI: `hyperii init [dir] [--preset web-app|api-service|tool-cli|ai-agent] [--dry-run] [--force]` (embedded from `crates/hyperii-cli/templates/universal/`).
+- npm SDK CLI: `npx @hyperii/client init [dir] [--preset ...]` or `npx hyperii-init ...` (packaged from `packages/client/templates/universal/`).
+- Keep `crates/hyperii-cli/templates/universal/` and `packages/client/templates/universal/` 100% byte-identical (enforced by `packages/client/tests/scaffold.test.ts`). Never add `postinstall` or `build.rs` file mutations.
+
 ## Mandatory Verification Commands
 
 ```bash
