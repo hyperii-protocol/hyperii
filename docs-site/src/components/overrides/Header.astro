@@ -23,7 +23,7 @@ const navLinks = [
 ];
 ---
 
-<div class="h2-header">
+<div class={`h2-header ${isSplash ? 'h2-header-splash' : 'h2-header-doc'}`}>
   <div class="h2-header-left">
     {!isSplash && (
       <button
@@ -68,6 +68,27 @@ const navLinks = [
   <div class="h2-search-slot sl-flex print:hidden">
     {shouldRenderSearch && <Search />}
   </div>
+
+  {isSplash && (
+    <button
+      type="button"
+      class="h2-mobile-hamburger print:hidden"
+      data-h2-mobile-nav-toggle
+      aria-label="Open navigation menu"
+      aria-expanded="false"
+      aria-controls="h2-mobile-nav-drawer"
+    >
+      <svg class="h2-ham-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="7" x2="20" y2="7"></line>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <line x1="4" y1="17" x2="20" y2="17"></line>
+      </svg>
+      <svg class="h2-ham-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  )}
 
   <div class="sl-hidden md:sl-flex print:hidden h2-right-group">
     <div class="h2-pkg-links" aria-label="Package registries">
@@ -127,6 +148,41 @@ const navLinks = [
     )}
   </div>
 </div>
+
+{isSplash && (
+  <div
+    id="h2-mobile-nav-drawer"
+    class="h2-mobile-drawer print:hidden"
+    data-h2-mobile-nav-drawer
+    hidden
+    role="dialog"
+    aria-label="Mobile navigation menu"
+  >
+    <div class="h2-mobile-drawer-inner">
+      <nav class="h2-mobile-drawer-nav" aria-label="Documentation sections">
+        {navLinks.map((item) => (
+          <a href={item.href} class="h2-mobile-drawer-link">
+            <span>{item.label}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </a>
+        ))}
+      </nav>
+      <div class="h2-mobile-drawer-meta">
+        <div class="h2-mobile-drawer-pkgs">
+          <a href="https://crates.io/crates/hyperii" target="_blank" rel="noopener noreferrer" class="h2-icon-link">crates.io</a>
+          <a href="https://www.npmjs.com/package/@hyperii/client" target="_blank" rel="noopener noreferrer" class="h2-icon-link">npm</a>
+          <a href="https://github.com/hyperii-protocol/hyperii" target="_blank" rel="noopener noreferrer" class="h2-icon-link">GitHub</a>
+        </div>
+        <div class="h2-mobile-drawer-theme">
+          <span class="h2-mobile-theme-label">Theme</span>
+          <ThemeSelect />
+        </div>
+      </div>
+    </div>
+  </div>
+)}
 
 {!isSplash && <div class="h2-read-progress" data-read-progress aria-hidden="true"></div>}
 
@@ -266,6 +322,27 @@ const navLinks = [
       setRightCollapsed(rootEl.dataset.h2Toc !== 'collapsed');
     }
   });
+  // 3. Homepage mobile hamburger menu drawer (< 50rem)
+  const mobToggle = document.querySelector<HTMLButtonElement>('[data-h2-mobile-nav-toggle]');
+  const mobDrawer = document.querySelector<HTMLElement>('[data-h2-mobile-nav-drawer]');
+  if (mobToggle && mobDrawer) {
+    const setOpen = (open: boolean) => {
+      mobDrawer.hidden = !open;
+      mobToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mobToggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+      mobToggle.classList.toggle('is-open', open);
+    };
+    mobToggle.addEventListener('click', () => setOpen(mobDrawer.hidden));
+    mobDrawer.addEventListener('click', (e) => {
+      if (e.target === mobDrawer) setOpen(false);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mobDrawer.hidden) setOpen(false);
+    });
+    window.matchMedia('(min-width: 50rem)').addEventListener('change', (ev) => {
+      if (ev.matches) setOpen(false);
+    });
+  }
 </script>
 
 <style>
@@ -276,6 +353,160 @@ const navLinks = [
     align-items: center;
     height: 100%;
     width: 100%;
+  }
+
+  .h2-mobile-hamburger {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-box-md);
+    background: var(--h2-bg-surface);
+    color: var(--h2-text-primary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  }
+
+  .h2-mobile-hamburger:hover {
+    border-color: var(--h2-border-accent);
+    color: var(--h2-blue);
+    background: var(--h2-bg-hover);
+  }
+
+  .h2-mobile-hamburger .h2-ham-close {
+    display: none;
+  }
+
+  .h2-mobile-hamburger.is-open .h2-ham-open {
+    display: none;
+  }
+
+  .h2-mobile-hamburger.is-open .h2-ham-close {
+    display: block;
+    color: var(--h2-blue);
+  }
+
+  .h2-mobile-drawer {
+    position: fixed;
+    top: var(--sl-nav-height);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: var(--sl-color-backdrop-overlay);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .h2-mobile-drawer[hidden] {
+    display: none;
+  }
+
+  .h2-mobile-drawer-inner {
+    background: var(--h2-bg-surface);
+    border-bottom: 1px solid var(--h2-border-strong);
+    padding: 0.9rem max(1rem, env(safe-area-inset-right)) calc(1.15rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    box-shadow: var(--h2-shadow-hover);
+    max-height: calc(100dvh - var(--sl-nav-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .h2-mobile-drawer-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .h2-mobile-drawer-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--h2-radius-box-md);
+    color: var(--h2-text-primary);
+    font-family: var(--h2-font-display);
+    font-size: 0.94rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .h2-mobile-drawer-link:hover {
+    background: var(--h2-bg-hover);
+    border-color: var(--h2-border);
+    color: var(--h2-blue);
+  }
+
+  .h2-mobile-drawer-meta {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--h2-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .h2-mobile-drawer-pkgs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .h2-mobile-drawer-theme {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .h2-mobile-theme-label {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--h2-text-muted);
+  }
+
+  /* Mobile (< 50rem): Logo LEFT | Centered Flexible Search MIDDLE | Hamburger RIGHT CORNER */
+  @media (max-width: 49.99rem) {
+    .h2-header {
+      display: grid;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .h2-header-doc {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-inline-end: 3.1rem;
+    }
+
+    .h2-header-splash {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .h2-mobile-hamburger {
+      display: inline-flex;
+      justify-self: end;
+    }
+
+    .h2-search-slot {
+      width: 100%;
+      justify-content: center !important;
+    }
+
+    .h2-search-slot :global(site-search) {
+      width: 100%;
+      max-width: 17rem;
+      justify-content: center;
+    }
   }
 
   .h2-header-left {

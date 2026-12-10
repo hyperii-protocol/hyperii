@@ -685,18 +685,47 @@ html[data-has-hero] .content-panel {
 
 /* Responsive mobile comfort (320px -> 799px; desktop >= 50rem remains primary) */
 @media (max-width: 50rem) {
-  /* Native 42-44px touch targets across mobile header, drawer, and TOC */
+  /* Native 40-44px touch targets across mobile header, drawer, and TOC */
   header.header {
     padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right)) !important;
   }
 
+  /* Pin Starlight's native mobile hamburger cleanly in the top-right corner */
   starlight-menu-button button,
   button.sl-menu-button {
-    width: 2.65rem !important;
-    height: 2.65rem !important;
-    min-width: 42px;
-    min-height: 42px;
+    position: fixed !important;
+    top: calc((var(--sl-nav-height) - 2.5rem) / 2) !important;
+    inset-inline-end: max(0.75rem, env(safe-area-inset-right)) !important;
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    min-width: 40px;
+    min-height: 40px;
+    border: 1px solid var(--h2-border-strong) !important;
     border-radius: var(--h2-radius-box-md) !important;
+    background-color: var(--h2-bg-surface) !important;
+    color: var(--h2-text-primary) !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  }
+
+  button.sl-menu-button:hover {
+    border-color: var(--h2-border-accent) !important;
+    color: var(--h2-blue) !important;
+    background-color: var(--h2-bg-hover) !important;
+  }
+
+  /* Compact site title slightly on ultra-narrow phones so centered search has room */
+  .site-title {
+    gap: 0.42rem !important;
+    font-size: 1rem !important;
+  }
+
+  .site-title img {
+    height: 1.45rem !important;
+    width: auto !important;
   }
 
   /* Glass sticky mobile TOC bar (GitHub Docs style) */

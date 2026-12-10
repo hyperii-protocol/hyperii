@@ -777,18 +777,35 @@
     color: var(--h2-text-muted);
   }
 
-  /* Compact "Search" label on standard phones (360px..703px), like GitHub & npm Docs */
-  @media (min-width: 23rem) and (max-width: 43.99rem) {
+  /* Centered flexible search bar across mobile top nav (< 50rem) */
+  @media (max-width: 49.99rem) {
     .h2-search-trigger {
-      padding: 0 0.78rem;
+      width: 100%;
+      justify-content: flex-start;
+      height: 2.45rem;
+      padding: 0 0.72rem;
+      gap: 0.45rem;
     }
+
     .h2-search-placeholder {
       display: inline;
-      max-width: 4.5rem;
+      font-size: 0.8rem;
+      color: var(--h2-text-muted);
     }
   }
 
-  @media (min-width: 44rem) {
+  @media (max-width: 22rem) {
+    .h2-search-trigger {
+      padding: 0 0.52rem;
+      gap: 0.32rem;
+    }
+
+    .h2-search-placeholder {
+      font-size: 0.74rem;
+    }
+  }
+
+  @media (min-width: 50rem) {
     .h2-search-trigger {
       justify-content: flex-start;
       height: 2.25rem;
