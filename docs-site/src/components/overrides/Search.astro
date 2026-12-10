@@ -732,9 +732,10 @@
   .h2-search-trigger {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    min-width: 2.35rem;
-    height: 2.25rem;
+    justify-content: center;
+    gap: 0.48rem;
+    min-width: 2.65rem;
+    height: 2.55rem;
     padding: 0 0.72rem;
     border: 1px solid var(--h2-border-strong);
     border-radius: var(--h2-radius-pill);
@@ -776,8 +777,21 @@
     color: var(--h2-text-muted);
   }
 
+  /* Compact "Search" label on standard phones (360px..703px), like GitHub & npm Docs */
+  @media (min-width: 23rem) and (max-width: 43.99rem) {
+    .h2-search-trigger {
+      padding: 0 0.78rem;
+    }
+    .h2-search-placeholder {
+      display: inline;
+      max-width: 4.5rem;
+    }
+  }
+
   @media (min-width: 44rem) {
     .h2-search-trigger {
+      justify-content: flex-start;
+      height: 2.25rem;
       min-width: 15.5rem;
       padding: 0 0.75rem 0 0.85rem;
     }
@@ -1106,5 +1120,66 @@
 
   .h2-search-engine-tag {
     color: var(--h2-purple);
+  }
+
+  /* Full-Screen Mobile Search Sheet (GitHub Docs & npm Docs mobile pattern) */
+  @media (max-width: 44rem) {
+    .h2-search-dialog {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+    }
+
+    .h2-search-frame {
+      height: 100dvh;
+      max-height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .h2-search-input-row {
+      padding: 0.82rem 0.9rem;
+    }
+
+    /* >= 16px prevents iOS Safari automatic zoom on input focus */
+    .h2-search-input {
+      font-size: 1rem;
+    }
+
+    .h2-search-clear,
+    .h2-search-esc {
+      min-height: 36px;
+      padding: 0.3rem 0.65rem;
+    }
+
+    .h2-search-filters {
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      padding: 0.6rem 0.9rem;
+    }
+
+    .h2-sf-pill {
+      min-height: 36px;
+      padding: 0.3rem 0.8rem;
+      scroll-snap-align: start;
+    }
+
+    .h2-search-results {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.4rem 0.8rem 1rem;
+    }
+
+    :global(.h2-sr-item) {
+      padding: 0.82rem 0.88rem;
+    }
+
+    .h2-search-hints {
+      display: none;
+    }
   }
 </style>

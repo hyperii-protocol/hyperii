@@ -404,4 +404,35 @@ const layers = [
     border-color: var(--h2-purple-border);
     color: var(--h2-purple);
   }
+
+  @media (max-width: 44rem) {
+    .h2-pill-tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 0.2rem;
+    }
+
+    .h2-pill-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .h2-pill-tab {
+      flex-shrink: 0;
+      scroll-snap-align: start;
+    }
+
+    .h2-stage {
+      padding: 1rem;
+    }
+
+    .h2-link-primary,
+    .h2-link-secondary {
+      min-height: 42px;
+      padding: 0.52rem 0.95rem;
+    }
+  }
 </style>

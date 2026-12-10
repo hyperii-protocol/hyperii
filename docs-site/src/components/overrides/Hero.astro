@@ -253,6 +253,30 @@ import InstallBar from '../InstallBar.astro';
     margin-top: 0.85rem;
   }
 
+  @media (max-width: 34rem) {
+    .h2-hero {
+      padding: 2.35rem 0 2.25rem;
+    }
+
+    .h2-hero-actions {
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.6rem;
+    }
+
+    .h2-btn-primary,
+    .h2-btn-secondary {
+      width: 100%;
+      min-height: 46px;
+    }
+
+    .h2-gh-link {
+      justify-content: center;
+      min-height: 42px;
+    }
+  }
+
   @media (min-width: 64rem) {
     .h2-hero {
       padding: 4.75rem 0 4.25rem;

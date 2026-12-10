@@ -258,6 +258,16 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+summary,
+[role='tab'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -673,16 +683,120 @@ html[data-has-hero] .content-panel {
   padding-top: 0 !important;
 }
 
-/* Responsive mobile comfort (375px -> 2560px, zero overflow) */
+/* Responsive mobile comfort (320px -> 799px; desktop >= 50rem remains primary) */
 @media (max-width: 50rem) {
+  /* Native 42-44px touch targets across mobile header, drawer, and TOC */
+  header.header {
+    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right)) !important;
+  }
+
+  starlight-menu-button button,
+  button.sl-menu-button {
+    width: 2.65rem !important;
+    height: 2.65rem !important;
+    min-width: 42px;
+    min-height: 42px;
+    border-radius: var(--h2-radius-box-md) !important;
+  }
+
+  /* Glass sticky mobile TOC bar (GitHub Docs style) */
+  mobile-starlight-toc nav {
+    background-color: var(--sl-color-bg-nav) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--h2-border) !important;
+  }
+
+  mobile-starlight-toc summary {
+    min-height: 44px;
+    padding-block: 0.45rem !important;
+  }
+
+  mobile-starlight-toc .dropdown {
+    max-height: min(62dvh, 26rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  mobile-starlight-toc .dropdown a {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    padding-block: 0.45rem !important;
+  }
+
+  /* Mobile sidebar drawer momentum scroll & safe-area bottom breathing room */
+  .sidebar-pane {
+    height: 100dvh;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+
   nav.sidebar a,
   .h2-touch-target,
   button.h2-btn-touch {
     min-height: 44px;
   }
+
+  /* Tighter mobile content rhythm & wider code viewport inside <Steps> */
+  .sl-markdown-content {
+    font-size: 0.96rem;
+    line-height: 1.68;
+  }
+
+  .sl-steps {
+    padding-inline-start: 2.15rem !important;
+  }
+
+  .expressive-code pre {
+    font-size: 0.8rem !important;
+    overscroll-behavior-x: contain;
+  }
+
+  /* Horizontal scroll-contained tables with readable wrapping & subtle edge cue */
+  .sl-markdown-content table {
+    overscroll-behavior-x: contain;
+    background-image:
+      linear-gradient(to right, var(--h2-bg-surface), var(--h2-bg-surface)),
+      linear-gradient(to right, var(--h2-bg-surface), var(--h2-bg-surface)),
+      linear-gradient(to right, rgba(99, 102, 241, 0.16), transparent),
+      linear-gradient(to left, rgba(99, 102, 241, 0.16), transparent);
+    background-position: left center, right center, left center, right center;
+    background-repeat: no-repeat;
+    background-size: 18px 100%, 18px 100%, 12px 100%, 12px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+
   .sl-markdown-content th,
   .sl-markdown-content td {
-    padding: 0.6rem 0.75rem;
-    font-size: 0.85rem;
+    padding: 0.56rem 0.72rem;
+    font-size: 0.84rem;
+  }
+
+  /* Synced Starlight OS tabs smooth horizontal swipe on narrow phones */
+  starlight-tabs [role='tablist'] {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  starlight-tabs [role='tablist']::-webkit-scrollbar {
+    display: none;
+  }
+
+  starlight-tabs [role='tab'] {
+    flex-shrink: 0;
+    min-height: 42px;
+    scroll-snap-align: start;
+  }
+
+  .pagination-links {
+    grid-template-columns: 1fr !important;
+    gap: 0.65rem !important;
   }
 }

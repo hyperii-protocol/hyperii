@@ -624,14 +624,14 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   /* Thin floating Back-to-Top button */
   .h2-float-top {
     position: fixed;
-    right: 1rem;
-    bottom: 1.25rem;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(1.25rem + env(safe-area-inset-bottom));
     z-index: 36;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.15rem;
-    height: 2.15rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border: 1px solid var(--h2-border-strong);
     border-radius: var(--h2-radius-pill);
     background: var(--h2-bg-glass);
@@ -655,5 +655,31 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     color: var(--h2-blue);
     border-color: var(--h2-blue-border);
     transform: translateY(-2px) scale(1.02);
+  }
+
+  @media (max-width: 50rem) {
+    .h2-float-top {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    .h2-footer-col a {
+      padding-block: 0.28rem;
+    }
+
+    .h2-footer-quick-actions {
+      gap: 0.65rem 0.9rem;
+    }
+
+    .h2-back-top {
+      min-height: 38px;
+      padding: 0.3rem 0.78rem;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .h2-footer-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

@@ -244,4 +244,27 @@ const targets = [
   .h2-copy-btn.is-copied .h2-icon-check {
     display: inline-block;
   }
+
+  @media (max-width: 44rem) {
+    .h2-install-tabs {
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .h2-install-tab {
+      scroll-snap-align: start;
+      padding: 0.52rem 0.85rem;
+    }
+
+    .h2-install-panel {
+      padding: 0.7rem 0.78rem;
+      gap: 0.55rem;
+    }
+
+    .h2-install-code {
+      font-size: 0.78rem;
+      overscroll-behavior-x: contain;
+    }
+  }
 </style>
