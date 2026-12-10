@@ -59,7 +59,7 @@ export default defineConfig({
         {
           tag: 'script',
           content:
-            "try{if(localStorage.getItem('h2-sidebar-collapsed')==='1'){document.documentElement.dataset.h2Sidebar='collapsed';}}catch{}",
+            "try{if(localStorage.getItem('h2-sidebar-collapsed')==='1'){document.documentElement.dataset.h2Sidebar='collapsed';}if(localStorage.getItem('h2-toc-collapsed')==='1'){document.documentElement.dataset.h2Toc='collapsed';}}catch{}",
         },
       ],
       expressiveCode: {

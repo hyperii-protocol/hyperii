@@ -10,7 +10,7 @@ const editUrl = starlightRoute.editUrl?.href;
 const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?template=docs_improvement.yml&title=${encodeURIComponent(`Docs feedback: ${pageTitle}`)}`;
 ---
 
-<footer class="h2-footer" data-h2-footer>
+<footer class={`h2-footer ${isSplash ? 'h2-footer-splash' : 'h2-footer-doc'}`} data-h2-footer>
   {!isSplash && (
     <div class="h2-doc-nav">
       <div class="h2-feedback-strip print:hidden" data-h2-feedback>
@@ -18,13 +18,13 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
           <span class="h2-feedback-label">Was this documentation helpful?</span>
           <div class="h2-feedback-actions" role="group" aria-label="Page helpfulness feedback">
             <button type="button" class="h2-fb-btn h2-btn-touch" data-fb-vote="yes" aria-label="Yes, this page was helpful">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
               </svg>
               <span>Yes</span>
             </button>
             <button type="button" class="h2-fb-btn h2-btn-touch" data-fb-vote="no" aria-label="No, this page needs improvement">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
               </svg>
               <span>Needs clarity</span>
@@ -54,96 +54,98 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   )}
 
   <div class="h2-ent-footer" data-h2-footer-card>
-    <div class="h2-footer-top-bar">
-      <div class="h2-footer-identity">
-        <span class="h2-footer-wordmark">HyperII</span>
-        <span class="h2-footer-badge">v3.0.0 GA</span>
-        <span class="h2-footer-tagline">Post-Quantum &bull; Zero-Copy &bull; Capability-Secured &bull; AI-Safe</span>
+    <div class="h2-footer-horizon" aria-hidden="true"></div>
+    <div class="h2-footer-inner">
+      <div class="h2-footer-top-bar">
+        <div class="h2-footer-identity">
+          <span class="h2-footer-wordmark">HyperII</span>
+          <span class="h2-footer-sep" aria-hidden="true">/</span>
+          <span class="h2-footer-badge">v3.0.0 GA</span>
+          <span class="h2-footer-tagline">Post-Quantum &middot; Zero-Copy &middot; Capability-Secured &middot; AI-Safe</span>
+        </div>
+
+        <div class="h2-footer-quick-actions print:hidden">
+          <button
+            type="button"
+            class="h2-mini-copy"
+            data-footer-copy="cargo add hyperii"
+            title="Copy Rust install command"
+          >
+            <code>cargo add hyperii</code>
+            <span class="h2-mini-copy-tag">copy</span>
+          </button>
+          <button
+            type="button"
+            class="h2-mini-copy"
+            data-footer-copy="npm i @hyperii/client"
+            title="Copy npm install command"
+          >
+            <code>npm i @hyperii/client</code>
+            <span class="h2-mini-copy-tag">copy</span>
+          </button>
+          <button
+            type="button"
+            class="h2-back-top"
+            data-h2-back-top
+            aria-label="Scroll smoothly back to top"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+            <span>Top</span>
+          </button>
+        </div>
       </div>
 
-      <div class="h2-footer-quick-actions print:hidden">
-        <button
-          type="button"
-          class="h2-mini-copy"
-          data-footer-copy="cargo add hyperii"
-          title="Copy Rust install command"
-        >
-          <code>cargo add hyperii</code>
-          <span class="h2-mini-copy-tag">Copy</span>
-        </button>
-        <button
-          type="button"
-          class="h2-mini-copy"
-          data-footer-copy="npm i @hyperii/client"
-          title="Copy npm install command"
-        >
-          <code>npm i @hyperii/client</code>
-          <span class="h2-mini-copy-tag">Copy</span>
-        </button>
-        <button
-          type="button"
-          class="h2-back-top"
-          data-h2-back-top
-          aria-label="Scroll smoothly back to top"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="18 15 12 9 6 15"></polyline>
-          </svg>
-          <span>Top</span>
-        </button>
-      </div>
-    </div>
+      <div class="h2-footer-grid">
+        <div class="h2-footer-col">
+          <h2 class="h2-footer-heading">Documentation</h2>
+          <ul>
+            <li><a href="/01-overview/">Plain-English Overview</a></li>
+            <li><a href="/02-quickstarts/starter-template/">Universal Starter Template</a></li>
+            <li><a href="/02-quickstarts/rust-server/">Rust Server Quickstart</a></li>
+            <li><a href="/02-quickstarts/browser-wasm-client/">Browser WASM &amp; TypeScript</a></li>
+          </ul>
+        </div>
 
-    <div class="h2-footer-grid">
-      <div class="h2-footer-col">
-        <h2 class="h2-footer-heading">Documentation</h2>
-        <ul>
-          <li><a href="/01-overview/">Plain-English Overview</a></li>
-          <li><a href="/02-quickstarts/starter-template/">Universal Starter Template</a></li>
-          <li><a href="/02-quickstarts/rust-server/">Rust Server Quickstart</a></li>
-          <li><a href="/02-quickstarts/browser-wasm-client/">Browser WASM &amp; TypeScript</a></li>
-        </ul>
+        <div class="h2-footer-col">
+          <h2 class="h2-footer-heading">Architecture &amp; Spec</h2>
+          <ul>
+            <li><a href="/01-overview/five-layer-defense/">Five-Layer Defense Model</a></li>
+            <li><a href="/04-specification/wire-format/">HES-Aligned v3 Wire Format</a></li>
+            <li><a href="/04-specification/conformance-vectors/">Golden Conformance Vectors</a></li>
+            <li><a href="/05-errors/">Error Reference Explorer</a></li>
+          </ul>
+        </div>
+
+        <div class="h2-footer-col">
+          <h2 class="h2-footer-heading">Packages &amp; AI</h2>
+          <ul>
+            <li><a href="https://crates.io/crates/hyperii" target="_blank" rel="noopener noreferrer">crates.io / hyperii (12 Crates)</a></li>
+            <li><a href="https://www.npmjs.com/package/@hyperii/client" target="_blank" rel="noopener noreferrer">npm / @hyperii/client</a></li>
+            <li><a href="/02-quickstarts/docker-deployment/">GHCR Container (:v3.0.0)</a></li>
+            <li><a href="/llms.txt" target="_blank" rel="noopener noreferrer">llms.txt</a> &middot; <a href="/AGENTS.md" target="_blank" rel="noopener noreferrer">AGENTS.md</a></li>
+          </ul>
+        </div>
+
+        <div class="h2-footer-col">
+          <h2 class="h2-footer-heading">Governance &amp; Trust</h2>
+          <ul>
+            <li><a href="https://github.com/hyperii-protocol/hyperii" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="/06-operations/security-policy/">Security &amp; SLSA Provenance</a></li>
+            <li><a href="https://github.com/hyperii-protocol/hyperii/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Release Changelog (v3.0.0)</a></li>
+            <li><a href="/06-operations/licensing-governance/">Apache-2.0 / MIT Dual License</a></li>
+          </ul>
+        </div>
       </div>
 
-      <div class="h2-footer-col">
-        <h2 class="h2-footer-heading">Architecture &amp; Spec</h2>
-        <ul>
-          <li><a href="/01-overview/five-layer-defense/">Five-Layer Defense Model</a></li>
-          <li><a href="/04-specification/wire-format/">HES-Aligned v3 Wire Format</a></li>
-          <li><a href="/04-specification/conformance-vectors/">Golden Conformance Vectors</a></li>
-          <li><a href="/05-errors/">Error Reference Explorer</a></li>
-        </ul>
-      </div>
-
-      <div class="h2-footer-col">
-        <h2 class="h2-footer-heading">Packages &amp; AI</h2>
-        <ul>
-          <li><a href="https://crates.io/crates/hyperii" target="_blank" rel="noopener noreferrer">crates.io / hyperii (12 Crates)</a></li>
-          <li><a href="https://www.npmjs.com/package/@hyperii/client" target="_blank" rel="noopener noreferrer">npm / @hyperii/client</a></li>
-          <li><a href="/02-quickstarts/docker-deployment/">GHCR Container (:v3.0.0)</a></li>
-          <li><a href="/llms.txt" target="_blank" rel="noopener noreferrer">llms.txt</a> &middot; <a href="/AGENTS.md" target="_blank" rel="noopener noreferrer">AGENTS.md</a></li>
-        </ul>
-      </div>
-
-      <div class="h2-footer-col">
-        <h2 class="h2-footer-heading">Governance &amp; Trust</h2>
-        <ul>
-          <li><a href="https://github.com/hyperii-protocol/hyperii" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
-          <li><a href="/06-operations/security-policy/">Security &amp; SLSA Provenance</a></li>
-          <li><a href="https://github.com/hyperii-protocol/hyperii/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Release Changelog (v3.0.0)</a></li>
-          <li><a href="/06-operations/licensing-governance/">Apache-2.0 / MIT Dual License</a></li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="h2-footer-bottom">
-      <p class="h2-footer-brand">
-        <strong>HyperII Protocol v3.0.0 GA</strong> &bull; Dual Licensed (Apache-2.0 OR MIT)
-      </p>
-      <div class="h2-footer-pills" aria-label="Release verification guarantees">
-        <span class="h2-trust-pill">Keyless OIDC</span>
-        <span class="h2-trust-pill">SLSA Level 3</span>
-        <span class="h2-trust-pill">Stability &rarr; Quality &rarr; Uniqueness</span>
+      <div class="h2-footer-bottom">
+        <p class="h2-footer-brand">
+          HyperII Protocol v3.0.0 GA &middot; Apache-2.0 OR MIT
+        </p>
+        <p class="h2-footer-meta">
+          Keyless OIDC &middot; SLSA Level 3 &middot; Stability &rarr; Quality &rarr; Uniqueness
+        </p>
       </div>
     </div>
   </div>
@@ -156,13 +158,13 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   aria-label="Back to top"
   title="Back to top"
 >
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polyline points="18 15 12 9 6 15"></polyline>
   </svg>
 </button>
 
 <script>
-  // Smooth scroll-reveal for enterprise footer card
+  // Smooth scroll-reveal for unboxed page-wide footer
   const footerCard = document.querySelector<HTMLElement>('[data-h2-footer-card]');
   if (footerCard) {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -179,13 +181,13 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
             }
           }
         },
-        { rootMargin: '0px 0px -30px 0px', threshold: 0.05 },
+        { rootMargin: '0px 0px -20px 0px', threshold: 0.04 },
       );
       obs.observe(footerCard);
     }
   }
 
-  // Smooth back-to-top buttons (footer + floating)
+  // Smooth back-to-top buttons
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -212,7 +214,7 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     toggleFloat();
   }
 
-  // Footer quick-copy pills
+  // Footer quick-copy commands
   document.querySelectorAll<HTMLButtonElement>('[data-footer-copy]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const val = btn.dataset.footerCopy ?? '';
@@ -220,13 +222,13 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
       try {
         await navigator.clipboard.writeText(val);
         btn.classList.add('is-copied');
-        if (tag) tag.textContent = 'Copied';
+        if (tag) tag.textContent = 'copied';
         window.setTimeout(() => {
           btn.classList.remove('is-copied');
-          if (tag) tag.textContent = 'Copy';
+          if (tag) tag.textContent = 'copy';
         }, 1600);
       } catch {
-        if (tag) tag.textContent = 'Err';
+        if (tag) tag.textContent = 'err';
       }
     });
   });
@@ -256,8 +258,8 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   .h2-footer {
     display: flex;
     flex-direction: column;
-    gap: 2.15rem;
-    margin-top: 2.75rem;
+    gap: 2.25rem;
+    margin-top: 3rem;
   }
 
   .h2-doc-nav {
@@ -266,17 +268,16 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     gap: 1.15rem;
   }
 
-  /* Documentary feedback strip */
+  /* Slim hairline feedback strip */
   .h2-feedback-strip {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-    padding: 0.85rem 1.05rem;
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-box-md);
-    background: var(--h2-bg-surface);
+    gap: 0.7rem 1.2rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--h2-border);
+    border-bottom: 1px solid var(--h2-border);
   }
 
   .h2-feedback-left {
@@ -287,10 +288,9 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   }
 
   .h2-feedback-label {
-    font-family: var(--h2-font-display);
-    font-size: 0.86rem;
-    font-weight: 600;
-    color: var(--h2-text-primary);
+    font-size: 0.84rem;
+    font-weight: 400;
+    color: var(--h2-text-secondary);
   }
 
   .h2-feedback-actions {
@@ -302,17 +302,17 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   .h2-fb-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--h2-border-strong);
+    gap: 0.34rem;
+    padding: 0.25rem 0.66rem;
+    border: 1px solid var(--h2-border);
     border-radius: var(--h2-radius-pill);
-    background: var(--h2-bg-canvas);
+    background: transparent;
     color: var(--h2-text-secondary);
     font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 500;
+    font-size: 0.71rem;
+    font-weight: 400;
     cursor: pointer;
-    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, transform 150ms ease;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
   }
 
   .h2-fb-btn:hover {
@@ -328,21 +328,22 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   }
 
   .h2-fb-thanks {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+    font-weight: 400;
     color: var(--h2-blue);
   }
 
   .h2-feedback-right {
     display: inline-flex;
     align-items: center;
-    gap: 0.9rem;
-    font-size: 0.8rem;
+    gap: 1rem;
+    font-size: 0.79rem;
+    font-weight: 400;
   }
 
   .h2-fb-link {
-    color: var(--h2-text-secondary);
+    color: var(--h2-text-muted);
     text-decoration: none;
-    font-weight: 500;
     transition: color 140ms ease;
   }
 
@@ -362,20 +363,20 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     margin-inline-start: auto;
   }
 
-  /* Smooth Dynamic Enterprise Footer Card */
+  /* ===========================================================================
+   * UNBOXED, PAGE-WIDE, NON-BOLD, THIN ARCHITECTURAL FOOTER
+   * =========================================================================== */
   .h2-ent-footer {
     position: relative;
-    overflow: hidden;
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-panel);
-    background: var(--h2-bg-surface);
-    padding: 1.65rem 1.5rem 1.35rem;
-    box-shadow: var(--h2-shadow-soft);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(180deg, transparent 0%, var(--h2-bg-surface) 100%);
+    padding: 0 0 1.45rem;
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
     transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 200ms ease;
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .h2-ent-footer.is-visible {
@@ -383,20 +384,38 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     transform: translateY(0);
   }
 
-  .h2-ent-footer:hover {
-    border-color: var(--h2-border-strong);
+  /* Page-wide edge-to-edge full bleed on homepage (splash) */
+  .h2-footer-splash .h2-ent-footer {
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
   }
 
-  .h2-ent-footer::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
+  .h2-footer-splash .h2-footer-inner {
+    max-width: 82rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3.25rem);
+  }
+
+  /* Full-width seamless breakout across reading pane on inner documentation pages */
+  .h2-footer-doc .h2-ent-footer {
+    width: calc(100% + 2 * var(--sl-content-pad-x, 1.5rem));
+    margin-inline: calc(-1 * var(--sl-content-pad-x, 1.5rem));
+  }
+
+  .h2-footer-doc .h2-footer-inner {
+    width: 100%;
+    padding-inline: var(--sl-content-pad-x, 1.5rem);
+  }
+
+  /* Razor-thin 1px angled Blue -> Evil Purple shimmering horizon line */
+  .h2-footer-horizon {
+    height: 1px;
+    width: 100%;
     background: var(--h2-grad-brand);
     background-size: 200% 100%;
-    animation: h2-footer-sheen 9s ease-in-out infinite;
+    opacity: 0.65;
+    animation: h2-footer-sheen 10s ease-in-out infinite;
+    margin-bottom: 1.5rem;
   }
 
   @keyframes h2-footer-sheen {
@@ -413,9 +432,9 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.85rem 1.25rem;
-    padding-bottom: 1.25rem;
-    margin-bottom: 1.35rem;
+    gap: 0.75rem 1.25rem;
+    padding-bottom: 1.15rem;
+    margin-bottom: 1.25rem;
     border-bottom: 1px solid var(--h2-border);
   }
 
@@ -423,30 +442,34 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0.65rem;
+    gap: 0.45rem 0.6rem;
+    font-weight: 400;
   }
 
   .h2-footer-wordmark {
     font-family: var(--h2-font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 0.96rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
     color: var(--h2-text-primary);
+  }
+
+  .h2-footer-sep {
+    color: var(--h2-border-strong);
+    font-weight: 400;
   }
 
   .h2-footer-badge {
     font-family: var(--sl-font-mono);
     font-size: 0.68rem;
-    font-weight: 600;
+    font-weight: 400;
     color: var(--h2-purple);
-    background: var(--h2-purple-soft);
-    border: 1px solid var(--h2-purple-border);
-    border-radius: var(--h2-radius-pill);
-    padding: 0.12rem 0.55rem;
+    letter-spacing: 0.02em;
   }
 
   .h2-footer-tagline {
     font-size: 0.78rem;
+    font-weight: 400;
     color: var(--h2-text-muted);
   }
 
@@ -454,46 +477,51 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem 0.85rem;
   }
 
   .h2-mini-copy {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.28rem 0.58rem;
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-box-md);
-    background: var(--h2-bg-canvas);
+    gap: 0.4rem;
+    padding: 0.16rem 0;
+    border: none;
+    border-bottom: 1px dashed var(--h2-border-strong);
+    background: transparent;
     color: var(--h2-text-secondary);
     cursor: pointer;
-    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+    transition: border-color 150ms ease, color 150ms ease;
   }
 
   .h2-mini-copy code {
     font-family: var(--sl-font-mono);
     font-size: 0.72rem;
-    color: var(--h2-text-primary);
+    font-weight: 400;
+    color: var(--h2-text-secondary);
     background: none;
     border: none;
     padding: 0;
+    transition: color 150ms ease;
   }
 
   .h2-mini-copy-tag {
     font-family: var(--sl-font-mono);
-    font-size: 0.65rem;
-    font-weight: 600;
+    font-size: 0.64rem;
+    font-weight: 400;
     color: var(--h2-blue);
+    opacity: 0.85;
   }
 
   .h2-mini-copy:hover {
-    border-color: var(--h2-border-accent);
-    background: var(--h2-bg-hover);
+    border-bottom-color: var(--h2-blue);
+  }
+
+  .h2-mini-copy:hover code {
+    color: var(--h2-text-primary);
   }
 
   .h2-mini-copy.is-copied {
-    border-color: var(--h2-ok-border);
-    background: var(--h2-ok-soft);
+    border-bottom-color: var(--h2-ok);
   }
 
   .h2-mini-copy.is-copied .h2-mini-copy-tag {
@@ -503,30 +531,29 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   .h2-back-top {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.3rem 0.72rem;
-    border: 1px solid var(--h2-border-strong);
+    gap: 0.25rem;
+    padding: 0.22rem 0.6rem;
+    border: 1px solid var(--h2-border);
     border-radius: var(--h2-radius-pill);
-    background: var(--h2-bg-elevated);
-    color: var(--h2-text-primary);
+    background: transparent;
+    color: var(--h2-text-secondary);
     font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: 0.7rem;
+    font-weight: 400;
     cursor: pointer;
-    transition: transform 150ms ease, border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+    transition: transform 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
   .h2-back-top:hover {
     color: var(--h2-blue);
     border-color: var(--h2-blue-border);
-    background: var(--h2-blue-soft);
     transform: translateY(-1px);
   }
 
   .h2-footer-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem 1.75rem;
+    gap: 1.35rem 2rem;
   }
 
   @media (min-width: 56rem) {
@@ -536,13 +563,13 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   }
 
   .h2-footer-heading {
-    margin: 0 0 0.72rem;
-    font-family: var(--h2-font-display);
-    font-size: 0.76rem;
-    font-weight: 700;
+    margin: 0 0 0.58rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--h2-text-primary);
+    letter-spacing: 0.09em;
+    color: var(--h2-text-muted);
   }
 
   .h2-footer-col ul {
@@ -551,20 +578,21 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.48rem;
+    gap: 0.38rem;
   }
 
   .h2-footer-col li {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 400;
     color: var(--h2-text-secondary);
   }
 
   .h2-footer-col a {
-    position: relative;
     display: inline-block;
     color: var(--h2-text-secondary);
     text-decoration: none;
+    font-weight: 400;
     transition: color 150ms ease, transform 150ms ease;
   }
 
@@ -574,61 +602,42 @@ const issueUrl = `https://github.com/hyperii-protocol/hyperii/issues/new?templat
   }
 
   .h2-footer-bottom {
-    margin-top: 1.65rem;
-    padding-top: 1rem;
+    margin-top: 1.4rem;
+    padding-top: 0.9rem;
     border-top: 1px solid var(--h2-border);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem 1.25rem;
-    font-size: 0.78rem;
+    gap: 0.45rem 1.25rem;
+    font-size: 0.75rem;
+    font-weight: 400;
     color: var(--h2-text-muted);
   }
 
-  .h2-footer-brand {
+  .h2-footer-brand,
+  .h2-footer-meta {
     margin: 0;
+    font-weight: 400;
   }
 
-  .h2-footer-brand strong {
-    color: var(--h2-text-primary);
-    font-weight: 600;
-  }
-
-  .h2-footer-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .h2-trust-pill {
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    color: var(--h2-text-secondary);
-    background: var(--h2-bg-elevated);
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-pill);
-    padding: 0.14rem 0.56rem;
-  }
-
-  /* Floating Back-to-Top button */
+  /* Thin floating Back-to-Top button */
   .h2-float-top {
     position: fixed;
-    right: 1.1rem;
-    bottom: 1.35rem;
+    right: 1rem;
+    bottom: 1.25rem;
     z-index: 36;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.35rem;
-    height: 2.35rem;
+    width: 2.15rem;
+    height: 2.15rem;
     border: 1px solid var(--h2-border-strong);
     border-radius: var(--h2-radius-pill);
     background: var(--h2-bg-glass);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    color: var(--h2-text-primary);
-    box-shadow: var(--h2-shadow-soft);
+    color: var(--h2-text-secondary);
     cursor: pointer;
     opacity: 0;
     transform: translateY(12px) scale(0.92);
