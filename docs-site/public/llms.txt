@@ -3,11 +3,15 @@
 > Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.
 > Dual-licensed Apache-2.0 OR MIT | Repository: https://github.com/hyperii-protocol/hyperii
 > Rust Crate: `hyperii` (MSRV 1.93) | npm SDK: `@hyperii/client` | Container: `ghcr.io/hyperii-protocol/hyperii-server`
+> Full Consolidated Corpus (GEO / LLM Context): https://hyperii.pages.dev/llms-full.txt
+> XML Sitemap: https://hyperii.pages.dev/sitemap-index.xml
 
 ## 01 — Overview
 - [Introduction to HyperII v3.0](/01-overview/): Architecture goals, core design principles, and problem statement.
 - [Five-Layer Defense Model](/01-overview/five-layer-defense/): Complete breakdown of Layers 1 through 5 and deterministic rejection signals.
 - [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/): Architectural matrix and verified 40-VU symmetric benchmark results (`2,875.90 req/s`, `15.79 ms` p95, `2.254 MiB` post-50 MiB export RAM).
+- [Frequently Asked Questions (FAQ)](/01-overview/faq/): Direct answers on post-quantum X-Wing encryption, TLS coexistence, FLIP idempotency, CCBF revocation, AI safety (`0x04`/`0x05`), and adoption.
+- [Protocol & Security Glossary](/01-overview/glossary/): Authoritative definitions for `HgeiV3`, `X-Wing`, `ML-KEM-768`, `AEAD`, `FLIP`, `HES-Aligned v3`, `CPCP`, `HCapTokenV3`, `CCBF`, `Tainted<T>`, `HITL`, `XDP`, and `SLSA Level 3`.
 
 ## 02 — Quickstarts
 - [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/): Zero-assumption Step-0 setup for Windows, macOS, and Linux (Git, C/C++ linker, Rust >= 1.93, Node.js >= 20, Docker, WASM tools) plus all 5 installation paths and first-time troubleshooting.

@@ -357,6 +357,14 @@
           this.openModal();
         }
       });
+
+      // Honor WebSite SearchAction URL parameter (?q=...)
+      const urlQuery = new URLSearchParams(window.location.search).get('q')?.trim();
+      if (urlQuery) {
+        this.input.value = urlQuery;
+        this.clearBtn.hidden = false;
+        this.openModal();
+      }
     }
 
     private async ensureIndex(): Promise<SearchDoc[]> {

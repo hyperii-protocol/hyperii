@@ -1,6 +1,6 @@
 ---
 title: HCAP_HOLDER_MISMATCH
-description: Root cause and remediation for Layer 4 Holder-of-Key HCapTokenV3 identity mismatches.
+description: Layer 4 capability-binding error explaining why HyperII blocks stolen HCapTokenV3 tokens when presented from an unauthorized HgeiV3 session.
 ---
 
 **Layer:** Layer 4 — Cryptographic Capabilities  

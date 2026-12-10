@@ -1,0 +1,22 @@
+---
+title: Frequently Asked Questions (FAQ)
+description: Clear answers on HyperII v3.0 post-quantum X-Wing encryption, REST/gRPC comparison, FLIP idempotency, CCBF revocation, AI safety (0x04/0x05), and adoption.
+---
+
+import { HYPERII_FAQ_ITEMS } from '../../../data/faqData';
+
+:::note[Quick Orientation]
+Direct answers to the most common architectural, security, performance, and migration questions about **HyperII v3.0.0 GA**. Every entry below links directly to the corresponding normative specification or hands-on guide.
+:::
+
+{HYPERII_FAQ_ITEMS.map((item, idx) => (
+  <section class="h2-faq-item">
+    <h2 id={`q${idx + 1}`}>{item.question}</h2>
+    <p>{item.answer}</p>
+    {item.relatedHref && (
+      <p>
+        <strong>Deep dive:</strong> <a href={item.relatedHref}>{item.relatedLabel}</a>
+      </p>
+    )}
+  </section>
+))}

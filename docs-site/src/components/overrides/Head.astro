@@ -1,0 +1,223 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+import { HYPERII_FAQ_ITEMS } from '../../data/faqData';
+
+const SITE_URL = 'https://hyperii.pages.dev';
+const OG_IMAGE_URL = `${SITE_URL}/og-card.png`;
+
+const { starlightRoute } = Astro.locals;
+const entry = starlightRoute.entry;
+const title = entry.data.title;
+const description =
+  entry.data.description ||
+  'Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.';
+
+const pathname = Astro.url.pathname.endsWith('/')
+  ? Astro.url.pathname
+  : `${Astro.url.pathname}/`;
+const canonicalUrl = `${SITE_URL}${pathname === '//' ? '/' : pathname}`;
+const isHome = pathname === '/' || entry.id === 'index';
+const isFaq = pathname === '/01-overview/faq/';
+
+const SECTION_LABELS: Record<string, { name: string; path: string; topics: string[] }> = {
+  '01-overview': {
+    name: 'Overview',
+    path: '/01-overview/',
+    topics: ['HyperII Protocol', 'Post-Quantum API', 'Zero-Copy Binary Networking', 'Five-Layer Defense'],
+  },
+  '02-quickstarts': {
+    name: 'Quickstarts',
+    path: '/02-quickstarts/environment-setup/',
+    topics: ['Rust API Server', 'WebAssembly TypeScript SDK', 'Project Scaffolder', 'Docker GHCR'],
+  },
+  '03-guides': {
+    name: 'Engineering Guides',
+    path: '/03-guides/hcs-contracts/',
+    topics: ['FLIP Idempotency', 'HCapTokenV3', 'CCBF Revocation', 'AI Taint 0x05', 'Human Enclave 0x04'],
+  },
+  '04-specification': {
+    name: 'Protocol Specification',
+    path: '/04-specification/wire-format/',
+    topics: ['HES-Aligned v3', 'X-Wing ML-KEM-768', 'ChaCha20-Poly1305 AEAD', 'Golden Conformance Vectors'],
+  },
+  '05-errors': {
+    name: 'Error Catalog',
+    path: '/05-errors/',
+    topics: ['AEAD_TAG_FAIL', 'REPLAY_DROPPED', 'FLIP_DEDUPLICATED', 'HCAP_REVOKED_CCBF', '0x04', '0x05'],
+  },
+  '06-operations': {
+    name: 'Operations & Governance',
+    path: '/06-operations/production-runbook/',
+    topics: ['SLSA Level 3', 'OIDC Trusted Publishing', 'OpenTelemetry', 'Security Policy'],
+  },
+  '07-agents': {
+    name: 'AI Agent Recipes',
+    path: '/07-agents/using-ai-agents/',
+    topics: ['AI Coding Agents', 'llms.txt', 'AGENTS.md', 'Human Enclave Integration'],
+  },
+};
+
+const segments = pathname.split('/').filter(Boolean);
+const firstSeg = segments[0] ?? '';
+const sectionInfo = SECTION_LABELS[firstSeg];
+const dateModified = new Date().toISOString().slice(0, 10);
+
+const orgNode = {
+  '@type': 'Organization',
+  '@id': `${SITE_URL}/#organization`,
+  name: 'HyperII Protocol',
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/favicon.svg`,
+  sameAs: [
+    'https://github.com/hyperii-protocol/hyperii',
+    'https://crates.io/crates/hyperii',
+    'https://www.npmjs.com/package/@hyperii/client',
+  ],
+};
+
+const websiteNode = {
+  '@type': 'WebSite',
+  '@id': `${SITE_URL}/#website`,
+  name: 'HyperII Documentation',
+  alternateName: 'HyperII v3.0 Protocol Docs',
+  url: `${SITE_URL}/`,
+  publisher: { '@id': `${SITE_URL}/#organization` },
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: {
+      '@type': 'EntryPoint',
+      urlTemplate: `${SITE_URL}/?q={search_term_string}`,
+    },
+    'query-input': 'required name=search_term_string',
+  },
+};
+
+let jsonLd: Record<string, unknown>;
+
+if (isHome) {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      orgNode,
+      websiteNode,
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${SITE_URL}/#software`,
+        name: 'HyperII',
+        alternateName: 'HyperII v3.0',
+        description,
+        url: `${SITE_URL}/`,
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Linux, Windows, macOS, WebAssembly',
+        softwareVersion: '3.0.0',
+        programmingLanguage: ['Rust', 'TypeScript', 'WebAssembly'],
+        license: 'https://opensource.org/licenses/MIT',
+        codeRepository: 'https://github.com/hyperii-protocol/hyperii',
+        downloadUrl: 'https://crates.io/crates/hyperii',
+        author: { '@id': `${SITE_URL}/#organization` },
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+      },
+    ],
+  };
+} else {
+  const breadcrumbItems: Array<Record<string, unknown>> = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Home',
+      item: `${SITE_URL}/`,
+    },
+  ];
+
+  if (sectionInfo) {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: sectionInfo.name,
+      item: `${SITE_URL}${sectionInfo.path}`,
+    });
+    if (`${SITE_URL}${sectionInfo.path}` !== canonicalUrl) {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: title,
+        item: canonicalUrl,
+      });
+    }
+  } else {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: title,
+      item: canonicalUrl,
+    });
+  }
+
+  const graph: Array<Record<string, unknown>> = [
+    orgNode,
+    {
+      '@type': 'TechArticle',
+      '@id': `${canonicalUrl}#article`,
+      headline: title,
+      description,
+      url: canonicalUrl,
+      mainEntityOfPage: canonicalUrl,
+      image: OG_IMAGE_URL,
+      dateModified,
+      inLanguage: 'en',
+      author: { '@id': `${SITE_URL}/#organization` },
+      publisher: { '@id': `${SITE_URL}/#organization` },
+      isPartOf: {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        name: 'HyperII Documentation',
+        url: `${SITE_URL}/`,
+      },
+      about: (sectionInfo?.topics ?? ['HyperII Protocol', 'API Security']).map((t) => ({
+        '@type': 'Thing',
+        name: t,
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: breadcrumbItems,
+    },
+  ];
+
+  if (isFaq) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      mainEntity: HYPERII_FAQ_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+  }
+
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': graph,
+  };
+}
+---
+
+<Default {...Astro.props} />
+
+<meta property="og:image" content={OG_IMAGE_URL} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="HyperII v3.0 — Post-Quantum, Zero-Copy, Capability-Secured & AI-Safe Communication Protocol" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={OG_IMAGE_URL} />
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

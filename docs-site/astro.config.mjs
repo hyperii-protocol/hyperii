@@ -41,8 +41,12 @@ export default defineConfig({
           attrs: { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' },
         },
         {
+          tag: 'link',
+          attrs: { rel: 'sitemap', href: '/sitemap-index.xml' },
+        },
+        {
           tag: 'meta',
-          attrs: { property: 'og:site_name', content: 'HyperII Docs' },
+          attrs: { property: 'og:site_name', content: 'HyperII Documentation' },
         },
         {
           tag: 'meta',
@@ -88,6 +92,7 @@ export default defineConfig({
       },
       customCss: ['./src/styles/custom.css'],
       components: {
+        Head: './src/components/overrides/Head.astro',
         Header: './src/components/overrides/Header.astro',
         Search: './src/components/overrides/Search.astro',
         PageTitle: './src/components/overrides/PageTitle.astro',
@@ -102,6 +107,8 @@ export default defineConfig({
             { label: 'Introduction to HyperII', slug: '01-overview' },
             { label: 'Five-Layer Defense Model', slug: '01-overview/five-layer-defense' },
             { label: 'Comparison: REST, GraphQL & gRPC', slug: '01-overview/comparison-rest-graphql-grpc' },
+            { label: 'Frequently Asked Questions', slug: '01-overview/faq' },
+            { label: 'Protocol & Security Glossary', slug: '01-overview/glossary' },
           ],
         },
         {

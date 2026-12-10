@@ -1,0 +1,35 @@
+name: HyperII — IndexNow Multi-Engine Search Notification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs-site/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  notify-indexnow:
+    name: Submit Updated Sitemap URLs to IndexNow
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Wait for Cloudflare Pages Deployment Propagation
+        if: github.event_name == 'push'
+        run: sleep 75
+
+      - name: Verify Public IndexNow Key & Submit Sitemap URLs
+        run: node docs-site/scripts/ping-indexnow.mjs

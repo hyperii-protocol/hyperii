@@ -1,0 +1,2398 @@
+# HyperII v3.0.0 GA — Complete Documentation Corpus (llms-full.txt)
+
+> Canonical Site: https://hyperii.pages.dev/
+> Concise Index: https://hyperii.pages.dev/llms.txt
+> Agent Rules: https://hyperii.pages.dev/AGENTS.md
+> Repository: https://github.com/hyperii-protocol/hyperii
+> Rust Facade Crate: hyperii@3.0.0 (MSRV 1.93) | npm SDK: @hyperii/client@3.0.0 (SLSA Level 3)
+> License: Dual Apache-2.0 OR MIT
+
+---
+
+## Comparison — REST, GraphQL, gRPC & HyperII v3.0
+Source: https://hyperii.pages.dev/01-overview/comparison-rest-graphql-grpc/
+Summary: Architectural and verified benchmark comparison between HyperII v3.0 and legacy REST, GraphQL, and gRPC stacks.
+
+HyperII v3.0 was evaluated head-to-head against an identical full-stack editorial platform (**StandardDispatch**) sharing the exact same React 19 UI and PostgreSQL 18 `JSONB` database (`2,012` seeded stories) under identical **`1.0 vCPU / 512 MiB`** Docker resource caps.
+
+## Architectural Capability Matrix
+
+| Capability | REST / JSON + JWT | GraphQL + OAuth2 | gRPC / Protobuf | **HyperII v3.0** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Post-Quantum Wire Secrecy** | External TLS only | External TLS only | External TLS only | **Built-in X-Wing + ChaCha20-Poly1305** |
+| **Payload Format & Parse Speed** | JSON (`334.40 ns/op`) | JSON + AST (`>400 ns`) | Protobuf (`86.38 ns/op`) | **HES-Aligned v3 (`1.55 ns/op`)** |
+| **Token Theft Resistance** | Bearer (stealable) | Bearer (stealable) | Bearer / mTLS | **Holder-of-Key `HCapTokenV3` (`HgeiV3`)** |
+| **Offline Permission Attenuation** | Not supported | Not supported | Not supported | **Native WASM Delegation** |
+| **Instant Revocation Footprint** | DB/Redis lookup | DB/Redis lookup | CRL / Introspection | **`512 B` CCBF (`74.31 µs/op`)** |
+| **Retry Storm Deduplication** | Manual per endpoint | Manual per mutation | Manual interceptor | **Built-in BLAKE3 FLIP Lease** |
+| **Priority Lane Isolation** | None (HTTP HoL) | None | HTTP/2 stream weights | **Strict 4-Tier CPCP (`P0`..`P3`)** |
+| **AI Prompt Injection / TOCTOU** | Regex / LLM guard | Regex / LLM guard | External middleware | **Wire `Tainted<T>` (`0x05`) + Enclave (`0x04`)** |
+
+## Verified Symmetric Load Benchmark (`1.0 vCPU / 512 MiB`)
+
+Measured using symmetric 40-VU `k6` load testing and OpenTelemetry `docker_stats` telemetry against both containerized stacks on identical hardware:
+
+| Metric | Legacy Baseline (Node 22 + Express + WS) | **HyperII v3.0 (Rust + WASM)** | Verified Improvement |
+| :--- | :---: | :---: | :---: |
+| **Sustained Throughput (40 VUs)** | `715.27 req/s` | **`2,875.90 req/s`** | **`4.02×` higher capacity** |
+| **p95 Response Latency** | `79.02 ms` | **`15.79 ms`** | **`5.00×` faster tail latency** |
+| **Median (p50) Latency** | `35.50 ms` | **`1.60 ms`** | **`22.2×` lower typical wait** |
+| **Peak RAM Under Heavy Load** | `53.67 MiB` (`10.5%` of 512M) | **`25.50 MiB`** (`5.0%` of 512M) | **`2.10×` smaller memory footprint** |
+| **RAM After 50 MiB Bulk Export** | `34.53 MiB` | **`2.254 MiB`** | **`15.32×` lower streaming RAM** |
+| **Container CPU Throttling** | Occasional spikes | **`0 ms/s`** | **Zero throttling under load** |
+| **Wire Serialization Microbenchmark** | `334.40 ns/op` (JSON) | **`1.55 ns/op` (HES-Aligned)** | **`215×` faster framing** |
+
+## Transparent Engineering Tradeoffs
+
+Enterprise architecture decisions depend on matching the tool to the workload:
+
+- **Where HyperII Excels:** Authenticated first-party web apps, high-throughput internal RPCs, financial or transactional write paths vulnerable to retry storms, mobile/edge links, and AI-agent backends executing privileged tool calls.
+- **Where Traditional REST Still Wins:** Public, unauthenticated read-only feeds relying on shared CDN edge caching (`Cache-Control`), third-party webhook ingestion where you cannot control the caller, or trivial prototypes where human-readable JSON curl debugging outweighs performance and cryptographic guarantees.
+- **Pragmatic Incremental Adoption:** You do not need a big-bang rewrite. Keep public REST endpoints where they shine and wrap authenticated mutations behind a single transport boundary using the [Incremental Adapter Migration Guide](/03-guides/adapter-migration/).
+
+---
+
+## Frequently Asked Questions (FAQ)
+Source: https://hyperii.pages.dev/01-overview/faq/
+Summary: Clear answers on HyperII v3.0 post-quantum X-Wing encryption, REST/gRPC comparison, FLIP idempotency, CCBF revocation, AI safety (0x04/0x05), and adoption.
+
+> **Quick Orientation**
+Direct answers to the most common architectural, security, performance, and migration questions about **HyperII v3.0.0 GA**. Every entry below links directly to the corresponding normative specification or hands-on guide.
+
+  </section>
+))}
+
+### Q1: What is HyperII v3.0 and how is it different from REST, GraphQL, and gRPC?
+
+HyperII v3.0 is an identity-first, post-quantum, capability-secured binary communication architecture written in memory-safe Rust and compiled to WebAssembly for browsers. Unlike REST/JSON, GraphQL, or gRPC—which leave replay protection, idempotency, token revocation, and AI input safety to application boilerplate—HyperII enforces all five layers directly at the wire protocol boundary with 32 bytes of total frame overhead.
+
+### Q2: Does HyperII replace TLS/HTTPS or work alongside Nginx and standard web infrastructure?
+
+HyperII works cleanly alongside standard HTTPS, Nginx, and cloud load balancers. You can terminate TLS 1.3 at Nginx or Cloudflare while tunneling HyperII binary frames end-to-end inside WebSockets or HTTP binary streams, giving you post-quantum application-layer secrecy (X-Wing + ChaCha20-Poly1305) even if an edge proxy or TLS terminator is inspected.
+
+### Q3: How does HyperII protect API traffic against future quantum computers?
+
+Layer 1 uses the hybrid X-Wing Key Encapsulation Mechanism combining NIST ML-KEM-768 (post-quantum lattice KEM) with X25519 (classical elliptic-curve Diffie-Hellman) alongside RFC 8439 ChaCha20-Poly1305 AEAD. This defends against harvest-now, decrypt-later interception while remaining as strong as X25519 against classical adversaries.
+
+### Q4: How does HyperII stop duplicate transactions and retry storms?
+
+Layer 2 implements the Fenced Lease-Idempotency Protocol (FLIP). Every mutating frame binds a monotonic fencing token and BLAKE3 content hash to an idempotency lease, coalescing concurrent retries (returning FLIP_DEDUPLICATED) and rejecting stale or zombie writes automatically without custom Redis locking logic.
+
+### Q5: How does HyperII defeat stolen JWT bearer tokens and replay attacks?
+
+Unlike bearer JWTs that work from any machine once stolen, HyperII HCapTokenV3 capability tokens are cryptographically bound to the holder’s self-certifying 256-bit HgeiV3 identity. Presenting a stolen token from a different session fails immediately with HCAP_HOLDER_MISMATCH, and replayed frames are dropped by the Layer 2 64-packet sliding anti-replay window (REPLAY_DROPPED).
+
+### Q6: How fast can HyperII revoke a compromised user session or agent token?
+
+Layer 4 broadcasts a fixed 512-byte Cascading Bloom Filter (CCBF) over the highest-priority P0 control lane. Every server node updates its revocation state in constant time with zero database lookups per request, blocking revoked tokens in sub-millisecond time with HCAP_REVOKED_CCBF.
+
+### Q7: How does HyperII protect AI agents from prompt injection and unauthorized destructive actions?
+
+Layer 5 enforces two protocol-level guardrails. First, untrusted external text is wrapped in a wire-level Tainted<T> provenance type that cannot reach privileged sinks without explicit sanitization—violations fail deterministically with error 0x05. Second, destructive or high-privilege operations require a parameter-committed Ed25519 Human Enclave signature committing to the exact operation, target resource ID, and nonce—tampered or missing approvals fail with error 0x04.
+
+### Q8: Can I adopt HyperII gradually inside an existing React, Express, or Spring Boot application?
+
+Yes. HyperII supports incremental single-boundary adapter migration. You can keep your existing React/Vue/Next.js UI components and PostgreSQL or SQL database schemas completely untouched while swapping only the transport adapter layer endpoint-by-endpoint.
+
+### Q9: Do I need Rust installed on my machine to use @hyperii/client in a web app?
+
+No. The @hyperii/client npm package ships the pre-compiled Rust WebAssembly cryptographic driver (hyperii_wasm_bg.wasm) inside the package tarball. It works directly in Vite, Next.js, Webpack, and Node.js 20+ ESM with only Node.js installed and zero custom bundler WASM plugins.
+
+### Q10: How do I scaffold a new HyperII project without lock-in?
+
+Run npx @hyperii/client init my-app or hyperii init my-app with one of four opt-in presets: web-app, api-service, tool-cli, or ai-agent. Preview files safely with --dry-run; the scaffolder never runs silent postinstall mutations and never overwrites existing files unless you pass --force.
+
+### Q11: What is the Minimum Supported Rust Version (MSRV) and memory safety guarantee?
+
+HyperII v3.0.0 targets Rust 1.93 or newer (MSRV 1.93). All core protocol crates enforce #![forbid(unsafe_code)] at compile time, strictly confining unsafe code to the C-ABI FFI boundary (hyperii-ffi).
+
+### Q12: Is HyperII free, open source, and supply-chain verified?
+
+Yes. HyperII is dual-licensed under Apache-2.0 OR MIT with zero proprietary runtime fees. Official releases are published exclusively via keyless GitHub Actions OIDC Trusted Publishing to crates.io and npmjs.com with cryptographic SLSA Build Level 3 provenance verifiable locally via npm audit signatures.
+
+### Q13: What are the verified performance and memory characteristics of HyperII v3.0?
+
+In symmetric 40-VU benchmarks capped at 1.0 vCPU and 512 MiB RAM, the HyperII Rust+WASM stack sustained 2,875.90 req/s at 15.79 ms p95 latency and 2.254 MiB steady-state memory after a 50 MiB P3 streaming export, with zero-copy HES-Aligned v3 framing overhead of 32 bytes per frame.
+
+### Q14: How can AI coding assistants (Cursor, Copilot, Claude, Antigravity) work accurately with HyperII?
+
+HyperII publishes machine-readable documentation entry points at /llms.txt (concise Diataxis map), /llms-full.txt (complete consolidated reference corpus), and /AGENTS.md (engineering invariants and verification commands), plus tailored AGENTS.md files inside every scaffolded project.
+
+---
+
+## Five-Layer Defense Model
+Source: https://hyperii.pages.dev/01-overview/five-layer-defense/
+Summary: How HyperII v3.0 enforces end-to-end cryptographic secrecy, idempotency, zero-copy scheduling, capability authorization, and AI safety in five deterministic layers.
+
+> **Plain-English Summary**
+Think of HyperII as a five-checkpoint security corridor. Every incoming request must clear all five checkpoints in strict order — if any check fails, the message is dropped immediately before touching your business logic or database.
+
+HyperII v3.0 processes every incoming application frame through a strict, non-bypassable **five-layer verification pipeline**. A frame that fails any lower layer is dropped immediately in constant time before reaching application logic or database pools.
+
+<pre class="h2-flow-box" aria-label="Five-Layer Verification Pipeline Flow">
+Client (@hyperii/client WASM / Rust)
+  │
+  ▼  [Layer 1] X-Wing (ML-KEM-768 + X25519) + ChaCha20-Poly1305 AEAD ──► fail: AEAD_TAG_FAIL
+  │
+  ▼  [Layer 2] 64-Packet Anti-Replay + BLAKE3 FLIP Lease Fence      ──► fail: REPLAY_DROPPED / FLIP_DEDUPLICATED
+  │
+  ▼  [Layer 3] HES-Aligned v3 Zero-Copy (1.55 ns) + 4-Tier CPCP     ──► P0 Control preempts P3 Bulk
+  │
+  ▼  [Layer 4] HgeiV3 PoP + HCapTokenV3 Chain + 512 B CCBF Check    ──► fail: HCAP_HOLDER_MISMATCH / HCAP_REVOKED_CCBF
+  │
+  ▼  [Layer 5] Contract Tainted&lt;T&gt; Barrier + Ed25519 Human Enclave  ──► fail: 0x05 / 0x04
+  │
+  ▼  Application Handler &amp; PostgreSQL / Storage Commit
+</pre>
+
+| Layer | Subsystem | Primary Mechanisms | Failure Signal |
+| :--- | :--- | :--- | :--- |
+| **Layer 1** | Post-Quantum Wire Armor | X-Wing (`ML-KEM-768 + X25519`) KEM + `ChaCha20-Poly1305` AEAD (`32 B` overhead) | `AEAD_TAG_FAIL` |
+| **Layer 2** | Anti-Replay & Idempotency | 64-packet sliding window + BLAKE3 **FLIP** Fenced Lease Idempotency | `REPLAY_DROPPED` / `FLIP_DEDUPLICATED` |
+| **Layer 3** | Zero-Copy Wire & Priority | **HES-Aligned v3** (`1.55 ns/op`) + **4-Tier CPCP** priority queues | Backpressure / Shedding |
+| **Layer 4** | Cryptographic Capabilities | **HgeiV3** holder-of-key **HCapTokenV3** + offline WASM attenuation + `512 B` **CCBF** | `HCAP_HOLDER_MISMATCH` / `HCAP_REVOKED_CCBF` |
+| **Layer 5** | AI Provenance & Enclave | Contract `Tainted<T>` barrier + parameter-committed Ed25519 **HITL** approval | `0x05` / `0x04` |
+
+## Layer 1 — Post-Quantum Wire Armor
+
+Every client-to-server tunnel executes a hybrid **X-Wing** key exchange (`ML-KEM-768` lattice KEM combined with `X25519` elliptic-curve Diffie-Hellman) bound to Proof-of-Possession signatures. All subsequent application frames are encrypted with **ChaCha20-Poly1305 AEAD**.
+
+- Even if TLS is terminated by a corporate proxy or MITM attacker (e.g., Burp Suite), the payload inside the tunnel remains completely opaque.
+- Flipping even a **single bit** anywhere in the header or ciphertext deterministically triggers `AEAD_TAG_FAIL` without mutating session state.
+
+## Layer 2 — Anti-Replay & FLIP Fenced Idempotency
+
+Layer 2 protects state transitions against both malicious frame replays and accidental retry storms:
+
+- **64-Packet Anti-Replay Window:** Monotonic packet sequence numbers reject duplicate or out-of-window wire frames with `REPLAY_DROPPED`.
+- **FLIP (Fenced Lease-Idempotency Protocol):** Application mutations bind a BLAKE3 content digest and lease fence. Concurrent `5×` retry bursts coalesce into **exactly one** database commit (`FLIP_DEDUPLICATED` for the remaining 4 attempts).
+
+## Layer 3 — Zero-Copy Framing & 4-Tier CPCP
+
+Layer 3 eliminates serialization bottlenecks and head-of-line blocking:
+
+- **HES-Aligned v3:** Fixed-alignment binary framing avoids intermediate DOM/JSON allocation (`1.55 ns/op`).
+- **4-Tier CPCP (`P0`..`P3`):** Control and security revocation frames (`P0`) preempt interactive mutations (`P1`), standard reads (`P2`), and bulk streaming exports (`P3`), keeping interactive clicks instantaneous during a `50 MiB` background export (`2.254 MiB` steady-state RAM).
+
+## Layer 4 — Holder-of-Key Capabilities & Instant CCBF Revocation
+
+HyperII replaces ambient bearer tokens with **Holder-of-Key capabilities (`HCapTokenV3`)**:
+
+- Each token is cryptographically bound to the holder's session identity (`HgeiV3`). Replaying a stolen token from another host fails immediately with `HCAP_HOLDER_MISMATCH`.
+- Clients can **attenuate** capabilities offline inside WebAssembly (narrowing opcodes, cost budgets, or expiry without contacting the server).
+- Revocations propagate in a compact **512-byte Cascading Bloom Filter (CCBF)** checked in `74.31 µs/op` (`HCAP_REVOKED_CCBF`).
+
+## Layer 5 — AI Taint Barrier & Parameter-Committed Human Enclave
+
+For AI-assisted and autonomous workflows, HyperII enforces security inside the wire contract:
+
+- **Wire Taint Provenance (`0x05`):** Untrusted external inputs are typed `Tainted<T>`. Passing tainted text directly into a privileged sink without an authorized sanitizer fails deterministically with `0x05` — regardless of whether the text contains attack keywords.
+- **Human-in-the-Loop Enclave (`0x04`):** Destructive actions require an Ed25519 signature over a BLAKE3 commitment binding the exact operation, target resource ID, nonce, and expiry (`40.42 µs/op`). Swapping target IDs (TOCTOU) fails immediately with `0x04`.
+
+---
+
+## Protocol & Security Glossary
+Source: https://hyperii.pages.dev/01-overview/glossary/
+Summary: Authoritative definitions for HyperII v3.0 and security terms including X-Wing, ML-KEM-768, AEAD, FLIP, HES-Aligned v3, HCapTokenV3, CCBF, 0x04, 0x05, and SLSA.
+
+> **How to Use This Glossary**
+A single reference dictionary for every cryptographic, transport, capability, and AI-safety term used across the **HyperII v3.0** protocol specification, Rust crates, and `@hyperii/client` WebAssembly SDK.
+
+## Layer 1 — Identity & Post-Quantum Cryptography
+
+### `HgeiV3` (HyperII Genesis Endpoint Identity)
+A self-certifying 256-bit (`32-byte`) endpoint identifier derived deterministically from a node's inception public keys and encoded in human-readable **Bech32m** (`hgei1...`). Because identity is bound mathematically to cryptographic keys rather than DNS or mutable database IDs, capabilities and handshake transcripts cannot be spoofed across nodes. See [Golden Conformance Vectors](/04-specification/conformance-vectors/).
+
+### `X-Wing` (Hybrid Post-Quantum KEM)
+A hybrid Key Encapsulation Mechanism combining **NIST ML-KEM-768** (post-quantum lattice-based cryptography) with **X25519** (classical elliptic-curve Diffie-Hellman). X-Wing defends against "harvest now, decrypt later" interception while preserving full classical security guarantees. See [X-Wing & AEAD Handshake](/04-specification/xwing-aead-handshake/).
+
+### `ML-KEM-768`
+The NIST FIPS 203 standardized Module-Lattice Key Encapsulation Mechanism (formerly CRYSTALS-Kyber-768) paired with X25519 inside HyperII's Layer 1 hybrid handshake.
+
+### `ChaCha20-Poly1305 AEAD`
+RFC 8439 Authenticated Encryption with Associated Data used to seal every HyperII v3.0 wire frame. Each frame carries a `16-byte` compact header and a `16-byte` Poly1305 authentication tag (`32 bytes` total overhead). Any 1-bit wire modification triggers deterministic rejection with [`AEAD_TAG_FAIL`](/05-errors/aead-tag-fail/).
+
+---
+
+## Layer 2 — Anti-Replay & Idempotency
+
+### `64-Packet Anti-Replay Window`
+A constant-memory sliding packet-number window checked on every opened frame. Replayed or out-of-window frames are dropped immediately with [`REPLAY_DROPPED`](/05-errors/replay-dropped/) before touching application handlers.
+
+### `FLIP` (Fenced Lease-Idempotency Protocol)
+HyperII's Layer 2 idempotency engine. Mutating frames carry a `flipKey`, monotonic `fencingToken`, and **BLAKE3** content digest. Duplicate retries from flaky mobile networks or client retry storms are coalesced automatically ([`FLIP_DEDUPLICATED`](/05-errors/flip-deduplicated/)), while zombie writes with stale fencing tokens are rejected. See [FLIP Fenced Idempotency](/03-guides/flip-idempotency/).
+
+---
+
+## Layer 3 — Zero-Copy Framing & Priority Scheduling
+
+### `HES-Aligned v3`
+HyperII's zero-copy, 64-byte-aligned binary wire serialization format validated by a single-pass monotonic arena verifier (`HesArenaVerifier`). Eliminates JSON parsing overhead and bounds-check vulnerabilities. See [HES-Aligned v3 Wire Format](/04-specification/wire-format/).
+
+### `CPCP` (Class-Partitioned Credit Pools)
+A 4-tier wire traffic priority scheduler separating **P0 (Control & Revocations)**, **P1 (Realtime RPC)**, **P2 (Interactive Mutations)**, and **P3 (Bulk Streams)**. Ensures a 50 MiB bulk archive export on `P3` never starves `P0` kill-switch revocations or `P2` interactive clicks.
+
+### `HCS` (HyperII Contract Schema)
+Declarative `.hcs` service contract files defining binary operations, strict field types, taint provenance rules, and human approval requirements. Validated at CI time via `hyperii contract lint`. See [HCS v3 Contracts](/03-guides/hcs-contracts/).
+
+### `Zero-Copy`
+Data processing where wire payloads are validated and read directly from aligned memory slices without intermediate heap allocations, string parsing, or redundant buffer copies.
+
+---
+
+## Layer 4 — Holder-Bound Capabilities & Instant Revocation
+
+### `HCapTokenV3`
+A cryptographically signed, holder-of-key capability token bound directly to the presenter's `HgeiV3` identity. Unlike bearer JWTs, presenting a stolen `HCapTokenV3` from an attacker's session fails immediately with [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/). Supports monotonic **offline WebAssembly attenuation** to mint strictly narrower child tokens for sub-agents without calling a central auth server. See [HCapTokenV3 Offline Delegation](/03-guides/hcap-offline-delegation/).
+
+### `CCBF` (Cascading Bloom Filter)
+A fixed **512-byte** constant-time revocation structure broadcast on the `P0` control lane. Every gateway checks revoked capability IDs in O(1) memory with zero database queries per request, rejecting revoked sessions with [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/). See [CCBF Instant Revocation](/03-guides/ccbf-instant-revocation/).
+
+---
+
+## Layer 5 — Protocol-Native AI Safety
+
+### `Tainted<T>` (`0x05`)
+A wire- and type-level provenance wrapper marking untrusted external data (such as user-supplied prompts, scraped web content, or third-party tool outputs). Passing an unsanitized `Tainted<T>` value into a privileged database or command sink is blocked at the protocol boundary with error [`0x05`](/05-errors/0x05-ai-taint/). See [AI Taint & Human Enclave](/03-guides/ai-taint-and-human-enclave/).
+
+### `Human Enclave / HITL Gate` (`0x04`)
+A cryptographic Human-in-the-Loop approval gate for destructive or high-privilege AI agent actions. The human approver signs a deterministic BLAKE3 digest committing to the exact operation ID, target resource ID, and fresh 16-byte nonce using an isolated Ed25519 key. Missing approvals, expired nonces, or TOCTOU target swaps are blocked with error [`0x04`](/05-errors/0x04-human-enclave/).
+
+---
+
+## Data Plane & Supply Chain Security
+
+### `XDP` (eXpress Data Path / `hyperii-xdp`)
+Hardware-accelerated packet ingress filtering and vectorized burst processing (`XdpFilterEngine` / `XdpBatchEngine`) designed to drop malformed floods and DoS bursts at line rate before kernel socket allocation.
+
+### `SLSA Build Level 3` & `OIDC Trusted Publishing`
+Cryptographic supply-chain provenance guarantees attached to official HyperII releases. Packages on `crates.io` and `npmjs.com` (`@hyperii/client`) are published exclusively via keyless GitHub Actions OIDC identity—with zero static API tokens—and signed attestations logged in the Sigstore Rekor transparency log. Verify locally via `npm audit signatures`. See [Security Policy & SLSA Verification](/06-operations/security-policy/).
+
+---
+
+## Introduction to HyperII v3.0
+Source: https://hyperii.pages.dev/01-overview/
+Summary: Overview of the HyperII v3.0 identity-first, post-quantum, capability-secured binary application communication architecture.
+
+> **Plain-English Summary**
+**What you'll learn:** Why traditional web APIs struggle with quantum-era privacy, duplicate retries, stolen login tokens, and unsafe AI automation — and how HyperII v3.0 solves all five in one fast binary protocol without forcing a UI or database rewrite.
+
+**HyperII v3.0** is an identity-first, post-quantum, capability-secured binary communication protocol and modular software stack engineered in memory-safe Rust (`#![forbid(unsafe_code)]` across protocol crates, MSRV `1.93`) with a native WebAssembly browser client (`@hyperii/client`).
+
+Unlike conventional HTTP/JSON stacks that bolt transport encryption, bearer authentication, idempotency keys, streaming backpressure, and AI safety onto separate middleware layers, HyperII enforces all five guarantees deterministically inside a single compact binary wire envelope.
+
+## Why HyperII Exists
+
+Modern web and microservice APIs fail predictably under five classes of pressure:
+
+1. **Harvest-Now, Decrypt-Later & Proxy Exposure:** Classical TLS terminates at edge proxies and load balancers, leaving application JSON payloads exposed in plaintext to intermediary inspection and future quantum cryptanalysis.
+2. **Duplicate Retries & Replay Amplification:** Unstable mobile links and malicious replay bursts cause non-idempotent write endpoints (`POST`) to double-commit records unless bespoke database deduplication tables are hand-coded per route.
+3. **Serialization Overhead & Head-of-Line Blocking:** Textual JSON parsing allocates heavily on the heap (`~334.4 ns/op`), while unprioritized bulk transfers starve interactive requests under constrained CPU/RAM quotas.
+4. **Stealable Bearer Tokens & Slow Revocation:** Stateless JWTs can be replayed from any attacker host until expiry, while centralized revocation lookups add latency to every request.
+5. **AI Agent Prompt Injection & TOCTOU Attacks:** String-level prompt filters fail against benign-looking indirect prompt injections, and unanchored approval flows allow attackers to swap destructive target IDs after human sign-off.
+
+## Core Design Principles
+
+- **Identity-First, CA-Free Trust (`HgeiV3`):** Every endpoint derives a self-certifying cryptographic identity bound directly to its public keys — eliminating fragile certificate authority hierarchies inside application sessions.
+- **Hybrid Post-Quantum Confidentiality:** Every session handshakes using **X-Wing (ML-KEM-768 + X25519)** and seals frames end-to-end with **ChaCha20-Poly1305 AEAD** (`32 bytes` total wire overhead: `16-byte` compact header + `16-byte` Poly1305 tag).
+- **Zero-Copy Binary Efficiency (`HES-Aligned v3`):** Aligned binary framing parses in **`1.55 ns/op`** with zero heap allocations, achieving **`2,875.90 req/s`** and **`15.79 ms` p95 latency** under a strict `1.0 vCPU / 512 MiB` container ceiling.
+- **Cryptographic Capability & AI Governance:** Holder-of-key **`HCapTokenV3`** delegation, **`512-byte` CCBF** instant revocation, protocol-level **`Tainted<T>`** barriers (`0x05`), and parameter-committed Ed25519 **Human Enclave** approvals (`0x04`).
+
+## Where to Go Next
+
+- Explore the [Five-Layer Defense Model](/01-overview/five-layer-defense/)
+- Review empirical numbers in [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/)
+- Launch your first server in the [Rust Server Quickstart](/02-quickstarts/rust-server/)
+- Connect a browser app using [Browser WASM & TypeScript Client](/02-quickstarts/browser-wasm-client/)
+
+---
+
+## Browser WASM & TypeScript Client Quickstart
+Source: https://hyperii.pages.dev/02-quickstarts/browser-wasm-client/
+Summary: Install @hyperii/client to run post-quantum X-Wing handshakes, ChaCha20-Poly1305 AEAD, offline capability delegation, and HITL signing inside the browser.
+
+> **Plain-English Summary**
+**What you'll build:** Install `@hyperii/client` (`3.0.0` GA), load its built-in WebAssembly cryptographic driver, and complete a quantum-safe handshake plus encrypted message roundtrip right inside your browser or Node.js app.
+
+*Need Node.js (`>= 20`) or npm set up first? Follow [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
+
+**`@hyperii/client`** ships the compiled Rust WebAssembly cryptographic driver (`hyperii_wasm_bg.wasm`) wrapped in an ergonomic ESM TypeScript SDK that works out-of-the-box in **Vite, Next.js, Webpack, and Node.js 20+** with zero custom bundler plugins.
+
+## 1. Install `@hyperii/client`
+
+```bash
+npm install @hyperii/client
+```
+
+## 2. Initialize WASM & Establish a Post-Quantum Session
+
+```ts
+
+// 1. Construct an authenticated browser client session (loads WASM automatically)
+const client = await HyperIIClient.create({ dcid: 777n });
+
+// 2. Perform hybrid X-Wing (ML-KEM-768 + X25519) key exchange
+// -> Receive the server's 1,216-byte X-Wing encapsulation key
+const clientCiphertext = client.initiateHandshake(serverEncapsulationKey);
+// -> Transmit `clientCiphertext` (1,120 bytes) to your HyperII server endpoint
+//    (or call `server.completeHandshake(clientCiphertext)` on the peer)
+
+// 3. Seal an interactive mutation (P2 lane) with FLIP + ChaCha20-Poly1305 AEAD
+const sealedFrame = client.sealFrame({
+  trafficClass: TrafficClass.Interactive,
+  flipKey: 1001n,
+  fencingToken: 1n,
+  opId: 10n,
+  payload: new TextEncoder().encode(JSON.stringify({ op: 'POST_CREATE', title: 'Hello HyperII' })),
+});
+
+// 4. Open an encrypted response frame (rejects any 1-bit tamper or replay)
+const plaintextBytes = client.openFrame(serverResponseFrame);
+const flipOutcome = client.lastReceivedFlipStatus(); // e.g. FlipStatus.ExecuteFirstTime
+
+// 5. Release WASM linear memory when finished
+client.dispose();
+```
+
+## 3. Sign a Parameter-Committed Human Enclave Approval (`0x04`)
+
+When an AI agent proposes a destructive action (such as archiving or deleting a resource), the browser computes a deterministic 16-byte BLAKE3 message digest committing to the exact nonce, operation ID, and target resource ID, and signs it with the approver's Ed25519 key:
+
+```ts
+const msgId = await HyperIIClient.computeHitlMsgId(
+  nonce16Bytes,
+  42, // opId (e.g. DELETE_POST)
+  99, // targetResourceId
+);
+const approvalSignature = await HyperIIClient.signHumanEnclaveApproval(
+  approverSecretKey32,
+  nonce16Bytes,
+  42,
+  99,
+);
+```
+
+If an attacker intercepts the request and alters target resource `99` to `100`, the server's Layer 5 enclave guard rejects the request immediately with **`0x04`**.
+
+## Bundler Compatibility
+
+`@hyperii/client` automatically resolves its `.wasm` binary via `new URL('../wasm/hyperii_wasm_bg.wasm', import.meta.url)` in browsers and `node:fs/promises` in Node ESM / Vitest, requiring zero `vite-plugin-wasm` configuration.
+
+### Expected Runtime Verification
+
+After `HyperIIClient.create(...)` and `initiateHandshake(...)` / `completeHandshake(...)`, `client.sealFrame(...)` returns a binary `Uint8Array` with `32 B` overhead (`16 B` header + `16 B` Poly1305 tag), and `client.openFrame(...)` returns the exact UTF-8 response bytes.
+
+> **Troubleshooting Common Issues**
+- **`AEAD_TAG_FAIL` on first response:** Confirm both peers completed the X-Wing handshake on the same session and no HTTP proxy altered the raw binary WebSocket/HTTP body.
+- **`0x04` Human Enclave rejected:** Ensure the exact `nonce16Bytes`, `opId`, and `targetResourceId` passed to `HyperIIClient.signHumanEnclaveApproval(...)` match the payload submitted to the server byte-for-byte.
+
+---
+
+## Docker & GHCR Deployment
+Source: https://hyperii.pages.dev/02-quickstarts/docker-deployment/
+Summary: Deploy the hardened distroless HyperII gateway container from GitHub Container Registry (ghcr.io) with minimal privileges.
+
+> **Plain-English Summary**
+**What you'll run:** Pull the official, read-only HyperII `v3.0.0` container from GitHub Container Registry, verify its built-in cryptographic self-check, and run it inside a tight `1.0 vCPU / 512 MiB` budget.
+
+*Need Docker Desktop or Linux Docker Engine installed first? See Step 6 in [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
+
+HyperII builds a reproducible, multi-stage **distroless non-root** OCI container image (`gcr.io/distroless/cc-debian12:nonroot`, `UID 65532:65532`) published automatically via GitHub Actions to **GitHub Container Registry (GHCR)**.
+
+## Pull & Run from GHCR
+
+```bash
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+
+docker run --rm -d \
+  --name hyperii-server \
+  --cpus="1.0" \
+  --memory="512m" \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  -p 8080:8080 \
+  -p 4433:4433/tcp \
+  -p 4433:4433/udp \
+  ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+```
+
+## Verify Container Conformance Locally
+
+Every container image runs both `hyperii verify-vectors` and `hyperii certify` during its Docker build stage before the binary is copied into the final distroless runtime layer. You can re-run the self-check at any time:
+
+```bash
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+```
+
+### Expected Verification Output
+
+```text
+[PASS] X-Wing + ChaCha20-Poly1305 test vectors verified
+[PASS] HES-Aligned v3 framing & 64-pkt anti-replay verified
+[PASS] Conformance certification suite passed (0 failures)
+```
+
+> **Troubleshooting Common Issues**
+- **Port already in use (`8080` or `4433`):** Map a different host port such as `-p 18080:8080` while keeping the container port `8080` unchanged.
+- **Permission denied on bind mounts:** Because the image runs as non-root `UID 65532:65532` with `--read-only`, mount TLS certificates read-only (`:ro`) and readable by `65532`.
+
+## Recommended Docker Compose Resource Profile
+
+HyperII sustains **`2,875.90 req/s`** and **`2.254 MiB`** steady-state streaming export memory inside a strict `1.0 vCPU / 512 MiB` budget:
+
+```yaml
+services:
+  hyperii-server:
+    image: ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    ports:
+      - "8080:8080"
+      - "4433:4433/tcp"
+      - "4433:4433/udp"
+```
+
+Next, review [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/) for edge deployment guidance.
+
+---
+
+## Complete Environment Setup & Installation
+Source: https://hyperii.pages.dev/02-quickstarts/environment-setup/
+Summary: Step-by-step setup on Windows, macOS, and Linux for Git, Rust 1.93+, Node.js, Docker, and all 5 ways to install and run HyperII v3.0.0.
+
+> **Plain-English Summary**
+**Start here if you have never installed Rust, Node.js, or Docker before.** This page walks through every single prerequisite from Step 0 on **Windows**, **macOS**, and **Linux**, verifies every tool with exact expected output, and then guides you through all **5 ways** to install and run HyperII `v3.0.0`.
+
+## Step 0 — Pick Only the Tools Your Track Needs
+
+You do **not** need to install everything if you only want one piece of HyperII. Check your goal in the table below:
+
+| What You Want to Do | Git | C/C++ Linker + Rust (`>= 1.93`) | Node.js (`>= 20`) & npm | Docker | WASM Source Tools |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Web / TypeScript / Node.js Client Only** (`@hyperii/client`) | Optional | No | **Yes** | No | No |
+| **Rust Server or CLI Only** (`hyperii`, `hyperii-cli`) | **Yes** | **Yes** | No | No | No |
+| **Full-Stack Starter (`web-app` or `ai-agent`)** | **Yes** | **Yes** | **Yes** | Optional | No |
+| **Pre-Built Docker Server Only** (`ghcr.io`) | No | No | No | **Yes** | No |
+| **Build Full Monorepo / WASM From Source** | **Yes** | **Yes** | **Yes** | Optional | **Yes** |
+
+---
+
+## Step 1 — Open a Terminal & Check What Is Already Installed
+
+Before installing anything, open your operating system's terminal and check which tools are already on your computer.
+
+  
+#### Windows (PowerShell)
+
+    1. Press the **Windows key**, type **`PowerShell`** (or **Windows Terminal**), and press **Enter**.
+    2. Paste this check block and press **Enter**:
+
+    ```powershell
+    git --version
+    rustc --version
+    cargo --version
+    node --version
+    npm --version
+    docker --version
+    ```
+
+    Any tool that prints a version number is already installed. Any line that says *"is not recognized as the name of a cmdlet"* needs to be installed in the steps below.
+  
+
+  
+#### macOS (Terminal)
+
+    1. Press **`⌘ + Space`**, type **`Terminal`**, and press **Enter**.
+    2. Run:
+
+    ```bash
+    git --version; rustc --version; cargo --version; node --version; npm --version; docker --version
+    ```
+
+    Any line printing `command not found` will be installed in the steps below.
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    1. Open your terminal (`Ctrl + Alt + T` on Ubuntu/GNOME).
+    2. Run:
+
+    ```bash
+    for cmd in git rustc cargo node npm docker; do
+      printf "%-8s -> " "$cmd"
+      command -v "$cmd" >/dev/null && "$cmd" --version || echo "NOT INSTALLED"
+    done
+    ```
+  
+
+---
+
+## Step 2 — Install Git (Version Control)
+
+Skip this step if `git --version` already printed a version (`git version 2.x`).
+
+  
+#### Windows (PowerShell)
+
+    
+      1. Install Git via Windows Package Manager (`winget`):
+
+         ```powershell
+         winget install --id Git.Git -e --source winget
+         ```
+
+         *(If `winget` is unavailable, download the official installer from [git-scm.com/download/win](https://git-scm.com/download/win) and click **Next** with defaults.)*
+
+      2. **Close and reopen PowerShell** so `git` is added to your `PATH`.
+
+      3. Verify:
+
+         ```powershell
+         git --version
+         # Expected: git version 2.4x.x.windows.x
+         ```
+    
+  
+
+  
+#### macOS (Terminal)
+
+    
+      1. Install Apple's Xcode Command Line Tools (this installs **both Git and the C/C++ compiler/linker** needed for Rust in one step):
+
+         ```bash
+         xcode-select --install
+         ```
+
+      2. Click **Install** in the popup dialog and wait for it to finish.
+
+      3. Verify:
+
+         ```bash
+         git --version
+         # Expected: git version 2.x (Apple Git-xxx)
+         ```
+    
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    
+      1. Install Git using your distribution's package manager:
+
+         ```bash
+         # Ubuntu / Debian
+         sudo apt-get update && sudo apt-get install -y git curl ca-certificates
+
+         # Fedora / RHEL
+         sudo dnf install -y git curl ca-certificates
+
+         # Arch Linux
+         sudo pacman -S --needed git curl ca-certificates
+         ```
+
+      2. Verify:
+
+         ```bash
+         git --version
+         # Expected: git version 2.4x.x
+         ```
+    
+  
+
+---
+
+## Step 3 — Install System C/C++ Linker (Required for Rust)
+
+Rust compiles native binaries using your operating system's system linker. Skipping this step is the #1 cause of first-time Rust build errors (`linker 'link.exe' not found` or `cc not found`).
+
+*(Skip Steps 3 and 4 if you only want the Browser/Node.js `@hyperii/client` SDK or Docker container.)*
+
+  
+#### Windows (PowerShell)
+
+    
+      1. Install the **Microsoft Visual Studio C++ Build Tools** (free, no full IDE required):
+
+         ```powershell
+         winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+         ```
+
+         *(Or download [Build Tools for Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/), launch the installer, check **"Desktop development with C++"**, and click **Install**.)*
+
+      2. Wait until installation finishes (typically 3–5 minutes) and **restart PowerShell**.
+    
+  
+
+  
+#### macOS (Terminal)
+
+    If you ran `xcode-select --install` in Step 2, your C/C++ linker (`clang`) is already installed. Verify with:
+
+    ```bash
+    cc --version
+    # Expected: Apple clang version 15.x / 16.x
+    ```
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    Install `gcc`/`cc`, `pkg-config`, and standard build utilities:
+
+    ```bash
+    # Ubuntu / Debian
+    sudo apt-get update && sudo apt-get install -y build-essential pkg-config libssl-dev
+
+    # Fedora / RHEL
+    sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y pkg-config openssl-devel
+
+    # Arch Linux
+    sudo pacman -S --needed base-devel pkgconf openssl
+    ```
+
+    Verify:
+
+    ```bash
+    cc --version
+    # Expected: cc (Ubuntu ...) 13.x or 14.x
+    ```
+  
+
+---
+
+## Step 4 — Install Rust Toolchain (`rustc >= 1.93` & `cargo`)
+
+HyperII's Minimum Supported Rust Version (**MSRV**) is **`1.93`**.
+
+  
+#### Windows (PowerShell)
+
+    
+      1. Install `rustup` (the official Rust toolchain manager):
+
+         ```powershell
+         winget install --id Rustlang.Rustup -e --source winget
+         ```
+
+         *(Or download `rustup-init.exe` from [rustup.rs](https://rustup.rs/) and choose Option `1` — Proceed with standard installation.)*
+
+      2. **Close and reopen PowerShell** so `%USERPROFILE%\.cargo\bin` loads into your `PATH`.
+
+      3. Ensure the latest stable Rust compiler and standard components (`rustfmt`, `clippy`) are active:
+
+         ```powershell
+         rustup default stable
+         rustup update stable
+         rustup component add rustfmt clippy
+         ```
+
+      4. Verify:
+
+         ```powershell
+         rustc --version
+         cargo --version
+         # Expected: rustc 1.93.0 (or newer) & cargo 1.93.0 (or newer)
+         ```
+    
+  
+
+  
+#### macOS (Terminal)
+
+    
+      1. Run the official `rustup` installer and press **Enter** for default installation (`1`):
+
+         ```bash
+         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+         ```
+
+      2. Activate Cargo in your current shell (or close and reopen Terminal):
+
+         ```bash
+         source "$HOME/.cargo/env"
+         ```
+
+      3. Ensure stable toolchain + formatter + linter are installed:
+
+         ```bash
+         rustup default stable
+         rustup update stable
+         rustup component add rustfmt clippy
+         ```
+
+      4. Verify:
+
+         ```bash
+         rustc --version && cargo --version
+         # Expected: rustc 1.93.0 (or newer)
+         ```
+    
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    
+      1. Run the official `rustup` installer and press **Enter** for default installation (`1`):
+
+         ```bash
+         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+         ```
+
+      2. Activate Cargo in your current shell (or reopen your terminal):
+
+         ```bash
+         source "$HOME/.cargo/env"
+         ```
+
+      3. Ensure stable toolchain + `rustfmt` + `clippy` are ready:
+
+         ```bash
+         rustup default stable
+         rustup update stable
+         rustup component add rustfmt clippy
+         ```
+
+      4. Verify:
+
+         ```bash
+         rustc --version && cargo --version
+         # Expected: rustc 1.93.0 (or newer)
+         ```
+    
+  
+
+---
+
+## Step 5 — Install Node.js (`>= 20 LTS`) & npm (`>= 10`)
+
+Required for `@hyperii/client`, the `npx @hyperii/client init` scaffolder, Vite/Next.js apps, and the Astro documentation site. **Node.js 24 LTS** (or 20/22 LTS) is recommended.
+
+  
+#### Windows (PowerShell)
+
+    
+      1. Install Node.js LTS via `winget`:
+
+         ```powershell
+         winget install --id OpenJS.NodeJS.LTS -e --source winget
+         ```
+
+         *(Or download the Windows `.msi` LTS installer from [nodejs.org](https://nodejs.org/).)*
+
+      2. **Close and reopen PowerShell** so `node`, `npm`, and `npx` are on your `PATH`.
+
+      3. Allow local PowerShell scripts if Windows blocks `npm.ps1` / `npx.ps1`:
+
+         ```powershell
+         Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+         ```
+
+      4. Verify:
+
+         ```powershell
+         node --version
+         npm --version
+         # Expected: v20.x / v22.x / v24.x and npm 10.x / 11.x
+         ```
+    
+  
+
+  
+#### macOS (Terminal)
+
+    
+      1. Install Node.js LTS via Homebrew (or download from [nodejs.org](https://nodejs.org/)):
+
+         ```bash
+         brew install node@24
+         # Or latest stable Node:
+         brew install node
+         ```
+
+         *(Alternatively, install via `nvm`: `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash` → reopen terminal → `nvm install --lts`.)*
+
+      2. Verify:
+
+         ```bash
+         node --version && npm --version
+         # Expected: v20.x / v22.x / v24.x and npm 10.x / 11.x
+         ```
+    
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    
+      1. Install Node.js 24 LTS via NodeSource (Ubuntu/Debian) or `nvm`:
+
+         ```bash
+         # Ubuntu / Debian (NodeSource 24.x LTS)
+         curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+         sudo apt-get install -y nodejs
+
+         # Any Linux distro via nvm (no sudo required)
+         curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+         source ~/.bashrc
+         nvm install --lts
+         ```
+
+      2. Verify:
+
+         ```bash
+         node --version && npm --version
+         # Expected: v20.x / v22.x / v24.x and npm 10.x / 11.x
+         ```
+    
+  
+
+---
+
+## Step 6 — Install Docker (Optional — Container & Production Track)
+
+Install Docker if you want to pull and run the pre-built distroless HyperII server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) or run isolated Docker Compose stacks.
+
+  
+#### Windows (PowerShell)
+
+    
+      1. Ensure WSL 2 is enabled (run once as Administrator if never enabled):
+
+         ```powershell
+         wsl --install
+         ```
+
+      2. Install Docker Desktop:
+
+         ```powershell
+         winget install --id Docker.DockerDesktop -e --source winget
+         ```
+
+      3. Launch **Docker Desktop** from the Start menu and wait until the status indicator shows **Engine running**.
+
+      4. Verify:
+
+         ```powershell
+         docker --version
+         docker info --format "{{.ServerVersion}}"
+         ```
+    
+  
+
+  
+#### macOS (Terminal)
+
+    
+      1. Install Docker Desktop (Apple Silicon or Intel) from [docs.docker.com/desktop/mac](https://docs.docker.com/desktop/install/mac-install/) or via Homebrew:
+
+         ```bash
+         brew install --cask docker
+         ```
+
+      2. Open **Docker** from Applications and wait for the whale icon to show running.
+
+      3. Verify:
+
+         ```bash
+         docker --version && docker info --format "{{.ServerVersion}}"
+         ```
+    
+  
+
+  
+#### Linux (Bash / Zsh)
+
+    
+      1. Install Docker Engine + Compose plugin (Ubuntu/Debian example):
+
+         ```bash
+         curl -fsSL https://get.docker.com | sudo sh
+         ```
+
+      2. Allow your user to run `docker` without `sudo`:
+
+         ```bash
+         sudo usermod -aG docker "$USER"
+         newgrp docker
+         ```
+
+      3. Start and verify:
+
+         ```bash
+         sudo systemctl enable --now docker
+         docker --version && docker info --format "{{.ServerVersion}}"
+         ```
+    
+  
+
+---
+
+## Step 7 — Install WebAssembly Source Tools (Optional — Contributors Only)
+
+You **do NOT need this step** to use `@hyperii/client` from npm (the compiled `.wasm` binary is already bundled inside the npm package!). Install these **only** if you plan to recompile `crates/hyperii-wasm` from Rust source:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --locked
+wasm-bindgen --version
+```
+
+---
+
+## Step 8 — Run Your Complete Environment Preflight Check
+
+Run this single check to confirm your machine is 100% ready before installing HyperII:
+
+  
+#### Windows (PowerShell)
+
+    ```powershell
+    Write-Host "Git   : $(git --version)"
+    Write-Host "Rust  : $(rustc --version)"
+    Write-Host "Cargo : $(cargo --version)"
+    Write-Host "Node  : $(node --version)"
+    Write-Host "npm   : $(npm --version)"
+    ```
+  
+
+  
+#### macOS / Linux
+
+    ```bash
+    echo "Git   : $(git --version)"
+    echo "Rust  : $(rustc --version)"
+    echo "Cargo : $(cargo --version)"
+    echo "Node  : $(node --version)"
+    echo "npm   : $(npm --version)"
+    ```
+  
+
+### Expected Preflight Output
+
+```text
+Git   : git version 2.45+
+Rust  : rustc 1.93.0 (or newer)
+Cargo : cargo 1.93.0 (or newer)
+Node  : v20.x / v22.x / v24.x
+npm   : 10.x / 11.x
+```
+
+---
+
+## Step 9 — Install & Run HyperII v3.0.0 (All 5 Possible Paths)
+
+Now pick whichever path matches your project—each one works out of the box with zero hidden install scripts.
+
+### Path A — Fastest Start: Scaffold a Complete Starter Project (All 4 Presets)
+
+Best when starting a brand-new project. Choose either the **npm CLI** (zero Rust compile wait to scaffold) or the **Rust CLI** (`hyperii-cli`):
+
+  
+#### Via npm / npx (Instant)
+
+    
+      1. Preview files safely first without touching disk (`--dry-run`):
+
+         ```bash
+         npx --yes @hyperii/client init my-hyperii-app --preset web-app --dry-run
+         ```
+
+      2. Create your project (choose `web-app`, `api-service`, `tool-cli`, or `ai-agent`):
+
+         ```bash
+         npx --yes @hyperii/client init my-hyperii-app --preset web-app
+         ```
+
+      3. Enter the generated backend and verify it builds cleanly against `crates.io`:
+
+         ```bash
+         cd my-hyperii-app/backend
+         cargo run
+         ```
+
+      4. In a second terminal, install the generated web/TS client dependencies:
+
+         ```bash
+         cd my-hyperii-app/client
+         npm install
+         ```
+    
+  
+
+  
+#### Via Rust CLI (hyperii-cli)
+
+    
+      1. Install the official `hyperii` binary globally from `crates.io`:
+
+         ```bash
+         cargo install hyperii-cli --locked
+         ```
+
+      2. Verify the CLI and run the built-in cryptographic test vectors (`TV-1..TV-4`):
+
+         ```bash
+         hyperii --help
+         hyperii verify-vectors
+         hyperii certify
+         ```
+
+      3. Scaffold your starter project (`web-app`, `api-service`, `tool-cli`, or `ai-agent`):
+
+         ```bash
+         hyperii init my-hyperii-app --preset api-service --name "Order Service"
+         cd my-hyperii-app/backend
+         cargo run
+         ```
+    
+  
+
+See [Universal Starter Template & Scaffolder](/02-quickstarts/starter-template/) for full details on `[HYPERII-CORE]` vs. `[CUSTOMIZE HERE]` zones.
+
+---
+
+### Path B — Add HyperII to an Existing Rust Project
+
+  1. Navigate into your existing Rust crate (or create one with `cargo new my-api && cd my-api`).
+
+  2. Add the unified `hyperii` facade crate (automatically resolves `3.0.0` GA):
+
+     ```bash
+     cargo add hyperii
+     ```
+
+     *(Need hardware XDP or chaos simulation? Add optional features: `cargo add hyperii --features full`.)*
+
+  3. Verify compilation:
+
+     ```bash
+     cargo check
+     ```
+
+Continue with the full code walkthrough in [Rust Server Quickstart](/02-quickstarts/rust-server/).
+
+---
+
+### Path C — Add HyperII to an Existing Web / TypeScript / Node.js App
+
+Works directly in **Vite, Next.js, Webpack, React, Vue, Svelte, and Node.js 20+ ESM** with zero bundler WASM plugins.
+
+  1. Navigate into your frontend or Node.js directory (or create one with `mkdir my-web && cd my-web && npm init -y`).
+
+  2. Install `@hyperii/client`:
+
+     ```bash
+     npm install @hyperii/client
+     ```
+
+  3. *(Recommended — Zero-Trust Supply Chain Check)* Cryptographically verify the package's npm registry signature and **SLSA Build Level 3** provenance attestation:
+
+     ```bash
+     npm audit signatures
+     ```
+
+     Expected output:
+
+     ```text
+     1 package has a verified registry signature
+     1 package has a verified attestation
+     ```
+
+Continue with the full handshake, AEAD framing, and HITL signing walkthrough in [Browser WASM & TypeScript Client](/02-quickstarts/browser-wasm-client/).
+
+---
+
+### Path D — Run the Pre-Built Distroless Server Container (Docker / GHCR)
+
+Requires **Docker only** (no local Rust or Node.js installation needed).
+
+  1. Pull the hardened non-root distroless image:
+
+     ```bash
+     docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     ```
+
+  2. Run the built-in cryptographic and conformance self-checks:
+
+     ```bash
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+     ```
+
+  3. Start the server inside the recommended `1.0 vCPU / 512 MiB` read-only sandbox:
+
+     ```bash
+     docker run --rm -d --name hyperii-server --cpus="1.0" --memory="512m" --read-only --cap-drop=ALL -p 8080:8080 ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     ```
+
+Continue with Compose profiles and edge hardening in [Docker & GHCR Deployment](/02-quickstarts/docker-deployment/).
+
+---
+
+### Path E — Clone & Build the Full HyperII Monorepo From Source (Contributors)
+
+Use this path if you want to inspect, test, or contribute to all 12 Rust crates, the Browser WASM SDK, or this documentation portal.
+
+  1. Clone the repository:
+
+     ```bash
+     git clone https://github.com/hyperii-protocol/hyperii.git
+     cd hyperii
+     ```
+
+  2. Verify the entire 12-crate Rust workspace (formatting, zero-warning Clippy, full release tests, and rustdoc):
+
+     ```bash
+     cargo fmt --all -- --check
+     cargo clippy --workspace --all-targets --all-features -- -D warnings
+     cargo test --workspace --release --locked
+     ```
+
+  3. *(Optional)* Rebuild the Browser WASM driver and run the TypeScript SDK Vitest suite:
+
+     ```bash
+     cargo build --release --target wasm32-unknown-unknown -p hyperii-wasm --locked
+     wasm-bindgen --target bundler --out-dir packages/client/wasm target/wasm32-unknown-unknown/release/hyperii_wasm.wasm
+     cd packages/client && npm ci && npm run build && npm test
+     ```
+
+  4. *(Optional)* Preview this documentation portal locally on `http://localhost:4321`:
+
+     ```bash
+     cd docs-site && npm ci && npm run dev
+     ```
+
+---
+
+## Step 10 — Troubleshooting Common First-Time Setup Errors
+
+| Symptom / Error Message | Cause | Exact Fix |
+| :--- | :--- | :--- |
+| `'rustc' / 'node' / 'git' is not recognized` right after installing | Current terminal still holds the old `PATH` | **Close and reopen your terminal window** (or run `source "$HOME/.cargo/env"` on macOS/Linux). |
+| `error: linker 'link.exe' not found` (Windows) | Visual Studio C++ Build Tools missing | Install **Visual Studio 2022 Build Tools** with the **"Desktop development with C++"** workload (Step 3) and reopen PowerShell. |
+| `error: linker 'cc' not found` (Linux / macOS) | System C compiler missing | Run `sudo apt-get install -y build-essential` (Ubuntu/Debian) or `xcode-select --install` (macOS). |
+| `running scripts is disabled on this system` (Windows PowerShell) | Default Windows execution policy blocks `.ps1` shims for `npm`/`npx` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once in PowerShell. |
+| `package hyperii requires rustc 1.93` | Older Rust compiler installed | Run `rustup update stable` and verify `rustc --version` is `>= 1.93.0`. |
+| `permission denied while trying to connect to the Docker daemon socket` (Linux) | Current user not in `docker` group | Run `sudo usermod -aG docker "$USER"` then log out and back in (or run `newgrp docker`). |
+| `cannot connect to the Docker daemon` (Windows / macOS) | Docker Desktop is installed but not running | Launch **Docker Desktop** and wait until the engine status shows running. |
+| `Refusing to overwrite existing files without --force` | Safety guard in `hyperii init` / `npx @hyperii/client init` | Scaffold into a fresh folder, inspect with `--dry-run`, or pass `--force` only if overwriting is intentional. |
+
+---
+
+## Rust Server Quickstart
+Source: https://hyperii.pages.dev/02-quickstarts/rust-server/
+Summary: Install the unified hyperii Rust crate and execute a verified five-layer protocol check in under five minutes.
+
+> **Plain-English Summary**
+**What you'll build:** In under five minutes, you will add the official `hyperii` Rust crate (`3.0.0` GA), generate a self-certifying endpoint identity, prove that duplicate retries coalesce cleanly, and verify that untrusted AI input is blocked automatically.
+
+*New to Rust or missing `rustc >= 1.93` / C++ linker? Start with [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
+
+The unified **`hyperii`** facade crate re-exports the core HyperII v3.0 subsystems behind clean Cargo feature flags with `#![forbid(unsafe_code)]` enforced across all protocol logic.
+
+## Prerequisites
+
+- **Rust `1.93` or newer** (verified MSRV)
+- Cargo (`cargo --version`)
+
+## 1. Add the `hyperii` Crate
+
+```bash
+cargo add hyperii
+```
+
+Or add it directly to `Cargo.toml`:
+
+```toml
+[dependencies]
+hyperii = "3.0.0"
+```
+
+### Feature Flags
+
+| Feature | Included by Default | Exposed Subsystems |
+| :--- | :---: | :--- |
+| `client` | Yes | Post-quantum X-Wing handshake, AEAD framing, `HgeiV3`, `HCapTokenV3`, FLIP |
+| `server` | Yes | `hyperii::bridge` gateway, reverse adapter, and protocol orchestration |
+| `ai-safety` | Yes | `hyperii::hcs` contracts, `Tainted<T>` provenance, Ed25519 HITL Enclave |
+| `routing` | No | `hyperii::routing` (`hyperii-hds-hnr` identity-first routing & DTN) |
+| `xdp` | No | `hyperii::xdp` kernel-bypass transport helpers |
+| `sim` | No | `hyperii::sim` deterministic seeded chaos simulation |
+| `full` | No | Enables all features above |
+
+## 2. Minimal End-to-End Verification Example
+
+```rust
+use hyperii::crypto::HgeiV3;
+use hyperii::hcs::taint::Tainted;
+use hyperii::hnx::flip::{FlipDecision, FlipGatekeeper};
+
+fn main() {
+    println!("HyperII Protocol Version: {}", hyperii::PROTOCOL_VERSION);
+
+    // 1. Self-certifying endpoint identity (HgeiV3)
+    let id = HgeiV3::from_public_keys(
+        b"transport-pk-material",
+        b"handshake-pk-material",
+        "api.example.internal",
+    );
+    println!("Endpoint HGEI: {}", id.to_bech32m());
+
+    // 2. Layer 2: FLIP fenced idempotency deduplication
+    let mut flip = FlipGatekeeper::new();
+    let payload_digest = *blake3::hash(b"create_post:order-42").as_bytes();
+    let d1 = flip.check_and_fence(1, &payload_digest, 1_000, 60_000);
+    let d2 = flip.check_and_fence(1, &payload_digest, 1_005, 60_000);
+    assert!(matches!(d1, FlipDecision::ExecuteFirstTime { .. }));
+    assert!(matches!(d2, FlipDecision::CoalesceInFlightLease { .. }));
+
+    // 3. Layer 5: Contract taint barrier (0x05 on unsanitized sink)
+    let untrusted = Tainted::new_untrusted("user-supplied triage text".to_string());
+    assert!(untrusted.into_trusted_sink(None).is_err());
+}
+```
+
+## 3. Run Conformance & Golden Vectors via CLI
+
+If you also install `hyperii-cli`, you can run all golden test vectors and conformance checks locally:
+
+```bash
+cargo install hyperii-cli
+hyperii verify-vectors
+hyperii certify
+```
+
+Expected verification output:
+
+```text
+TV-1..TV-4 Golden Conformance Vectors: PASS
+CONF-001..CONF-057 Conformance Suite: 57/57 PASS
+```
+
+> **Common Pitfalls & Troubleshooting**
+- **MSRV compile errors:** Run `rustc --version` and confirm you are on **Rust `1.93` or newer** (`rustup update stable`).
+- **Unexpected `0x05` or `0x04` rejections when testing Layer 5:** Review the exact triage steps in [Error Catalog: 0x05](/05-errors/0x05-ai-taint/) and [0x04](/05-errors/0x04-human-enclave/).
+
+Next, wire up a browser client in the [Browser WASM & TypeScript Client Quickstart](/02-quickstarts/browser-wasm-client/).
+
+---
+
+## Universal Starter Template & Scaffolder
+Source: https://hyperii.pages.dev/02-quickstarts/starter-template/
+Summary: Opt-in, heavily-commented HyperII v3.0 project scaffolding for Rust servers, Web/TypeScript apps, CLI tools, and AI-safe agents.
+
+> **Plain-English Summary**
+**What you'll create:** A ready-to-run HyperII project folder with clearly labeled security boundaries (`[HYPERII-CORE]` vs. `[CUSTOMIZE HERE]`) generated in one command—without touching existing files or locking you into any frontend framework.
+
+*Need to install Git, Rust (`>= 1.93`), Node.js (`>= 20`), or Docker first? Start with [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
+
+HyperII ships a **universal, heavily-commented starter template** available identically from both the Rust CLI (`hyperii init`) and the npm SDK (`npx @hyperii/client init`).
+
+> **Template-Only & Opt-In Security Policy**
+HyperII **never** uses silent `npm postinstall` scripts or Rust `build.rs` hooks to write files into your workspace during package installation. Scaffolding is strictly **opt-in**, previews safely with `--dry-run`, and refuses to overwrite existing files unless you pass `--force`.
+
+Generated files are a **customizable starter template — not a rigid framework**. You own 100% of every generated file and can freely replace sample shells with React, Next.js, Vue, Svelte, Tauri, Electron, Spring Boot, or CLI tooling.
+
+## 1. Scaffold a Project in One Command
+
+### Using the Rust CLI (`hyperii-cli`)
+
+```bash
+# Default full-stack starter (Rust backend + Browser WASM/TS adapter + HTML shell + .hcs)
+hyperii init my-app
+
+# Preview files without touching disk
+hyperii init my-app --preset ai-agent --dry-run
+
+# Choose a specific preset & custom display name
+hyperii init my-service --name "Order Service" --preset api-service
+```
+
+### Using the npm / TypeScript SDK (`@hyperii/client`)
+
+```bash
+# Default full-stack starter
+npx @hyperii/client init my-app
+
+# Or invoke the direct bin alias
+npx hyperii-init my-tool --preset tool-cli
+
+# Overwrite existing files explicitly (only if intended)
+npx @hyperii/client init my-app --force
+```
+
+## 2. Choose One of Four Presets
+
+| Preset | Included Modules | Best For |
+| :--- | :--- | :--- |
+| **`web-app`** *(default)* | `contracts/app.hcs`, `backend/` (Rust), `client/` (TS/WASM adapter + minimal `index.html`), `TEMPLATE_NOTICE.md`, `AGENTS.md` | Full-stack web apps (drop adapter into React, Next.js, Vue, or Svelte) |
+| **`api-service`** | `contracts/app.hcs`, `backend/` (Rust), `TEMPLATE_NOTICE.md`, `AGENTS.md` | Headless Rust microservices, gateways, and internal RPC backends |
+| **`tool-cli`** | `contracts/app.hcs`, `client/` (TS/WASM adapter + Node entry), `TEMPLATE_NOTICE.md`, `AGENTS.md` | Desktop apps (Tauri/Electron), automation scripts, and CLI clients |
+| **`ai-agent`** | `contracts/app.hcs`, `backend/` (Rust), `client/` (TS/WASM), pre-wired Layer 5 `0x05` / `0x04` hooks | Agentic workflows requiring `Tainted<T>` quarantine and Human Enclave approval |
+
+## 3. Clear Customization Boundaries
+
+Every generated source file begins with a structured header banner and uses three explicit inline markers so both engineers and AI coding assistants know what to preserve versus replace:
+
+| Tag / Zone | Files & Sections | Guidance |
+| :--- | :--- | :--- |
+| **`[HYPERII-CORE — KEEP WIRE SAFETY]`** | `backend/src/main.rs` (Layer 1–5 init), `client/src/transport/hyperiiAdapter.ts` (`X-Wing`, `AEAD`, `FLIP`, `HCapTokenV3`, `0x04`/`0x05`) | **Keep intact.** Preserves post-quantum confidentiality, anti-replay, FLIP deduplication, and AI safety guarantees. |
+| **`[CUSTOMIZE HERE]`** | `contracts/app.hcs`, `backend/src/handlers.rs`, `backend/Cargo.toml`, `client/package.json`, `.env.example` | **Tailor to your domain.** Plug in PostgreSQL (`sqlx`/`tokio-postgres`), SQLite, MongoDB, Tokio/Axum, or your own operations. |
+| **`[REPLACE FREELY — DEMO SHELL ONLY]`** | `client/src/app/index.ts`, `client/index.html`, demo self-check block in `main.rs` | **Delete or swap freely.** Replace with React, Next.js, Vue, Tauri, Electron, Spring Boot, or production UIs. |
+
+## 4. How to Manage & Upgrade a Scaffolded Project
+
+### Upgrade SDKs Without Re-Scaffolding
+Once your project is customized, **never** overwrite it with `init --force`. Update the underlying HyperII crates and npm package cleanly:
+
+```bash
+# Inside backend/
+cargo update -p hyperii
+
+# Inside client/
+npm update @hyperii/client
+```
+
+### Keep `.hcs` Contracts Versioned
+- Commit `contracts/app.hcs` alongside code changes and validate in CI with `hyperii contract lint contracts/app.hcs`.
+- Across HyperII `3.x`, evolve schemas additively (new opcodes or optional fields) to keep wire compatibility intact.
+
+### Track Baseline & Guide AI Agents
+- Every scaffolded project includes **`hyperii.template.json`** (recording template version, preset, and HyperII version) and a tailored **`AGENTS.md`** pointing coding agents to `https://hyperii.pages.dev/llms.txt` and enforcing your `[HYPERII-CORE]` boundaries automatically.
+
+### Expected Output (`--dry-run`)
+
+```text
+[dry-run] Preset: web-app (HyperII v3.0.0)
+  + my-app/contracts/app.hcs
+  + my-app/backend/Cargo.toml
+  + my-app/backend/src/main.rs
+  + my-app/client/src/transport/hyperiiAdapter.ts
+  + my-app/hyperii.template.json
+  + my-app/AGENTS.md
+```
+
+> **Troubleshooting Common Issues**
+- **Target directory already has files:** By design, `init` refuses to overwrite existing files. Inspect with `--dry-run`, scaffold into a clean subfolder, or pass `--force` only when overwriting is intentional.
+- **Need to verify package authenticity first:** Run `npm view @hyperii/client@3.0.0 dist.attestations --json` or see the [Security Policy & SLSA Verification](/06-operations/security-policy/) guide.
+
+---
+
+## Incremental Adapter Migration
+Source: https://hyperii.pages.dev/03-guides/adapter-migration/
+Summary: Migrate an existing REST/WebSocket web application to HyperII v3.0 without rewriting UI components or database schemas.
+
+> **Plain-English Summary**
+You do not have to throw away your existing React frontend or PostgreSQL schema to adopt HyperII. By routing network calls through one thin adapter interface, you can migrate endpoints incrementally with instant feature-flag rollback.
+
+Adopting HyperII v3.0 does **not** require rewriting your React/Vue frontend or migrating away from PostgreSQL. HyperII's controlled reference architecture (**StandardDispatch**) proves that an entire production web application can move from REST + plain WebSockets to full post-quantum HyperII by swapping **one transport abstraction boundary**.
+
+## The Single-Boundary Adapter Pattern
+
+1. **Isolate Network Calls Behind a Transport Interface:**
+   Keep all React components, hooks, forms, and state management strictly agnostic to HTTP or WebSockets. Route every read, write, triage, and export call through a single TypeScript interface (for example, `AppTransport`).
+2. **Swap the Transport Driver:**
+   Replace the legacy `fetch` / `WebSocket` implementation with a `@hyperii/client` WASM driver that runs the X-Wing handshake on boot and seals all operations into encrypted binary frames.
+3. **Reuse Your Existing PostgreSQL Schema & `JSONB`:**
+   HyperII's Rust backend connects directly to your existing PostgreSQL database (`users`, `posts`, `bookmarks`, `metadata_jsonb`). Custom attributes added dynamically by end users persist cleanly in `JSONB` with zero schema migrations.
+
+## Zero-Disruption Rollout Strategy
+
+| Phase | Traffic Path | Rollback Cost |
+| :--- | :--- | :--- |
+| **Phase 1 — Shadow Dual-Stack** | Run HyperII backend alongside legacy REST on a separate port against the same PostgreSQL schema | Instant (zero user impact) |
+| **Phase 2 — Canary Browser Flag** | Toggle the `AppTransport` driver to `@hyperii/client` for internal & canary cohorts | Instant feature-flag toggle |
+| **Phase 3 — Full Cutover** | Route 100% of authenticated first-party traffic over HyperII; retire legacy bearer endpoints | Keep read-only public REST if needed |
+
+See [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/) for a step-by-step checklist.
+
+---
+
+## AI Taint Barrier (0x05) & Human Enclave (0x04)
+Source: https://hyperii.pages.dev/03-guides/ai-taint-and-human-enclave/
+Summary: Defeat indirect prompt injection and TOCTOU parameter-swapping attacks with protocol-level taint tracking and cryptographic Human-in-the-Loop commitments.
+
+> **Plain-English Summary**
+AI assistants read untrusted external text every day. HyperII builds a quarantine wall directly into the wire contract so untrusted text can never silently trigger privileged database actions (`0x05`), and high-risk actions always require a human sign-off locked mathematically to the exact target ID (`0x04`).
+
+AI-integrated applications face two structural vulnerabilities that regex filters and LLM guardrails cannot eliminate:
+
+<pre class="h2-flow-box" aria-label="Layer 5 Taint Quarantine and Parameter-Committed Human Enclave Flow">
+External Untrusted Text ──► Deserialized as Tainted&lt;T&gt;
+                                 │
+                                 ├── Direct to privileged sink (no sanitizer) ──► REJECT 0x05 (zero DB writes)
+                                 │
+                                 └── Approved Sanitizer Policy ──► Promoted Proposal
+                                                                         │
+                                                                         ▼ Human signs BLAKE3(action || target_id || nonce || exp)
+                                                                   Server recomputes digest from actual execution params
+                                                                         ├── target_id intact &amp; sig valid (40.42 µs) ──► COMMIT
+                                                                         └── target_id swapped / expired / missing   ──► REJECT 0x04
+</pre>
+
+1. **Zero-Keyword Indirect Prompt Injection:** Benign-looking external text tricks an AI agent into invoking a privileged database or tool sink.
+2. **TOCTOU (Time-of-Check to Time-of-Use) Approval Swapping:** A human approves an AI proposal for safe item `#1`, and a compromised middleware swaps the target parameter to critical item `#99` right before execution.
+
+HyperII **Layer 5** solves both deterministically at the protocol boundary.
+
+## 1. Wire-Level Taint Provenance (`0x05`)
+
+Any field marked `tainted<T>` in an HCS v3 contract is deserialized into `Tainted<T>`.
+
+- **Zero Keyword Guessing:** Even completely benign text (such as `"Please review editorial note"`) remains cryptographically tainted if it originated from an untrusted source.
+- **Explicit Sanitizer Promotion:** A `Tainted<T>` value **cannot** be unwrapped into a privileged sink unless it passes through an authorized sanitizer policy registered for that contract operation.
+- **Fail-Closed Rejection:** Attempting to execute a privileged sink with an unsanitized `Tainted<T>` payload (e.g., policy `none`) aborts immediately with error code **`0x05`**.
+
+## 2. Parameter-Committed Human Enclave (`0x04`)
+
+Operations flagged `human_enclave = REQUIRED` demand a cryptographic **Human-in-the-Loop (HITL)** Ed25519 approval signature over a canonical **BLAKE3 commitment**:
+
+- **Committed Fields:** `domain_separator || action_name || target_resource_id || nonce(16B) || expires_at_ms`
+- **Verification Latency:** **`40.42 µs/op`**
+- **TOCTOU Immunity:** If an attacker intercepts a valid human signature generated for `target_id = 1` and rewrites the request body to `target_id = 99`, the server recomputes the commitment digest from the *actual* execution parameters, detects the Ed25519 mismatch, and blocks the mutation with **`0x04`** — zero database rows modified.
+
+## Verification Checklist
+
+- Confirm untrusted external fields are wrapped in `Tainted<T>` at deserialization.
+- Never bypass `into_trusted_sink` with raw string extraction.
+- Always commit the exact target resource identifier, action, nonce, and short expiry inside the HITL digest.
+- See [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/) for an AI-agent implementation guide.
+
+---
+
+## CCBF — 512-Byte Instant Revocation
+Source: https://hyperii.pages.dev/03-guides/ccbf-instant-revocation/
+Summary: Revoke compromised capabilities globally in under a millisecond using HyperII's fixed-size 512-byte Cascading Bloom Filter (CCBF).
+
+> **Plain-English Summary**
+When a laptop or API credential is stolen, waiting 15 minutes for a JWT to expire is too slow. HyperII broadcasts a compact **512-byte kill switch** over its highest-priority control lane so every server rejects the stolen pass — and all sub-passes minted from it — in under a millisecond.
+
+Traditional stateless JWTs cannot be revoked immediately without adding a synchronous Redis or database lookup to every request. HyperII solves this with the **Cascading Bloom Filter (CCBF)** — a fixed **`512-byte` (`4,096-bit`)** probabilistic membership filter verified inline at Layer 4.
+
+<pre class="h2-flow-box" aria-label="CCBF Sub-Millisecond Revocation Flow">
+Admin / Anomaly Detector ──► Insert compromised token_id into 512 B CCBF
+                                      │
+                                      ▼ Broadcast over CPCP Lane P0 (preempts P1..P3 bulk traffic)
+                           Edge Gateways &amp; Workers
+                                      │
+                                      ├── Root token presented          ──► HCAP_REVOKED_CCBF (74.31 µs)
+                                      └── Delegated child token presented ──► HCAP_REVOKED_CCBF (cascade)
+</pre>
+
+## Key Properties
+
+- **Tiny Wire Footprint:** Exactly `512 bytes`, enabling immediate distribution over `P0` control frames across edge gateways and worker nodes without heavy CRL downloads.
+- **Constant-Time Verification:** Layer 4 verification (full `HCapTokenV3` chain + `CCBF` check) executes in **`74.31 µs/op`**.
+- **Chain-Wide Invalidations:** Revoking a root token ID invalidates both the parent capability and every offline-attenuated child token derived from it.
+- **Deterministic Rejection:** Any request presenting a revoked capability immediately returns **`HCAP_REVOKED_CCBF`** before touching application handlers.
+
+## Operational Revocation Flow
+
+1. An administrator or automated anomaly detector triggers capability revocation for a compromised `token_id`.
+2. The gateway inserts `token_id` into the active `512-byte` CCBF bitset and broadcasts the updated filter epoch on **CPCP Lane `P0` (Control)** so bulk traffic cannot delay revocation.
+3. Subsequent requests bearing the revoked token — or any child token delegated from it — are rejected immediately with `HCAP_REVOKED_CCBF`.
+
+See [Error Catalog: HCAP_REVOKED_CCBF](/05-errors/hcap-revoked-ccbf/) for triage steps and telemetry counters.
+
+---
+
+## FLIP — Fenced Lease-Idempotency Protocol
+Source: https://hyperii.pages.dev/03-guides/flip-idempotency/
+Summary: Eliminate duplicate database commits during unstable links and concurrent retry storms using BLAKE3 content-bound FLIP leases.
+
+> **Plain-English Summary**
+When a mobile user taps **Submit** five times on a shaky train connection, FLIP guarantees your database records the action **exactly once** — without hand-coding custom idempotency tables for every endpoint.
+
+**FLIP (Fenced Lease-Idempotency Protocol)** operates at **Layer 2** of the HyperII pipeline to guarantee **at-most-once state mutation** even under aggressive concurrent retry bursts (`5×` or higher).
+
+<pre class="h2-flow-box" aria-label="FLIP Retry Storm Deduplication Flow">
+5x Concurrent Client Retries (same FLIP nonce + BLAKE3 payload digest)
+  ├── Retry #1 ──► FlipGatekeeper::check_and_fence() ──► ExecuteFirstTime      ──► 1 DB Commit
+  ├── Retry #2 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  ├── Retry #3 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  ├── Retry #4 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  └── Retry #5 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+</pre>
+
+## How FLIP Differs from Ad-Hoc Idempotency Keys
+
+| Property | Naive HTTP `Idempotency-Key` | **HyperII FLIP** |
+| :--- | :--- | :--- |
+| **Payload Integrity Binding** | Optional (often unverified) | Mandatory **BLAKE3** content digest |
+| **Concurrent Race Protection** | Vulnerable without row locks | Deterministic in-flight lease fencing |
+| **Scope Enforcement** | Global or user-supplied header | Bound to session `HgeiV3` + client nonce |
+| **Observed `5×` Retry Storm Result** | Up to `5` duplicate rows if unlocked | Exactly **`1` committed row** (`4` coalesced) |
+
+## Lifecycle of a Fenced Lease
+
+1. **Digest Binding:** The client or server computes a 32-byte `BLAKE3` digest over the canonical mutation payload.
+2. **Lease Evaluation (`FlipGatekeeper::check_and_fence`):**
+   - **First Arrival:** Returns `FlipDecision::ExecuteFirstTime` and opens an active lease fenced by a monotonic token and TTL window.
+   - **Concurrent Duplicate:** Returns `FlipDecision::CoalesceInFlightLease` (`FLIP_DEDUPLICATED`), preventing a second database transaction from ever starting.
+   - **Completed Replay:** Returns the cached committed outcome deterministically without re-executing side effects.
+   - **Payload Mismatch:** If an attacker reuses the same lease key with a *different* BLAKE3 payload digest, the mutation is rejected immediately.
+
+## Rust Integration Snippet
+
+```rust
+use hyperii::hnx::flip::{FlipDecision, FlipGatekeeper};
+
+let mut gatekeeper = FlipGatekeeper::new();
+let digest = *blake3::hash(canonical_payload).as_bytes();
+
+match gatekeeper.check_and_fence(nonce, &digest, now_ms, 60_000) {
+    FlipDecision::ExecuteFirstTime { .. } => {
+        // Execute database transaction once
+    }
+    FlipDecision::CoalesceInFlightLease { .. } => {
+        // Return coalesced response (FLIP_DEDUPLICATED)
+    }
+    other => {
+        // Handle cached completion or conflict
+        let _ = other;
+    }
+}
+```
+
+See [Error Catalog: FLIP_DEDUPLICATED](/05-errors/flip-deduplicated/) for operational log interpretation.
+
+---
+
+## HCapTokenV3 & Offline WASM Attenuation
+Source: https://hyperii.pages.dev/03-guides/hcap-offline-delegation/
+Summary: Issue holder-of-key cryptographic capabilities bound to HgeiV3 identities and delegate narrower child tokens offline inside WebAssembly.
+
+> **Plain-English Summary**
+Standard web login tokens act like copied house keys — anyone who steals one can walk right in. HyperII locks each digital pass to the exact device session and lets users mint strictly narrower sub-passes offline inside WebAssembly.
+
+HyperII v3.0 replaces stealable bearer tokens (JWT/OAuth2) with **`HCapTokenV3`** — a **Holder-of-Key cryptographic capability** bound directly to the holder's self-certifying **`HgeiV3`** identity.
+
+<pre class="h2-flow-box" aria-label="HCapTokenV3 Holder Binding and Offline Attenuation">
+Root Issuer ──► Signs Root HCapTokenV3 (scope: admin:rw, audience: Alice HgeiV3)
+                      │
+                      ├── Alice WASM (offline, 0 round-trips) ──► Attenuates Child Token
+                      │                                           (scope: read-only, audience: Worker HgeiV3)
+                      │                                                  │
+                      │                                                  ▼
+                      │                                           Worker Session (HgeiV3 matches) ──► ALLOWED
+                      │
+                      └── Stolen Token Replayed by Attacker Session (HgeiV3 mismatch) ──► HCAP_HOLDER_MISMATCH
+</pre>
+
+## Why Bearer Tokens Fail
+
+If a bearer JWT leaks through a compromised proxy, browser extension, or log file, any remote attacker can replay that token from a different host until expiration.
+
+## Holder-of-Key Enforcement (`HgeiV3`)
+
+Every `HCapTokenV3` embeds the recipient's `audience_hgei` derived from their X-Wing/Ed25519 session keys. On every privileged frame, the server verifies:
+
+1. The token's Ed25519 signature chain back to the trusted issuer.
+2. That the active session's cryptographic `HgeiV3` **exactly matches** the leaf capability's `audience_hgei`.
+3. That the requested opcode is permitted by the capability's attenuated scope and cost budget.
+4. That no token ID in the delegation chain appears in the **512-byte CCBF** revocation filter.
+
+If an attacker steals the serialized token and replays it from another host (for example, from an external attacker session), verification fails immediately with **`HCAP_HOLDER_MISMATCH`** (`74.31 µs/op`).
+
+## Offline WASM Attenuation (Zero Round-Trips)
+
+An authenticated holder can mint a strictly narrower **child capability** locally inside the browser's `@hyperii/client` WebAssembly sandbox without calling the server:
+
+- **Monotonic Narrowing Only:** A child token can only *restrict* allowed opcodes (e.g., from `admin:read+write` to `editorial:read`), *lower* the maximum cost budget, or *shorten* the expiry timestamp.
+- **Anti-Escalation Proof:** Any attempt to widen permissions, extend expiry, or forge a parent signature fails deterministic chain verification on the server.
+- **Delegation Binding:** The parent signs the child token targeting the delegate's `HgeiV3`, so the child token is also holder-bound.
+
+Continue to [CCBF Instant Revocation](/03-guides/ccbf-instant-revocation/) to see how delegated chains are revoked globally in sub-millisecond time.
+
+---
+
+## HCS v3 Contracts
+Source: https://hyperii.pages.dev/03-guides/hcs-contracts/
+Summary: Author, lint, and compile HyperII Contract Specification (HCS v3) files with explicit security annotations, taint policies, and cost budgets.
+
+**HCS v3 (HyperII Contract Specification)** is a declarative schema language that defines operations, binary payload layouts, capability scopes, AI taint boundaries (`tainted<T>`), and human-enclave requirements directly at the protocol layer.
+
+## Why Protocol-Level Contracts Matter
+
+In conventional APIs, security policy is scattered across OpenAPI YAML, web middleware, and ad-hoc controller `if` checks. In HCS v3, security constraints are first-class contract properties validated at compile time and enforced at the wire boundary before business logic runs.
+
+## Example HCS v3 Contract
+
+```txt title="editorial.hcs"
+contract EditorialService v3 {
+  namespace "editorial.dispatch.v3";
+
+  struct TriageSubmission {
+    1: post_id u64;
+    2: external_note tainted<text>;
+  }
+
+  operation create_post {
+    opcode = 10;
+    lane = P1_INTERACTIVE;
+    idempotency = FLIP_FENCED;
+    capability = "editorial:write";
+  }
+
+  operation ai_triage_delete {
+    opcode = 14;
+    lane = P1_INTERACTIVE;
+    capability = "editorial:triage";
+    taint_policy = REQUIRE_SANITIZER("clean_summary");
+    human_enclave = REQUIRED;
+  }
+}
+```
+
+## Validating Contracts via `hyperii-cli`
+
+```bash
+# Lint syntax, opcode uniqueness, and taint safety rules
+hyperii contract lint specs/contracts/commerce_and_agent.hcs
+
+# Compile into deterministic binary contract metadata
+hyperii contract compile specs/contracts/commerce_and_agent.hcs
+```
+
+## Contract Evolution & Flexible Persistence
+
+When pairing HCS v3 binary operations with structured JSONB columns (such as PostgreSQL 18 `metadata_jsonb`), teams can add arbitrary custom application attributes at runtime with zero schema migration while preserving strict cryptographic framing and opcode-level capability checks.
+
+---
+
+## Nginx & TLS Hardening
+Source: https://hyperii.pages.dev/03-guides/nginx-tls-hardening/
+Summary: Configure edge reverse proxies cleanly in front of HyperII WebSocket/binary endpoints without introducing proxy buffering or breaking end-to-end encryption.
+
+HyperII provides **application-layer end-to-end post-quantum encryption** (X-Wing + ChaCha20-Poly1305) inside its binary tunnel. Running TLS 1.3 at Nginx or Cloudflare in front of HyperII adds defense-in-depth transport protection and satisfies browser Secure Context requirements for WebAssembly and WebCrypto APIs.
+
+## Critical Reverse Proxy Settings
+
+When proxying HyperII over HTTPS/WSS through Nginx:
+
+1. **Disable Proxy Buffering** so `P0` control/revocation frames and `P3` streaming exports flush immediately without buffering tens of megabytes in Nginx RAM.
+2. **Preserve WebSocket Upgrade Headers** (`Upgrade` and `Connection "upgrade"`) for the `/hyperii` binary tunnel path.
+3. **Enforce TLS 1.3 and Strict HSTS** while avoiding unnecessary compression (`gzip off;` on binary tunnel paths) to prevent CRIME/BREACH side-channels and wasted CPU on already-encrypted AEAD ciphertext.
+
+## Reference Nginx Server Block
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name app.example.internal;
+
+    ssl_protocols TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # HyperII Encrypted Binary Tunnel
+    location /hyperii {
+        proxy_pass https://hyperii-backend:4000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_buffering off;
+        proxy_request_buffering off;
+        gzip off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+```
+
+## SAN Coverage for Local & Staging Labs
+
+When testing across LAN VMs or container bridges, include `DNS:localhost`, your backend container DNS name, `IP:127.0.0.1`, and your host LAN IP in the leaf certificate Subject Alternative Names (SANs). Never commit private `.key` or `.pem` files to Git.
+
+---
+
+## Golden Conformance Vectors
+Source: https://hyperii.pages.dev/04-specification/conformance-vectors/
+Summary: Normative test vectors (TV-1 through TV-4) and the 57-point HyperII v3.0 certification suite for verifying interoperability across Rust, WASM, C, Python, and TypeScript.
+
+Interoperability across independent implementations is anchored by deterministic **Golden Conformance Vectors (`TV-1`..`TV-4`)** and the **57-point protocol certification matrix (`CONF-001`..`CONF-057`)** built directly into `hyperii-cli`.
+
+## Running the Conformance Suite
+
+```bash
+# Verify deterministic cryptographic & wire vectors
+hyperii verify-vectors
+
+# Execute the full 57-point protocol conformance audit
+hyperii certify
+
+# Run seeded deterministic chaos simulation (5,000 adversarial events)
+hyperii sim 42 5000
+```
+
+## Golden Vector Coverage
+
+| Vector | Normative Coverage |
+| :--- | :--- |
+| **`TV-1`** | `HgeiV3` deterministic BLAKE3 derivation & Bech32m encoding |
+| **`TV-2`** | HES-Aligned v3 zero-copy binary framing & 32-byte compact AEAD envelope |
+| **`TV-3`** | `HCapTokenV3` root issuance, offline monotonic attenuation, and `512 B` CCBF revocation |
+| **`TV-4`** | Layer 5 `Tainted<T>` barrier (`0x05`) & parameter-committed Ed25519 HITL commitment (`0x04`) |
+
+## Workspace Verification Baseline
+
+Every release tag is gated in CI by:
+- **`386` release workspace tests** (`0 failed`, `0 ignored`) across all 12 Rust crates
+- **`57/57` protocol conformance checks** (`hyperii certify`)
+- **`12/12` adversarial security suites** covering AEAD tamper, replay, FLIP retry storms, stolen-token replay, CCBF revoke, taint bypass, and TOCTOU swaps
+- **Cross-platform CI** across Linux, Windows, and macOS plus browser WASM tests in `@hyperii/client`
+
+---
+
+## Versioning & Stability Contract
+Source: https://hyperii.pages.dev/04-specification/versioning-stability-contract/
+Summary: Semantic Versioning, wire-compatibility policy, MSRV guarantee, and release provenance standards for HyperII crates, npm packages, and OCI images.
+
+HyperII adheres strictly to **Semantic Versioning 2.0.0** synchronized across all release artifacts.
+
+## Synchronized Multi-Artifact Versioning
+
+Every Git release tag `vX.Y.Z` (or prerelease `vX.Y.Z-rc.N`) enforces **exact version parity** in CI across:
+
+1. All 12 Rust crates in `[workspace.package]` (`hyperii`, `hyperii-crypto`, `hyperii-hes`, `hyperii-hnx`, `hyperii-hds-hnr`, `hyperii-hcs`, `hyperii-ffi`, `hyperii-bridge`, `hyperii-wasm`, `hyperii-sim`, `hyperii-cli`, `hyperii-xdp`)
+2. The browser WASM & TypeScript SDK (`@hyperii/client`)
+3. The distroless OCI container image (`ghcr.io/hyperii-protocol/hyperii-server:vX.Y.Z`)
+
+If any manifest disagrees with the Git tag, `.github/workflows/release.yml` aborts before publishing any artifact.
+
+## Wire Compatibility & Deprecation Policy
+
+- **Major (`3.x` -> `4.x`):** Permitted to introduce incompatible wire header versions or mandatory cryptographic suite transitions.
+- **Minor (`3.0` -> `3.1`):** Strictly additive opcodes, optional contract fields, and backward-compatible feature flags.
+- **Patch (`3.0.0` -> `3.0.1`):** Security fixes, performance optimizations, and bug fixes with zero breaking API or wire changes.
+- **Pre-releases (`3.0.0-rc.N`):** Published to npm under the `next` dist-tag and marked as GitHub Pre-releases while final OIDC & external-consumer soak checks complete.
+
+## Minimum Supported Rust Version (MSRV)
+
+- **Verified MSRV:** **Rust `1.93`** (enforced via `rust-version = "1.93"` in `Cargo.toml` and verified with `cargo clippy --workspace --all-targets --all-features -- -D warnings`).
+- Bumping MSRV is treated as a deliberate minor-version change documented in `CHANGELOG.md`.
+
+## Zero-Trust Supply-Chain Provenance
+
+All post-bootstrap releases are published exclusively via **GitHub Actions OIDC Trusted Publishing** (zero long-lived `crates.io` or `npm` tokens stored in secrets) with **npm SLSA provenance attestations** and GitHub `release` environment approval gates.
+
+---
+
+## HES-Aligned v3 Wire Format
+Source: https://hyperii.pages.dev/04-specification/wire-format/
+Summary: Normative byte-level specification for HyperII v3.0 compact 32-byte wire overhead, aligned binary framing, and 4-tier CPCP traffic classes.
+
+**HES-Aligned v3 (HyperII Efficient Serialization)** is a fixed-alignment, zero-copy binary framing format engineered for deterministic constant-time parsing (`1.55 ns/op`) with zero heap allocations on hot paths.
+
+## Compact Frame Envelope (32 Bytes Total Overhead)
+
+Every sealed HyperII application frame consists of three contiguous regions:
+
+| Byte Range | Size | Field | Protection |
+| :--- | :---: | :--- | :--- |
+| `[0..16)` | `16 B` | Compact Frame Header (`version`, `flags`, `traffic_class`, `key_epoch`, `packet_number`, `payload_len`) | Authenticated as ChaCha20-Poly1305 **AAD** |
+| `[16..16+N)` | `N B` | HES-Aligned v3 Application Payload | Encrypted ciphertext (`ChaCha20`) |
+| `[16+N..32+N)` | `16 B` | **Poly1305** Authentication Tag (RFC 8439) | Constant-time MAC verification |
+
+Total per-frame wire overhead is **strictly `32 bytes`** (`16-byte` compact header + `16-byte` Poly1305 tag).
+
+## 4-Tier CPCP Traffic Classes
+
+The `traffic_class` header field maps every frame to one of four strict priority lanes:
+
+| Lane | Enum Value | Purpose | Scheduling Guarantee |
+| :--- | :---: | :--- | :--- |
+| **`P0`** | `Control` (`0`) | Handshakes, key rotation, `512 B` CCBF revocation broadcasts | Strict preemptive priority |
+| **`P1`** | `Interactive` (`1`) | User clicks, authenticated mutations, HITL approvals | Never starved by bulk streams |
+| **`P2`** | `Standard` (`2`) | Routine feeds, search queries, paginated reads | Fair weighted queuing |
+| **`P3`** | `Bulk` (`3`) | Large streaming exports (`50 MiB+` archives, telemetry sync) | Yielding background lane (`2.254 MiB` RAM) |
+
+## Zero-Copy Validation Invariants
+
+- All multi-byte integers are encoded in **little-endian** order with natural alignment (zero implicit struct padding).
+- Frames exceeding configured maximum payload bounds or carrying invalid magic/version headers are rejected prior to AEAD decryption or allocation.
+- Every protocol descriptor in `hyperii-hes` is verified at compile time with fixed size assertions and `#![forbid(unsafe_code)]`.
+
+---
+
+## X-Wing Post-Quantum & AEAD Handshake
+Source: https://hyperii.pages.dev/04-specification/xwing-aead-handshake/
+Summary: Cryptographic specification of the hybrid X-Wing (ML-KEM-768 + X25519) key exchange, Proof-of-Possession binding, HgeiV3 identity derivation, and ChaCha20-Poly1305 AEAD.
+
+HyperII v3.0 protects every session against both classical and future quantum adversaries ("Harvest-Now, Decrypt-Later") using the **X-Wing hybrid Key Encapsulation Mechanism** paired with **ChaCha20-Poly1305 AEAD** (RFC 8439).
+
+## Cryptographic Primitives
+
+| Function | Algorithm | Standard / Security Basis |
+| :--- | :--- | :--- |
+| **Hybrid KEM** | **X-Wing** (`ML-KEM-768` + `X25519`) | NIST FIPS 203 lattice KEM + RFC 7748 ECDH |
+| **Authenticated Encryption** | **ChaCha20-Poly1305** | RFC 8439 (`256-bit` key, `96-bit` nonce, `128-bit` tag) |
+| **Identity & Enclave Signatures** | **Ed25519** | RFC 8032 constant-time Edwards-curve signatures |
+| **KDF, Transcript & FLIP Hashing** | **BLAKE3** | Keyed & domain-separated `256-bit` hashing |
+| **Human-Readable Identity Encoding** | **Bech32m** (`HgeiV3`) | BIP-350 error-detecting identity encoding |
+
+## Session Establishment Sequence
+
+1. **Identity Binding (`HgeiV3`):** Both client and server derive their self-certifying `HgeiV3` directly from their transport and handshake public keys via domain-separated BLAKE3 hashing.
+2. **ClientHello + Proof-of-Possession:** The client generates ephemeral X-Wing encapsulation keys and attaches an Ed25519 Proof-of-Possession (PoP) signature binding the client's `HgeiV3` to the handshake transcript.
+3. **ServerHello + X-Wing Encapsulation:** The server validates the client PoP, encapsulates a hybrid shared secret combining both `ML-KEM-768` and `X25519` secrets, signs the transcript, and returns `ServerHello`.
+4. **Directional Key Schedule:** Both endpoints derive independent transmit (`tx`) and receive (`rx`) `ChaCha20-Poly1305` keys via domain-separated BLAKE3 KDF, initializing monotonic packet numbers (`pn = 0`) and the 64-packet sliding anti-replay window.
+
+## Nonce & Key-Epoch Safety
+
+- Nonces are derived deterministically from the monotonic `packet_number` and `key_epoch` — never randomly generated on the wire, eliminating nonce reuse risk.
+- Any single-bit mutation in the `16-byte` AAD header, ciphertext, or `16-byte` Poly1305 tag fails verification in constant time (`AEAD_TAG_FAIL`) without advancing the replay window.
+
+---
+
+## 0x04 — Human Enclave Gate Violation
+Source: https://hyperii.pages.dev/05-errors/0x04-human-enclave/
+Summary: Root cause, TOCTOU defense analysis, and remediation for Layer 5 Human-in-the-Loop (HITL) enclave rejection code 0x04.
+
+**Layer:** Layer 5 — Parameter-Committed Human Enclave (HITL)  
+**Error Code:** `0x04`  
+**Severity:** Critical (Missing approval, expired signature, or TOCTOU parameter swap)  
+**State Mutation:** **Zero**
+
+## 1. What Happened (Plain English)
+
+A high-risk or destructive operation required an explicit human sign-off locked to the exact target item, and the approval was either missing, expired, or did not match the actual target being modified. HyperII aborted the action with zero database changes.
+
+## 2. Exact Wire / Runtime Trigger
+
+An HCS operation flagged `human_enclave = REQUIRED` failed Ed25519 signature verification (`40.42 µs/op`) over the canonical BLAKE3 commitment (`domain_separator || action_name || target_resource_id || nonce(16B) || expires_at_ms`). Common triggers:
+
+- **TOCTOU Parameter Swap:** A human approved `target_id = 1`, and a compromised agent or proxy swapped the request to `target_id = 99`.
+- **Missing Approval Bundle:** An automated workflow invoked a guarded mutation without attaching a human Ed25519 approval.
+- **Expired Approval Window:** `expires_at_ms` elapsed before server verification.
+
+## 3. How to Fix (Client & Server)
+
+- **Client:** Compute the commitment digest with `computeHitlCommitDigest(...)` over the exact final `action_name`, `target_resource_id`, fresh `16 B` nonce, and short future `expires_at_ms`, then sign with the authorized human enclave key (`signHitlApproval(...)`).
+- **Server / Operator:** Inspect the structured audit log (`session_hgei`, `action_name`, `target_id`). If unexpected parameter mutation is detected, revoke the calling AI agent's `HCapTokenV3` immediately via the `512 B` CCBF.
+
+## 4. How to Verify the Fix
+
+- Submit a freshly signed approval matching the exact target ID and confirm the mutation commits cleanly.
+- Submit the same signature with a modified target ID and confirm Layer 5 deterministically returns `0x04` with zero rows modified.
+
+---
+
+## 0x05 — AI Taint Provenance Violation
+Source: https://hyperii.pages.dev/05-errors/0x05-ai-taint/
+Summary: Root cause and remediation for Layer 5 contract-enforced Tainted<T> provenance barrier rejection code 0x05.
+
+**Layer:** Layer 5 — AI Taint Provenance Barrier  
+**Error Code:** `0x05`  
+**Severity:** High (Unsanitized untrusted data reached privileged sink)  
+**State Mutation:** **Zero**
+
+## 1. What Happened (Plain English)
+
+Untrusted outside text (such as a user submission, web scrape, or external prompt) tried to enter a privileged action without first passing through an approved sanitizer. HyperII blocked it structurally — even if the text looked completely polite and contained no attack keywords.
+
+## 2. Exact Wire / Runtime Trigger
+
+A payload field declared `tainted<T>` in the `.hcs` contract was passed into a privileged sink via `Tainted::into_trusted_sink(None)` (or with an unauthorized sanitizer policy). Security is enforced by cryptographic provenance types rather than keyword blacklists.
+
+## 3. How to Fix (Client & Server)
+
+- **Client / AI Agent:** Route untrusted inputs through an approved, whitelisted sanitizer policy declared in the operation's `.hcs` contract before requesting privileged execution.
+- **Server:** Never unwrap `Tainted<T>` with raw string extraction; require an explicit sanitizer (`into_trusted_sink(Some(approved_sanitizer))`) and pair destructive AI sinks with a Layer 5 Human Enclave (`0x04`) approval gate.
+
+## 4. How to Verify the Fix
+
+- Send benign untrusted text with sanitizer policy `none` and confirm the server still rejects it with `0x05` and zero database writes.
+- Route the input through the contract-approved sanitizer (and attach a valid `0x04` Human Enclave signature for destructive sinks) and confirm execution succeeds.
+
+---
+
+## AEAD_TAG_FAIL
+Source: https://hyperii.pages.dev/05-errors/aead-tag-fail/
+Summary: Root cause, security interpretation, and remediation for Layer 1 ChaCha20-Poly1305 authentication failures.
+
+**Layer:** Layer 1 — Post-Quantum Wire Armor  
+**Severity:** High (Active tampering or key desynchronization)  
+**State Mutation:** **Zero** (frame dropped prior to replay-window advance or deserialization)
+
+## 1. What Happened (Plain English)
+
+HyperII detected that an incoming encrypted message was modified in transit or sealed with the wrong session key. The message was dropped immediately before any application code or database query ran.
+
+## 2. Exact Wire / Runtime Trigger
+
+Constant-time **ChaCha20-Poly1305** (RFC 8439) verification failed over the frame's `16-byte` AAD header, encrypted payload, and `16-byte` Poly1305 authentication tag. Common triggers:
+
+- **Active MITM / Bit Flip:** A proxy (such as Burp Suite) or network attacker flipped one or more bits in the encrypted binary frame.
+- **Mismatched Session Epoch:** The client sent a frame encrypted under a stale or restarted handshake session.
+- **Proxy Payload Mutation:** A misconfigured reverse proxy applied compression or text transcoding to binary WebSocket frames.
+
+## 3. How to Fix (Client & Server)
+
+- **Client:** Re-establish a clean X-Wing session (`await HyperIIClient.create()`) if the upstream server restarted or network corruption broke synchronization.
+- **Server / Proxy:** Confirm your reverse proxy follows [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/) (`gzip off`, `proxy_buffering off`, raw binary WebSocket passthrough). If isolated to a single external attacker IP, block that source at your edge WAF — active sessions remain unaffected.
+
+## 4. How to Verify the Fix
+
+- Confirm normal traffic roundtrips with zero `AEAD_TAG_FAIL` increments in your OpenTelemetry/Prometheus metrics.
+- Confirm golden vector validation passes locally (`hyperii verify-vectors`).
+
+---
+
+## FLIP_DEDUPLICATED
+Source: https://hyperii.pages.dev/05-errors/flip-deduplicated/
+Summary: Layer 2 FLIP idempotency signal explaining how HyperII coalesces duplicate API retries, prevents double writes, and returns cached receipts cleanly.
+
+**Layer:** Layer 2 — FLIP Fenced Lease-Idempotency  
+**Severity:** Safe / Informational (Successful duplicate protection)  
+**State Mutation:** **Exactly One** (duplicate retries coalesced cleanly)
+
+## 1. What Happened (Plain English)
+
+A client sent the exact same action more than once (for example, from a double-click or a mobile retry storm). HyperII recognized the duplicate automatically, committed the database change **once**, and safely coalesced the extra attempts.
+
+## 2. Exact Wire / Runtime Trigger
+
+A newly sealed frame arrived whose **FLIP lease nonce and 32-byte BLAKE3 content digest** matched an active in-flight lease (`FlipDecision::CoalesceInFlightLease`) or a recently completed lease inside the TTL window.
+
+## 3. How to Fix (Client & Server)
+
+- **Client (Normal Retries):** Treat `FLIP_DEDUPLICATED` as a safe idempotent outcome — do not alarm the user or generate a new nonce for the same logical submission.
+- **Client (Bug Check):** Ensure your client generates a **new unique FLIP nonce** for each *distinct* user action. Reusing a nonce with a *different* BLAKE3 payload digest triggers a lease conflict rejection.
+- **Server:** Ensure `FlipGatekeeper` lease TTLs cover your worst-case mobile retry window (e.g., `60_000 ms`).
+
+## 4. How to Verify the Fix
+
+- Send a `5×` concurrent burst with the same FLIP nonce and payload; verify `1` database row is committed and `4` requests resolve with `FLIP_DEDUPLICATED`.
+- Send two distinct mutations with unique nonces and confirm both execute with `FlipDecision::ExecuteFirstTime`.
+
+---
+
+## HCAP_HOLDER_MISMATCH
+Source: https://hyperii.pages.dev/05-errors/hcap-holder-mismatch/
+Summary: Layer 4 capability-binding error explaining why HyperII blocks stolen HCapTokenV3 tokens when presented from an unauthorized HgeiV3 session.
+
+**Layer:** Layer 4 — Cryptographic Capabilities  
+**Severity:** High (Suspected stolen-token replay)  
+**State Mutation:** **Zero**
+
+## 1. What Happened (Plain English)
+
+Someone presented an access pass (`HCapTokenV3`) that belongs to a **different device or session**. Unlike a standard JWT, HyperII refuses to accept a copied token from another host and blocks the request immediately.
+
+## 2. Exact Wire / Runtime Trigger
+
+During Layer 4 verification (`74.31 µs/op`), the `audience_hgei` embedded inside the leaf `HCapTokenV3` did not match the cryptographic `HgeiV3` identity authenticated during the active X-Wing session handshake. Common triggers:
+
+- **Stolen Token Replay:** An attacker copied a serialized token from a victim browser and replayed it from an attacker session.
+- **Delegation Binding Bug:** Offline WASM attenuation accidentally bound the child token to the parent's `HgeiV3` instead of the target worker's `HgeiV3`.
+
+## 3. How to Fix (Client & Server)
+
+- **Client:** When attenuating a delegated child capability offline in WASM, pass the exact recipient's `HgeiV3` as `audience_hgei`. Never share a session's root token across separate browser tabs or hosts with distinct session keys.
+- **Server / Operator:** If observed from an unexpected source IP, treat the exposed `token_id` as compromised and immediately revoke it via the `512 B` [CCBF kill switch](/03-guides/ccbf-instant-revocation/).
+
+## 4. How to Verify the Fix
+
+- Re-issue or attenuate the capability targeting the active client's exact `HgeiV3` (`client.hgei`) and confirm the privileged operation succeeds.
+- Replay the same token from a second `HyperIIClient` instance and confirm it deterministically rejects with `HCAP_HOLDER_MISMATCH`.
+
+---
+
+## HCAP_REVOKED_CCBF
+Source: https://hyperii.pages.dev/05-errors/hcap-revoked-ccbf/
+Summary: Root cause and operational response for Layer 4 512-byte Cascading Bloom Filter revocation rejections.
+
+**Layer:** Layer 4 — CCBF Instant Revocation  
+**Severity:** High (Attempted use of revoked capability or delegated descendant)  
+**State Mutation:** **Zero**
+
+## 1. What Happened (Plain English)
+
+The client attempted to use an access pass that has been cancelled by an administrator or security monitor (or derived from a cancelled parent pass). HyperII blocked the request globally in under a millisecond.
+
+## 2. Exact Wire / Runtime Trigger
+
+Layer 4 verification (`74.31 µs/op`) matched either the leaf `HCapTokenV3` ID or an ancestor `token_id` in the delegation chain against the active **`512-byte` Cascading Bloom Filter (CCBF)** broadcast over CPCP Lane `P0`.
+
+## 3. How to Fix (Client & Server)
+
+- **Client:** Clear the revoked capability bundle from memory, prompt the user to re-authenticate, establish a fresh X-Wing session, and request a newly minted root `HCapTokenV3`.
+- **Server / Operator:** Expected defense after a security kill-switch event — verify the `HCAP_REVOKED_CCBF` metric increments and confirm no downstream handlers were invoked.
+
+## 4. How to Verify the Fix
+
+- Confirm the old token (and any offline-attenuated child tokens minted from it) still fail with `HCAP_REVOKED_CCBF`.
+- Confirm a freshly minted token on a new authenticated session succeeds cleanly.
+
+---
+
+## Error Reference Explorer
+Source: https://hyperii.pages.dev/05-errors/
+Summary: Interactive catalog and complete normative index of HyperII v3.0 deterministic protocol error signals across Layers 1 through 5.
+
+HyperII emits **deterministic, structured security and protocol error signals** mapped directly to the five defense layers. Every rejection is fail-closed and guarantees **zero partial state mutation**.
+
+See the interactive Error Catalog pages under /05-errors/ for full remediation guides.
+
+## Complete Summary Table
+
+| Error Signal | Layer | Category | Immediate Meaning |
+| :--- | :---: | :--- | :--- |
+| [`AEAD_TAG_FAIL`](/05-errors/aead-tag-fail/) | Layer 1 | Wire Confidentiality & Integrity | `ChaCha20-Poly1305` authentication tag mismatch (tampered bit or wrong session key) |
+| [`REPLAY_DROPPED`](/05-errors/replay-dropped/) | Layer 2 | Wire Anti-Replay | Duplicate or stale packet sequence number outside 64-packet sliding window |
+| [`FLIP_DEDUPLICATED`](/05-errors/flip-deduplicated/) | Layer 2 | Idempotency Fencing | Duplicate concurrent mutation coalesced into active BLAKE3 FLIP lease |
+| [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/) | Layer 4 | Holder-of-Key Authorization | Presented `HCapTokenV3` `audience_hgei` does not match active session identity |
+| [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/) | Layer 4 | Instant Revocation | Capability (or an ancestor in its chain) matched the `512 B` CCBF revocation filter |
+| [`0x04`](/05-errors/0x04-human-enclave/) | Layer 5 | Human Enclave (HITL) | Missing, expired, or parameter-mismatched (TOCTOU) Ed25519 human approval |
+| [`0x05`](/05-errors/0x05-ai-taint/) | Layer 5 | AI Taint Provenance | Unsanitized `Tainted<T>` payload attempted to reach a privileged execution sink |
+
+Select any error code card or table link above for root-cause analysis, attacker vs. legitimate-bug diagnosis, and exact remediation steps.
+
+---
+
+## REPLAY_DROPPED
+Source: https://hyperii.pages.dev/05-errors/replay-dropped/
+Summary: Layer 2 anti-replay error explaining how HyperII's 64-packet sliding window detects and drops duplicated or out-of-window wire frames automatically.
+
+**Layer:** Layer 2 — Wire Anti-Replay  
+**Severity:** Medium (Replay attack or severe network duplication)  
+**State Mutation:** **Zero**
+
+## 1. What Happened (Plain English)
+
+An incoming encrypted packet carried a sequence number that the server has already processed (or that arrived too late behind newer packets). HyperII discarded the duplicate packet so captured traffic cannot be replayed.
+
+## 2. Exact Wire / Runtime Trigger
+
+The decrypted frame's `packet_number` either already had its bit set in the **64-packet sliding anti-replay window** or fell below `highest_seen_pn - 63`. Common triggers:
+
+- **Captured Frame Replay:** An attacker recorded valid encrypted bytes on the wire and re-injected them.
+- **Extreme Packet Reordering (`> 64` frames):** A severely delayed packet on a lossy link arrived outside the 64-packet sliding window.
+
+## 3. How to Fix (Client & Server)
+
+- **Client:** Never re-send previously encrypted ciphertext bytes when retrying an application request. Always call `sealFrame(...)` to mint a fresh monotonic `packet_number` carrying the same **FLIP** idempotency key.
+- **Server:** No change required during security audits — `REPLAY_DROPPED` confirms Layer 2 anti-replay is working as designed.
+
+## 4. How to Verify the Fix
+
+- Trigger a legitimate application retry and confirm it advances the wire `packet_number` while returning `FLIP_DEDUPLICATED` (not `REPLAY_DROPPED`).
+- Confirm replay-attack tests increment the `REPLAY_DROPPED` counter with zero duplicate database commits.
+
+---
+
+## Licensing & Governance
+Source: https://hyperii.pages.dev/06-operations/licensing-governance/
+Summary: Dual Apache-2.0 OR MIT open-source licensing, OpenSSF governance model, contribution rules, and version maintenance policy for HyperII v3.0.0.
+
+## Dual License (`Apache-2.0 OR MIT`)
+
+All HyperII Rust crates (`hyperii` and its workspace member crates), the `@hyperii/client` WebAssembly/TypeScript SDK, container definitions, and documentation are dual-licensed under your choice of:
+
+- **Apache License, Version 2.0** (`LICENSE-APACHE`)
+- **MIT License** (`LICENSE-MIT`)
+
+This dual-license model matches the standard Rust ecosystem convention, offering explicit patent grants under Apache-2.0 alongside maximal permissive compatibility under MIT.
+
+## Contribution Standard
+
+All contributions to `hyperii-protocol/hyperii` are intentionally submitted for inclusion under the dual `Apache-2.0 OR MIT` license without additional terms or conditions, per Clause 5 of the Apache-2.0 license.
+
+### Pull Request Quality Gates
+
+Before merging to `main`, every change must pass:
+1. `cargo fmt --all -- --check`
+2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+3. `cargo test --workspace --release --locked`
+4. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`
+5. `@hyperii/client` WASM + TypeScript build and test suite
+6. `docs-site` Astro Starlight clean production build
+7. Zero `unsafe` code added to protocol crates (`#![forbid(unsafe_code)]`)
+
+## Repository Governance Documents
+
+- [`CONTRIBUTING.md`](https://github.com/hyperii-protocol/hyperii/blob/main/CONTRIBUTING.md) — Environment setup, Conventional Commits, and pre-PR gates
+- [`GOVERNANCE.md`](https://github.com/hyperii-protocol/hyperii/blob/main/GOVERNANCE.md) — Maintainer governance, RFC process, and SemVer stability contract
+- [`MAINTAINERS.md`](https://github.com/hyperii-protocol/hyperii/blob/main/MAINTAINERS.md) — Core maintainers and subsystem ownership
+- [`ROADMAP.md`](https://github.com/hyperii-protocol/hyperii/blob/main/ROADMAP.md) — Post-GA LTS maintenance and `v3.x` horizon
+- [`CODE_OF_CONDUCT.md`](https://github.com/hyperii-protocol/hyperii/blob/main/CODE_OF_CONDUCT.md) — Contributor Covenant v2.1
+- [`SUPPORT.md`](https://github.com/hyperii-protocol/hyperii/blob/main/SUPPORT.md) — Support channels and issue routing
+- [`CITATION.cff`](https://github.com/hyperii-protocol/hyperii/blob/main/CITATION.cff) — Academic and industry citation metadata
+
+---
+
+## Observability & Structured Logging
+Source: https://hyperii.pages.dev/06-operations/observability-logging/
+Summary: Monitor HyperII v3.0 latency, RAM, CPCP priority lanes, and five-layer security events with OpenTelemetry, Prometheus, and Grafana LGTM.
+
+HyperII is built for zero-blindspot observability using **OpenTelemetry (OTLP)**, **Prometheus**, and **Grafana LGTM** (`docker_stats`, structured JSON logs, and per-layer security counters).
+
+## Key Telemetry Signals to Dashboards
+
+| Category | Signals to Monitor | Healthy Production Target |
+| :--- | :--- | :--- |
+| **Throughput & Latency** | Request rate (`req/s`), `p50` / `p95` / `p99` frame latency | `< 20 ms` p95 under `1.0 vCPU` saturation |
+| **Resource Envelope** | Container RSS RAM, CPU throttling (`ms/s`), open tunnels | `< 64 MiB` steady-state RAM; `0 ms/s` throttling |
+| **Layer 1 & 2 Security** | `AEAD_TAG_FAIL`, `REPLAY_DROPPED`, `FLIP_DEDUPLICATED` | Alert on spikes in `AEAD_TAG_FAIL` or `REPLAY_DROPPED` |
+| **Layer 4 Capabilities** | `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`, CCBF epoch | Immediate alert on `HCAP_HOLDER_MISMATCH` |
+| **Layer 5 AI Safety** | `0x05` Taint rejections, `0x04` Enclave rejections | Audit trail persisted for every `0x04` / `0x05` event |
+
+## Structured Security Logging Best Practices
+
+- Emit structured JSON logs containing `event_code`, `layer`, `session_hgei`, `opcode`, and `decision` — **never** log plaintext payloads, raw `HCapTokenV3` secrets, X-Wing private keys, or `.env` credentials.
+- Alert on sustained `AEAD_TAG_FAIL` or `HCAP_HOLDER_MISMATCH` bursts per source IP to detect active MITM or credential-stuffing probes.
+- Track `P3` bulk export memory separately from `P1` interactive latency to verify CPCP priority isolation continuously.
+
+---
+
+## Production Runbook
+Source: https://hyperii.pages.dev/06-operations/production-runbook/
+Summary: Day-2 operational runbook for deploying, rotating keys, revoking compromised capabilities, and verifying HyperII v3.0 in production.
+
+This runbook covers routine production operations and incident response for HyperII v3.0 deployments.
+
+## Pre-Deployment Verification Checklist
+
+1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) and verify `@hyperii/client` SLSA provenance:
+   ```bash
+   npm audit signatures
+   npm view @hyperii/client@3.0.0 dist.attestations --json
+   ```
+2. Run built-in self-verification before shifting traffic:
+   ```bash
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+   ```
+3. Verify reverse proxy has `proxy_buffering off` and `gzip off` on `/hyperii`.
+4. Confirm database connection pool limits match container memory quotas (`512 MiB` minimum recommended).
+
+## Incident Response Procedures
+
+### Compromised Client Device or Delegated Token
+1. Identify the compromised root or child `token_id` from structured session logs.
+2. Issue a **CCBF revocation** on CPCP Lane `P0`.
+3. Confirm subsequent requests from the compromised token return `HCAP_REVOKED_CCBF` within `< 1 ms`.
+
+### Elevated `AEAD_TAG_FAIL` Alerts
+1. Correlate source IP addresses against edge proxy logs.
+2. Verify no intermediate load balancer or WAF rule was enabled with payload rewriting or WebSocket compression on `/hyperii`.
+3. If isolated to a single external source, block the source IP at the edge WAF; HyperII sessions remain unharmed.
+
+### Repeated `0x04` (TOCTOU) or `0x05` (AI Taint) Violations
+1. Capture the offending `session_hgei`, `action_name`, and target resource ID from the audit log.
+2. Revoke the associated AI agent's `HCapTokenV3` via CCBF immediately if unexpected parameter mutation (`0x04`) is observed.
+3. Inspect the upstream triage pipeline to verify no unsanitized prompt stream is bypassing the contract sanitizer.
+
+---
+
+## Security Policy & Responsible Disclosure
+Source: https://hyperii.pages.dev/06-operations/security-policy/
+Summary: Vulnerability reporting channel, cryptographic security guarantees, and zero-trust supply-chain practices for HyperII v3.0.
+
+Security is the primary design axis of HyperII v3.0. All core protocol crates enforce `#![forbid(unsafe_code)]`, with `unsafe` isolated strictly to C-FFI (`hyperii-ffi`) and optional kernel-bypass (`hyperii-xdp`) boundaries.
+
+## Reporting a Vulnerability
+
+**Do NOT open public GitHub issues for suspected security vulnerabilities.**
+
+Please report all suspected cryptographic flaws, wire-parsing issues, capability bypasses, or AI-guard regressions privately via **GitHub Private Vulnerability Reporting**:
+
+- **Private Advisory Portal:** `https://github.com/hyperii-protocol/hyperii/security/advisories/new`
+
+### Response Targets
+
+| Milestone | Target SLA |
+| :--- | :--- |
+| Initial Acknowledgment | Within **48 hours** |
+| Triage & Severity Assessment | Within **5 business days** |
+| Coordinated Patch & Advisory | Prioritized based on CVSS severity |
+
+## Supported Versions
+
+| Version | Security Updates |
+| :--- | :---: |
+| `3.0.x` (`v3.0.0` GA) | Supported |
+| `< 3.0.0` (pre-releases & drafts) | Unsupported |
+
+## Zero-Trust Release Supply Chain
+
+- **No Static Registry Tokens:** Official releases on `crates.io` and `npmjs.com` use **GitHub Actions OIDC Trusted Publishing** locked to `hyperii-protocol/hyperii`, `.github/workflows/release.yml`, and the protected `release` environment.
+- **SLSA Provenance:** `@hyperii/client` publishes verifiable npm SLSA provenance attestations bound to the exact GitHub commit and workflow run.
+- **Automated Auditing:** CI executes `cargo-deny`, `clippy -D warnings`, `#![forbid(unsafe_code)]` enforcement checks, golden vector verification, and deterministic chaos testing on every push.
+
+### Verify Published `v3.0.0` GA Provenance Locally
+
+```bash
+# Verify npm SLSA Build Level 3 provenance attestation & Sigstore signatures
+npm audit signatures
+npm view @hyperii/client@3.0.0 dist.attestations --json
+
+# Verify GitHub SLSA v1.0 build provenance on release artifacts
+gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
+```
+
+---
+
+## Recipe: Add a New Protocol Operation
+Source: https://hyperii.pages.dev/07-agents/recipe-add-operation/
+Summary: Deterministic step-by-step recipe for developers and AI coding agents to define, implement, and test a new HyperII v3.0 operation safely.
+
+Use this checklist when adding a new binary operation to a HyperII service.
+
+## Step 1 — Declare the Operation in HCS v3
+
+Add the operation to your `.hcs` contract with an explicit unique opcode, CPCP priority lane, capability scope, and idempotency policy:
+
+```txt title="records.hcs"
+operation archive_record {
+  opcode = 22;
+  lane = P1_INTERACTIVE;
+  idempotency = FLIP_FENCED;
+  capability = "records:archive";
+  human_enclave = OPTIONAL;
+}
+```
+
+Validate with `hyperii contract lint` and `hyperii contract compile`.
+
+## Step 2 — Enforce Layer 2 & Layer 4 in Rust Handler
+
+1. Verify the active session's `HCapTokenV3` permits `"records:archive"` and is not present in the `512-byte` CCBF (`74.31 µs/op`).
+2. For state-mutating operations, pass `(nonce, blake3_payload_digest, now_ms, ttl_ms)` into `FlipGatekeeper::check_and_fence` so concurrent retries coalesce cleanly (`FLIP_DEDUPLICATED`).
+3. Keep the module `#![forbid(unsafe_code)]` with zero panics or `.unwrap()` calls on untrusted wire input.
+
+## Step 3 — Expose Typed Method in `@hyperii/client` Transport
+
+Add a typed TypeScript method inside your single transport adapter calling `client.sealFrame(TrafficClass.Interactive, payload)` and returning the decoded response.
+
+## Step 4 — Required Automated Tests
+
+Before completing the change, add and verify:
+- Happy-path execution test
+- `HCAP_HOLDER_MISMATCH` and `HCAP_REVOKED_CCBF` rejection tests
+- `5×` concurrent FLIP retry deduplication test (asserting exactly `1` committed side effect)
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings` + `cargo test --workspace --release`
+
+---
+
+## Recipe: Migrate a Legacy REST Endpoint
+Source: https://hyperii.pages.dev/07-agents/recipe-migrate-rest/
+Summary: Step-by-step recipe for migrating an existing REST/JSON endpoint to HyperII v3.0 behind a single transport boundary without breaking UI components or PostgreSQL schemas.
+
+Use this recipe to migrate an existing HTTP/REST + JWT endpoint to HyperII v3.0 incrementally.
+
+## Step 1 — Inventory Endpoint Contract & Database Side Effects
+
+Document the endpoint's:
+- Request fields, response fields, and PostgreSQL tables (including any `JSONB` columns like `metadata_jsonb`)
+- Whether it mutates state (requires Layer 2 **FLIP** lease fencing)
+- Required authorization role (maps to a Layer 4 **`HCapTokenV3`** capability)
+- Whether AI or destructive execution is involved (requires Layer 5 **`0x05`** / **`0x04`**)
+
+## Step 2 — Extract Frontend Transport Interface
+
+Move all `fetch(...)` and `WebSocket` calls for the endpoint out of React/Vue components into a single typed `Transport` interface. Keep component props and return types 100% identical.
+
+## Step 3 — Implement the HyperII Binary Operation
+
+1. Assign a unique opcode and CPCP lane (`P1` for interactive writes, `P2` for reads, `P3` for bulk streams).
+2. Implement the Rust handler reusing the exact same PostgreSQL schema and `JSONB` columns.
+3. Wire the `@hyperii/client` WASM driver inside the new `Transport` implementation using `client.sealFrame(...)` and `client.openFrame(...)`.
+
+## Step 4 — Parity & Security Verification
+
+- Confirm UI behavior and database rows are byte-for-byte consistent between Legacy and HyperII.
+- Confirm plaintext JSON is no longer visible in proxy inspection (Layer 1 X-Wing + AEAD).
+- Confirm `5×` concurrent mutation retries produce exactly `1` PostgreSQL row (Layer 2 FLIP).
+- Confirm stolen token replay from another session fails with `HCAP_HOLDER_MISMATCH` (Layer 4).
+
+---
+
+## Recipe: Wire a Human Enclave Gate (0x04)
+Source: https://hyperii.pages.dev/07-agents/recipe-wire-human-enclave/
+Summary: Step-by-step recipe for binding a destructive or AI-triggered operation to a parameter-committed Ed25519 Human-in-the-Loop enclave approval.
+
+Use this recipe whenever an operation performs a destructive, financial, or AI-proposed state mutation that must be immune to indirect prompt injection and TOCTOU parameter swaps.
+
+## Step 1 — Mark Untrusted Inputs `Tainted<T>` (`0x05`)
+
+Wrap any external prompt, comment, webhook, or user note in `Tainted<T>`. Require an explicit registered sanitizer (`Tainted::into_trusted_sink(Some(sanitizer))`) before passing text to downstream logic so unsanitized calls fail closed with **`0x05`**.
+
+## Step 2 — Sign Parameter Commitment in Browser (`@hyperii/client`)
+
+Compute the deterministic BLAKE3 commitment over the **exact execution parameters** — never a vague text summary:
+
+```ts
+const digest = computeHitlCommitDigest(
+  'DELETE_RECORD',
+  recordId,
+  randomNonce16Bytes,
+  BigInt(Date.now() + 60_000),
+);
+const signature = signHitlApproval(approverPrivateKey32, digest);
+```
+
+## Step 3 — Verify Commitment on Server Before Executing Side Effect
+
+On the Rust server, recompute the BLAKE3 commitment directly from the **actual parsed execution parameters** (`action`, `recordId`, `nonce`, `expires_at_ms`) and verify the Ed25519 signature against the trusted approver public key (`40.42 µs/op`):
+
+- Reject missing, expired, or invalid signatures immediately with **`0x04`** before opening any database transaction.
+- Record used `nonce` values until `expires_at_ms` to prevent approval replay.
+
+## Step 4 — Mandatory Adversarial Verification
+
+1. **Benign Unsanitized Text Test:** Submit benign text with sanitizer policy `none` -> assert **`0x05`** and `0` rows modified.
+2. **TOCTOU Swap Test:** Generate a valid approval for `recordId = "1"`, mutate the request to `recordId = "99"` -> assert **`0x04`** and `0` rows modified.
+3. **Valid Approval Test:** Submit matching parameters with fresh nonce and valid Ed25519 signature -> assert success.
+
+---
+
+## Using AI Coding Agents with HyperII
+Source: https://hyperii.pages.dev/07-agents/using-ai-agents/
+Summary: Machine-readable guidance, AGENTS.md conventions, and llms.txt index for autonomous coding agents working on or integrating with HyperII v3.0.
+
+HyperII ships first-class, machine-readable context files so AI coding assistants (Claude Code, Cursor, Antigravity, Copilot Workspace, Codex, etc.) follow HyperII's cryptographic and architectural invariants automatically.
+
+## Machine-Readable Entry Points
+
+- **Repository Instructions:** [`AGENTS.md`](https://github.com/hyperii-protocol/hyperii/blob/main/AGENTS.md) (also mirrored at `/AGENTS.md` on this documentation site)
+- **LLM Documentation Index:** [`/llms.txt`](/llms.txt) — concise, token-efficient map of every normative HyperII documentation page
+
+## Non-Negotiable Rules for AI Agents
+
+When instructing an AI coding agent to integrate or modify HyperII code, enforce these five invariants:
+
+1. **Preserve `#![forbid(unsafe_code)]`:** Never add `unsafe` blocks outside `hyperii-ffi` or `hyperii-xdp`.
+2. **Never Disable Security Layers:** Do not bypass `AEAD` verification, `FLIP` idempotency, `HCapTokenV3` holder binding, `Tainted<T>` sanitization (`0x05`), or Ed25519 HITL commitment checks (`0x04`) to make a test pass.
+3. **Never Hardcode or Log Secrets:** Never read, print, or commit `.env` secrets, private keys, or registry tokens.
+4. **Maintain Version Parity:** Keep `[workspace.package].version`, pinned `=X.Y.Z` internal path dependencies, `crates/hyperii/src/lib.rs`, and `packages/client/package.json` strictly synchronized.
+5. **Run Full Verification Before Completion:** Always verify `cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace --release`, and `npm test` inside `packages/client`.
+
+## Agent-Ready Engineering Recipes
+
+- [Recipe: Add a New Protocol Operation](/07-agents/recipe-add-operation/)
+- [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/)
+- [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/)
+
+---

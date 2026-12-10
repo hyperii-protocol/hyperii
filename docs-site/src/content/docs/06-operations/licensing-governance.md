@@ -1,6 +1,6 @@
 ---
 title: Licensing & Governance
-description: Dual Apache-2.0 OR MIT open-source licensing and contribution governance for HyperII v3.0.
+description: Dual Apache-2.0 OR MIT open-source licensing, OpenSSF governance model, contribution rules, and version maintenance policy for HyperII v3.0.0.
 ---
 
 ## Dual License (`Apache-2.0 OR MIT`)

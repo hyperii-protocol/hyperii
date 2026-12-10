@@ -1,6 +1,6 @@
 ---
 title: FLIP_DEDUPLICATED
-description: Operational meaning of Layer 2 Fenced Lease-Idempotency Protocol coalescing events.
+description: Layer 2 FLIP idempotency signal explaining how HyperII coalesces duplicate API retries, prevents double writes, and returns cached receipts cleanly.
 ---
 
 **Layer:** Layer 2 — FLIP Fenced Lease-Idempotency  

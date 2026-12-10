@@ -1,6 +1,6 @@
 ---
 title: REPLAY_DROPPED
-description: Root cause and handling for Layer 2 64-packet sliding anti-replay window rejections.
+description: Layer 2 anti-replay error explaining how HyperII's 64-packet sliding window detects and drops duplicated or out-of-window wire frames automatically.
 ---
 
 **Layer:** Layer 2 — Wire Anti-Replay  
