@@ -3,24 +3,23 @@ const { starlightRoute } = Astro.locals;
 const { entry, editUrl, id } = starlightRoute;
 
 const sectionMap: Record<string, string> = {
-  '01-overview': 'Overview',
-  '02-quickstarts': 'Quickstarts',
-  '03-guides': 'Engineering Guides',
-  '04-specification': 'Protocol Specification',
-  '05-errors': 'Error Catalog',
-  '06-operations': 'Operations & Governance',
-  '07-agents': 'AI Agent Recipes',
+  '01-overview': 'OVERVIEW',
+  '02-quickstarts': 'QUICKSTARTS',
+  '03-guides': 'ENGINEERING GUIDES',
+  '04-specification': 'PROTOCOL SPEC',
+  '05-errors': 'ERROR CATALOG',
+  '06-operations': 'OPERATIONS',
+  '07-agents': 'AI AGENT RECIPES',
 };
 
 const firstSegment = (id || '').split('/')[0] ?? '';
-const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
+const sectionLabel = sectionMap[firstSegment] ?? 'DOCUMENTATION';
 ---
 
 <div class="h2-page-header">
   <div class="h2-page-meta">
-    <span class="h2-section-pill">{sectionLabel}</span>
-    <span class="h2-meta-sep" aria-hidden="true">/</span>
-    <span class="h2-release-tag">v3.0.0-rc.1</span>
+    <span class="h2-section-tag">{sectionLabel}</span>
+    <span class="h2-release-tag">V3.0.0-RC.1</span>
   </div>
 
   <h1 id="_top" class="h2-page-title">{entry.data.title}</h1>
@@ -36,40 +35,26 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
       data-copy-page-text
       aria-label="Copy documentation page content to clipboard"
     >
-      <svg class="h2-ico-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+      <svg class="h2-ico-copy" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="9" y="9" width="13" height="13"></rect>
+        <path d="M5 15H4V4h11v1"></path>
       </svg>
-      <svg class="h2-ico-done" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <svg class="h2-ico-done" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
         <polyline points="20 6 9 17 4 12"></polyline>
       </svg>
-      <span class="h2-util-label">Copy Page Text</span>
+      <span class="h2-util-label">Copy Page</span>
     </button>
 
     <a href="/llms.txt" class="h2-util-link h2-touch-target" target="_blank" rel="noopener noreferrer">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-        <polyline points="14 2 14 8 20 8"></polyline>
-        <line x1="8" y1="13" x2="16" y2="13"></line>
-        <line x1="8" y1="17" x2="13" y2="17"></line>
-      </svg>
       <span>llms.txt</span>
     </a>
 
     <a href="/AGENTS.md" class="h2-util-link h2-touch-target" target="_blank" rel="noopener noreferrer">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="14" rx="2"></rect>
-        <path d="M8 21h8M12 18v3M8 10l2 2-2 2M13 14h3"></path>
-      </svg>
       <span>AGENTS.md</span>
     </a>
 
     {editUrl && (
       <a href={editUrl.href} class="h2-util-link h2-touch-target" target="_blank" rel="noopener noreferrer">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-        </svg>
         <span>Edit on GitHub</span>
       </a>
     )}
@@ -89,10 +74,10 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
         if (label) label.textContent = 'Copied';
         window.setTimeout(() => {
           btn.classList.remove('is-copied');
-          if (label) label.textContent = 'Copy Page Text';
+          if (label) label.textContent = 'Copy Page';
         }, 1800);
       } catch {
-        if (label) label.textContent = 'Copy Failed';
+        if (label) label.textContent = 'Failed';
       }
     });
   });
@@ -102,55 +87,51 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
   .h2-page-header {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 0.6rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--h2-border);
   }
 
   .h2-page-meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
-  .h2-section-pill {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--h2-accent);
-    background: var(--h2-accent-soft);
+  .h2-section-tag {
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--h2-angel);
+    background: var(--h2-angel-soft);
     border: 1px solid var(--h2-border-accent);
-    border-radius: 999px;
-    padding: 0.16rem 0.6rem;
-  }
-
-  .h2-meta-sep {
-    color: var(--h2-text-muted);
-    font-size: 0.8rem;
+    padding: 0.14rem 0.5rem;
   }
 
   .h2-release-tag {
     font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
-    font-weight: 500;
-    color: var(--h2-text-secondary);
-    background: var(--h2-bg-surface);
-    border: 1px solid var(--h2-border);
-    border-radius: 0.35rem;
-    padding: 0.12rem 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--h2-evil);
+    background: var(--h2-evil-soft);
+    border: 1px solid var(--h2-evil-border);
+    padding: 0.14rem 0.5rem;
   }
 
   .h2-page-title {
-    margin: 0.15rem 0 0;
+    margin: 0.1rem 0 0;
     font-size: var(--sl-text-h1);
-    line-height: 1.15;
+    line-height: 1.12;
     font-weight: 700;
     color: var(--h2-text-primary);
   }
 
   .h2-page-desc {
     margin: 0;
-    font-size: 1.02rem;
+    font-size: 0.98rem;
     line-height: 1.55;
     color: var(--h2-text-secondary);
     max-width: 62ch;
@@ -160,40 +141,37 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.35rem;
     margin-top: 0.35rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--h2-border);
   }
 
   .h2-util-btn,
   .h2-util-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.38rem;
-    padding: 0.36rem 0.68rem;
-    border-radius: 0.45rem;
+    gap: 0.35rem;
+    padding: 0.32rem 0.65rem;
     border: 1px solid var(--h2-border);
     background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
-    font-family: var(--sl-font);
-    font-size: 0.78rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
   }
 
   .h2-util-btn:hover,
   .h2-util-link:hover {
-    color: var(--h2-text-primary);
-    border-color: var(--h2-border-strong);
+    color: var(--h2-angel);
+    border-color: var(--h2-angel);
     background: var(--h2-bg-hover);
   }
 
   .h2-util-btn:focus-visible,
   .h2-util-link:focus-visible {
-    outline: 2px solid var(--h2-accent);
+    outline: 2px solid var(--h2-angel);
     outline-offset: 1px;
   }
 
@@ -202,9 +180,9 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
   }
 
   .h2-util-btn.is-copied {
-    color: var(--h2-success);
-    border-color: var(--h2-success);
-    background: var(--h2-success-soft);
+    color: var(--h2-nature);
+    border-color: var(--h2-nature-border);
+    background: var(--h2-nature-soft);
   }
 
   .h2-util-btn.is-copied .h2-ico-copy {

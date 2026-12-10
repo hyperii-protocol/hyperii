@@ -1,33 +1,9 @@
 ---
 const targets = [
-  {
-    id: 'cargo',
-    label: 'Rust (Cargo)',
-    prefix: '$',
-    command: 'cargo add hyperii@3.0.0-rc.1',
-    note: 'MSRV 1.93 • Dual Apache-2.0 / MIT • #![forbid(unsafe_code)]',
-  },
-  {
-    id: 'npm',
-    label: 'Browser / TS (npm)',
-    prefix: '$',
-    command: 'npm install @hyperii/client@next',
-    note: 'Embedded WASM crypto driver • Vite, Next.js, Webpack & Node ESM',
-  },
-  {
-    id: 'docker',
-    label: 'Docker (GHCR)',
-    prefix: '$',
-    command: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.1',
-    note: 'Distroless non-root OCI image • Verified golden vectors at build',
-  },
-  {
-    id: 'agents',
-    label: 'AI Agents (AGENTS.md)',
-    prefix: '$',
-    command: 'curl -fsSL https://hyperii.pages.dev/AGENTS.md -o AGENTS.md',
-    note: 'Machine-readable protocol invariants + /llms.txt documentation map',
-  },
+  { id: 'cargo', label: 'RUST', command: 'cargo add hyperii@3.0.0-rc.1' },
+  { id: 'npm', label: 'WASM / TS', command: 'npm install @hyperii/client@next' },
+  { id: 'docker', label: 'DOCKER', command: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0-rc.1' },
+  { id: 'agents', label: 'AGENTS.MD', command: 'curl -fsSL https://hyperii.pages.dev/AGENTS.md -o AGENTS.md' },
 ];
 ---
 
@@ -38,7 +14,7 @@ const targets = [
         type="button"
         role="tab"
         id={`h2-tab-${t.id}`}
-        class={`h2-install-tab ${idx === 0 ? 'is-active' : ''}`}
+        class={`h2-install-tab h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
         aria-selected={idx === 0 ? 'true' : 'false'}
         aria-controls={`h2-panel-${t.id}`}
         tabindex={idx === 0 ? '0' : '-1'}
@@ -58,28 +34,25 @@ const targets = [
       hidden={idx !== 0}
       data-install-panel={t.id}
     >
-      <div class="h2-install-cmd-row">
-        <code class="h2-install-code">
-          <span class="h2-install-prefix" aria-hidden="true">{t.prefix}</span>
-          <span class="h2-install-text">{t.command}</span>
-        </code>
-        <button
-          type="button"
-          class="h2-copy-btn h2-btn-touch"
-          data-copy-value={t.command}
-          aria-label={`Copy ${t.label} install command`}
-        >
-          <svg class="h2-icon-copy" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-          <svg class="h2-icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-          <span class="h2-copy-label">Copy</span>
-        </button>
-      </div>
-      <p class="h2-install-note">{t.note}</p>
+      <code class="h2-install-code">
+        <span class="h2-install-prefix" aria-hidden="true">$</span>
+        <span class="h2-install-text">{t.command}</span>
+      </code>
+      <button
+        type="button"
+        class="h2-copy-btn h2-btn-touch"
+        data-copy-value={t.command}
+        aria-label={`Copy ${t.label} install command`}
+      >
+        <svg class="h2-icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13"></rect>
+          <path d="M5 15H4V4h11v1"></path>
+        </svg>
+        <svg class="h2-icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <span class="h2-copy-label">COPY</span>
+      </button>
     </div>
   ))}
 </div>
@@ -126,13 +99,13 @@ const targets = [
         try {
           await navigator.clipboard.writeText(value);
           btn.classList.add('is-copied');
-          if (label) label.textContent = 'Copied!';
+          if (label) label.textContent = 'COPIED';
           window.setTimeout(() => {
             btn.classList.remove('is-copied');
-            if (label) label.textContent = 'Copy';
+            if (label) label.textContent = 'COPY';
           }, 1800);
         } catch {
-          if (label) label.textContent = 'Failed';
+          if (label) label.textContent = 'ERR';
         }
       });
     });
@@ -142,48 +115,65 @@ const targets = [
 <style>
   .h2-install {
     width: 100%;
-    max-width: 44rem;
+    max-width: 42rem;
     margin-inline: auto;
     border: 1px solid var(--h2-border-strong);
-    border-radius: 0.75rem;
     background: var(--h2-bg-glass);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: var(--h2-shadow-card);
-    overflow: hidden;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    position: relative;
     text-align: left;
   }
 
-  .h2-install-tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-bottom: 1px solid var(--h2-border);
-    background: var(--h2-bg-surface);
-    padding: 0.35rem 0.4rem 0;
-    gap: 0.2rem;
+  .h2-install::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    right: -1px;
+    height: 2px;
+    background: var(--h2-grad-angel-evil);
   }
 
-  .h2-install-tabs::-webkit-scrollbar {
-    display: none;
+  .h2-install-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+  }
+
+  @media (max-width: 34rem) {
+    .h2-install-tabs {
+      display: flex;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .h2-install-tabs::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .h2-install-tab {
     appearance: none;
     background: transparent;
     border: none;
+    border-right: 1px solid var(--h2-border);
     border-bottom: 2px solid transparent;
     color: var(--h2-text-secondary);
-    font-family: var(--sl-font);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    padding: 0.55rem 0.85rem;
-    min-height: 40px;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 0.55rem 0.65rem;
+    min-height: 38px;
     white-space: nowrap;
     cursor: pointer;
-    border-radius: 0.4rem 0.4rem 0 0;
-    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    flex-shrink: 0;
+    transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+
+  .h2-install-tab:last-child {
+    border-right: none;
   }
 
   .h2-install-tab:hover {
@@ -192,38 +182,36 @@ const targets = [
   }
 
   .h2-install-tab.is-active {
-    color: var(--h2-accent);
-    border-bottom-color: var(--h2-accent);
-    font-weight: 600;
+    color: var(--h2-angel);
+    background: var(--h2-bg-active);
+    border-bottom-color: var(--h2-angel);
   }
 
   .h2-install-tab:focus-visible,
   .h2-copy-btn:focus-visible {
-    outline: 2px solid var(--h2-accent);
+    outline: 2px solid var(--h2-angel);
     outline-offset: -2px;
   }
 
   .h2-install-panel {
-    padding: 0.9rem 1rem 0.85rem;
-  }
-
-  .h2-install-cmd-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--h2-border);
-    border-radius: 0.5rem;
+    gap: 0.65rem;
+    padding: 0.7rem 0.8rem;
     background: var(--h2-bg-canvas);
+  }
+
+  .h2-install-panel[hidden] {
+    display: none;
   }
 
   .h2-install-code {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     font-family: var(--sl-font-mono);
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     color: var(--h2-text-primary);
     overflow-x: auto;
     white-space: nowrap;
@@ -235,9 +223,9 @@ const targets = [
   }
 
   .h2-install-prefix {
-    color: var(--h2-accent);
+    color: var(--h2-nature);
     user-select: none;
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .h2-copy-btn {
@@ -245,22 +233,22 @@ const targets = [
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.4rem 0.7rem;
-    border-radius: 0.4rem;
+    padding: 0.38rem 0.65rem;
     border: 1px solid var(--h2-border-strong);
     background: var(--h2-bg-surface);
     color: var(--h2-text-primary);
-    font-family: var(--sl-font);
-    font-size: 0.78rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
     font-weight: 600;
+    letter-spacing: 0.05em;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .h2-copy-btn:hover {
-    background: var(--h2-bg-active);
-    border-color: var(--h2-border-accent);
-    color: var(--h2-accent);
+    border-color: var(--h2-angel);
+    color: var(--h2-angel);
+    background: var(--h2-bg-hover);
   }
 
   .h2-copy-btn .h2-icon-check {
@@ -268,9 +256,9 @@ const targets = [
   }
 
   .h2-copy-btn.is-copied {
-    background: var(--h2-success-soft);
-    border-color: var(--h2-success);
-    color: var(--h2-success);
+    background: var(--h2-nature-soft);
+    border-color: var(--h2-nature-border);
+    color: var(--h2-nature);
   }
 
   .h2-copy-btn.is-copied .h2-icon-copy {
@@ -279,12 +267,5 @@ const targets = [
 
   .h2-copy-btn.is-copied .h2-icon-check {
     display: inline-block;
-  }
-
-  .h2-install-note {
-    margin: 0.6rem 0 0 !important;
-    font-size: 0.78rem;
-    color: var(--h2-text-secondary);
-    line-height: 1.45;
   }
 </style>

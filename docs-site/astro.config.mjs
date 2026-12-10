@@ -29,7 +29,7 @@ export default defineConfig({
           tag: 'link',
           attrs: {
             rel: 'stylesheet',
-            href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap',
+            href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap',
           },
         },
         {
@@ -46,7 +46,7 @@ export default defineConfig({
         },
         {
           tag: 'meta',
-          attrs: { name: 'theme-color', content: '#050507', media: '(prefers-color-scheme: dark)' },
+          attrs: { name: 'theme-color', content: '#040406', media: '(prefers-color-scheme: dark)' },
         },
         {
           tag: 'meta',
@@ -57,9 +57,10 @@ export default defineConfig({
         themes: ['github-dark-default', 'github-light-default'],
         useStarlightDarkModeSwitch: true,
         styleOverrides: {
-          borderRadius: '0.625rem',
+          borderRadius: '0px',
+          borderWidth: '1px',
           codeFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-          codeFontSize: '0.875rem',
+          codeFontSize: '0.86rem',
         },
       },
       social: [
@@ -82,7 +83,7 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Overview',
-          badge: { text: 'Core', variant: 'note' },
+          badge: { text: 'CORE', variant: 'note' },
           items: [
             { label: 'Introduction to HyperII', slug: '01-overview' },
             { label: 'Five-Layer Defense Model', slug: '01-overview/five-layer-defense' },
@@ -91,7 +92,7 @@ export default defineConfig({
         },
         {
           label: 'Quickstarts',
-          badge: { text: 'Start', variant: 'tip' },
+          badge: { text: 'START', variant: 'success' },
           items: [
             { label: 'Rust Server Quickstart', slug: '02-quickstarts/rust-server' },
             { label: 'Browser WASM & TypeScript', slug: '02-quickstarts/browser-wasm-client' },
@@ -113,7 +114,7 @@ export default defineConfig({
         },
         {
           label: 'Protocol Specification',
-          badge: { text: 'Spec', variant: 'default' },
+          badge: { text: 'SPEC', variant: 'tip' },
           collapsed: true,
           items: [
             { label: 'HES-Aligned v3 Wire Format', slug: '04-specification/wire-format' },
@@ -124,7 +125,7 @@ export default defineConfig({
         },
         {
           label: 'Error Catalog',
-          badge: { text: 'Codes', variant: 'danger' },
+          badge: { text: 'CODES', variant: 'danger' },
           collapsed: true,
           items: [
             { label: 'Error Reference Explorer', slug: '05-errors' },
@@ -139,7 +140,7 @@ export default defineConfig({
         },
         {
           label: 'Operations & Governance',
-          badge: { text: 'Ops', variant: 'caution' },
+          badge: { text: 'OPS', variant: 'caution' },
           collapsed: true,
           items: [
             { label: 'Observability & Logging', slug: '06-operations/observability-logging' },

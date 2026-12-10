@@ -1,220 +1,235 @@
 /* =============================================================================
- * HyperII v3.0 — Enterprise Dual-Theme Design System (Dark + Light Perfection)
- * WCAG AA/AAA Verified | Zero Dark-to-Light Variable Leaks | Mobile-First Safe
+ * HyperII v3.0 — Razor-Sharp Dual-Theme Enterprise Design System
+ * Chromatic Architecture: Angel Blue x Evil Purple  |  Nature Green x Blood Red
+ * Geometry: STRICT 0px SHARP CORNERS + 1px ARCHITECTURAL HAIRLINES EVERYWHERE
+ * Typography: Space Grotesk (Display) + IBM Plex Sans (Prose) + JetBrains Mono
  * ============================================================================= */
 
 /* -----------------------------------------------------------------------------
- * 1. DARK MODE TOKENS (Obsidian Enterprise Aesthetic)
+ * 1. DARK MODE TOKENS (Razor Obsidian + Angel Blue x Evil Purple + Nature x Blood)
  * ----------------------------------------------------------------------------- */
 :root,
 :root[data-theme='dark'],
 ::backdrop {
-  /* Typography */
-  --sl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Specialized High-Reliability Fonts */
+  --sl-font: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --h2-font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --h2-font-display: 'Space Grotesk', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  /* Starlight Core Palette (Dark) */
-  --sl-color-white: #f1f5f9;
+  /* Starlight Core Scale (Dark Obsidian) */
+  --sl-color-white: #f4f7fb;
   --sl-color-gray-1: #e2e8f0;
   --sl-color-gray-2: #cbd5e1;
-  --sl-color-gray-3: #94a3b8;
-  --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: #1f2636;
-  --sl-color-gray-6: #111520;
-  --sl-color-gray-7: #0b0d13;
-  --sl-color-black: #050507;
+  --sl-color-gray-3: #8e9cb2;
+  --sl-color-gray-4: #5a667a;
+  --sl-color-gray-5: #1a2030;
+  --sl-color-gray-6: #0d1018;
+  --sl-color-gray-7: #08090e;
+  --sl-color-black: #040406;
 
-  /* Deep Sea Blue Primary Accent */
-  --sl-color-accent-low: #0b223d;
-  --sl-color-accent: #2563eb;
+  /* Angel Blue Primary Interactive Accent */
+  --sl-color-accent-low: #071e36;
+  --sl-color-accent: #0ea5e9;
   --sl-color-accent-high: #38bdf8;
 
-  /* Starlight Semantic Hues (Dark) */
-  --sl-color-blue-low: #0c2340;
-  --sl-color-blue: #2563eb;
+  /* Starlight Semantic Hues (Calibrated to Angel Blue, Evil Purple, Nature Green, Blood Red) */
+  --sl-color-blue-low: #071e36;
+  --sl-color-blue: #0ea5e9;
   --sl-color-blue-high: #7dd3fc;
-  --sl-color-purple-low: #1e1238;
-  --sl-color-purple: #7c3aed;
-  --sl-color-purple-high: #c4b5fd;
-  --sl-color-red-low: #2d0d17;
-  --sl-color-red: #e11d48;
-  --sl-color-red-high: #fda4af;
-  --sl-color-orange-low: #2b1d0b;
-  --sl-color-orange: #f59e0b;
-  --sl-color-orange-high: #fcd34d;
-  --sl-color-green-low: #0c291c;
+  --sl-color-purple-low: #1d0c35;
+  --sl-color-purple: #9333ea;
+  --sl-color-purple-high: #d8b4fe;
+  --sl-color-green-low: #062519;
   --sl-color-green: #10b981;
   --sl-color-green-high: #6ee7b7;
+  --sl-color-red-low: #2b090c;
+  --sl-color-red: #dc2626;
+  --sl-color-red-high: #fca5a5;
+  --sl-color-orange-low: #261907;
+  --sl-color-orange: #f59e0b;
+  --sl-color-orange-high: #fde68a;
 
-  /* Starlight Surface & Border Mappings (Dark) */
-  --sl-color-text: #cbd5e1;
+  /* Starlight Surface & Hairline Mappings (Dark) */
+  --sl-color-text: #ced7e4;
   --sl-color-text-accent: #38bdf8;
-  --sl-color-text-invert: #050507;
-  --sl-color-bg: #050507;
-  --sl-color-bg-nav: rgba(5, 5, 7, 0.82);
-  --sl-color-bg-sidebar: #080a0f;
-  --sl-color-bg-inline-code: #111520;
+  --sl-color-text-invert: #040406;
+  --sl-color-bg: #040406;
+  --sl-color-bg-nav: rgba(4, 4, 6, 0.88);
+  --sl-color-bg-sidebar: #06070b;
+  --sl-color-bg-inline-code: #0e121c;
   --sl-color-bg-accent: #38bdf8;
-  --sl-color-hairline-light: rgba(255, 255, 255, 0.08);
-  --sl-color-hairline: rgba(255, 255, 255, 0.08);
-  --sl-color-hairline-shade: rgba(255, 255, 255, 0.06);
-  --sl-color-backdrop-overlay: rgba(5, 5, 7, 0.78);
+  --sl-color-hairline-light: rgba(148, 163, 184, 0.14);
+  --sl-color-hairline: rgba(148, 163, 184, 0.12);
+  --sl-color-hairline-shade: rgba(148, 163, 184, 0.08);
+  --sl-color-backdrop-overlay: rgba(4, 4, 6, 0.82);
 
-  /* Custom HyperII Design Tokens (Dark) */
-  --h2-bg-canvas: #050507;
-  --h2-bg-surface: #0b0d13;
-  --h2-bg-elevated: #111520;
-  --h2-bg-glass: rgba(11, 13, 19, 0.76);
-  --h2-bg-hover: rgba(255, 255, 255, 0.045);
+  /* Custom HyperII Dynamic Color Tokens (Dark) */
+  --h2-bg-canvas: #040406;
+  --h2-bg-surface: #080a10;
+  --h2-bg-elevated: #0e121c;
+  --h2-bg-glass: rgba(8, 10, 16, 0.84);
+  --h2-bg-hover: rgba(56, 189, 248, 0.06);
   --h2-bg-active: rgba(56, 189, 248, 0.11);
 
-  --h2-border: rgba(255, 255, 255, 0.08);
-  --h2-border-strong: rgba(255, 255, 255, 0.16);
-  --h2-border-accent: rgba(56, 189, 248, 0.38);
+  --h2-border: rgba(148, 163, 184, 0.14);
+  --h2-border-strong: rgba(148, 163, 184, 0.28);
+  --h2-border-accent: rgba(56, 189, 248, 0.5);
 
-  --h2-text-primary: #f1f5f9;
-  --h2-text-secondary: #94a3b8;
-  --h2-text-muted: #64748b;
+  --h2-text-primary: #f4f7fb;
+  --h2-text-secondary: #9aa7bc;
+  --h2-text-muted: #64728a;
 
-  --h2-accent: #38bdf8;
-  --h2-accent-solid: #2563eb;
-  --h2-accent-solid-hover: #1d4ed8;
-  --h2-accent-soft: rgba(37, 99, 235, 0.14);
+  /* Dynamic Pair 1: Angel Blue x Evil Purple */
+  --h2-angel: #38bdf8;
+  --h2-angel-solid: #0284c7;
+  --h2-angel-soft: rgba(56, 189, 248, 0.11);
+  --h2-evil: #a855f7;
+  --h2-evil-solid: #7e22ce;
+  --h2-evil-soft: rgba(147, 51, 234, 0.13);
+  --h2-evil-border: rgba(168, 85, 247, 0.42);
+  --h2-grad-angel-evil: linear-gradient(95deg, #38bdf8 0%, #0ea5e9 38%, #9333ea 100%);
+  --h2-grad-angel-evil-subtle: linear-gradient(110deg, rgba(56, 189, 248, 0.12) 0%, rgba(147, 51, 234, 0.12) 100%);
+
+  /* Dynamic Pair 2: Nature Green x Blood Red */
+  --h2-nature: #34d399;
+  --h2-nature-solid: #059669;
+  --h2-nature-soft: rgba(16, 185, 129, 0.12);
+  --h2-nature-border: rgba(52, 211, 153, 0.42);
+  --h2-blood: #f87171;
+  --h2-blood-solid: #dc2626;
+  --h2-blood-soft: rgba(220, 38, 38, 0.13);
+  --h2-blood-border: rgba(220, 38, 38, 0.45);
+  --h2-grad-nature-blood: linear-gradient(95deg, #10b981 0%, #059669 45%, #dc2626 100%);
+
   --h2-accent-ink: #ffffff;
-
-  --h2-purple: #a78bfa;
-  --h2-purple-solid: #7c3aed;
-  --h2-purple-soft: rgba(124, 58, 237, 0.14);
-  --h2-purple-border: rgba(124, 58, 237, 0.35);
-
-  --h2-crimson: #fb7185;
-  --h2-crimson-solid: #e11d48;
-  --h2-crimson-soft: rgba(225, 29, 72, 0.14);
-  --h2-crimson-border: rgba(225, 29, 72, 0.36);
-
-  --h2-success: #34d399;
-  --h2-success-soft: rgba(16, 185, 129, 0.14);
-
-  --h2-hero-glow:
-    radial-gradient(ellipse 68% 48% at 50% -12%, rgba(37, 99, 235, 0.24), transparent 68%),
-    radial-gradient(ellipse 46% 36% at 84% 12%, rgba(124, 58, 237, 0.16), transparent 65%),
-    radial-gradient(ellipse 38% 30% at 14% 18%, rgba(225, 29, 72, 0.08), transparent 64%);
-  --h2-hero-grid: rgba(255, 255, 255, 0.035);
-  --h2-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.35);
-  --h2-shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.5), 0 16px 36px rgba(37, 99, 235, 0.12);
-
-  --h2-table-head-bg: #0f1422;
-  --h2-table-stripe: rgba(255, 255, 255, 0.02);
-  --h2-code-border: rgba(255, 255, 255, 0.1);
-  --h2-scrollbar-thumb: rgba(148, 163, 184, 0.24);
-  --h2-scrollbar-thumb-hover: rgba(148, 163, 184, 0.42);
+  --h2-hero-mesh:
+    radial-gradient(ellipse 56% 42% at 22% 0%, rgba(56, 189, 248, 0.18), transparent 68%),
+    radial-gradient(ellipse 56% 44% at 78% 6%, rgba(147, 51, 234, 0.2), transparent 68%),
+    radial-gradient(ellipse 36% 24% at 12% 86%, rgba(16, 185, 129, 0.08), transparent 65%),
+    radial-gradient(ellipse 36% 24% at 88% 86%, rgba(220, 38, 38, 0.09), transparent 65%);
+  --h2-hero-grid: rgba(148, 163, 184, 0.06);
+  --h2-glow-pointer: rgba(56, 189, 248, 0.14);
+  --h2-table-head-bg: #0c101a;
+  --h2-table-stripe: rgba(255, 255, 255, 0.018);
+  --h2-code-border: rgba(148, 163, 184, 0.2);
+  --h2-scrollbar-thumb: rgba(148, 163, 184, 0.28);
+  --h2-scrollbar-thumb-hover: rgba(56, 189, 248, 0.55);
 }
 
 /* -----------------------------------------------------------------------------
- * 2. LIGHT MODE TOKENS (GitHub Primer / Stripe Light Precision — 100% Override)
+ * 2. LIGHT MODE TOKENS (Architectural Paper + Crisp Dynamic Color Grading)
  * ----------------------------------------------------------------------------- */
 :root[data-theme='light'],
 [data-theme='light'] ::backdrop {
-  /* Starlight Core Palette (Light — inverted scale per Starlight contract) */
-  --sl-color-white: #0f172a;
-  --sl-color-gray-1: #1e293b;
-  --sl-color-gray-2: #334155;
-  --sl-color-gray-3: #475569;
+  /* Starlight Core Scale (Light — 100% explicit override, zero dark leaks) */
+  --sl-color-white: #090b10;
+  --sl-color-gray-1: #161b26;
+  --sl-color-gray-2: #2d3748;
+  --sl-color-gray-3: #4a5568;
   --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: #d0d7de;
-  --sl-color-gray-6: #eef2f6;
-  --sl-color-gray-7: #f6f8fa;
+  --sl-color-gray-5: #cbd5e1;
+  --sl-color-gray-6: #edf1f6;
+  --sl-color-gray-7: #f6f8fb;
   --sl-color-black: #ffffff;
 
-  /* High-Contrast Cobalt / Deep Sea Blue Accent */
-  --sl-color-accent-low: #dbeafe;
-  --sl-color-accent: #0969da;
-  --sl-color-accent-high: #1d4ed8;
+  /* Crisp Angel Azure Primary Accent */
+  --sl-color-accent-low: #e0f2fe;
+  --sl-color-accent: #0284c7;
+  --sl-color-accent-high: #0369a1;
 
   /* Starlight Semantic Hues (Light) */
-  --sl-color-blue-low: #dbeafe;
-  --sl-color-blue: #0969da;
-  --sl-color-blue-high: #1e3a8a;
-  --sl-color-purple-low: #ede9fe;
-  --sl-color-purple: #5b21b6;
+  --sl-color-blue-low: #e0f2fe;
+  --sl-color-blue: #0284c7;
+  --sl-color-blue-high: #0c4a6e;
+  --sl-color-purple-low: #f3e8ff;
+  --sl-color-purple: #6d28d9;
   --sl-color-purple-high: #4c1d95;
-  --sl-color-red-low: #ffe4e6;
-  --sl-color-red: #be123c;
-  --sl-color-red-high: #881337;
-  --sl-color-orange-low: #fef3c7;
-  --sl-color-orange: #b45309;
-  --sl-color-orange-high: #78350f;
   --sl-color-green-low: #d1fae5;
   --sl-color-green: #047857;
   --sl-color-green-high: #064e3b;
+  --sl-color-red-low: #fee2e2;
+  --sl-color-red: #b91c1c;
+  --sl-color-red-high: #7f1d1d;
+  --sl-color-orange-low: #fef3c7;
+  --sl-color-orange: #b45309;
+  --sl-color-orange-high: #78350f;
 
-  /* Starlight Surface & Border Mappings (Light) */
+  /* Starlight Surface & Hairline Mappings (Light) */
   --sl-color-text: #1e293b;
-  --sl-color-text-accent: #0969da;
+  --sl-color-text-accent: #0284c7;
   --sl-color-text-invert: #ffffff;
   --sl-color-bg: #ffffff;
-  --sl-color-bg-nav: rgba(255, 255, 255, 0.88);
-  --sl-color-bg-sidebar: #f6f8fa;
-  --sl-color-bg-inline-code: #eef2f6;
-  --sl-color-bg-accent: #0969da;
-  --sl-color-hairline-light: #d0d7de;
-  --sl-color-hairline: #d0d7de;
-  --sl-color-hairline-shade: #d8dee4;
-  --sl-color-backdrop-overlay: rgba(15, 23, 42, 0.45);
+  --sl-color-bg-nav: rgba(255, 255, 255, 0.9);
+  --sl-color-bg-sidebar: #f8fafc;
+  --sl-color-bg-inline-code: #eef2f7;
+  --sl-color-bg-accent: #0284c7;
+  --sl-color-hairline-light: #d5dce6;
+  --sl-color-hairline: #d5dce6;
+  --sl-color-hairline-shade: #e2e8f0;
+  --sl-color-backdrop-overlay: rgba(9, 11, 16, 0.45);
 
-  /* Custom HyperII Design Tokens (Light) */
+  /* Custom HyperII Dynamic Color Tokens (Light) */
   --h2-bg-canvas: #ffffff;
-  --h2-bg-surface: #f6f8fa;
-  --h2-bg-elevated: #eef2f6;
-  --h2-bg-glass: rgba(255, 255, 255, 0.86);
-  --h2-bg-hover: rgba(15, 23, 42, 0.04);
-  --h2-bg-active: rgba(9, 105, 218, 0.09);
+  --h2-bg-surface: #f8fafc;
+  --h2-bg-elevated: #eef2f7;
+  --h2-bg-glass: rgba(255, 255, 255, 0.9);
+  --h2-bg-hover: rgba(2, 132, 199, 0.05);
+  --h2-bg-active: rgba(2, 132, 199, 0.09);
 
-  --h2-border: #d0d7de;
-  --h2-border-strong: #afb8c1;
-  --h2-border-accent: rgba(9, 105, 218, 0.42);
+  --h2-border: #d5dce6;
+  --h2-border-strong: #94a3b8;
+  --h2-border-accent: rgba(2, 132, 199, 0.55);
 
-  --h2-text-primary: #0f172a;
+  --h2-text-primary: #090b10;
   --h2-text-secondary: #475569;
   --h2-text-muted: #64748b;
 
-  --h2-accent: #0969da;
-  --h2-accent-solid: #0969da;
-  --h2-accent-solid-hover: #0550ae;
-  --h2-accent-soft: rgba(9, 105, 218, 0.08);
+  /* Dynamic Pair 1: Angel Blue x Evil Purple (Light) */
+  --h2-angel: #0284c7;
+  --h2-angel-solid: #0284c7;
+  --h2-angel-soft: rgba(2, 132, 199, 0.08);
+  --h2-evil: #6d28d9;
+  --h2-evil-solid: #6d28d9;
+  --h2-evil-soft: rgba(109, 40, 217, 0.08);
+  --h2-evil-border: rgba(109, 40, 217, 0.36);
+  --h2-grad-angel-evil: linear-gradient(95deg, #0284c7 0%, #2563eb 42%, #6d28d9 100%);
+  --h2-grad-angel-evil-subtle: linear-gradient(110deg, rgba(2, 132, 199, 0.08) 0%, rgba(109, 40, 217, 0.08) 100%);
+
+  /* Dynamic Pair 2: Nature Green x Blood Red (Light) */
+  --h2-nature: #047857;
+  --h2-nature-solid: #047857;
+  --h2-nature-soft: rgba(4, 120, 87, 0.08);
+  --h2-nature-border: rgba(4, 120, 87, 0.36);
+  --h2-blood: #b91c1c;
+  --h2-blood-solid: #b91c1c;
+  --h2-blood-soft: rgba(185, 28, 28, 0.08);
+  --h2-blood-border: rgba(185, 28, 28, 0.38);
+  --h2-grad-nature-blood: linear-gradient(95deg, #047857 0%, #059669 45%, #b91c1c 100%);
+
   --h2-accent-ink: #ffffff;
-
-  --h2-purple: #5b21b6;
-  --h2-purple-solid: #5b21b6;
-  --h2-purple-soft: rgba(91, 33, 182, 0.08);
-  --h2-purple-border: rgba(91, 33, 182, 0.28);
-
-  --h2-crimson: #be123c;
-  --h2-crimson-solid: #be123c;
-  --h2-crimson-soft: rgba(190, 18, 60, 0.08);
-  --h2-crimson-border: rgba(190, 18, 60, 0.3);
-
-  --h2-success: #047857;
-  --h2-success-soft: rgba(4, 120, 87, 0.1);
-
-  --h2-hero-glow:
-    radial-gradient(ellipse 68% 48% at 50% -14%, rgba(9, 105, 218, 0.11), transparent 68%),
-    radial-gradient(ellipse 42% 32% at 85% 12%, rgba(91, 33, 182, 0.07), transparent 65%);
-  --h2-hero-grid: rgba(15, 23, 42, 0.045);
-  --h2-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
-  --h2-shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.08), 0 10px 24px rgba(9, 105, 218, 0.08);
-
-  --h2-table-head-bg: #f6f8fa;
-  --h2-table-stripe: rgba(15, 23, 42, 0.02);
-  --h2-code-border: #d0d7de;
-  --h2-scrollbar-thumb: rgba(100, 116, 139, 0.28);
-  --h2-scrollbar-thumb-hover: rgba(71, 85, 105, 0.5);
+  --h2-hero-mesh:
+    radial-gradient(ellipse 56% 42% at 22% 0%, rgba(2, 132, 199, 0.1), transparent 68%),
+    radial-gradient(ellipse 56% 44% at 78% 6%, rgba(109, 40, 217, 0.09), transparent 68%),
+    radial-gradient(ellipse 36% 24% at 12% 86%, rgba(4, 120, 87, 0.06), transparent 65%),
+    radial-gradient(ellipse 36% 24% at 88% 86%, rgba(185, 28, 28, 0.06), transparent 65%);
+  --h2-hero-grid: rgba(9, 11, 16, 0.055);
+  --h2-glow-pointer: rgba(2, 132, 199, 0.09);
+  --h2-table-head-bg: #f1f5f9;
+  --h2-table-stripe: rgba(9, 11, 16, 0.02);
+  --h2-code-border: #cbd5e1;
+  --h2-scrollbar-thumb: rgba(100, 116, 139, 0.32);
+  --h2-scrollbar-thumb-hover: rgba(2, 132, 199, 0.55);
 }
 
 /* -----------------------------------------------------------------------------
- * 3. BASE ERGONOMICS, TYPOGRAPHY & MOTION SAFETY
+ * 3. GLOBAL ZERO-RADIUS RAZOR-SHARP GEOMETRY ENFORCEMENT (NO CURVES ANYWHERE)
  * ----------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
 html {
   background-color: var(--h2-bg-canvas);
   color: var(--sl-color-text);
@@ -227,12 +242,12 @@ html {
 body {
   background-color: var(--h2-bg-canvas);
   overflow-x: clip;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 h1, h2, h3, h4, h5 {
   font-family: var(--h2-font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--h2-text-primary);
 }
 
@@ -251,20 +266,31 @@ h1, h2, h3, h4, h5 {
   }
 }
 
-/* Wider landing canvas on splash template */
 html[data-has-hero] {
-  --sl-content-width: 74rem;
+  --sl-content-width: 72rem;
 }
 
 /* -----------------------------------------------------------------------------
- * 4. GLASSMORPHIC STICKY HEADER & SIDEBAR POLISH
+ * 4. THIN-LINE HEADER, SIDEBAR, SEARCH, PAGINATION & BADGES
  * ----------------------------------------------------------------------------- */
 header.header {
   background-color: var(--sl-color-bg-nav) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--h2-border) !important;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  padding-inline: clamp(0.75rem, 2vw, 1.5rem) !important;
+}
+
+/* Thin 1px Angel-Blue -> Evil-Purple top architectural edge across viewport */
+header.header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--h2-grad-angel-evil);
+  pointer-events: none;
 }
 
 .sidebar-pane {
@@ -272,29 +298,64 @@ header.header {
   border-inline-end: 1px solid var(--h2-border) !important;
 }
 
-/* Crisp active rail on sidebar links */
-nav.sidebar a[aria-current='page'] {
-  background-color: var(--h2-bg-active) !important;
-  color: var(--h2-accent) !important;
-  border-inline-start: 2px solid var(--h2-accent);
-  border-radius: 0 0.375rem 0.375rem 0 !important;
-  font-weight: 600 !important;
-}
-
 nav.sidebar a {
-  border-radius: 0.375rem;
-  min-height: 2.25rem;
+  min-height: 2.2rem;
   display: flex;
   align-items: center;
-  transition: background-color 140ms ease, color 140ms ease;
+  border-inline-start: 2px solid transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+nav.sidebar a[aria-current='page'] {
+  background: var(--h2-grad-angel-evil-subtle) !important;
+  color: var(--h2-angel) !important;
+  border-inline-start: 2px solid var(--h2-angel) !important;
+  font-weight: 600 !important;
 }
 
 nav.sidebar a:hover:not([aria-current='page']) {
   background-color: var(--h2-bg-hover);
   color: var(--h2-text-primary);
+  border-inline-start-color: var(--h2-evil);
 }
 
-/* Custom sleek scrollbars for sidebar & right TOC */
+/* Sharp Starlight Badges */
+.sl-badge {
+  font-family: var(--sl-font-mono) !important;
+  font-size: 0.65rem !important;
+  letter-spacing: 0.05em !important;
+  border-width: 1px !important;
+  padding: 0.1rem 0.35rem !important;
+}
+
+/* Sharp Search & Select controls */
+site-search button,
+starlight-theme-select select,
+starlight-lang-select select {
+  border: 1px solid var(--h2-border) !important;
+  background-color: var(--h2-bg-surface) !important;
+  transition: border-color 120ms ease;
+}
+
+site-search button:hover,
+starlight-theme-select select:hover {
+  border-color: var(--h2-angel) !important;
+}
+
+/* Sharp Pagination cards */
+.pagination-links a {
+  border: 1px solid var(--h2-border) !important;
+  background: var(--h2-bg-surface) !important;
+  box-shadow: none !important;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.pagination-links a:hover {
+  border-color: var(--h2-angel) !important;
+  background: var(--h2-bg-hover) !important;
+}
+
+/* Custom razor-thin scrollbars */
 .sidebar-pane,
 .right-sidebar {
   scrollbar-width: thin;
@@ -303,13 +364,12 @@ nav.sidebar a:hover:not([aria-current='page']) {
 
 .sidebar-pane::-webkit-scrollbar,
 .right-sidebar::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .sidebar-pane::-webkit-scrollbar-thumb,
 .right-sidebar::-webkit-scrollbar-thumb {
   background-color: var(--h2-scrollbar-thumb);
-  border-radius: 999px;
 }
 
 .sidebar-pane::-webkit-scrollbar-thumb:hover,
@@ -317,14 +377,15 @@ nav.sidebar a:hover:not([aria-current='page']) {
   background-color: var(--h2-scrollbar-thumb-hover);
 }
 
-/* Right TOC active tracking polish */
 starlight-toc a[aria-current='true'] {
-  color: var(--h2-accent) !important;
+  color: var(--h2-angel) !important;
+  border-inline-start: 2px solid var(--h2-evil);
+  padding-inline-start: 0.5rem;
   font-weight: 600;
 }
 
 /* -----------------------------------------------------------------------------
- * 5. INNER DOCUMENTATION PROSE, TABLES, CODE & ASIDES
+ * 5. PROSE, TABLES, EXPRESSIVE CODE & SHARP CALLOUTS
  * ----------------------------------------------------------------------------- */
 .sl-markdown-content {
   color: var(--sl-color-text);
@@ -332,79 +393,71 @@ starlight-toc a[aria-current='true'] {
 }
 
 .sl-markdown-content a {
-  color: var(--h2-accent);
+  color: var(--h2-angel);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .sl-markdown-content a:hover {
-  color: var(--h2-accent-solid-hover);
+  color: var(--h2-evil);
 }
 
-:root[data-theme='dark'] .sl-markdown-content a:hover {
-  color: #7dd3fc;
-}
-
-/* Inline code pill */
 .sl-markdown-content :not(pre) > code {
   background-color: var(--sl-color-bg-inline-code);
   border: 1px solid var(--h2-code-border);
   color: var(--h2-text-primary);
-  border-radius: 0.35rem;
-  padding: 0.12em 0.38em;
-  font-size: 0.875em;
+  padding: 0.1em 0.36em;
+  font-size: 0.86em;
   font-variant-numeric: tabular-nums;
 }
 
-/* Expressive Code framing */
 .expressive-code {
   margin-block: 1.25rem !important;
 }
 
 .expressive-code .frame {
-  border-radius: 0.625rem !important;
   border: 1px solid var(--h2-border-strong) !important;
-  box-shadow: var(--h2-shadow-card) !important;
+  box-shadow: none !important;
 }
 
-/* Responsive horizontal-scroll-safe Markdown tables (never breaks 375px mobile) */
+/* Responsive horizontal-scroll-safe sharp tables */
 .sl-markdown-content table {
   display: block;
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   border: 1px solid var(--h2-border);
-  border-radius: 0.625rem;
   background-color: var(--h2-bg-surface);
   font-variant-numeric: tabular-nums;
-}
-
-.sl-markdown-content thead,
-.sl-markdown-content tbody,
-.sl-markdown-content tr {
-  width: 100%;
 }
 
 .sl-markdown-content th {
   background-color: var(--h2-table-head-bg);
   color: var(--h2-text-primary);
+  font-family: var(--h2-font-display);
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.75rem 0.9rem;
+  letter-spacing: 0.05em;
+  padding: 0.72rem 0.9rem;
   border-bottom: 1px solid var(--h2-border-strong);
+  border-right: 1px solid var(--h2-border);
   white-space: nowrap;
 }
 
+.sl-markdown-content th:last-child,
+.sl-markdown-content td:last-child {
+  border-right: none;
+}
+
 .sl-markdown-content td {
-  padding: 0.72rem 0.9rem;
+  padding: 0.7rem 0.9rem;
   border-bottom: 1px solid var(--h2-border);
+  border-right: 1px solid var(--h2-border);
   color: var(--sl-color-text);
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   vertical-align: top;
 }
 
@@ -416,22 +469,21 @@ starlight-toc a[aria-current='true'] {
   background-color: var(--h2-table-stripe);
 }
 
-/* Precision Starlight Asides (Tuned Independently for Dark & Light) */
+/* Sharp Semantic Callouts (Angel Blue / Evil Purple / Nature Green / Blood Red) */
 .starlight-aside {
-  border-radius: 0.625rem !important;
   border: 1px solid var(--h2-border) !important;
-  border-inline-start-width: 4px !important;
-  padding: 1rem 1.15rem !important;
+  border-inline-start-width: 3px !important;
+  padding: 0.95rem 1.1rem !important;
 }
 
 .starlight-aside--note {
-  border-inline-start-color: var(--h2-accent-solid) !important;
-  background-color: var(--h2-accent-soft) !important;
+  border-inline-start-color: var(--h2-angel) !important;
+  background-color: var(--h2-angel-soft) !important;
 }
 
 .starlight-aside--tip {
-  border-inline-start-color: var(--h2-purple-solid) !important;
-  background-color: var(--h2-purple-soft) !important;
+  border-inline-start-color: var(--h2-evil) !important;
+  background-color: var(--h2-evil-soft) !important;
 }
 
 .starlight-aside--caution {
@@ -440,25 +492,22 @@ starlight-toc a[aria-current='true'] {
 }
 
 .starlight-aside--danger {
-  border-inline-start-color: var(--h2-crimson-solid) !important;
-  background-color: var(--h2-crimson-soft) !important;
+  border-inline-start-color: var(--h2-blood-solid) !important;
+  background-color: var(--h2-blood-soft) !important;
 }
 
-/* Starlight Card styling fallback */
 .card {
   border: 1px solid var(--h2-border) !important;
   background: var(--h2-bg-surface) !important;
-  border-radius: 0.75rem !important;
-  box-shadow: var(--h2-shadow-card);
+  box-shadow: none !important;
 }
 
-/* Splash template spacing refinement */
 html[data-has-hero] .content-panel {
   border-top: none !important;
   padding-top: 0 !important;
 }
 
-/* Mobile ergonomics: ensure >= 44px comfortable tap targets */
+/* Mobile Ergonomics (>= 44px touch targets & crisp mobile spacing) */
 @media (max-width: 50rem) {
   nav.sidebar a,
   .h2-touch-target,
@@ -467,7 +516,7 @@ html[data-has-hero] .content-panel {
   }
   .sl-markdown-content th,
   .sl-markdown-content td {
-    padding: 0.625rem 0.75rem;
-    font-size: 0.85rem;
+    padding: 0.58rem 0.72rem;
+    font-size: 0.84rem;
   }
 }

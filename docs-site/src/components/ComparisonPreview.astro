@@ -1,232 +1,127 @@
 ---
-const rows = [
-  {
-    feature: 'Post-Quantum Wire Secrecy',
-    hyperii: 'Built-in X-Wing + ChaCha20-Poly1305',
-    rest: 'External TLS only',
-    graphql: 'External TLS only',
-    grpc: 'External TLS only',
-  },
-  {
-    feature: 'Built-In Write Idempotency',
-    hyperii: 'BLAKE3 FLIP Lease Fencing',
-    rest: 'Manual per endpoint',
-    graphql: 'Manual per mutation',
-    grpc: 'Manual interceptor',
-  },
-  {
-    feature: 'Device-Bound Capabilities',
-    hyperii: 'HgeiV3 Holder-of-Key + WASM Attenuation',
-    rest: 'Stealable Bearer JWT',
-    graphql: 'Stealable Bearer OAuth2',
-    grpc: 'Bearer / mTLS',
-  },
-  {
-    feature: 'Instant Global Revocation',
-    hyperii: '512 B CCBF (~74.31 µs, 0 DB hits)',
-    rest: 'Redis / DB lookup',
-    graphql: 'Redis / DB lookup',
-    grpc: 'CRL / Introspection',
-  },
-  {
-    feature: 'Native AI Quarantine & HITL',
-    hyperii: 'Wire Tainted<T> (0x05) + Enclave (0x04)',
-    rest: 'Regex / External filter',
-    graphql: 'Regex / External filter',
-    grpc: 'External middleware',
-  },
-];
 ---
 
-<section class="h2-compare" aria-labelledby="h2-compare-heading">
-  <div class="h2-compare-head">
-    <div class="h2-section-header">
-      <span class="h2-kicker">Protocol Comparison</span>
-      <h2 id="h2-compare-heading" class="h2-section-title">HyperII v3 vs. Conventional API Stacks</h2>
-      <p class="h2-section-sub">
-        Verified under identical 1.0 vCPU / 512 MiB Docker caps: <strong>2,875.90 req/s</strong> (4.02&times; throughput), <strong>15.79 ms</strong> p95 latency (5.00&times; faster), and <strong>2.254 MiB</strong> post-50 MiB export RAM.
-      </p>
-    </div>
-    <a href="/01-overview/comparison-rest-graphql-grpc/" class="h2-compare-cta h2-touch-target">
-      <span>Read Full Benchmarks</span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-        <path d="M5 12h14M13 5l7 7-7 7"></path>
-      </svg>
-    </a>
+<section class="h2-bench-banner" aria-label="Protocol Benchmark Summary">
+  <div class="h2-bench-left">
+    <span class="h2-bench-kicker">VERIFIED 1.0 vCPU / 512 MiB BENCHMARK</span>
+    <h2 class="h2-bench-title">HyperII v3 vs. REST, GraphQL &amp; gRPC</h2>
   </div>
 
-  <div class="h2-table-frame">
-    <table class="h2-compare-table">
-      <thead>
-        <tr>
-          <th scope="col">Architectural Guarantee</th>
-          <th scope="col" class="h2-col-featured">HyperII v3.0</th>
-          <th scope="col">REST / JSON</th>
-          <th scope="col">GraphQL</th>
-          <th scope="col">gRPC / Protobuf</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr>
-            <th scope="row" class="h2-row-label">{r.feature}</th>
-            <td class="h2-cell-featured">
-              <span class="h2-check" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-              <span>{r.hyperii}</span>
-            </td>
-            <td>{r.rest}</td>
-            <td>{r.graphql}</td>
-            <td>{r.grpc}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+  <div class="h2-bench-stats tabular-nums">
+    <div class="h2-stat h2-s-nature">
+      <strong>4.02&times;</strong>
+      <span>Throughput</span>
+    </div>
+    <div class="h2-stat h2-s-angel">
+      <strong>5.00&times;</strong>
+      <span>Faster p95</span>
+    </div>
+    <div class="h2-stat h2-s-blood">
+      <strong>6 / 6</strong>
+      <span>Attacks Blocked</span>
+    </div>
   </div>
+
+  <a href="/01-overview/comparison-rest-graphql-grpc/" class="h2-bench-cta h2-touch-target">
+    Full Comparison &rarr;
+  </a>
 </section>
 
 <style>
-  .h2-compare {
-    margin: 3.5rem 0 2rem;
-  }
-
-  .h2-compare-head {
+  .h2-bench-banner {
+    position: relative;
+    margin: 2.5rem 0 1.5rem;
+    padding: 1.25rem 1.35rem;
+    border: 1px solid var(--h2-border-strong);
+    background: var(--h2-bg-surface);
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem 1.5rem;
-    margin-bottom: 1.35rem;
   }
 
-  .h2-section-header {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    max-width: 46rem;
+  .h2-bench-banner::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--h2-grad-nature-blood);
   }
 
-  .h2-kicker {
+  .h2-bench-kicker {
+    display: block;
     font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
-    font-weight: 600;
+    font-size: 0.68rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--h2-accent);
+    color: var(--h2-text-muted);
+    margin-bottom: 0.25rem;
   }
 
-  .h2-section-title {
+  .h2-bench-title {
     margin: 0 !important;
-    font-size: clamp(1.5rem, 2.8vw, 2rem) !important;
+    font-size: 1.15rem !important;
     font-weight: 700;
     color: var(--h2-text-primary);
   }
 
-  .h2-section-sub {
-    margin: 0 !important;
-    font-size: 0.96rem;
-    line-height: 1.6;
+  .h2-bench-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .h2-stat {
+    display: flex;
+    flex-direction: column;
+    padding: 0.42rem 0.72rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-canvas);
+    min-width: 6.2rem;
+  }
+
+  .h2-stat strong {
+    font-family: var(--h2-font-display);
+    font-size: 1.05rem;
+    line-height: 1.15;
+  }
+
+  .h2-stat span {
+    font-family: var(--sl-font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--h2-text-secondary);
   }
 
-  .h2-compare-cta {
+  .h2-s-nature { border-color: var(--h2-nature-border); }
+  .h2-s-nature strong { color: var(--h2-nature); }
+
+  .h2-s-angel { border-color: var(--h2-border-accent); }
+  .h2-s-angel strong { color: var(--h2-angel); }
+
+  .h2-s-blood { border-color: var(--h2-blood-border); }
+  .h2-s-blood strong { color: var(--h2-blood); }
+
+  .h2-bench-cta {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
     padding: 0.58rem 0.95rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--h2-border-strong);
-    background: var(--h2-bg-surface);
-    color: var(--h2-text-primary) !important;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-decoration: none !important;
-    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
-  }
-
-  .h2-compare-cta:hover {
-    border-color: var(--h2-accent);
-    color: var(--h2-accent) !important;
-    background: var(--h2-bg-active);
-  }
-
-  .h2-table-frame {
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--h2-border-strong);
-    border-radius: 0.75rem;
-    background: var(--h2-bg-surface);
-    box-shadow: var(--h2-shadow-card);
-  }
-
-  .h2-compare-table {
-    display: table !important;
-    width: 100%;
-    min-width: 44rem;
-    border-collapse: collapse !important;
-    border: none !important;
-    margin: 0 !important;
-    background: transparent !important;
-  }
-
-  .h2-compare-table th,
-  .h2-compare-table td {
-    padding: 0.85rem 1rem !important;
-    text-align: left;
-    border-bottom: 1px solid var(--h2-border) !important;
-    font-size: 0.86rem !important;
-  }
-
-  .h2-compare-table thead th {
-    background: var(--h2-table-head-bg) !important;
-    color: var(--h2-text-secondary) !important;
-    font-size: 0.74rem !important;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    border: 1px solid var(--h2-angel);
+    background: var(--h2-angel-soft);
+    color: var(--h2-angel) !important;
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
     font-weight: 700;
+    text-decoration: none !important;
+    transition: background-color 120ms ease, color 120ms ease;
   }
 
-  .h2-compare-table thead th.h2-col-featured {
-    color: var(--h2-accent) !important;
-    background: var(--h2-accent-soft) !important;
-  }
-
-  .h2-row-label {
-    color: var(--h2-text-primary) !important;
-    font-weight: 600 !important;
-    background: transparent !important;
-    text-transform: none !important;
-    letter-spacing: normal !important;
-    font-size: 0.88rem !important;
-    white-space: nowrap;
-  }
-
-  .h2-cell-featured {
-    background: var(--h2-accent-soft);
-    color: var(--h2-text-primary) !important;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .h2-check {
-    display: inline-grid;
-    place-items: center;
-    width: 1.15rem;
-    height: 1.15rem;
-    border-radius: 999px;
-    background: var(--h2-accent-solid);
-    color: var(--h2-accent-ink);
-    flex-shrink: 0;
-  }
-
-  .h2-compare-table tbody tr:last-child th,
-  .h2-compare-table tbody tr:last-child td {
-    border-bottom: none !important;
+  .h2-bench-cta:hover {
+    background: var(--h2-angel-solid);
+    color: var(--h2-accent-ink) !important;
   }
 </style>
