@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="h2-light-grad" x1="4" y1="3" x2="32" y2="33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0969da"/>
+      <stop offset="58%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#5b21b6"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 2.5L31.5 10.25V25.75L18 33.5L4.5 25.75V10.25L18 2.5Z" stroke="url(#h2-light-grad)" stroke-width="2.2" fill="#f6f8fa"/>
+  <path d="M11.5 11.5V24.5M18 11.5V24.5M24.5 11.5V24.5" stroke="#0f172a" stroke-width="2.2" stroke-linecap="square"/>
+  <path d="M11.5 18H24.5" stroke="#0969da" stroke-width="2.2" stroke-linecap="square"/>
+  <circle cx="24.5" cy="11.5" r="1.75" fill="#be123c"/>
+</svg>

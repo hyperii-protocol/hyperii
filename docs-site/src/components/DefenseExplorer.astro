@@ -1,0 +1,465 @@
+---
+const layers = [
+  {
+    id: 'l1',
+    num: '01',
+    shortTitle: 'Post-Quantum Wire',
+    fullTitle: 'Layer 1 — Post-Quantum Wire Armor',
+    primitive: 'X-Wing (ML-KEM-768 + X25519) + ChaCha20-Poly1305 AEAD',
+    overhead: '32 B overhead (16 B header + 16 B Poly1305 tag)',
+    threat: 'Neutralizes Harvest-Now, Decrypt-Later quantum eavesdropping, edge-proxy plaintext inspection, and active single-bit wire tampering.',
+    mechanism: 'Every client-to-server session negotiates a hybrid lattice + elliptic-curve shared secret bound to Ed25519 Proof-of-Possession, sealing every application frame end-to-end inside the browser WebAssembly sandbox.',
+    errorCode: 'AEAD_TAG_FAIL',
+    errorHref: '/05-errors/aead-tag-fail/',
+    guideLabel: 'X-Wing & AEAD Handshake Spec',
+    guideHref: '/04-specification/xwing-aead-handshake/',
+  },
+  {
+    id: 'l2',
+    num: '02',
+    shortTitle: 'Anti-Replay & FLIP',
+    fullTitle: 'Layer 2 — Anti-Replay & FLIP Fenced Idempotency',
+    primitive: '64-Packet Sliding Window + BLAKE3 Fenced Lease Idempotency (FLIP)',
+    overhead: 'Exactly 1 DB commit across 5× concurrent retries',
+    threat: 'Stops wire frame replay injection, mobile radio double-submits, and concurrent retry storms that cause duplicate database writes.',
+    mechanism: 'Monotonic packet numbers reject stale or replayed ciphertexts before decryption completes, while FLIP fences state mutations behind a BLAKE3 content digest so duplicate arrivals coalesce deterministically.',
+    errorCode: 'FLIP_DEDUPLICATED',
+    errorHref: '/05-errors/flip-deduplicated/',
+    guideLabel: 'FLIP Idempotency Guide',
+    guideHref: '/03-guides/flip-idempotency/',
+  },
+  {
+    id: 'l3',
+    num: '03',
+    shortTitle: 'Zero-Copy HES & CPCP',
+    fullTitle: 'Layer 3 — Zero-Copy HES-Aligned v3 & 4-Tier CPCP',
+    primitive: 'HES-Aligned v3 Zero-Copy Framing + 4-Tier CPCP (P0..P3)',
+    overhead: '1.55 ns/op parse • 2,875.90 req/s • 2.254 MiB 50 MiB export RAM',
+    threat: 'Eliminates JSON heap-allocation thrashing (215× faster than JSON) and prevents 50 MiB bulk exports from starving interactive user traffic.',
+    mechanism: 'Naturally aligned binary frames parse without intermediate heap allocation, while strict priority lanes ensure P0 control/revocation and P1 interactive clicks preempt P3 background streams.',
+    errorCode: 'REPLAY_DROPPED',
+    errorHref: '/05-errors/replay-dropped/',
+    guideLabel: 'HES-Aligned v3 Wire Format',
+    guideHref: '/04-specification/wire-format/',
+  },
+  {
+    id: 'l4',
+    num: '04',
+    shortTitle: 'Capabilities & CCBF',
+    fullTitle: 'Layer 4 — Holder-of-Key Capabilities & Instant CCBF',
+    primitive: 'HgeiV3 Identity + HCapTokenV3 + Offline WASM Attenuation + 512 B CCBF',
+    overhead: '74.31 µs/op verification • 512 B global revocation footprint',
+    threat: 'Renders stolen bearer tokens useless from attacker hosts and replaces slow centralized revocation lookups with sub-millisecond global kill switches.',
+    mechanism: 'Capabilities bind cryptographically to the active session HgeiV3, narrow offline inside WebAssembly without server round-trips, and cascade instant revocation via a 512-byte Cascading Bloom Filter.',
+    errorCode: 'HCAP_HOLDER_MISMATCH',
+    errorHref: '/05-errors/hcap-holder-mismatch/',
+    guideLabel: 'HCapTokenV3 Delegation Guide',
+    guideHref: '/03-guides/hcap-offline-delegation/',
+  },
+  {
+    id: 'l5',
+    num: '05',
+    shortTitle: 'AI Taint & Enclave',
+    fullTitle: 'Layer 5 — AI Taint Barrier & Human Enclave (HITL)',
+    primitive: 'Contract Tainted<T> Provenance (0x05) + Ed25519 Human Enclave (0x04)',
+    overhead: '40.42 µs/op enclave verification • Zero keyword guessing',
+    threat: 'Defeats zero-keyword indirect prompt injection and TOCTOU parameter-swapping attacks targeting destructive AI tool calls.',
+    mechanism: 'Untrusted inputs remain structurally quarantined in Tainted<T> until promoted by an explicit contract sanitizer, and destructive mutations require an Ed25519 signature over a BLAKE3 digest committing exact target parameters.',
+    errorCode: '0x04 / 0x05',
+    errorHref: '/05-errors/0x04-human-enclave/',
+    guideLabel: 'AI Taint & Human Enclave Guide',
+    guideHref: '/03-guides/ai-taint-and-human-enclave/',
+  },
+];
+---
+
+<section class="h2-explorer-wrap" aria-labelledby="h2-defense-heading" data-defense-explorer>
+  <div class="h2-section-header">
+    <span class="h2-kicker">Architecture Deep Dive</span>
+    <h2 id="h2-defense-heading" class="h2-section-title">Interactive Five-Layer Defense Pipeline</h2>
+    <p class="h2-section-sub">
+      Every HyperII frame traverses five deterministic, non-bypassable verification gates before touching application state. Select any layer to inspect its primitives, threat coverage, and failure signal.
+    </p>
+  </div>
+
+  <div class="h2-explorer-grid">
+    <div class="h2-layer-list" role="tablist" aria-label="HyperII five defense layers">
+      {layers.map((layer, idx) => (
+        <button
+          type="button"
+          role="tab"
+          id={`h2-def-tab-${layer.id}`}
+          class={`h2-layer-btn h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
+          aria-selected={idx === 0 ? 'true' : 'false'}
+          aria-controls={`h2-def-panel-${layer.id}`}
+          tabindex={idx === 0 ? '0' : '-1'}
+          data-layer-tab={layer.id}
+        >
+          <span class="h2-layer-num tabular-nums">{layer.num}</span>
+          <span class="h2-layer-label">{layer.shortTitle}</span>
+          <svg class="h2-layer-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 18l6-6-6-6"></path>
+          </svg>
+        </button>
+      ))}
+    </div>
+
+    <div class="h2-layer-panels">
+      {layers.map((layer, idx) => (
+        <article
+          id={`h2-def-panel-${layer.id}`}
+          role="tabpanel"
+          aria-labelledby={`h2-def-tab-${layer.id}`}
+          class="h2-layer-panel"
+          hidden={idx !== 0}
+          data-layer-panel={layer.id}
+        >
+          <div class="h2-panel-head">
+            <span class="h2-panel-badge tabular-nums">LAYER {layer.num}</span>
+            <span class="h2-panel-signal">
+              Signal: <code>{layer.errorCode}</code>
+            </span>
+          </div>
+
+          <h3 class="h2-panel-title">{layer.fullTitle}</h3>
+
+          <dl class="h2-spec-dl">
+            <div class="h2-spec-row">
+              <dt>Protocol Primitive</dt>
+              <dd><code>{layer.primitive}</code></dd>
+            </div>
+            <div class="h2-spec-row">
+              <dt>Verified Budget</dt>
+              <dd class="tabular-nums">{layer.overhead}</dd>
+            </div>
+            <div class="h2-spec-row">
+              <dt>Threat Neutralized</dt>
+              <dd>{layer.threat}</dd>
+            </div>
+            <div class="h2-spec-row">
+              <dt>Enforcement Mechanism</dt>
+              <dd>{layer.mechanism}</dd>
+            </div>
+          </dl>
+
+          <div class="h2-panel-links">
+            <a href={layer.guideHref} class="h2-panel-cta h2-touch-target">
+              <span>{layer.guideLabel}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"></path>
+              </svg>
+            </a>
+            <a href={layer.errorHref} class="h2-panel-error-link h2-touch-target">
+              <span>Inspect Error: {layer.errorCode}</span>
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-defense-explorer]').forEach((root) => {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-layer-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-layer-panel]'));
+
+    const activate = (id: string, focusTab = false) => {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.layerTab === id;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focusTab) tab.focus();
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.dataset.layerPanel !== id;
+      });
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.layerTab) activate(tab.dataset.layerTab);
+      });
+      tab.addEventListener('keydown', (e) => {
+        let next = idx;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabs.length - 1;
+        else return;
+        e.preventDefault();
+        const targetId = tabs[next]?.dataset.layerTab;
+        if (targetId) activate(targetId, true);
+      });
+    });
+  });
+</script>
+
+<style>
+  .h2-explorer-wrap {
+    margin: 3.5rem 0;
+  }
+
+  .h2-section-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-bottom: 1.5rem;
+    max-width: 48rem;
+  }
+
+  .h2-kicker {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--h2-accent);
+  }
+
+  .h2-section-title {
+    margin: 0 !important;
+    font-size: clamp(1.5rem, 2.8vw, 2rem) !important;
+    font-weight: 700;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-section-sub {
+    margin: 0 !important;
+    font-size: 0.98rem;
+    line-height: 1.6;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-explorer-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+    align-items: start;
+  }
+
+  @media (min-width: 56rem) {
+    .h2-explorer-grid {
+      grid-template-columns: 17.5rem minmax(0, 1fr);
+    }
+  }
+
+  .h2-layer-list {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.45rem;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  @media (min-width: 56rem) {
+    .h2-layer-list {
+      flex-direction: column;
+      overflow-x: visible;
+      padding-bottom: 0;
+    }
+  }
+
+  .h2-layer-btn {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.6rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+    color: var(--h2-text-secondary);
+    font-family: var(--sl-font);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .h2-layer-btn:hover {
+    color: var(--h2-text-primary);
+    border-color: var(--h2-border-strong);
+    background: var(--h2-bg-hover);
+  }
+
+  .h2-layer-btn.is-active {
+    background: var(--h2-bg-active);
+    border-color: var(--h2-border-accent);
+    color: var(--h2-accent);
+  }
+
+  .h2-layer-btn:focus-visible {
+    outline: 2px solid var(--h2-accent);
+    outline-offset: 2px;
+  }
+
+  .h2-layer-num {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.16rem 0.42rem;
+    border-radius: 0.35rem;
+    background: var(--h2-bg-elevated);
+    color: var(--h2-text-primary);
+  }
+
+  .h2-layer-btn.is-active .h2-layer-num {
+    background: var(--h2-accent-solid);
+    color: var(--h2-accent-ink);
+  }
+
+  .h2-layer-chevron {
+    margin-inline-start: auto;
+    display: none;
+  }
+
+  @media (min-width: 56rem) {
+    .h2-layer-chevron {
+      display: inline-block;
+    }
+  }
+
+  .h2-layer-panel {
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--h2-border-strong);
+    background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-card);
+  }
+
+  .h2-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .h2-panel-badge {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--h2-accent);
+    background: var(--h2-accent-soft);
+    border: 1px solid var(--h2-border-accent);
+    border-radius: 999px;
+    padding: 0.18rem 0.65rem;
+  }
+
+  .h2-panel-signal {
+    font-size: 0.8rem;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-panel-signal code {
+    color: var(--h2-crimson);
+    background: var(--h2-crimson-soft);
+    border: 1px solid var(--h2-crimson-border);
+    padding: 0.14rem 0.45rem;
+    border-radius: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .h2-panel-title {
+    margin: 0 0 1.15rem !important;
+    font-size: 1.32rem !important;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-spec-dl {
+    margin: 0;
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .h2-spec-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--h2-border);
+  }
+
+  .h2-spec-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  @media (min-width: 42rem) {
+    .h2-spec-row {
+      grid-template-columns: 11.5rem minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  .h2-spec-row dt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--h2-text-muted);
+    margin: 0;
+  }
+
+  .h2-spec-row dd {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-panel-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.35rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--h2-border);
+  }
+
+  .h2-panel-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: 0.45rem;
+    background: var(--h2-accent-solid);
+    color: var(--h2-accent-ink) !important;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: background-color 140ms ease;
+  }
+
+  .h2-panel-cta:hover {
+    background: var(--h2-accent-solid-hover);
+  }
+
+  .h2-panel-error-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 0.9rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--h2-crimson-border);
+    background: var(--h2-crimson-soft);
+    color: var(--h2-crimson) !important;
+    font-size: 0.83rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: opacity 140ms ease;
+  }
+
+  .h2-panel-error-link:hover {
+    opacity: 0.88;
+  }
+</style>

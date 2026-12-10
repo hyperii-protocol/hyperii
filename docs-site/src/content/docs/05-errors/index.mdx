@@ -1,9 +1,15 @@
 ---
-title: Error Catalog Overview
-description: Complete index of HyperII v3.0 deterministic protocol error signals across Layers 1 through 5.
+title: Error Reference Explorer
+description: Interactive catalog and complete normative index of HyperII v3.0 deterministic protocol error signals across Layers 1 through 5.
 ---
 
+import ErrorExplorer from '../../../components/ErrorExplorer.astro';
+
 HyperII emits **deterministic, structured security and protocol error signals** mapped directly to the five defense layers. Every rejection is fail-closed and guarantees **zero partial state mutation**.
+
+<ErrorExplorer />
+
+## Complete Summary Table
 
 | Error Signal | Layer | Category | Immediate Meaning |
 | :--- | :---: | :--- | :--- |
@@ -15,4 +21,4 @@ HyperII emits **deterministic, structured security and protocol error signals** 
 | [`0x04`](/05-errors/0x04-human-enclave/) | Layer 5 | Human Enclave (HITL) | Missing, expired, or parameter-mismatched (TOCTOU) Ed25519 human approval |
 | [`0x05`](/05-errors/0x05-ai-taint/) | Layer 5 | AI Taint Provenance | Unsanitized `Tainted<T>` payload attempted to reach a privileged execution sink |
 
-Select any error code above for root-cause analysis, attacker vs. legitimate-bug diagnosis, and exact remediation steps.
+Select any error code card or table link above for root-cause analysis, attacker vs. legitimate-bug diagnosis, and exact remediation steps.

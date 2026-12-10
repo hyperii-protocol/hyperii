@@ -1,0 +1,133 @@
+---
+const metrics = [
+  {
+    eyebrow: 'Layer 1 • Wire Confidentiality',
+    value: 'X-Wing Hybrid PQ',
+    detail: 'ML-KEM-768 + X25519 + ChaCha20-Poly1305 AEAD inside a compact 32 B frame envelope.',
+    tone: 'blue',
+  },
+  {
+    eyebrow: 'Layer 4 • Global Revocation',
+    value: '512 B CCBF',
+    detail: '~74.31 µs RAM-resident kill switch with zero database round-trips across edge nodes.',
+    tone: 'purple',
+  },
+  {
+    eyebrow: 'Layer 2 • Write Protection',
+    value: 'FLIP Idempotency',
+    detail: 'BLAKE3 content-bound lease fencing collapses 5× retry storms into exactly one commit.',
+    tone: 'blue',
+  },
+  {
+    eyebrow: 'Layer 5 • AI Governance',
+    value: 'Layer 5 AI Safety',
+    detail: 'Contract-enforced Tainted<T> quarantine (0x05) & parameter-committed Human Enclave (0x04).',
+    tone: 'crimson',
+  },
+];
+---
+
+<section class="h2-section" aria-label="Verified HyperII Protocol Pillars">
+  <div class="h2-metrics-grid">
+    {metrics.map((m) => (
+      <article class={`h2-metric-card h2-tone-${m.tone}`}>
+        <div class="h2-metric-top">
+          <span class="h2-metric-eyebrow">{m.eyebrow}</span>
+          <span class="h2-metric-indicator" aria-hidden="true"></span>
+        </div>
+        <h2 class="h2-metric-value tabular-nums">{m.value}</h2>
+        <p class="h2-metric-detail">{m.detail}</p>
+      </article>
+    ))}
+  </div>
+</section>
+
+<style>
+  .h2-section {
+    margin: 2.25rem 0 3rem;
+  }
+
+  .h2-metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    .h2-metrics-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 66rem) {
+    .h2-metrics-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .h2-metric-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.2rem 1.25rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-card);
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+
+  .h2-metric-card:hover {
+    border-color: var(--h2-border-strong);
+    transform: translateY(-2px);
+    box-shadow: var(--h2-shadow-hover);
+  }
+
+  .h2-metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .h2-metric-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--h2-text-muted);
+  }
+
+  .h2-metric-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .h2-tone-blue .h2-metric-indicator {
+    background: var(--h2-accent);
+  }
+  .h2-tone-purple .h2-metric-indicator {
+    background: var(--h2-purple-solid);
+  }
+  .h2-tone-crimson .h2-metric-indicator {
+    background: var(--h2-crimson-solid);
+  }
+
+  .h2-metric-value {
+    margin: 0 !important;
+    font-family: var(--h2-font-display);
+    font-size: 1.28rem !important;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-metric-detail {
+    margin: 0 !important;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--h2-text-secondary);
+  }
+</style>

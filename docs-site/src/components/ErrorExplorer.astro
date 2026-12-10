@@ -1,0 +1,403 @@
+---
+const errors = [
+  {
+    code: 'AEAD_TAG_FAIL',
+    layer: 'Layer 1',
+    category: 'crypto',
+    categoryLabel: 'Crypto & Wire',
+    severity: 'High',
+    summary: 'ChaCha20-Poly1305 authentication tag mismatch (single-bit tamper or wrong session key).',
+    href: '/05-errors/aead-tag-fail/',
+    keywords: 'aead tag fail chacha20 poly1305 mitm bit flip tamper layer 1 crypto wire',
+  },
+  {
+    code: 'REPLAY_DROPPED',
+    layer: 'Layer 2',
+    category: 'crypto',
+    categoryLabel: 'Crypto & Wire',
+    severity: 'Medium',
+    summary: 'Duplicate or stale packet sequence number outside the 64-packet sliding anti-replay window.',
+    href: '/05-errors/replay-dropped/',
+    keywords: 'replay dropped packet number sequence window layer 2 wire duplicate',
+  },
+  {
+    code: 'FLIP_DEDUPLICATED',
+    layer: 'Layer 2',
+    category: 'idempotency',
+    categoryLabel: 'Idempotency',
+    severity: 'Info',
+    summary: 'Concurrent duplicate mutation safely coalesced into an active BLAKE3 FLIP lease (1 DB commit).',
+    href: '/05-errors/flip-deduplicated/',
+    keywords: 'flip deduplicated idempotency lease blake3 retry storm duplicate write layer 2',
+  },
+  {
+    code: 'HCAP_HOLDER_MISMATCH',
+    layer: 'Layer 4',
+    category: 'capabilities',
+    categoryLabel: 'Capabilities & CCBF',
+    severity: 'High',
+    summary: 'Presented HCapTokenV3 audience_hgei does not match the active X-Wing session identity.',
+    href: '/05-errors/hcap-holder-mismatch/',
+    keywords: 'hcap holder mismatch stolen token hgeiv3 audience capability layer 4 auth',
+  },
+  {
+    code: 'HCAP_REVOKED_CCBF',
+    layer: 'Layer 4',
+    category: 'capabilities',
+    categoryLabel: 'Capabilities & CCBF',
+    severity: 'High',
+    summary: 'Capability or an ancestor token matched the 512-byte Cascading Bloom Filter kill switch.',
+    href: '/05-errors/hcap-revoked-ccbf/',
+    keywords: 'hcap revoked ccbf bloom filter 512 revocation kill switch layer 4',
+  },
+  {
+    code: '0x04',
+    layer: 'Layer 5',
+    category: 'ai',
+    categoryLabel: 'AI & Enclave',
+    severity: 'Critical',
+    summary: 'Missing, expired, or parameter-mismatched (TOCTOU) Ed25519 Human Enclave HITL approval.',
+    href: '/05-errors/0x04-human-enclave/',
+    keywords: '0x04 human enclave hitl toctou ed25519 parameter swap approval layer 5 ai',
+  },
+  {
+    code: '0x05',
+    layer: 'Layer 5',
+    category: 'ai',
+    categoryLabel: 'AI & Enclave',
+    severity: 'High',
+    summary: 'Unsanitized Tainted<T> payload attempted to enter a privileged execution sink.',
+    href: '/05-errors/0x05-ai-taint/',
+    keywords: '0x05 ai taint provenance prompt injection sanitizer tainted layer 5',
+  },
+];
+
+const filters = [
+  { id: 'all', label: 'All Signals' },
+  { id: 'crypto', label: 'Crypto & Wire' },
+  { id: 'idempotency', label: 'Idempotency' },
+  { id: 'capabilities', label: 'Capabilities & CCBF' },
+  { id: 'ai', label: 'AI & Enclave' },
+];
+---
+
+<div class="h2-err-explorer" data-error-explorer>
+  <div class="h2-err-controls">
+    <div class="h2-err-search-wrap">
+      <svg class="h2-err-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input
+        type="search"
+        class="h2-err-input"
+        placeholder="Filter by code, layer, or symptom (e.g. 0x04, CCBF, TOCTOU, FLIP)..."
+        aria-label="Filter HyperII error codes"
+        data-err-search
+      />
+    </div>
+
+    <div class="h2-err-pills" role="group" aria-label="Filter error codes by category">
+      {filters.map((f, idx) => (
+        <button
+          type="button"
+          class={`h2-err-pill h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
+          aria-pressed={idx === 0 ? 'true' : 'false'}
+          data-err-filter={f.id}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <p class="h2-err-count tabular-nums" data-err-count aria-live="polite">
+    Showing 7 of 7 deterministic protocol error signals
+  </p>
+
+  <div class="h2-err-list" data-err-list>
+    {errors.map((err) => (
+      <a
+        href={err.href}
+        class="h2-err-card"
+        data-err-card
+        data-category={err.category}
+        data-search={`${err.code} ${err.layer} ${err.categoryLabel} ${err.summary} ${err.keywords}`.toLowerCase()}
+      >
+        <div class="h2-err-card-top">
+          <code class="h2-err-code">{err.code}</code>
+          <div class="h2-err-badges">
+            <span class="h2-err-layer">{err.layer}</span>
+            <span class={`h2-err-sev h2-sev-${err.severity.toLowerCase()}`}>{err.severity}</span>
+          </div>
+        </div>
+        <p class="h2-err-summary">{err.summary}</p>
+        <span class="h2-err-jump">
+          <span>Open Triage &amp; Fix Guide</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7"></path>
+          </svg>
+        </span>
+      </a>
+    ))}
+  </div>
+
+  <div class="h2-err-empty" hidden data-err-empty>
+    <p>No error codes matched your current filter. Try clearing the search box or switching to <strong>All Signals</strong>.</p>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-error-explorer]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('[data-err-search]');
+    const pills = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-err-filter]'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-err-card]'));
+    const countEl = root.querySelector<HTMLElement>('[data-err-count]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-err-empty]');
+
+    let activeCategory = 'all';
+
+    const applyFilter = () => {
+      const q = (input?.value ?? '').trim().toLowerCase();
+      let visible = 0;
+
+      cards.forEach((card) => {
+        const matchesCat = activeCategory === 'all' || card.dataset.category === activeCategory;
+        const matchesQuery = !q || (card.dataset.search ?? '').includes(q);
+        const show = matchesCat && matchesQuery;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${visible} of ${cards.length} deterministic protocol error signals`;
+      }
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+    };
+
+    pills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        activeCategory = pill.dataset.errFilter ?? 'all';
+        pills.forEach((p) => {
+          const on = p === pill;
+          p.classList.toggle('is-active', on);
+          p.setAttribute('aria-pressed', String(on));
+        });
+        applyFilter();
+      });
+    });
+
+    input?.addEventListener('input', applyFilter);
+  });
+</script>
+
+<style>
+  .h2-err-explorer {
+    margin: 1.5rem 0 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .h2-err-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+  }
+
+  .h2-err-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .h2-err-search-ico {
+    position: absolute;
+    left: 0.85rem;
+    color: var(--h2-text-muted);
+    pointer-events: none;
+  }
+
+  .h2-err-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.55rem 0.9rem 0.55rem 2.45rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--h2-border-strong);
+    background: var(--h2-bg-canvas);
+    color: var(--h2-text-primary);
+    font-family: var(--sl-font);
+    font-size: 0.9rem;
+  }
+
+  .h2-err-input::placeholder {
+    color: var(--h2-text-muted);
+  }
+
+  .h2-err-input:focus {
+    outline: 2px solid var(--h2-accent);
+    outline-offset: 1px;
+    border-color: var(--h2-accent);
+  }
+
+  .h2-err-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .h2-err-pill {
+    appearance: none;
+    padding: 0.42rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-canvas);
+    color: var(--h2-text-secondary);
+    font-family: var(--sl-font);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .h2-err-pill:hover {
+    color: var(--h2-text-primary);
+    border-color: var(--h2-border-strong);
+  }
+
+  .h2-err-pill.is-active {
+    background: var(--h2-accent-solid);
+    border-color: var(--h2-accent-solid);
+    color: var(--h2-accent-ink);
+  }
+
+  .h2-err-count {
+    margin: 0 !important;
+    font-size: 0.8rem;
+    color: var(--h2-text-muted);
+  }
+
+  .h2-err-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 44rem) {
+    .h2-err-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .h2-err-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1.05rem 1.15rem;
+    border-radius: 0.7rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+    text-decoration: none !important;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  }
+
+  .h2-err-card:hover {
+    border-color: var(--h2-border-accent);
+    transform: translateY(-1px);
+    box-shadow: var(--h2-shadow-hover);
+  }
+
+  .h2-err-card[hidden] {
+    display: none;
+  }
+
+  .h2-err-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .h2-err-code {
+    font-family: var(--sl-font-mono);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--h2-text-primary) !important;
+    background: var(--h2-bg-elevated) !important;
+    border: 1px solid var(--h2-border-strong) !important;
+    padding: 0.16rem 0.5rem !important;
+    border-radius: 0.35rem;
+  }
+
+  .h2-err-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .h2-err-layer,
+  .h2-err-sev {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.14rem 0.45rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .h2-err-layer {
+    background: var(--h2-accent-soft);
+    color: var(--h2-accent);
+  }
+
+  .h2-sev-critical,
+  .h2-sev-high {
+    background: var(--h2-crimson-soft);
+    color: var(--h2-crimson);
+    border: 1px solid var(--h2-crimson-border);
+  }
+
+  .h2-sev-medium {
+    background: var(--h2-purple-soft);
+    color: var(--h2-purple);
+    border: 1px solid var(--h2-purple-border);
+  }
+
+  .h2-sev-info {
+    background: var(--h2-success-soft);
+    color: var(--h2-success);
+  }
+
+  .h2-err-summary {
+    margin: 0 !important;
+    font-size: 0.87rem;
+    line-height: 1.5;
+    color: var(--h2-text-secondary);
+    flex-grow: 1;
+  }
+
+  .h2-err-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--h2-accent);
+  }
+
+  .h2-err-empty {
+    padding: 1.25rem;
+    border-radius: 0.65rem;
+    border: 1px dashed var(--h2-border-strong);
+    background: var(--h2-bg-surface);
+    color: var(--h2-text-secondary);
+    text-align: center;
+  }
+</style>

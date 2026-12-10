@@ -4,42 +4,18 @@ description: Unified Identity-First, Post-Quantum, Capability-Secured Binary App
 template: splash
 hero:
   title: HyperII v3.0
-  tagline: Post-quantum wire confidentiality, zero-copy binary framing, offline capability attenuation, and cryptographic AI safety — from Rust backends to browser WebAssembly.
-  actions:
-    - text: Read the Overview
-      link: /01-overview/
-      icon: right-arrow
-      variant: primary
-    - text: Rust Server Quickstart
-      link: /02-quickstarts/rust-server/
-      icon: rocket
-      variant: secondary
-    - text: Browser WASM SDK
-      link: /02-quickstarts/browser-wasm-client/
-      variant: minimal
+  tagline: Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import MetricsStrip from '../../components/MetricsStrip.astro';
+import DefenseExplorer from '../../components/DefenseExplorer.astro';
+import PathwayGrid from '../../components/PathwayGrid.astro';
+import ComparisonPreview from '../../components/ComparisonPreview.astro';
 
-## Five Cryptographic & Systems Guarantees
+<MetricsStrip />
 
-<CardGrid stagger>
-  <Card title="Layer 1 — Post-Quantum Wire Armor" icon="approve-check">
-    Hybrid **X-Wing (ML-KEM-768 + X25519)** key encapsulation paired with **ChaCha20-Poly1305 AEAD** seals every application frame end-to-end inside a **32-byte** compact wire envelope.
-  </Card>
-  <Card title="Layer 2 — Anti-Replay & FLIP Idempotency" icon="seti:lock">
-    A 64-packet sliding anti-replay window combined with BLAKE3 content-bound **Fenced Lease Idempotency (FLIP)** collapses duplicate retry storms into exactly one atomic commit.
-  </Card>
-  <Card title="Layer 3 — Zero-Copy HES & 4-Tier CPCP" icon="rocket">
-    **HES-Aligned v3** zero-copy framing (`1.55 ns/op`) and **4-Tier CPCP** priority lanes isolate heavy bulk streams from interactive user traffic.
-  </Card>
-  <Card title="Layer 4 — Holder-of-Key Capabilities & CCBF" icon="warning">
-    Self-certifying **HgeiV3** identities, offline-attenuable **HCapTokenV3** capabilities, and a **512-byte Cascading Bloom Filter (CCBF)** deliver sub-millisecond global revocation.
-  </Card>
-  <Card title="Layer 5 — AI Taint Barrier & Human Enclave" icon="shield">
-    Protocol-enforced `Tainted<T>` provenance tracking (`0x05`) and parameter-committed Ed25519 **Human-in-the-Loop (HITL)** enclave approvals (`0x04`) defeat indirect prompt injection and TOCTOU swaps.
-  </Card>
-  <Card title="Zero-Trust Packaging & AI-Ready Docs" icon="document">
-    Published via OIDC Trusted Publishing on `crates.io`, `npm` (`@hyperii/client`), and `ghcr.io` — complete with `AGENTS.md` and `llms.txt` for autonomous engineering workflows.
-  </Card>
-</CardGrid>
+<DefenseExplorer />
+
+<PathwayGrid />
+
+<ComparisonPreview />

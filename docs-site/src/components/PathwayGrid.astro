@@ -1,0 +1,227 @@
+---
+const pathways = [
+  {
+    role: 'Rust Backend Engineers',
+    tag: 'Cargo • MSRV 1.93',
+    summary:
+      'Add the unified hyperii crate with feature-gated crypto, FLIP idempotency, HCS contracts, and zero unsafe protocol code.',
+    href: '/02-quickstarts/rust-server/',
+    cta: 'Open Rust Quickstart',
+    icon: 'server',
+  },
+  {
+    role: 'Web & TypeScript Developers',
+    tag: 'WASM • @hyperii/client',
+    summary:
+      'Run native post-quantum X-Wing handshakes, AEAD framing, offline delegation, and Ed25519 HITL signing directly inside Vite or Next.js.',
+    href: '/02-quickstarts/browser-wasm-client/',
+    cta: 'Open Browser WASM Guide',
+    icon: 'browser',
+  },
+  {
+    role: 'Security & Enterprise Architects',
+    tag: 'Normative Wire Spec',
+    summary:
+      'Audit the 32-byte HES-Aligned v3 envelope, 4-Tier CPCP lanes, golden vectors (TV-1..TV-4), and 57-point certification suite.',
+    href: '/04-specification/wire-format/',
+    cta: 'Inspect Wire Specification',
+    icon: 'shield',
+  },
+  {
+    role: 'AI-Assisted Workflows',
+    tag: 'AGENTS.md • llms.txt',
+    summary:
+      'Equip coding agents with machine-readable invariants and deterministic recipes for operations, Human Enclave gates, and REST migration.',
+    href: '/07-agents/using-ai-agents/',
+    cta: 'Open AI Agent Recipes',
+    icon: 'agent',
+  },
+];
+---
+
+<section class="h2-pathways" aria-labelledby="h2-pathways-heading">
+  <div class="h2-section-header">
+    <span class="h2-kicker">Developer Pathways</span>
+    <h2 id="h2-pathways-heading" class="h2-section-title">Start Directly Where Your Team Works</h2>
+    <p class="h2-section-sub">
+      Role-focused documentation engineered for fast onboarding, deterministic audits, and incremental migration without rewrites.
+    </p>
+  </div>
+
+  <div class="h2-pathway-grid">
+    {pathways.map((p) => (
+      <a href={p.href} class="h2-pathway-card">
+        <div class="h2-pathway-top">
+          <div class="h2-pathway-icon" aria-hidden="true">
+            {p.icon === 'server' && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <rect x="3" y="4" width="18" height="6" rx="1.5"></rect>
+                <rect x="3" y="14" width="18" height="6" rx="1.5"></rect>
+                <circle cx="7" cy="7" r="0.8" fill="currentColor"></circle>
+                <circle cx="7" cy="17" r="0.8" fill="currentColor"></circle>
+              </svg>
+            )}
+            {p.icon === 'browser' && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <path d="M9 14l-2 2 2 2M15 14l2 2-2 2"></path>
+              </svg>
+            )}
+            {p.icon === 'shield' && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <path d="M12 3l8 3.5V12c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6.5L12 3z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+            )}
+            {p.icon === 'agent' && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <rect x="4" y="4" width="16" height="16" rx="2.5"></rect>
+                <path d="M9 9h6v6H9z"></path>
+                <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"></path>
+              </svg>
+            )}
+          </div>
+          <span class="h2-pathway-tag">{p.tag}</span>
+        </div>
+
+        <h3 class="h2-pathway-title">{p.role}</h3>
+        <p class="h2-pathway-summary">{p.summary}</p>
+
+        <span class="h2-pathway-cta">
+          <span>{p.cta}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7"></path>
+          </svg>
+        </span>
+      </a>
+    ))}
+  </div>
+</section>
+
+<style>
+  .h2-pathways {
+    margin: 3.5rem 0;
+  }
+
+  .h2-section-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-bottom: 1.5rem;
+    max-width: 48rem;
+  }
+
+  .h2-kicker {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--h2-accent);
+  }
+
+  .h2-section-title {
+    margin: 0 !important;
+    font-size: clamp(1.5rem, 2.8vw, 2rem) !important;
+    font-weight: 700;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-section-sub {
+    margin: 0 !important;
+    font-size: 0.98rem;
+    line-height: 1.6;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-pathway-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 46rem) {
+    .h2-pathway-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .h2-pathway-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 1.35rem 1.4rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+    text-decoration: none !important;
+    box-shadow: var(--h2-shadow-card);
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+
+  .h2-pathway-card:hover {
+    border-color: var(--h2-border-accent);
+    transform: translateY(-2px);
+    box-shadow: var(--h2-shadow-hover);
+  }
+
+  .h2-pathway-card:focus-visible {
+    outline: 2px solid var(--h2-accent);
+    outline-offset: 2px;
+  }
+
+  .h2-pathway-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .h2-pathway-icon {
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 0.55rem;
+    display: grid;
+    place-items: center;
+    background: var(--h2-accent-soft);
+    border: 1px solid var(--h2-border-accent);
+    color: var(--h2-accent);
+  }
+
+  .h2-pathway-tag {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--h2-text-muted);
+    background: var(--h2-bg-elevated);
+    border: 1px solid var(--h2-border);
+    border-radius: 0.35rem;
+    padding: 0.16rem 0.5rem;
+  }
+
+  .h2-pathway-title {
+    margin: 0.15rem 0 0 !important;
+    font-size: 1.12rem !important;
+    font-weight: 700;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-pathway-summary {
+    margin: 0 !important;
+    font-size: 0.89rem;
+    line-height: 1.58;
+    color: var(--h2-text-secondary);
+    flex-grow: 1;
+  }
+
+  .h2-pathway-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.25rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--h2-accent);
+  }
+</style>

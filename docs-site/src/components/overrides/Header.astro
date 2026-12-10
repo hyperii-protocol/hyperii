@@ -1,0 +1,217 @@
+---
+import config from 'virtual:starlight/user-config';
+import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
+import Search from 'virtual:starlight/components/Search';
+import SiteTitle from 'virtual:starlight/components/SiteTitle';
+import SocialIcons from 'virtual:starlight/components/SocialIcons';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+
+const shouldRenderSearch =
+  config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
+
+const pathname = Astro.url.pathname;
+
+const navLinks = [
+  { label: 'Overview', href: '/01-overview/', match: '/01-overview' },
+  { label: 'Quickstarts', href: '/02-quickstarts/rust-server/', match: '/02-quickstarts' },
+  { label: 'Spec', href: '/04-specification/wire-format/', match: '/04-specification' },
+  { label: 'Error Codes', href: '/05-errors/', match: '/05-errors' },
+  { label: 'AI Agents', href: '/07-agents/using-ai-agents/', match: '/07-agents' },
+];
+---
+
+<div class="h2-header">
+  <div class="h2-header-left">
+    <div class="title-wrapper sl-flex">
+      <SiteTitle />
+    </div>
+    <span class="h2-version-pill" aria-label="Current protocol release">v3.0-rc.1</span>
+    <nav class="h2-top-nav print:hidden" aria-label="Primary documentation sections">
+      {navLinks.map((item) => (
+        <a
+          href={item.href}
+          class={`h2-top-link ${pathname.startsWith(item.match) ? 'is-active' : ''}`}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+
+  <div class="h2-search-slot sl-flex print:hidden">
+    {shouldRenderSearch && <Search />}
+  </div>
+
+  <div class="sl-hidden md:sl-flex print:hidden h2-right-group">
+    <div class="h2-pkg-links" aria-label="Package registries">
+      <a
+        href="https://crates.io/crates/hyperii"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="h2-icon-link"
+        title="HyperII on crates.io"
+        aria-label="HyperII on crates.io"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.5L21 7.5V16.5L12 21.5L3 16.5V7.5L12 2.5Z"></path>
+          <path d="M12 21.5V12M12 12L21 7.5M12 12L3 7.5"></path>
+        </svg>
+        <span class="h2-icon-text">crates.io</span>
+      </a>
+      <a
+        href="https://www.npmjs.com/package/@hyperii/client"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="h2-icon-link"
+        title="@hyperii/client on npm"
+        aria-label="@hyperii/client on npm"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <rect x="3" y="6" width="18" height="12" rx="1.5"></rect>
+          <path d="M8 15V9.5H11V15M14 9.5V15M14 9.5H16.5V15"></path>
+        </svg>
+        <span class="h2-icon-text">npm</span>
+      </a>
+    </div>
+    <div class="sl-flex h2-social-icons"><SocialIcons /></div>
+    <ThemeSelect />
+    <LanguageSelect />
+  </div>
+</div>
+
+<style>
+  .h2-header {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: center;
+    height: 100%;
+    width: 100%;
+  }
+
+  .h2-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .title-wrapper {
+    overflow: clip;
+    padding: 0.25rem;
+    margin: -0.25rem;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .h2-version-pill {
+    display: none;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--h2-accent);
+    background: var(--h2-accent-soft);
+    border: 1px solid var(--h2-border-accent);
+    border-radius: 999px;
+    padding: 0.14rem 0.5rem;
+    white-space: nowrap;
+  }
+
+  .h2-top-nav {
+    display: none;
+    align-items: center;
+    gap: 0.15rem;
+    margin-inline-start: 0.35rem;
+  }
+
+  .h2-top-link {
+    text-decoration: none;
+    color: var(--h2-text-secondary);
+    font-size: 0.84rem;
+    font-weight: 500;
+    padding: 0.38rem 0.62rem;
+    border-radius: 0.4rem;
+    white-space: nowrap;
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  .h2-top-link:hover {
+    color: var(--h2-text-primary);
+    background: var(--h2-bg-hover);
+  }
+
+  .h2-top-link.is-active {
+    color: var(--h2-accent);
+    background: var(--h2-bg-active);
+    font-weight: 600;
+  }
+
+  .h2-search-slot {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .h2-right-group {
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .h2-pkg-links {
+    display: none;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .h2-icon-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    text-decoration: none;
+    color: var(--h2-text-secondary);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.32rem 0.55rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--h2-border);
+    background: var(--h2-bg-surface);
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .h2-icon-link:hover {
+    color: var(--h2-text-primary);
+    border-color: var(--h2-border-strong);
+    background: var(--h2-bg-hover);
+  }
+
+  .h2-social-icons {
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .h2-social-icons::after {
+    content: '';
+    height: 1.5rem;
+    border-inline-end: 1px solid var(--h2-border-strong);
+  }
+
+  @media (min-width: 64rem) {
+    .h2-version-pill {
+      display: inline-flex;
+    }
+    .h2-pkg-links {
+      display: inline-flex;
+    }
+  }
+
+  @media (min-width: 78rem) {
+    .h2-top-nav {
+      display: flex;
+    }
+    .h2-search-slot {
+      max-width: 17rem;
+    }
+  }
+</style>

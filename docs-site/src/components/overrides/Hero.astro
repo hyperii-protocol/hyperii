@@ -1,0 +1,224 @@
+---
+import InstallBar from '../InstallBar.astro';
+---
+
+<section class="h2-hero" aria-label="HyperII v3.0 Overview">
+  <div class="h2-hero-bg" aria-hidden="true"></div>
+  <div class="h2-hero-inner">
+    <a href="/04-specification/versioning-stability-contract/" class="h2-status-pill">
+      <span class="h2-status-dot" aria-hidden="true"></span>
+      <span>v3.0.0-rc.1 &bull; Post-Quantum, Zero-Copy, AI-Safe API Architecture</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M5 12h14M13 5l7 7-7 7"></path>
+      </svg>
+    </a>
+
+    <h1 id="_top" class="h2-hero-title">
+      Identity-First, Post-Quantum<br class="h2-br-desktop" />
+      <span class="h2-hero-accent">Binary Communication</span> at Wire Speed
+    </h1>
+
+    <p class="h2-hero-sub">
+      HyperII v3.0 unifies hybrid X-Wing encryption, cryptographic FLIP idempotency,
+      zero-copy framing, offline capability attenuation, and protocol-enforced AI safety
+      into a single memory-safe Rust and browser WebAssembly architecture.
+    </p>
+
+    <div class="h2-hero-actions">
+      <a href="/02-quickstarts/rust-server/" class="h2-btn-primary h2-touch-target">
+        <span>Start in 5 Minutes</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M5 12h14M13 5l7 7-7 7"></path>
+        </svg>
+      </a>
+      <a href="/01-overview/five-layer-defense/" class="h2-btn-secondary h2-touch-target">
+        <span>Explore Architecture</span>
+      </a>
+      <a
+        href="https://github.com/hyperii-protocol/hyperii"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="h2-btn-ghost h2-touch-target"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+        </svg>
+        <span>View on GitHub</span>
+      </a>
+    </div>
+
+    <div class="h2-hero-install">
+      <InstallBar />
+    </div>
+  </div>
+</section>
+
+<style>
+  .h2-hero {
+    position: relative;
+    padding: 3.25rem 0 2.75rem;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border-bottom: 1px solid var(--h2-border);
+  }
+
+  .h2-hero-bg {
+    position: absolute;
+    inset: -2rem -3rem 0;
+    background-image:
+      var(--h2-hero-glow),
+      linear-gradient(to right, var(--h2-hero-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--h2-hero-grid) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 75%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 75%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .h2-hero-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.35rem;
+    max-width: 56rem;
+    margin-inline: auto;
+  }
+
+  .h2-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--h2-border-accent);
+    background: var(--h2-bg-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--h2-text-primary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  }
+
+  .h2-status-pill:hover {
+    border-color: var(--h2-accent);
+    background: var(--h2-bg-active);
+    transform: translateY(-1px);
+  }
+
+  .h2-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--h2-accent);
+    box-shadow: 0 0 0 3px var(--h2-accent-soft);
+    flex-shrink: 0;
+  }
+
+  .h2-hero-title {
+    margin: 0;
+    font-family: var(--h2-font-display);
+    font-size: clamp(2.1rem, 4.8vw, 3.55rem);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-hero-accent {
+    color: var(--h2-accent);
+  }
+
+  .h2-br-desktop {
+    display: none;
+  }
+
+  .h2-hero-sub {
+    margin: 0;
+    font-size: clamp(1rem, 1.55vw, 1.15rem);
+    line-height: 1.65;
+    color: var(--h2-text-secondary);
+    max-width: 46rem;
+  }
+
+  .h2-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.2rem;
+  }
+
+  .h2-btn-primary,
+  .h2-btn-secondary,
+  .h2-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.72rem 1.25rem;
+    border-radius: 0.55rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+  }
+
+  .h2-btn-primary {
+    background: var(--h2-accent-solid);
+    color: var(--h2-accent-ink);
+    border: 1px solid var(--h2-accent-solid);
+    box-shadow: var(--h2-shadow-card);
+  }
+
+  .h2-btn-primary:hover {
+    background: var(--h2-accent-solid-hover);
+    border-color: var(--h2-accent-solid-hover);
+    color: var(--h2-accent-ink);
+    transform: translateY(-1px);
+  }
+
+  .h2-btn-secondary {
+    background: var(--h2-bg-surface);
+    color: var(--h2-text-primary);
+    border: 1px solid var(--h2-border-strong);
+  }
+
+  .h2-btn-secondary:hover {
+    background: var(--h2-bg-hover);
+    border-color: var(--h2-accent);
+    color: var(--h2-accent);
+  }
+
+  .h2-btn-ghost {
+    background: transparent;
+    color: var(--h2-text-secondary);
+    border: 1px solid var(--h2-border);
+  }
+
+  .h2-btn-ghost:hover {
+    background: var(--h2-bg-hover);
+    color: var(--h2-text-primary);
+    border-color: var(--h2-border-strong);
+  }
+
+  .h2-hero-install {
+    width: 100%;
+    margin-top: 0.75rem;
+  }
+
+  @media (min-width: 48rem) {
+    .h2-hero {
+      padding: 4.25rem 0 3.5rem;
+    }
+    .h2-br-desktop {
+      display: inline;
+    }
+  }
+</style>
