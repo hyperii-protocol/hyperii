@@ -104,6 +104,7 @@ export default defineConfig({
           label: 'Quickstarts',
           badge: { text: 'START', variant: 'tip' },
           items: [
+            { label: 'Environment Setup & Install', slug: '02-quickstarts/environment-setup' },
             { label: 'Universal Starter Template', slug: '02-quickstarts/starter-template' },
             { label: 'Rust Server Quickstart', slug: '02-quickstarts/rust-server' },
             { label: 'Browser WASM & TypeScript', slug: '02-quickstarts/browser-wasm-client' },

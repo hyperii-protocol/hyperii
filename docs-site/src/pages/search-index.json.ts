@@ -63,7 +63,7 @@ function stripMarkdown(md: string): string {
 }
 
 const CODE_REGEX =
-  /\b(0x04|0x05|AEAD_TAG_FAIL|REPLAY_DROPPED|FLIP_DEDUPLICATED|HCAP_HOLDER_MISMATCH|HCAP_REVOKED_CCBF|X-Wing|ML-KEM-768|X25519|ChaCha20-Poly1305|HgeiV3|HCapTokenV3|CCBF|FLIP|CPCP|HES-Aligned|Tainted|HITL|SLSA|OIDC|TV-[1-4]|WASM|GHCR)\b/gi;
+  /\b(0x04|0x05|AEAD_TAG_FAIL|REPLAY_DROPPED|FLIP_DEDUPLICATED|HCAP_HOLDER_MISMATCH|HCAP_REVOKED_CCBF|X-Wing|ML-KEM-768|X25519|ChaCha20-Poly1305|HgeiV3|HCapTokenV3|CCBF|FLIP|CPCP|HES-Aligned|Tainted|HITL|SLSA|OIDC|TV-[1-4]|WASM|GHCR|rustup|winget|wsl)\b/gi;
 
 export const GET: APIRoute = async () => {
   const entries = await getCollection('docs');
@@ -95,7 +95,7 @@ export const GET: APIRoute = async () => {
         description: entry.data.description ?? '',
         headings,
         codes: Array.from(codeSet).slice(0, 14),
-        body: plain.slice(0, 2200),
+        body: plain.slice(0, 6000),
         readMin,
       };
     })

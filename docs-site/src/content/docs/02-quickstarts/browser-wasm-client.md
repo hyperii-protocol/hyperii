@@ -5,6 +5,8 @@ description: Install @hyperii/client to run post-quantum X-Wing handshakes, ChaC
 
 :::note[Plain-English Summary]
 **What you'll build:** Install `@hyperii/client` (`3.0.0` GA), load its built-in WebAssembly cryptographic driver, and complete a quantum-safe handshake plus encrypted message roundtrip right inside your browser or Node.js app.
+
+*Need Node.js (`>= 20`) or npm set up first? Follow [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
 :::
 
 **`@hyperii/client`** ships the compiled Rust WebAssembly cryptographic driver (`hyperii_wasm_bg.wasm`) wrapped in an ergonomic ESM TypeScript SDK that works out-of-the-box in **Vite, Next.js, Webpack, and Node.js 20+** with zero custom bundler plugins.

@@ -5,6 +5,8 @@ description: Deploy the hardened distroless HyperII gateway container from GitHu
 
 :::note[Plain-English Summary]
 **What you'll run:** Pull the official, read-only HyperII `v3.0.0` container from GitHub Container Registry, verify its built-in cryptographic self-check, and run it inside a tight `1.0 vCPU / 512 MiB` budget.
+
+*Need Docker Desktop or Linux Docker Engine installed first? See Step 6 in [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
 :::
 
 HyperII builds a reproducible, multi-stage **distroless non-root** OCI container image (`gcr.io/distroless/cc-debian12:nonroot`, `UID 65532:65532`) published automatically via GitHub Actions to **GitHub Container Registry (GHCR)**.

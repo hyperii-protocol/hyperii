@@ -5,6 +5,8 @@ description: Install the unified hyperii Rust crate and execute a verified five-
 
 :::note[Plain-English Summary]
 **What you'll build:** In under five minutes, you will add the official `hyperii` Rust crate (`3.0.0` GA), generate a self-certifying endpoint identity, prove that duplicate retries coalesce cleanly, and verify that untrusted AI input is blocked automatically.
+
+*New to Rust or missing `rustc >= 1.93` / C++ linker? Start with [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
 :::
 
 The unified **`hyperii`** facade crate re-exports the core HyperII v3.0 subsystems behind clean Cargo feature flags with `#![forbid(unsafe_code)]` enforced across all protocol logic.

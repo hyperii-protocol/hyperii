@@ -5,6 +5,8 @@ description: Opt-in, heavily-commented HyperII v3.0 project scaffolding for Rust
 
 :::note[Plain-English Summary]
 **What you'll create:** A ready-to-run HyperII project folder with clearly labeled security boundaries (`[HYPERII-CORE]` vs. `[CUSTOMIZE HERE]`) generated in one command—without touching existing files or locking you into any frontend framework.
+
+*Need to install Git, Rust (`>= 1.93`), Node.js (`>= 20`), or Docker first? Start with [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).*
 :::
 
 HyperII ships a **universal, heavily-commented starter template** available identically from both the Rust CLI (`hyperii init`) and the npm SDK (`npx @hyperii/client init`).

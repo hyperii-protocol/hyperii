@@ -10,6 +10,7 @@
 - [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/): Architectural matrix and verified 40-VU symmetric benchmark results (`2,875.90 req/s`, `15.79 ms` p95, `2.254 MiB` post-50 MiB export RAM).
 
 ## 02 — Quickstarts
+- [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/): Zero-assumption Step-0 setup for Windows, macOS, and Linux (Git, C/C++ linker, Rust >= 1.93, Node.js >= 20, Docker, WASM tools) plus all 5 installation paths and first-time troubleshooting.
 - [Universal Starter Template & Scaffolder](/02-quickstarts/starter-template/): Opt-in `hyperii init` and `npx @hyperii/client init` project scaffolding (`web-app`, `api-service`, `tool-cli`, `ai-agent`), customization boundaries, and safe SDK upgrades.
 - [Rust Server Quickstart](/02-quickstarts/rust-server/): Installing `hyperii`, feature flags, HgeiV3/FLIP/Tainted example, and `hyperii-cli`.
 - [Browser WASM & TypeScript Client](/02-quickstarts/browser-wasm-client/): Installing `@hyperii/client`, X-Wing handshake, AEAD framing, and HITL signing.

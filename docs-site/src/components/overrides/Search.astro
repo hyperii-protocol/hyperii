@@ -124,7 +124,16 @@
     human: ['0x04', 'hitl', 'enclave', 'approval'],
     hitl: ['0x04', 'human', 'enclave', 'approval'],
     enclave: ['0x04', 'human', 'hitl'],
-    install: ['starter-template', 'rust-server', 'browser-wasm-client', 'scaffold'],
+    install: ['environment-setup', 'starter-template', 'rust-server', 'browser-wasm-client', 'scaffold'],
+    setup: ['environment-setup', 'rustup', 'node', 'docker', 'prerequisites'],
+    prerequisites: ['environment-setup', 'rustup', 'node', 'git', 'linker'],
+    windows: ['environment-setup', 'powershell', 'winget', 'msvc', 'wsl'],
+    macos: ['environment-setup', 'xcode', 'brew', 'rustup'],
+    linux: ['environment-setup', 'ubuntu', 'apt', 'build-essential', 'docker'],
+    ubuntu: ['environment-setup', 'linux', 'apt', 'build-essential'],
+    rustup: ['environment-setup', 'rustc', 'cargo', 'msrv'],
+    nodejs: ['environment-setup', 'node', 'npm', 'nvm'],
+    linker: ['environment-setup', 'msvc', 'build-essential', 'xcode'],
     scaffold: ['starter-template', 'init', 'preset'],
     template: ['starter-template', 'init', 'preset'],
     wasm: ['browser-wasm-client', '@hyperii/client', 'typescript'],
@@ -139,11 +148,11 @@
   };
 
   const QUICK_JUMPS = [
+    { label: 'Complete Environment Setup & Installation', url: '/02-quickstarts/environment-setup/', badge: 'Step 0', desc: 'Install Git, Rust, Node.js, Docker, and HyperII on Windows, macOS, or Linux.' },
     { label: 'Plain-English Overview', url: '/01-overview/', badge: 'Overview', desc: 'Understand HyperII in 2 minutes without protocol jargon.' },
     { label: 'Universal Starter Template', url: '/02-quickstarts/starter-template/', badge: 'Quickstart', desc: 'Scaffold web-app, api-service, tool-cli, or ai-agent in one command.' },
     { label: 'Five-Layer Defense Model', url: '/01-overview/five-layer-defense/', badge: 'Architecture', desc: 'See how X-Wing, FLIP, HES, HCap/CCBF, and AI Safety fit together.' },
     { label: 'Error Reference Explorer', url: '/05-errors/', badge: 'Errors', desc: 'Diagnose AEAD_TAG_FAIL, HCAP_REVOKED_CCBF, 0x04, and 0x05.' },
-    { label: 'AI Taint & Human Enclave', url: '/03-guides/ai-taint-and-human-enclave/', badge: 'Layer 5', desc: 'Stop prompt injection (0x05) and enforce signed human approval (0x04).' },
   ];
 
   const RECENT_KEY = 'h2-recent-searches-v1';
