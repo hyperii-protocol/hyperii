@@ -1,0 +1,85 @@
+// =============================================================================
+// HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+// Role: Memory-safe Rust HyperII backend entry point for {{PROJECT_NAME}}.
+//
+// Keep vs. Replace:
+//   [HYPERII-CORE — KEEP WIRE SAFETY]: `#![forbid(unsafe_code)]`, HgeiV3 identity,
+//       FLIP idempotency gatekeeper, and Layer 5 Tainted<T> quarantine checks.
+//   [CUSTOMIZE HERE]: Wire your TCP/WebSocket/QUIC listener and DB pool in `handlers.rs`.
+//   [REPLACE FREELY — DEMO SHELL ONLY]: The boot self-check demonstration at the bottom.
+// =============================================================================
+
+#![forbid(unsafe_code)]
+
+mod handlers;
+
+use handlers::{AppState, CreateRecordRequest, RecordStore};
+use hyperii::prelude::*;
+use std::env;
+
+fn main() {
+    // -------------------------------------------------------------------------
+    // 1. Config & Self-Certifying Identity (HgeiV3)
+    // -------------------------------------------------------------------------
+    // [CUSTOMIZE HERE] Load your service namespace / bind address from `.env` or KMS.
+    let service_name = env::var("HYPERII_PROJECT_NAME")
+        .unwrap_or_else(|_| "{{PROJECT_NAME}}".to_string());
+    let bind_addr = env::var("HYPERII_BIND_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:4000".to_string());
+
+    // [HYPERII-CORE — KEEP WIRE SAFETY]
+    // Self-certifying 256-bit HgeiV3 identity (zero Certificate Authority dependency).
+    let inception = format!("hyperii.service:{service_name}:{{PRESET}}");
+    let server_hgei = HgeiV3::from_inception_bytes(inception.as_bytes());
+
+    println!("================================================================");
+    println!("  {service_name} — HyperII v3 Backend (preset: {{PRESET}})");
+    println!("  Protocol Version : {}", hyperii::PROTOCOL_VERSION);
+    println!("  Server HgeiV3    : {}", server_hgei.to_bech32m());
+    println!("  Configured Bind  : {bind_addr}");
+    println!("================================================================");
+
+    // -------------------------------------------------------------------------
+    // 2. Layer 1–5 Security Subsystems Initialization
+    // -------------------------------------------------------------------------
+    // [HYPERII-CORE — KEEP WIRE SAFETY]
+    // Initialize FLIP idempotency gatekeeper & CPCP 4-tier priority pools.
+    let mut state = AppState::new(server_hgei, RecordStore::in_memory());
+
+    // -------------------------------------------------------------------------
+    // 3. Operation Handlers [CUSTOMIZE HERE]
+    // -------------------------------------------------------------------------
+    // [REPLACE FREELY — DEMO SHELL ONLY]
+    // Smoke-test your handlers locally before attaching a network listener (e.g., Tokio/Axum/QUIC).
+    let status = handlers::handle_get_status(&state);
+    println!("[op:1  get_status]        -> {status}");
+
+    // Demonstrate Layer 2 FLIP idempotency across duplicate retry attempts:
+    let req = CreateRecordRequest {
+        flip_key: 0x0001_u128,
+        fencing_token: 1,
+        title: "First Verified Record".to_string(),
+        body: "Persisted exactly once even under 5x retries.".to_string(),
+    };
+    let first = handlers::handle_create_record(&mut state, &req);
+    let retry = handlers::handle_create_record(&mut state, &req);
+    println!("[op:10 create_record #1]  -> {first:?}");
+    println!("[op:10 create_record #2]  -> {retry:?} (FLIP coalesced)");
+
+    // Demonstrate Layer 5 AI Taint barrier (0x05 — blocks unsanitized external input):
+    let untrusted_origin = HgeiV3::from_inception_bytes(b"external:untrusted-user-input");
+    let triage_result = handlers::handle_ai_triage_preview(
+        &state,
+        "Polite-looking untrusted external text",
+        untrusted_origin,
+        false, // false = unsanitized -> MUST fail closed with 0x05
+    );
+    println!("[op:21 ai_taint_check]    -> {triage_result:?}");
+
+    // -------------------------------------------------------------------------
+    // 4. Graceful Shutdown Hook [CUSTOMIZE HERE]
+    // -------------------------------------------------------------------------
+    // [CUSTOMIZE HERE] Replace with your async runtime server loop and SIGINT drain handler.
+    println!("\n[READY] Replace the demo block in backend/src/main.rs with your runtime listener.");
+    println!("[GUIDE] See TEMPLATE_NOTICE.md for PostgreSQL, Tokio/Axum, and deployment hooks.");
+}

@@ -1,0 +1,156 @@
+// =============================================================================
+// HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+// Role: Separation layer between HyperII protocol guards and business/DB logic.
+//
+// Keep vs. Replace:
+//   [HYPERII-CORE — KEEP WIRE SAFETY]: Keep FlipGatekeeper checks on writes and
+//       Tainted<T> provenance verification before privileged AI/tool sinks.
+//   [CUSTOMIZE HERE]: Swap `RecordStore` with PostgreSQL (sqlx/tokio-postgres),
+//       SQLite (rusqlite), MongoDB, or your own internal microservices.
+// =============================================================================
+
+#![forbid(unsafe_code)]
+
+use hyperii::prelude::*;
+use std::collections::BTreeMap;
+
+/// [CUSTOMIZE HERE] Replace this in-memory store with your real database pool
+/// (PostgreSQL `JSONB`, SQLite, MongoDB, Redis, etc.).
+pub struct RecordStore {
+    records: BTreeMap<u64, (String, String)>,
+    next_id: u64,
+}
+
+impl RecordStore {
+    pub fn in_memory() -> Self {
+        Self {
+            records: BTreeMap::new(),
+            next_id: 1,
+        }
+    }
+
+    pub fn insert(&mut self, title: String, body: String) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.records.insert(id, (title, body));
+        id
+    }
+
+    pub fn count(&self) -> usize {
+        self.records.len()
+    }
+}
+
+/// Shared application state pairing HyperII protocol guards with your storage layer.
+pub struct AppState {
+    /// [HYPERII-CORE — KEEP WIRE SAFETY] Server self-certifying identity.
+    pub server_hgei: HgeiV3,
+    /// [HYPERII-CORE — KEEP WIRE SAFETY] Layer 2 FLIP idempotency gatekeeper.
+    pub flip_gatekeeper: FlipGatekeeper,
+    /// [HYPERII-CORE — KEEP WIRE SAFETY] Layer 3 4-tier CPCP priority credit pools.
+    pub cpcp_pools: ClassCreditPools,
+    /// [CUSTOMIZE HERE] Application persistence backend.
+    pub store: RecordStore,
+}
+
+impl AppState {
+    pub fn new(server_hgei: HgeiV3, store: RecordStore) -> Self {
+        Self {
+            server_hgei,
+            flip_gatekeeper: FlipGatekeeper::new(),
+            cpcp_pools: ClassCreditPools::new_standard(),
+            store,
+        }
+    }
+}
+
+/// Request payload for `op create_record` (op_id = 10 in `contracts/app.hcs`).
+pub struct CreateRecordRequest {
+    /// Non-zero client idempotency key bound to payload content via BLAKE3.
+    pub flip_key: u128,
+    /// Monotonic lease fencing token from the active client session.
+    pub fencing_token: u64,
+    pub title: String,
+    pub body: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum WriteOutcome {
+    Created { record_id: u64, fencing_token: u64 },
+    DeduplicatedInFlight { fencing_token: u64 },
+    DeduplicatedCached,
+    ConflictRejected,
+}
+
+/// Handler for `op get_status` (op_id = 1 — safe read-only query).
+pub fn handle_get_status(state: &AppState) -> String {
+    let p1_idx = TrafficClass::P1RealtimeRpc as usize;
+    let p1_avail = state.cpcp_pools.max_credits[p1_idx]
+        .saturating_sub(state.cpcp_pools.consumed[p1_idx]);
+    format!(
+        "ok | hgei={} | records={} | p1_credits={}",
+        state.server_hgei.to_bech32m(),
+        state.store.count(),
+        p1_avail,
+    )
+}
+
+/// Handler for `op create_record` (op_id = 10 — Layer 2 FLIP-protected mutation).
+pub fn handle_create_record(state: &mut AppState, req: &CreateRecordRequest) -> WriteOutcome {
+    // [HYPERII-CORE — KEEP WIRE SAFETY]
+    // Bind the FLIP lease to the canonical BLAKE3 digest of the write payload.
+    let canonical = format!("{}::{}", req.title, req.body);
+    let payload_hash = blake3_hash(canonical.as_bytes());
+
+    match state
+        .flip_gatekeeper
+        .check_and_fence(req.flip_key, payload_hash, req.fencing_token)
+    {
+        FlipDecision::ExecuteFirstTime { fencing_token } => {
+            // [CUSTOMIZE HERE] Execute your real SQL INSERT / transaction here.
+            let record_id = state.store.insert(req.title.clone(), req.body.clone());
+            WriteOutcome::Created {
+                record_id,
+                fencing_token,
+            }
+        }
+        FlipDecision::CoalesceInFlightLease { fencing_token } => {
+            // Duplicate concurrent retry coalesced cleanly (FLIP_DEDUPLICATED)
+            WriteOutcome::DeduplicatedInFlight { fencing_token }
+        }
+        FlipDecision::ReplayCachedResult(_) => WriteOutcome::DeduplicatedCached,
+        FlipDecision::RejectParameterMismatch | FlipDecision::RejectStaleZombieFence { .. } => {
+            WriteOutcome::ConflictRejected
+        }
+    }
+}
+
+/// Handler for `op execute_ai_action` (op_id = 21 — Layer 5 Tainted<T> barrier).
+///
+/// [HYPERII-CORE — KEEP WIRE SAFETY]
+/// Untrusted text is wrapped in `Tainted<String>` and fails closed with
+/// `CanonicalErrorCategory::TaintPolicyViolation` (`0x05`) unless explicitly
+/// sanitized through your registered sanitizer policy and paired with an
+/// Ed25519 Human Enclave approval (`verify_ai_human_hitl_gate` -> `0x04`).
+pub fn handle_ai_triage_preview(
+    _state: &AppState,
+    raw_external_text: &str,
+    origin_hgei: HgeiV3,
+    run_registered_sanitizer: bool,
+) -> Result<String, CanonicalErrorCategory> {
+    let tainted = Tainted::new_untrusted(raw_external_text.to_string(), origin_hgei);
+
+    if !run_registered_sanitizer {
+        // Guaranteed fail-closed rejection (error 0x05) regardless of wording!
+        return tainted.into_trusted_sink();
+    }
+
+    // [CUSTOMIZE HERE] Apply your deterministic sanitizer policy before promotion,
+    // and call `verify_ai_human_hitl_gate(...)` before any destructive DB action.
+    let clean_preview: String = raw_external_text
+        .chars()
+        .filter(|c| c.is_alphanumeric() || c.is_whitespace() || *c == '-' || *c == '.')
+        .take(160)
+        .collect();
+    Ok(clean_preview)
+}

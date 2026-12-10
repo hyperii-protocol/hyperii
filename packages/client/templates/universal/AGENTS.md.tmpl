@@ -1,0 +1,31 @@
+<!--
+  HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+  Role: Project-specific instructions for AI coding agents working on {{PROJECT_NAME}}.
+  [CUSTOMIZE HERE]: Add your database, domain entities, and deployment rules below.
+-->
+
+# {{PROJECT_NAME}} — AI Coding Agent Instructions (`AGENTS.md`)
+
+This project was scaffolded from the **HyperII v3.0 Universal Starter Template** (`preset: {{PRESET}}`, `hyperiiVersion: {{HYPERII_VERSION}}`).
+Live protocol documentation & machine-readable index: **https://hyperii.pages.dev/llms.txt**
+
+## 1. Respect Template Boundaries
+
+Every source file in this repository is tagged with explicit ownership markers:
+- **`[HYPERII-CORE — KEEP WIRE SAFETY]`**: Do **NOT** weaken, disable, or bypass cryptographic handshakes (`X-Wing` + `ChaCha20-Poly1305`), `FLIP` idempotency checks, `HCapTokenV3` holder-of-key verification, `512 B CCBF` revocation, or Layer 5 `Tainted<T>` (`0x05`) / Human Enclave (`0x04`) gates.
+- **`[CUSTOMIZE HERE]`**: Safe zone for adding domain models, database queries, new `.hcs` operations, and business workflows.
+- **`[REPLACE FREELY — DEMO SHELL ONLY]`**: Placeholder demo UI or sample entry points — feel free to replace with React, Next.js, Vue, Tauri, or any production framework.
+
+## 2. Non-Negotiable HyperII Security Rules
+
+1. **No Legacy Regressions:** Never re-introduce unencrypted REST/JSON write endpoints or stealable `Authorization: Bearer` JWT headers for authenticated HyperII operations.
+2. **Mandatory FLIP on Every State Write:** Every mutating operation MUST carry a non-zero `flipKey` and monotonic `fencingToken` verified through `FlipGatekeeper::check_and_fence` so retry storms collapse into exactly one database commit.
+3. **Layer 5 AI Safety (`0x05` & `0x04`):** Any untrusted external text or prompt input MUST remain wrapped in `Tainted<T>` until promoted by an explicit sanitizer policy. Destructive or privileged AI operations MUST enforce parameter-committed Ed25519 Human Enclave verification (`0x04`).
+4. **Memory Safety & Zero Secrets:** Keep `#![forbid(unsafe_code)]` on Rust application modules. Never log, hardcode, or commit `.env`, `*.key`, `*.pem`, or signing seeds.
+
+## 3. Useful References
+
+- Ownership & Upgrade Guide: `TEMPLATE_NOTICE.md`
+- Template Metadata: `hyperii.template.json`
+- Normative Contract: `contracts/app.hcs`
+- Live Docs & Error Catalog: `https://hyperii.pages.dev/05-errors/`

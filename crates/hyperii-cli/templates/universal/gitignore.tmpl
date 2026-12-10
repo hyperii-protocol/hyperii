@@ -1,0 +1,31 @@
+# ==============================================================================
+# HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+# Role: Safe default Git exclusions preventing secret leaks and build junk.
+# [HYPERII-CORE — KEEP WIRE SAFETY]: Keep secret & key exclusions intact.
+# ==============================================================================
+
+# Secrets, private keys & registry auth (NEVER commit)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+.npmrc
+.cargo/credentials
+.cargo/credentials.toml
+
+# Rust build artifacts
+/backend/target/
+target/
+**/*.rs.bk
+
+# Node / TypeScript build artifacts
+node_modules/
+/client/dist/
+dist/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db

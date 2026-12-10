@@ -6,6 +6,10 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "hyperii-init": "./dist/cli.js",
+    "hyperii-client": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -19,6 +23,7 @@
   "files": [
     "dist",
     "wasm",
+    "templates",
     "README.md",
     "LICENSE-APACHE",
     "LICENSE-MIT"

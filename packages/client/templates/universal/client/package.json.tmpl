@@ -1,0 +1,19 @@
+{
+  "name": "{{PROJECT_SLUG}}-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE. Universal TypeScript & WASM client for {{PROJECT_NAME}} (preset: {{PRESET}}).",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/app/index.js"
+  },
+  "dependencies": {
+    "@hyperii/client": "^{{HYPERII_VERSION}}"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

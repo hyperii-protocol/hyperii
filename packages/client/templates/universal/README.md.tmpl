@@ -1,0 +1,46 @@
+<!--
+  HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+  Role: Project overview and quick-run commands for {{PROJECT_NAME}}.
+  [CUSTOMIZE HERE]: Replace with your product README as your application grows.
+-->
+
+# {{PROJECT_NAME}}
+
+Built on **HyperII v3.0** (`{{HYPERII_VERSION}}`) using the **`{{PRESET}}`** starter preset.
+
+> **Template Notice:** This project was initialized from the official HyperII Universal Starter Template. Read [`TEMPLATE_NOTICE.md`](./TEMPLATE_NOTICE.md) to see which files are core wire-safety adapters (`[HYPERII-CORE]`), which are ready for your business logic (`[CUSTOMIZE HERE]`), and which demo shells can be replaced freely (`[REPLACE FREELY]`).
+
+## Project Map
+
+- `TEMPLATE_NOTICE.md` — Ownership, customization boundaries, and safe SDK upgrade guide
+- `hyperii.template.json` — Template baseline metadata manifest
+- `AGENTS.md` — Project-level rules for AI coding assistants
+- `contracts/app.hcs` — Normative HyperII v3 contract (operations, `FLIP` writes, AI taint rules)
+- `backend/` — Memory-safe Rust HyperII service (`web-app`, `api-service`, `ai-agent` presets)
+- `client/` — TypeScript & WebAssembly `@hyperii/client` transport adapter + demo shell (`web-app`, `tool-cli`, `ai-agent` presets)
+
+## Quick Start
+
+1. Copy `.env.example` to `.env` and adjust local settings if needed.
+2. **Rust backend** (if included in `{{PRESET}}`):
+   ```bash
+   cd backend
+   cargo run
+   ```
+3. **TypeScript / WASM client** (if included in `{{PRESET}}`):
+   ```bash
+   cd client
+   npm install
+   npm run build
+   npm start
+   ```
+4. **Validate your `.hcs` contract** (requires `hyperii-cli`):
+   ```bash
+   hyperii contract lint contracts/app.hcs
+   ```
+
+## Documentation
+
+- HyperII Enterprise Docs: https://hyperii.pages.dev/
+- Error Catalog (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `HCAP_REVOKED_CCBF`): https://hyperii.pages.dev/05-errors/
+- AI Context Index: https://hyperii.pages.dev/llms.txt

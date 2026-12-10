@@ -1,0 +1,26 @@
+{
+  "_notice": "HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE. Role: Metadata manifest tracking template version, preset, and HyperII baseline for engineers and AI agents.",
+  "templateVersion": "1.0.0",
+  "hyperiiVersion": "{{HYPERII_VERSION}}",
+  "preset": "{{PRESET}}",
+  "projectName": "{{PROJECT_NAME}}",
+  "generatedAt": "{{CREATED_DATE}}",
+  "docsUrl": "https://hyperii.pages.dev/",
+  "llmsIndexUrl": "https://hyperii.pages.dev/llms.txt",
+  "customizationBoundaries": {
+    "keepCore": [
+      "backend/src/main.rs (Layer 1-5 security init)",
+      "client/src/transport/hyperiiAdapter.ts (X-Wing, AEAD, FLIP, HCapTokenV3)"
+    ],
+    "customize": [
+      "contracts/app.hcs",
+      "backend/src/handlers.rs",
+      "backend/Cargo.toml",
+      "client/package.json"
+    ],
+    "replaceFreely": [
+      "client/src/app/index.ts",
+      "client/index.html"
+    ]
+  }
+}

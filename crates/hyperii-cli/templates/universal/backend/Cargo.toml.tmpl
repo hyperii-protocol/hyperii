@@ -1,0 +1,26 @@
+# ==============================================================================
+# HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+# Role: Rust backend Cargo manifest for {{PROJECT_NAME}} (preset: {{PRESET}}).
+#
+# [HYPERII-CORE — KEEP WIRE SAFETY]: Keep `hyperii` pinned cleanly to 3.x.
+# [CUSTOMIZE HERE]: Add your DB driver (sqlx, tokio-postgres, rusqlite) or HTTP/WS runtime.
+# ==============================================================================
+
+[package]
+name = "{{PROJECT_SLUG}}-backend"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.93"
+
+[dependencies]
+# [HYPERII-CORE — KEEP WIRE SAFETY]
+# Unified HyperII v3.0 facade crate (default features: client, server, ai-safety).
+# Optional features: "routing", "xdp", "sim", "full".
+# Upgrade note: Once stable 3.0.0 ships, bump to `hyperii = "3.0"` via `cargo update -p hyperii`.
+hyperii = "{{HYPERII_VERSION}}"
+
+# [CUSTOMIZE HERE] Uncomment the persistence/runtime crates your project needs:
+# tokio = { version = "1", features = ["full"] }
+# sqlx = { version = "0.8", features = ["runtime-tokio", "postgres"] }
+# serde = { version = "1", features = ["derive"] }
+# serde_json = "1"

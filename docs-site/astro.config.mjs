@@ -94,6 +94,7 @@ export default defineConfig({
           label: 'Quickstarts',
           badge: { text: 'START', variant: 'success' },
           items: [
+            { label: 'Universal Starter Template', slug: '02-quickstarts/starter-template' },
             { label: 'Rust Server Quickstart', slug: '02-quickstarts/rust-server' },
             { label: 'Browser WASM & TypeScript', slug: '02-quickstarts/browser-wasm-client' },
             { label: 'Docker & GHCR Deployment', slug: '02-quickstarts/docker-deployment' },

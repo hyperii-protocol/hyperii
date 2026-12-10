@@ -1,0 +1,50 @@
+// =============================================================================
+// HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+// Role: Normative HyperII Contract Specification (HCS v3) for {{PROJECT_NAME}}.
+//
+// Keep vs. Replace:
+//   [HYPERII-CORE — KEEP WIRE SAFETY]: Keep FLIP idempotency on writes and
+//       tainted<text> + human_enclave policies on AI/destructive operations.
+//   [CUSTOMIZE HERE]: Rename structs, add your domain operations & opcodes.
+// =============================================================================
+
+// [CUSTOMIZE HERE] Service namespace & schema version
+service {{PROJECT_NAME}} v3.0 {
+  // 1. Safe read-only operation (no FLIP lease required, CPCP P2/P1)
+  // [CUSTOMIZE HERE] Replace or extend with your health/feed read queries.
+  op get_status(op_id = 1) {
+    lane = P2_INTERACTIVE;
+    idempotency = NONE;
+    capability = "app:read";
+  }
+
+  // 2. State-mutating write operation protected by Layer 2 FLIP lease fencing
+  // [HYPERII-CORE — KEEP WIRE SAFETY]: Always keep FLIP_FENCED on mutations
+  // so 5x concurrent retries coalesce into exactly 1 database commit.
+  op create_record(op_id = 10) {
+    lane = P1_REALTIME_RPC;
+    idempotency = FLIP_FENCED;
+    capability = "app:write";
+  }
+
+  // 3. Layer 4 capability revocation broadcast (CPCP P0 preemptive control lane)
+  // [HYPERII-CORE — KEEP WIRE SAFETY]: Runs on P0 so bulk exports never delay kill switches.
+  op revoke_session(op_id = 19) {
+    lane = P0_CONTROL;
+    idempotency = FLIP_FENCED;
+    capability = "app:admin:revoke";
+  }
+
+  // 4. Layer 5 AI-safe privileged operation (Tainted<T> 0x05 + Human Enclave 0x04)
+  // [HYPERII-CORE — KEEP WIRE SAFETY]: Untrusted text MUST pass a registered
+  // sanitizer (0x05 on bypass) AND carry a parameter-committed Ed25519 approval (0x04).
+  // [CUSTOMIZE HERE]: Map this to your own destructive, financial, or AI-triggered action.
+  op execute_ai_action(op_id = 21) {
+    lane = P1_REALTIME_RPC;
+    idempotency = FLIP_FENCED;
+    capability = "app:ai:execute";
+    input_provenance = tainted<text>;
+    taint_policy = REQUIRE_SANITIZER("clean_summary");
+    human_enclave = REQUIRED;
+  }
+}

@@ -18,6 +18,12 @@ Container Image: `ghcr.io/hyperii-protocol/hyperii-server`
 3. Never hardcode, print, or commit secrets, private keys, or registry tokens. Releases use GitHub Actions OIDC Trusted Publishing exclusively.
 4. Keep version numbers strictly synchronized across `Cargo.toml`, internal `=X.Y.Z` crate pins, `crates/hyperii/src/lib.rs`, and `packages/client/package.json`.
 
+## Opt-In Project Scaffolding
+
+- Rust: `hyperii init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
+- JS / TypeScript: `npx @hyperii/client init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
+- Never add `postinstall` or `build.rs` mutations; keep `[HYPERII-CORE]` wire-safety sections intact when customizing scaffolded repos.
+
 ## Verification Gates
 
 - Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --release --locked`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`.

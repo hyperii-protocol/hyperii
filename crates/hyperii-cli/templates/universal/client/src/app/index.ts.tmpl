@@ -1,0 +1,65 @@
+/**
+ * =============================================================================
+ * HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+ * Role: Minimal demo entry shell verifying live WASM cryptography for {{PROJECT_NAME}}.
+ *
+ * [REPLACE FREELY — DEMO SHELL ONLY]:
+ *   Delete or replace this file with your React, Next.js, Vue, Svelte, Tauri,
+ *   Electron, or Node CLI entry point. Keep `src/transport/hyperiiAdapter.ts`
+ *   as your single HyperII wire boundary.
+ * =============================================================================
+ */
+
+import {
+  FlipStatus,
+  HyperIIAppTransport,
+  HyperIIProtocolError,
+} from "../transport/hyperiiAdapter.js";
+
+async function runStarterDemo(): Promise<void> {
+  const endpoint = "wss://127.0.0.1:4000/hyperii";
+  const clientTransport = new HyperIIAppTransport(endpoint);
+  const peerTransport = new HyperIIAppTransport(endpoint);
+
+  try {
+    // 1. Initialize both ends locally to prove live post-quantum X-Wing + AEAD works
+    const peerInfo = await peerTransport.connect();
+    const serverPk = peerTransport.handshakePublicKey();
+    const clientInfo = await clientTransport.connect(serverPk);
+
+    if (!clientInfo.handshakeCiphertext) {
+      throw new Error("Expected X-Wing handshake ciphertext.");
+    }
+    peerTransport.completePeerHandshake(clientInfo.handshakeCiphertext);
+
+    console.log(`[{{PROJECT_NAME}}] Client HgeiV3 : ${clientInfo.clientHgei}`);
+    console.log(`[{{PROJECT_NAME}}] Peer   HgeiV3 : ${peerInfo.clientHgei}`);
+
+    // 2. Seal and open an encrypted FLIP-fenced write frame (op_id = 10)
+    const sealedFrame = clientTransport.sealCreateRecord({
+      title: "Hello from {{PROJECT_NAME}}",
+      body: "Protected end-to-end by HyperII v3.0 ({{PRESET}}).",
+    });
+    const received = peerTransport.openVerifiedFrame(sealedFrame);
+    console.log(
+      `[{{PROJECT_NAME}}] Verified frame op=${received.opId} flip=${received.flipStatus === FlipStatus.ExecuteFirstTime ? "ExecuteFirstTime" : received.flipStatus} payload=${received.payloadText}`,
+    );
+
+    // 3. Prove replay rejection works cleanly with structured error classification
+    try {
+      peerTransport.openVerifiedFrame(sealedFrame);
+    } catch (err) {
+      if (err instanceof HyperIIProtocolError) {
+        console.log(`[{{PROJECT_NAME}}] Replay blocked cleanly: ${err.code}`);
+      }
+    }
+  } finally {
+    clientTransport.dispose();
+    peerTransport.dispose();
+  }
+}
+
+runStarterDemo().catch((err) => {
+  console.error("[{{PROJECT_NAME}}] Starter demo failed:", err);
+  process.exitCode = 1;
+});

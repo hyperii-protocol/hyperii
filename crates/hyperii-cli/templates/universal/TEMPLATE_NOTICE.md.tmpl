@@ -1,0 +1,63 @@
+<!--
+  HYPERII STARTER TEMPLATE — SAFE TO CUSTOMIZE OR REPLACE
+  Role: Ownership, customization boundaries, and safe upgrade guide for {{PROJECT_NAME}}.
+  [CUSTOMIZE HERE]: Update or delete this notice once your team has adopted its own docs.
+-->
+
+# Notice — Official HyperII Starter Template (`{{PROJECT_NAME}}`)
+
+> **IMPORTANT NOTICE:** This repository was scaffolded from the official **HyperII v3.0 Universal Starter Template** (`preset: {{PRESET}}`, `hyperiiVersion: {{HYPERII_VERSION}}`, generated `{{CREATED_DATE}}`).
+>
+> **HyperII is a communication protocol and SDK — NOT a rigid framework.** You own 100% of every generated file. Feel free to customize, restructure, or replace the sample UI, handlers, or folder layout to fit your own stack (React, Next.js, Vue, Svelte, Tauri, Electron, Spring Boot, Go, Python, or CLI tools).
+
+---
+
+## 1. What You Can Use From This Template
+
+Every generated file uses three inline boundary tags so both engineers and AI coding agents know what to preserve versus what to replace:
+
+- **`[HYPERII-CORE — KEEP WIRE SAFETY]`**: Post-quantum `X-Wing` handshake, `ChaCha20-Poly1305` AEAD framing, `FLIP` idempotency fencing, `HCapTokenV3` holder-of-key checks, `512 B CCBF` revocation, and Layer 5 `Tainted<T>` (`0x05`) / Human Enclave (`0x04`) gates. Keep these invariants intact.
+- **`[CUSTOMIZE HERE]`**: Your application identity, operation IDs, database/storage integrations (PostgreSQL, SQLite, MongoDB, Redis, external APIs), and business rules.
+- **`[REPLACE FREELY — DEMO SHELL ONLY]`**: Minimal demo entry points, sample HTML shells, and placeholder payloads designed solely to verify your setup in 2 minutes.
+
+| Path | Recommendation | How to Adapt to Your Own Stack |
+| :--- | :--- | :--- |
+| `hyperii.template.json` | **Keep (Metadata)** | Tracks template version & preset for audits and AI agents. |
+| `AGENTS.md` | **Keep & Extend** | Guides AI coding assistants on your project's HyperII safety rules. |
+| `contracts/app.hcs` | **Customize** | Define your domain structs, opcodes, `FLIP` writes, and AI taint rules. |
+| `backend/Cargo.toml` | **Customize** | Add your DB driver (`sqlx`, `tokio-postgres`, `rusqlite`) or web runtime (`axum`). |
+| `backend/src/main.rs` | **Keep Core / Customize** | Keep `[HYPERII-CORE]` session & security init; wire your own transport listener. |
+| `backend/src/handlers.rs` | **Customize** | Replace the in-memory map with PostgreSQL, SQLite, MongoDB, or internal services. |
+| `client/src/transport/hyperiiAdapter.ts` | **Keep Core / Reuse** | Drop this single file into **React, Next.js, Vue, Tauri, Electron, or Node CLIs**. |
+| `client/src/app/index.ts` | **Replace Freely** | Demo entry point — delete or replace with your own UI components / CLI logic. |
+| `client/index.html` | **Replace Freely** | Minimal static shell (`web-app` preset only) — replace with Vite/Next.js/etc. |
+| `.env.example` / `.gitignore` | **Keep & Customize** | Copy `.env.example` to `.env` locally; NEVER commit real keys or `.env`. |
+
+---
+
+## 2. How to Manage & Upgrade Safely
+
+### A. Upgrade HyperII SDKs WITHOUT Re-Scaffolding
+You should **never** overwrite your custom app by re-running `init --force`. Instead, upgrade the underlying protocol crates and npm SDK directly:
+
+```bash
+# Rust backend (inside backend/)
+cargo update -p hyperii
+
+# TypeScript / Browser WASM client (inside client/)
+npm update @hyperii/client
+```
+
+### B. Version `.hcs` Contracts Under Git
+- Treat `contracts/app.hcs` as your single source of truth for wire opcodes and security policy.
+- Within HyperII `3.x`, only add new opcodes or optional fields — never silently reuse an existing opcode for an incompatible payload.
+- Validate changes in CI with `hyperii contract lint contracts/app.hcs`.
+
+### C. Secrets & Local Certificates
+- Keep `.env`, `*.key`, and `*.pem` strictly gitignored (`.gitignore` already blocks them).
+- Use `.env.example` for non-secret defaults and environment documentation.
+
+### D. Reference Documentation
+- Full Docs: `https://hyperii.pages.dev/`
+- Machine-Readable AI Index: `https://hyperii.pages.dev/llms.txt`
+- Protocol Error Catalog (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `HCAP_REVOKED_CCBF`): `https://hyperii.pages.dev/05-errors/`
