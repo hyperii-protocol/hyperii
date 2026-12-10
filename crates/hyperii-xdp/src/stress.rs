@@ -129,7 +129,11 @@ impl XdpMultiQueueCluster {
         z ^= z >> 27;
         z = z.wrapping_mul(0x94d049bb133111eb);
         z ^= z >> 31;
-        (z as usize % self.num_queues) as u32
+        if self.num_queues.is_power_of_two() {
+            ((z as usize) & (self.num_queues - 1)) as u32
+        } else {
+            (z as usize % self.num_queues) as u32
+        }
     }
 
     /// Dispatches a redirected frame descriptor directly to its target queue ring.
@@ -142,6 +146,31 @@ impl XdpMultiQueueCluster {
             rx.enqueue(desc)
         } else {
             false
+        }
+    }
+
+    /// Amortized batch enqueue for a single queue: updates the queue counter and
+    /// acquires the ring write lock once for the entire burst slice.
+    #[inline]
+    pub fn enqueue_batch_for_queue(&self, queue_id: u32, descs: &[UmemFrameDesc]) -> usize {
+        if descs.is_empty() {
+            return 0;
+        }
+        let q_idx = (queue_id as usize) % self.num_queues;
+        self.rx_counters[q_idx].fetch_add(descs.len() as u64, Ordering::Relaxed);
+        let q = &self.queues[q_idx];
+        if let Ok(mut rx) = q.rx_ring.try_write() {
+            let mut enqueued = 0;
+            for &desc in descs {
+                if rx.enqueue(desc) {
+                    enqueued += 1;
+                } else {
+                    break;
+                }
+            }
+            enqueued
+        } else {
+            0
         }
     }
 }
@@ -182,6 +211,18 @@ impl XdpBatchEngine {
         let mut dropped_count = 0u32;
         let mut passed_count = 0u32;
         let mut total_bytes = 0u64;
+
+        const FAST_QUEUE_CAP: usize = 16;
+        let num_queues = self.cluster.num_queues;
+        let use_stack_staging = count <= XDP_BATCH_SIZE && num_queues <= FAST_QUEUE_CAP;
+        let mut staged_qids = [0u32; XDP_BATCH_SIZE];
+        let mut staged_descs = [UmemFrameDesc {
+            addr: 0,
+            len: 0,
+            headroom: 0,
+        }; XDP_BATCH_SIZE];
+        let mut staged_q_counts = [0u16; FAST_QUEUE_CAP];
+        let mut staged_len = 0usize;
 
         for i in 0..count {
             let port = batch.ports[i];
@@ -267,11 +308,37 @@ impl XdpBatchEngine {
                 len: payload.len() as u32,
                 headroom: 0,
             };
-            self.cluster.enqueue_frame(queue_id, desc);
+            if use_stack_staging {
+                staged_qids[staged_len] = queue_id;
+                staged_descs[staged_len] = desc;
+                staged_q_counts[queue_id as usize] += 1;
+                staged_len += 1;
+            } else {
+                self.cluster.enqueue_frame(queue_id, desc);
+            }
 
             redirected_count += 1;
             actions.push(XdpAction::Redirect { queue_id });
             parsed_headers.push(Some(parsed));
+        }
+
+        // Flush staged descriptors with one lock & atomic update per touched queue.
+        if use_stack_staging && staged_len > 0 {
+            for (q_idx, &q_count) in staged_q_counts.iter().enumerate().take(num_queues) {
+                if q_count == 0 {
+                    continue;
+                }
+                self.cluster.rx_counters[q_idx].fetch_add(q_count as u64, Ordering::Relaxed);
+                let q = &self.cluster.queues[q_idx];
+                if let Ok(mut rx) = q.rx_ring.try_write() {
+                    let target_qid = q_idx as u32;
+                    for idx in 0..staged_len {
+                        if staged_qids[idx] == target_qid && !rx.enqueue(staged_descs[idx]) {
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         // Amortized atomic telemetry updates
@@ -463,7 +530,12 @@ mod tests {
         let res = Xdp100MppsStressHarness::run_stress(10_000, 4);
         assert!(res.total_packets >= 10_000);
         let min_mpps = if cfg!(debug_assertions) { 0.1 } else { 35.0 };
-        assert!(res.throughput_mpps >= min_mpps);
+        assert!(
+            res.throughput_mpps >= min_mpps,
+            "XDP stress throughput fell below threshold: got {:.2} Mpps, expected >= {:.2} Mpps",
+            res.throughput_mpps,
+            min_mpps
+        );
         assert!(res.latency_ns > 0.0);
         assert!(res.passed_line_rate_gate);
     }
