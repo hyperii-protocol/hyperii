@@ -3,23 +3,23 @@ const { starlightRoute } = Astro.locals;
 const { entry, editUrl, id } = starlightRoute;
 
 const sectionMap: Record<string, string> = {
-  '01-overview': 'OVERVIEW',
-  '02-quickstarts': 'QUICKSTARTS',
-  '03-guides': 'ENGINEERING GUIDES',
-  '04-specification': 'PROTOCOL SPEC',
-  '05-errors': 'ERROR CATALOG',
-  '06-operations': 'OPERATIONS',
-  '07-agents': 'AI AGENT RECIPES',
+  '01-overview': 'Overview',
+  '02-quickstarts': 'Quickstarts',
+  '03-guides': 'Engineering Guides',
+  '04-specification': 'Protocol Specification',
+  '05-errors': 'Error Catalog',
+  '06-operations': 'Operations & Governance',
+  '07-agents': 'AI Agent Recipes',
 };
 
 const firstSegment = (id || '').split('/')[0] ?? '';
-const sectionLabel = sectionMap[firstSegment] ?? 'DOCUMENTATION';
+const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
 ---
 
 <div class="h2-page-header">
   <div class="h2-page-meta">
     <span class="h2-section-tag">{sectionLabel}</span>
-    <span class="h2-release-tag">V3.0.0-RC.1</span>
+    <span class="h2-release-tag">v3.0.0-rc.1</span>
   </div>
 
   <h1 id="_top" class="h2-page-title">{entry.data.title}</h1>
@@ -36,8 +36,8 @@ const sectionLabel = sectionMap[firstSegment] ?? 'DOCUMENTATION';
       aria-label="Copy documentation page content to clipboard"
     >
       <svg class="h2-ico-copy" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="9" y="9" width="13" height="13"></rect>
-        <path d="M5 15H4V4h11v1"></path>
+        <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
       </svg>
       <svg class="h2-ico-done" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
         <polyline points="20 6 9 17 4 12"></polyline>
@@ -87,8 +87,8 @@ const sectionLabel = sectionMap[firstSegment] ?? 'DOCUMENTATION';
   .h2-page-header {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding-bottom: 0.9rem;
+    gap: 0.65rem;
+    padding-bottom: 1rem;
     border-bottom: 1px solid var(--h2-border);
   }
 
@@ -96,76 +96,78 @@ const sectionLabel = sectionMap[firstSegment] ?? 'DOCUMENTATION';
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.45rem;
   }
 
   .h2-section-tag {
     font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     color: var(--h2-angel);
     background: var(--h2-angel-soft);
     border: 1px solid var(--h2-border-accent);
-    padding: 0.14rem 0.5rem;
+    border-radius: var(--h2-radius-xs);
+    padding: 0.16rem 0.55rem;
   }
 
   .h2-release-tag {
     font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-size: 0.72rem;
+    font-weight: 500;
     color: var(--h2-evil);
     background: var(--h2-evil-soft);
     border: 1px solid var(--h2-evil-border);
-    padding: 0.14rem 0.5rem;
+    border-radius: var(--h2-radius-xs);
+    padding: 0.16rem 0.55rem;
   }
 
   .h2-page-title {
     margin: 0.1rem 0 0;
     font-size: var(--sl-text-h1);
-    line-height: 1.12;
+    line-height: 1.15;
     font-weight: 700;
     color: var(--h2-text-primary);
   }
 
   .h2-page-desc {
     margin: 0;
-    font-size: 0.98rem;
-    line-height: 1.55;
+    font-size: 1rem;
+    line-height: 1.58;
     color: var(--h2-text-secondary);
-    max-width: 62ch;
+    max-width: 64ch;
   }
 
   .h2-utility-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.35rem;
+    gap: 0.45rem;
+    margin-top: 0.3rem;
   }
 
   .h2-util-btn,
   .h2-util-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.32rem 0.65rem;
+    gap: 0.38rem;
+    padding: 0.36rem 0.72rem;
     border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-sm);
     background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
     font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
   }
 
   .h2-util-btn:hover,
   .h2-util-link:hover {
     color: var(--h2-angel);
-    border-color: var(--h2-angel);
+    border-color: var(--h2-border-accent);
     background: var(--h2-bg-hover);
   }
 

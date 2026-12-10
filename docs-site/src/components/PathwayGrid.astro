@@ -1,54 +1,61 @@
 ---
-const pathways = [
+const tracks = [
   {
-    code: '01',
-    role: 'Rust Server',
-    tag: 'CARGO • MSRV 1.93',
-    line: 'Unified hyperii crate with zero-unsafe core and FLIP fencing.',
+    step: '01',
+    role: 'Decision Makers & Teams',
+    tag: 'Plain-English Overview',
+    summary: 'Understand why HyperII beats traditional web APIs on speed, security, and long-term upgrade cost.',
+    href: '/01-overview/',
+    cta: 'Read Overview',
+  },
+  {
+    step: '02',
+    role: 'Backend Developers',
+    tag: 'Rust Server',
+    summary: 'Add the HyperII server package and verify end-to-end encryption and safe writes in five minutes.',
     href: '/02-quickstarts/rust-server/',
+    cta: 'Rust Quickstart',
   },
   {
-    code: '02',
-    role: 'Browser WASM',
-    tag: 'NPM • @HYPERII/CLIENT',
-    line: 'X-Wing handshake, AEAD framing & HITL signing in Vite or Next.js.',
+    step: '03',
+    role: 'Web & Frontend Teams',
+    tag: 'Browser & TypeScript',
+    summary: 'Connect React, Vite, or Next.js apps with zero bundler hacks and no UI rewrites required.',
     href: '/02-quickstarts/browser-wasm-client/',
+    cta: 'Web Client Guide',
   },
   {
-    code: '03',
-    role: 'Wire Specification',
-    tag: 'HES V3 • TV-1..TV-4',
-    line: '32-byte envelope layout, 4-tier CPCP & 57 conformance vectors.',
-    href: '/04-specification/wire-format/',
-  },
-  {
-    code: '04',
-    role: 'AI Agent Pack',
-    tag: 'AGENTS.MD • LLMS.TXT',
-    line: 'Machine-readable invariants & deterministic implementation recipes.',
+    step: '04',
+    role: 'AI & DevOps Teams',
+    tag: 'Docker & AI Agents',
+    summary: 'Deploy hardened containers or equip AI coding assistants with verified HyperII recipes.',
     href: '/07-agents/using-ai-agents/',
+    cta: 'AI & Ops Recipes',
   },
 ];
 ---
 
 <section class="h2-pathways" aria-labelledby="h2-pathways-heading">
   <div class="h2-head-row">
-    <div>
-      <span class="h2-kicker">START BUILDING</span>
-      <h2 id="h2-pathways-heading" class="h2-title">Choose Your Track</h2>
-    </div>
+    <span class="h2-kicker">Where Would You Like to Start?</span>
+    <h2 id="h2-pathways-heading" class="h2-title">Tailored Paths for Every Role</h2>
   </div>
 
   <div class="h2-pathway-grid" data-pointer-grid>
-    {pathways.map((p) => (
-      <a href={p.href} class="h2-pathway-card" data-glow-card>
+    {tracks.map((t) => (
+      <a href={t.href} class="h2-pathway-card" data-glow-card>
         <div class="h2-p-top">
-          <span class="h2-p-code tabular-nums">{p.code}</span>
-          <span class="h2-p-tag">{p.tag}</span>
+          <span class="h2-p-code tabular-nums">{t.step}</span>
+          <span class="h2-p-tag">{t.tag}</span>
         </div>
-        <h3 class="h2-p-title">{p.role}</h3>
-        <p class="h2-p-line">{p.line}</p>
-        <span class="h2-p-arrow">OPEN &rarr;</span>
+        <h3 class="h2-p-title">{t.role}</h3>
+        <p class="h2-p-line">{t.summary}</p>
+        <span class="h2-p-arrow">
+          <span>{t.cta}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7"></path>
+          </svg>
+        </span>
       </a>
     ))}
   </div>
@@ -70,33 +77,34 @@ const pathways = [
 
 <style>
   .h2-pathways {
-    margin: 2.75rem 0;
+    margin: 3.25rem 0;
   }
 
   .h2-head-row {
-    margin-bottom: 1rem;
+    margin-bottom: 1.35rem;
   }
 
   .h2-kicker {
-    display: block;
+    display: inline-block;
     font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--h2-angel);
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.3rem;
   }
 
   .h2-title {
     margin: 0 !important;
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem) !important;
+    font-size: clamp(1.45rem, 2.5vw, 1.95rem) !important;
     color: var(--h2-text-primary);
   }
 
   .h2-pathway-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.75rem;
+    gap: 1rem;
   }
 
   @media (min-width: 44rem) {
@@ -108,6 +116,7 @@ const pathways = [
   @media (min-width: 68rem) {
     .h2-pathway-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.15rem;
     }
   }
 
@@ -115,27 +124,31 @@ const pathways = [
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    padding: 1.15rem 1.2rem;
+    gap: 0.6rem;
+    padding: 1.35rem 1.3rem;
     border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-md);
     background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-soft);
     text-decoration: none !important;
     overflow: hidden;
-    transition: border-color 140ms ease;
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
   }
 
   .h2-pathway-card::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--h2-glow-pointer), transparent 70%);
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--h2-glow-pointer), transparent 70%);
     opacity: 0;
     pointer-events: none;
     transition: opacity 160ms ease;
   }
 
   .h2-pathway-card:hover {
-    border-color: var(--h2-angel);
+    border-color: var(--h2-border-accent);
+    transform: translateY(-2px);
+    box-shadow: var(--h2-shadow-hover);
   }
 
   .h2-pathway-card:hover::after {
@@ -158,22 +171,24 @@ const pathways = [
 
   .h2-p-code {
     font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--h2-evil);
   }
 
   .h2-p-tag {
-    font-family: var(--sl-font-mono);
-    font-size: 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 500;
     color: var(--h2-text-muted);
+    background: var(--h2-bg-elevated);
     border: 1px solid var(--h2-border);
-    padding: 0.1rem 0.35rem;
+    border-radius: var(--h2-radius-xs);
+    padding: 0.14rem 0.45rem;
   }
 
   .h2-p-title {
     margin: 0.15rem 0 0 !important;
-    font-size: 1.05rem !important;
+    font-size: 1.06rem !important;
     font-weight: 700;
     color: var(--h2-text-primary);
     position: relative;
@@ -182,8 +197,8 @@ const pathways = [
 
   .h2-p-line {
     margin: 0 !important;
-    font-size: 0.84rem;
-    line-height: 1.5;
+    font-size: 0.86rem;
+    line-height: 1.55;
     color: var(--h2-text-secondary);
     flex-grow: 1;
     position: relative;
@@ -191,12 +206,14 @@ const pathways = [
   }
 
   .h2-p-arrow {
-    font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--h2-font-display);
+    font-size: 0.84rem;
+    font-weight: 600;
     color: var(--h2-angel);
-    margin-top: 0.25rem;
+    margin-top: 0.3rem;
     position: relative;
     z-index: 1;
   }

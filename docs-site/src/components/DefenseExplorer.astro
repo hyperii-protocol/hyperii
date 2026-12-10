@@ -1,59 +1,74 @@
 ---
-const layers = [
+const protections = [
   {
     id: 'l1',
-    code: 'L1',
-    title: 'Post-Quantum Wire',
-    primitive: 'X-Wing (ML-KEM-768 + X25519) + ChaCha20-Poly1305 AEAD',
-    protectedStat: '32 B wire overhead • End-to-end sealed inside WASM',
-    blockedThreat: 'Quantum eavesdropping & 1-bit MITM tampering',
-    signal: 'AEAD_TAG_FAIL',
-    errorHref: '/05-errors/aead-tag-fail/',
-    guideHref: '/04-specification/xwing-aead-handshake/',
+    step: '01',
+    label: 'Sealed End-to-End',
+    tagline: 'Future-Proof Private Envelopes',
+    summary:
+      'Think of every message as locked inside a tamper-proof sealed envelope before it ever leaves the browser. Even if an attacker sits in the middle of the network, they see unreadable gibberish — and changing a single character causes the message to be rejected immediately.',
+    benefit: 'Full privacy today and protection against future quantum computers.',
+    prevents: 'Network eavesdropping, proxy spying, and silent message tampering.',
+    guideLabel: 'Read Security Overview',
+    guideHref: '/01-overview/five-layer-defense/',
+    techLabel: 'Technical Spec',
+    techHref: '/04-specification/xwing-aead-handshake/',
   },
   {
     id: 'l2',
-    code: 'L2',
-    title: 'Anti-Replay & FLIP',
-    primitive: '64-Packet Sliding Window + BLAKE3 FLIP Lease Fencing',
-    protectedStat: 'Exactly 1 DB commit across 5× concurrent retries',
-    blockedThreat: 'Captured frame replay & double-spend retry storms',
-    signal: 'FLIP_DEDUPLICATED',
-    errorHref: '/05-errors/flip-deduplicated/',
+    step: '02',
+    label: 'No Duplicate Actions',
+    tagline: 'Automatic Retry & Replay Protection',
+    summary:
+      'On shaky mobile connections or during malicious replay attacks, one button click can accidentally arrive five times. HyperII recognizes duplicate submissions automatically and ensures your database saves the action once and only once.',
+    benefit: 'Clean, accurate records with zero accidental double orders or double charges.',
+    prevents: 'Duplicate database rows from retries, lag spikes, or replay bursts.',
+    guideLabel: 'See How Deduplication Works',
     guideHref: '/03-guides/flip-idempotency/',
+    techLabel: 'Error Reference',
+    techHref: '/05-errors/flip-deduplicated/',
   },
   {
     id: 'l3',
-    code: 'L3',
-    title: 'Zero-Copy & CPCP',
-    primitive: 'HES-Aligned v3 Framing + 4-Tier CPCP Lanes (P0..P3)',
-    protectedStat: '1.55 ns/op parse • 2.254 MiB RAM post-50 MiB export',
-    blockedThreat: 'JSON heap thrashing & bulk head-of-line starvation',
-    signal: 'REPLAY_DROPPED',
-    errorHref: '/05-errors/replay-dropped/',
-    guideHref: '/04-specification/wire-format/',
+    step: '03',
+    label: 'Smooth Under Heavy Load',
+    tagline: 'Fast Packing & Express Lanes',
+    summary:
+      'HyperII reads messages directly without slow text unpacking and separates traffic into express lanes. Huge file exports stay quietly in the background lane so everyday clicks and saves remain instantaneous.',
+    benefit: 'Responsive user experience even during 50 MB background data exports.',
+    prevents: 'App slowdowns, server memory spikes, and frozen screens under heavy usage.',
+    guideLabel: 'View Performance Benchmarks',
+    guideHref: '/01-overview/comparison-rest-graphql-grpc/',
+    techLabel: 'Wire Format Spec',
+    techHref: '/04-specification/wire-format/',
   },
   {
     id: 'l4',
-    code: 'L4',
-    title: 'Capabilities & CCBF',
-    primitive: 'HgeiV3 Holder-of-Key HCapTokenV3 + 512 B CCBF Revocation',
-    protectedStat: '74.31 µs/op verification • Offline WASM attenuation',
-    blockedThreat: 'Stolen bearer token replay & slow revocation lag',
-    signal: 'HCAP_HOLDER_MISMATCH',
-    errorHref: '/05-errors/hcap-holder-mismatch/',
+    step: '04',
+    label: 'Device-Locked Access',
+    tagline: 'Useless If Stolen + Instant Kill Switch',
+    summary:
+      'Standard web login tokens work like copied house keys — anyone who steals one can walk right in. HyperII locks each digital pass strictly to the original device and includes a tiny global kill switch that cancels compromised access in under a millisecond.',
+    benefit: 'Safe permission sharing and instant account lock-down without slowing servers.',
+    prevents: 'Stolen login token hijacking and delayed session revocation.',
+    guideLabel: 'Learn About Digital Passes',
     guideHref: '/03-guides/hcap-offline-delegation/',
+    techLabel: 'Instant Revocation',
+    techHref: '/03-guides/ccbf-instant-revocation/',
   },
   {
     id: 'l5',
-    code: 'L5',
-    title: 'AI Taint & Enclave',
-    primitive: 'Contract Tainted<T> Barrier (0x05) + Ed25519 Human Enclave (0x04)',
-    protectedStat: '40.42 µs/op parameter-committed HITL verification',
-    blockedThreat: 'Zero-keyword prompt injection & TOCTOU ID swaps',
-    signal: '0x04 / 0x05',
-    errorHref: '/05-errors/0x04-human-enclave/',
+    step: '05',
+    label: 'Safe AI Automation',
+    tagline: 'Quarantine Wall & Human Sign-Off Lock',
+    summary:
+      'When apps use AI assistants, untrusted outside text stays quarantined away from sensitive actions regardless of how politely it is phrased. Any high-risk AI action requires a real human approval cryptographically locked to the exact target item.',
+    benefit: 'Confident AI adoption with verifiable human oversight on critical changes.',
+    prevents: 'Hidden prompt-injection tricks and sneaky target-swapping attacks.',
+    guideLabel: 'Explore AI Safety Guide',
     guideHref: '/03-guides/ai-taint-and-human-enclave/',
+    techLabel: 'Human Approval Codes',
+    techHref: '/05-errors/0x04-human-enclave/',
   },
 ];
 ---
@@ -61,62 +76,77 @@ const layers = [
 <section class="h2-defense" aria-labelledby="h2-defense-heading" data-defense-explorer>
   <div class="h2-head-row">
     <div>
-      <span class="h2-kicker">FIVE-LAYER PIPELINE</span>
-      <h2 id="h2-defense-heading" class="h2-title">Inspect Every Security Gate</h2>
+      <span class="h2-kicker">How HyperII Protects Your App</span>
+      <h2 id="h2-defense-heading" class="h2-title">Five Built-In Layers of Everyday Reliability</h2>
+      <p class="h2-sub">Select any layer below to see what it does in plain English — no cryptography degree required.</p>
     </div>
-    <a href="/01-overview/five-layer-defense/" class="h2-inline-link">Full Defense Model &rarr;</a>
   </div>
 
-  <div class="h2-defense-frame">
-    <div class="h2-layer-bar" role="tablist" aria-label="HyperII five defense layers">
-      {layers.map((l, idx) => (
+  <div class="h2-defense-layout">
+    <div class="h2-layer-rail" role="tablist" aria-label="Five ways HyperII protects your system">
+      {protections.map((item, idx) => (
         <button
           type="button"
           role="tab"
-          id={`h2-def-tab-${l.id}`}
-          class={`h2-layer-tab h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
+          id={`h2-def-tab-${item.id}`}
+          class={`h2-rail-btn h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
           aria-selected={idx === 0 ? 'true' : 'false'}
-          aria-controls={`h2-def-panel-${l.id}`}
+          aria-controls={`h2-def-panel-${item.id}`}
           tabindex={idx === 0 ? '0' : '-1'}
-          data-layer-tab={l.id}
+          data-layer-tab={item.id}
         >
-          <span class="h2-tab-code">{l.code}</span>
-          <span class="h2-tab-title">{l.title}</span>
+          <span class="h2-rail-step tabular-nums">{item.step}</span>
+          <span class="h2-rail-text">
+            <strong>{item.label}</strong>
+            <small>{item.tagline}</small>
+          </span>
         </button>
       ))}
     </div>
 
-    {layers.map((l, idx) => (
-      <div
-        id={`h2-def-panel-${l.id}`}
-        role="tabpanel"
-        aria-labelledby={`h2-def-tab-${l.id}`}
-        class="h2-layer-body"
-        hidden={idx !== 0}
-        data-layer-panel={l.id}
-      >
-        <div class="h2-prim-row">
-          <span class="h2-prim-label">PRIMITIVE</span>
-          <code class="h2-prim-code">{l.primitive}</code>
-        </div>
-
-        <div class="h2-dual-grid">
-          <div class="h2-dual-box h2-box-nature">
-            <span class="h2-dual-kicker">VERIFIED GUARANTEE</span>
-            <p class="tabular-nums">{l.protectedStat}</p>
+    <div class="h2-stage-wrap">
+      {protections.map((item, idx) => (
+        <article
+          id={`h2-def-panel-${item.id}`}
+          role="tabpanel"
+          aria-labelledby={`h2-def-tab-${item.id}`}
+          class="h2-stage-card"
+          hidden={idx !== 0}
+          data-layer-panel={item.id}
+        >
+          <div class="h2-stage-top">
+            <span class="h2-stage-badge tabular-nums">Layer {item.step}</span>
+            <span class="h2-stage-tag">{item.tagline}</span>
           </div>
-          <div class="h2-dual-box h2-box-blood">
-            <span class="h2-dual-kicker">THREAT NEUTRALIZED &bull; {l.signal}</span>
-            <p>{l.blockedThreat}</p>
-          </div>
-        </div>
 
-        <div class="h2-layer-actions">
-          <a href={l.guideHref} class="h2-act-primary h2-touch-target">Read Spec &amp; Guide &rarr;</a>
-          <a href={l.errorHref} class="h2-act-danger h2-touch-target">Inspect {l.signal}</a>
-        </div>
-      </div>
-    ))}
+          <h3 class="h2-stage-title">{item.label}</h3>
+          <p class="h2-stage-summary">{item.summary}</p>
+
+          <div class="h2-outcome-grid">
+            <div class="h2-outcome h2-out-nature">
+              <span class="h2-out-label">What You Get</span>
+              <p>{item.benefit}</p>
+            </div>
+            <div class="h2-outcome h2-out-blood">
+              <span class="h2-out-label">What It Prevents</span>
+              <p>{item.prevents}</p>
+            </div>
+          </div>
+
+          <div class="h2-stage-actions">
+            <a href={item.guideHref} class="h2-stage-primary h2-touch-target">
+              <span>{item.guideLabel}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"></path>
+              </svg>
+            </a>
+            <a href={item.techHref} class="h2-stage-secondary h2-touch-target">
+              <span>{item.techLabel}</span>
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
   </div>
 </section>
 
@@ -144,8 +174,8 @@ const layers = [
       });
       tab.addEventListener('keydown', (e) => {
         let next = idx;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % tabs.length;
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + tabs.length) % tabs.length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
         else if (e.key === 'Home') next = 0;
         else if (e.key === 'End') next = tabs.length - 1;
         else return;
@@ -159,243 +189,295 @@ const layers = [
 
 <style>
   .h2-defense {
-    margin: 2.75rem 0;
+    margin: 3.25rem 0;
   }
 
   .h2-head-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    max-width: 46rem;
   }
 
   .h2-kicker {
-    display: block;
+    display: inline-block;
     font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--h2-evil);
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.3rem;
   }
 
   .h2-title {
     margin: 0 !important;
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem) !important;
+    font-size: clamp(1.45rem, 2.5vw, 1.95rem) !important;
     color: var(--h2-text-primary);
   }
 
-  .h2-inline-link {
-    font-family: var(--sl-font-mono);
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--h2-angel);
-    text-decoration: none;
+  .h2-sub {
+    margin: 0.45rem 0 0 !important;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    color: var(--h2-text-secondary);
   }
 
-  .h2-inline-link:hover {
-    color: var(--h2-evil);
+  .h2-defense-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+    align-items: stretch;
   }
 
-  .h2-defense-frame {
-    border: 1px solid var(--h2-border-strong);
-    background: var(--h2-bg-surface);
-  }
-
-  .h2-layer-bar {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-bottom: 1px solid var(--h2-border);
-    background: var(--h2-bg-canvas);
-  }
-
-  .h2-layer-bar::-webkit-scrollbar {
-    display: none;
-  }
-
-  @media (min-width: 52rem) {
-    .h2-layer-bar {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+  @media (min-width: 60rem) {
+    .h2-defense-layout {
+      grid-template-columns: 20.5rem minmax(0, 1fr);
+      gap: 1.35rem;
     }
   }
 
-  .h2-layer-tab {
+  .h2-layer-rail {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  @media (min-width: 60rem) {
+    .h2-layer-rail {
+      flex-direction: column;
+      overflow-x: visible;
+      padding-bottom: 0;
+    }
+  }
+
+  .h2-rail-btn {
     appearance: none;
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.72rem 0.85rem;
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--h2-border);
-    border-bottom: 2px solid transparent;
+    gap: 0.75rem;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-md);
+    background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
-    font-family: var(--h2-font-display);
-    font-size: 0.82rem;
-    font-weight: 600;
-    white-space: nowrap;
+    text-align: left;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
   }
 
-  .h2-layer-tab:last-child {
-    border-right: none;
-  }
-
-  .h2-layer-tab:hover {
-    color: var(--h2-text-primary);
+  .h2-rail-btn:hover {
+    border-color: var(--h2-border-strong);
     background: var(--h2-bg-hover);
-  }
-
-  .h2-layer-tab.is-active {
-    background: var(--h2-grad-angel-evil-subtle);
     color: var(--h2-text-primary);
-    border-bottom-color: var(--h2-angel);
   }
 
-  .h2-layer-tab:focus-visible {
+  .h2-rail-btn.is-active {
+    background: var(--h2-grad-angel-evil-subtle);
+    border-color: var(--h2-border-accent);
+    color: var(--h2-text-primary);
+  }
+
+  .h2-rail-btn:focus-visible {
     outline: 2px solid var(--h2-angel);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
-  .h2-tab-code {
+  .h2-rail-step {
     font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.74rem;
     font-weight: 700;
-    padding: 0.1rem 0.35rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: var(--h2-radius-xs);
     background: var(--h2-bg-elevated);
     color: var(--h2-angel);
-    border: 1px solid var(--h2-border);
+    flex-shrink: 0;
   }
 
-  .h2-layer-tab.is-active .h2-tab-code {
+  .h2-rail-btn.is-active .h2-rail-step {
     background: var(--h2-grad-angel-evil);
     color: var(--h2-accent-ink);
-    border-color: transparent;
   }
 
-  .h2-layer-body {
-    padding: 1.25rem;
+  .h2-rail-text {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.1rem;
+    white-space: nowrap;
   }
 
-  .h2-layer-body[hidden] {
+  .h2-rail-text strong {
+    font-family: var(--h2-font-display);
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-rail-text small {
+    display: none;
+    font-size: 0.76rem;
+    color: var(--h2-text-muted);
+  }
+
+  @media (min-width: 60rem) {
+    .h2-rail-text {
+      white-space: normal;
+    }
+    .h2-rail-text small {
+      display: block;
+    }
+  }
+
+  .h2-stage-wrap {
+    display: flex;
+  }
+
+  .h2-stage-card {
+    width: 100%;
+    padding: 1.65rem 1.75rem;
+    border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-lg);
+    background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 1.05rem;
+  }
+
+  .h2-stage-card[hidden] {
     display: none;
   }
 
-  .h2-prim-row {
+  .h2-stage-top {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
   }
 
-  .h2-prim-label {
+  .h2-stage-badge {
     font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--h2-angel);
+    background: var(--h2-angel-soft);
+    border: 1px solid var(--h2-border-accent);
+    border-radius: var(--h2-radius-xs);
+    padding: 0.16rem 0.55rem;
+  }
+
+  .h2-stage-tag {
+    font-size: 0.84rem;
+    font-weight: 500;
     color: var(--h2-text-muted);
   }
 
-  .h2-prim-code {
-    font-family: var(--sl-font-mono);
-    font-size: 0.84rem;
+  .h2-stage-title {
+    margin: 0 !important;
+    font-size: 1.48rem !important;
     color: var(--h2-text-primary);
-    background: var(--h2-bg-canvas) !important;
-    border: 1px solid var(--h2-border) !important;
-    padding: 0.2rem 0.55rem !important;
   }
 
-  .h2-dual-grid {
+  .h2-stage-summary {
+    margin: 0 !important;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-outcome-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.75rem;
+    gap: 0.85rem;
+    margin-top: 0.25rem;
   }
 
   @media (min-width: 44rem) {
-    .h2-dual-grid {
+    .h2-outcome-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  .h2-dual-box {
-    padding: 0.85rem 1rem;
+  .h2-outcome {
+    padding: 0.95rem 1.05rem;
     border: 1px solid var(--h2-border);
     border-left-width: 3px;
-    background: var(--h2-bg-canvas);
+    border-radius: var(--h2-radius-sm);
   }
 
-  .h2-box-nature {
+  .h2-out-nature {
     border-left-color: var(--h2-nature);
     background: var(--h2-nature-soft);
   }
 
-  .h2-box-blood {
+  .h2-out-blood {
     border-left-color: var(--h2-blood-solid);
     background: var(--h2-blood-soft);
   }
 
-  .h2-dual-kicker {
+  .h2-out-label {
     display: block;
     font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.07em;
-    margin-bottom: 0.3rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 0.32rem;
   }
 
-  .h2-box-nature .h2-dual-kicker { color: var(--h2-nature); }
-  .h2-box-blood .h2-dual-kicker { color: var(--h2-blood); }
+  .h2-out-nature .h2-out-label { color: var(--h2-nature); }
+  .h2-out-blood .h2-out-label { color: var(--h2-blood); }
 
-  .h2-dual-box p {
+  .h2-outcome p {
     margin: 0 !important;
     font-size: 0.88rem;
-    line-height: 1.45;
+    line-height: 1.5;
     color: var(--h2-text-primary);
   }
 
-  .h2-layer-actions {
+  .h2-stage-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.55rem;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: auto;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--h2-border);
   }
 
-  .h2-act-primary,
-  .h2-act-danger {
+  .h2-stage-primary,
+  .h2-stage-secondary {
     display: inline-flex;
     align-items: center;
-    padding: 0.48rem 0.85rem;
-    font-family: var(--sl-font-mono);
-    font-size: 0.76rem;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: var(--h2-radius-sm);
+    font-family: var(--h2-font-display);
+    font-size: 0.86rem;
     font-weight: 600;
     text-decoration: none !important;
-    transition: opacity 120ms ease, background-color 120ms ease;
+    transition: opacity 140ms ease, border-color 140ms ease, background-color 140ms ease;
   }
 
-  .h2-act-primary {
+  .h2-stage-primary {
     background: var(--h2-grad-angel-evil);
     color: var(--h2-accent-ink) !important;
   }
 
-  .h2-act-primary:hover {
-    opacity: 0.9;
+  .h2-stage-primary:hover {
+    opacity: 0.92;
   }
 
-  .h2-act-danger {
-    border: 1px solid var(--h2-blood-border);
-    background: var(--h2-blood-soft);
-    color: var(--h2-blood) !important;
+  .h2-stage-secondary {
+    border: 1px solid var(--h2-border-strong);
+    background: var(--h2-bg-canvas);
+    color: var(--h2-text-secondary) !important;
   }
 
-  .h2-act-danger:hover {
-    opacity: 0.85;
+  .h2-stage-secondary:hover {
+    border-color: var(--h2-border-accent);
+    color: var(--h2-angel) !important;
   }
 </style>

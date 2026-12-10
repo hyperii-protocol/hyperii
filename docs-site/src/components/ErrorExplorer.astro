@@ -2,7 +2,7 @@
 const errors = [
   {
     code: 'AEAD_TAG_FAIL',
-    layer: 'L1',
+    layer: 'Layer 1',
     category: 'crypto',
     categoryLabel: 'Crypto & Wire',
     severity: 'High',
@@ -12,7 +12,7 @@ const errors = [
   },
   {
     code: 'REPLAY_DROPPED',
-    layer: 'L2',
+    layer: 'Layer 2',
     category: 'crypto',
     categoryLabel: 'Crypto & Wire',
     severity: 'Medium',
@@ -22,7 +22,7 @@ const errors = [
   },
   {
     code: 'FLIP_DEDUPLICATED',
-    layer: 'L2',
+    layer: 'Layer 2',
     category: 'idempotency',
     categoryLabel: 'Idempotency',
     severity: 'Safe',
@@ -32,7 +32,7 @@ const errors = [
   },
   {
     code: 'HCAP_HOLDER_MISMATCH',
-    layer: 'L4',
+    layer: 'Layer 4',
     category: 'capabilities',
     categoryLabel: 'Capabilities & CCBF',
     severity: 'High',
@@ -42,7 +42,7 @@ const errors = [
   },
   {
     code: 'HCAP_REVOKED_CCBF',
-    layer: 'L4',
+    layer: 'Layer 4',
     category: 'capabilities',
     categoryLabel: 'Capabilities & CCBF',
     severity: 'High',
@@ -52,7 +52,7 @@ const errors = [
   },
   {
     code: '0x04',
-    layer: 'L5',
+    layer: 'Layer 5',
     category: 'ai',
     categoryLabel: 'AI & Enclave',
     severity: 'Critical',
@@ -62,7 +62,7 @@ const errors = [
   },
   {
     code: '0x05',
-    layer: 'L5',
+    layer: 'Layer 5',
     category: 'ai',
     categoryLabel: 'AI & Enclave',
     severity: 'High',
@@ -73,11 +73,11 @@ const errors = [
 ];
 
 const filters = [
-  { id: 'all', label: 'ALL' },
-  { id: 'crypto', label: 'CRYPTO & WIRE' },
-  { id: 'idempotency', label: 'IDEMPOTENCY' },
-  { id: 'capabilities', label: 'CAPABILITIES' },
-  { id: 'ai', label: 'AI & ENCLAVE' },
+  { id: 'all', label: 'All Signals' },
+  { id: 'crypto', label: 'Crypto & Wire' },
+  { id: 'idempotency', label: 'Idempotency' },
+  { id: 'capabilities', label: 'Capabilities' },
+  { id: 'ai', label: 'AI & Enclave' },
 ];
 ---
 
@@ -85,13 +85,13 @@ const filters = [
   <div class="h2-err-controls">
     <div class="h2-err-search-wrap">
       <svg class="h2-err-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="4" y="4" width="12" height="12"></rect>
-        <path d="M20 20l-4-4"></path>
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
       </svg>
       <input
         type="search"
         class="h2-err-input"
-        placeholder="Filter by code, layer, or symptom (0x04, CCBF, TOCTOU, FLIP)..."
+        placeholder="Filter by code, layer, or symptom (e.g. 0x04, CCBF, TOCTOU, FLIP)..."
         aria-label="Filter HyperII error codes"
         data-err-search
       />
@@ -112,7 +112,7 @@ const filters = [
   </div>
 
   <p class="h2-err-count tabular-nums" data-err-count aria-live="polite">
-    SHOWING 7 / 7 SIGNALS
+    Showing 7 of 7 protocol error signals
   </p>
 
   <div class="h2-err-list" data-err-list>
@@ -132,13 +132,13 @@ const filters = [
           </div>
         </div>
         <p class="h2-err-summary">{err.summary}</p>
-        <span class="h2-err-jump">INSPECT FIX &rarr;</span>
+        <span class="h2-err-jump">Open Triage &amp; Fix Guide &rarr;</span>
       </a>
     ))}
   </div>
 
   <div class="h2-err-empty" hidden data-err-empty>
-    <p>No protocol signals matched your filter. Clear the input or select <strong>ALL</strong>.</p>
+    <p>No protocol signals matched your filter. Clear the input or select <strong>All Signals</strong>.</p>
   </div>
 </div>
 
@@ -165,7 +165,7 @@ const filters = [
       });
 
       if (countEl) {
-        countEl.textContent = `SHOWING ${visible} / ${cards.length} SIGNALS`;
+        countEl.textContent = `Showing ${visible} of ${cards.length} protocol error signals`;
       }
       if (emptyEl) {
         emptyEl.hidden = visible > 0;
@@ -190,18 +190,19 @@ const filters = [
 
 <style>
   .h2-err-explorer {
-    margin: 1.35rem 0 2rem;
+    margin: 1.5rem 0 2rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.85rem;
   }
 
   .h2-err-controls {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-    padding: 0.85rem;
-    border: 1px solid var(--h2-border-strong);
+    gap: 0.7rem;
+    padding: 1rem;
+    border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-md);
     background: var(--h2-bg-surface);
   }
 
@@ -213,20 +214,21 @@ const filters = [
 
   .h2-err-search-ico {
     position: absolute;
-    left: 0.8rem;
-    color: var(--h2-angel);
+    left: 0.85rem;
+    color: var(--h2-text-muted);
     pointer-events: none;
   }
 
   .h2-err-input {
     width: 100%;
-    min-height: 44px;
-    padding: 0.5rem 0.85rem 0.5rem 2.35rem;
+    min-height: 42px;
+    padding: 0.5rem 0.9rem 0.5rem 2.4rem;
     border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-sm);
     background: var(--h2-bg-canvas);
     color: var(--h2-text-primary);
-    font-family: var(--sl-font-mono);
-    font-size: 0.84rem;
+    font-family: var(--sl-font);
+    font-size: 0.88rem;
   }
 
   .h2-err-input::placeholder {
@@ -235,53 +237,52 @@ const filters = [
 
   .h2-err-input:focus {
     outline: 2px solid var(--h2-angel);
-    outline-offset: 0;
+    outline-offset: 1px;
     border-color: var(--h2-angel);
   }
 
   .h2-err-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.45rem;
   }
 
   .h2-err-pill {
     appearance: none;
-    padding: 0.36rem 0.7rem;
+    padding: 0.38rem 0.75rem;
     border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-sm);
     background: var(--h2-bg-canvas);
     color: var(--h2-text-secondary);
-    font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--h2-font-display);
+    font-size: 0.8rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
 
   .h2-err-pill:hover {
     color: var(--h2-text-primary);
-    border-color: var(--h2-angel);
+    border-color: var(--h2-border-accent);
   }
 
   .h2-err-pill.is-active {
     background: var(--h2-grad-angel-evil);
     border-color: transparent;
     color: var(--h2-accent-ink);
+    font-weight: 600;
   }
 
   .h2-err-count {
     margin: 0 !important;
-    font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
+    font-size: 0.8rem;
     color: var(--h2-text-muted);
   }
 
   .h2-err-list {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.65rem;
+    gap: 0.75rem;
   }
 
   @media (min-width: 44rem) {
@@ -293,13 +294,15 @@ const filters = [
   .h2-err-card {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.95rem 1.05rem;
+    gap: 0.55rem;
+    padding: 1.05rem 1.15rem;
     border: 1px solid var(--h2-border);
     border-left: 3px solid var(--h2-blood-solid);
+    border-radius: var(--h2-radius-md);
     background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-soft);
     text-decoration: none !important;
-    transition: border-color 120ms ease, background-color 120ms ease;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
   }
 
   .h2-err-card[data-category='idempotency'] {
@@ -311,8 +314,9 @@ const filters = [
   }
 
   .h2-err-card:hover {
-    border-color: var(--h2-angel);
-    background: var(--h2-bg-hover);
+    border-color: var(--h2-border-accent);
+    transform: translateY(-1px);
+    box-shadow: var(--h2-shadow-hover);
   }
 
   .h2-err-card[hidden] {
@@ -323,34 +327,34 @@ const filters = [
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.45rem;
+    gap: 0.5rem;
     flex-wrap: wrap;
   }
 
   .h2-err-code {
     font-family: var(--sl-font-mono);
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     font-weight: 700;
     color: var(--h2-text-primary) !important;
-    background: var(--h2-bg-canvas) !important;
+    background: var(--h2-bg-elevated) !important;
     border: 1px solid var(--h2-border-strong) !important;
-    padding: 0.14rem 0.45rem !important;
+    border-radius: var(--h2-radius-xs);
+    padding: 0.16rem 0.5rem !important;
   }
 
   .h2-err-badges {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.35rem;
   }
 
   .h2-err-layer,
   .h2-err-sev {
     font-family: var(--sl-font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    padding: 0.12rem 0.4rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.14rem 0.45rem;
+    border-radius: var(--h2-radius-xs);
   }
 
   .h2-err-layer {
@@ -380,26 +384,26 @@ const filters = [
 
   .h2-err-summary {
     margin: 0 !important;
-    font-size: 0.85rem;
-    line-height: 1.48;
+    font-size: 0.87rem;
+    line-height: 1.5;
     color: var(--h2-text-secondary);
     flex-grow: 1;
   }
 
   .h2-err-jump {
-    font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--h2-font-display);
+    font-size: 0.8rem;
+    font-weight: 600;
     color: var(--h2-angel);
   }
 
   .h2-err-empty {
-    padding: 1.1rem;
+    padding: 1.2rem;
     border: 1px dashed var(--h2-border-strong);
+    border-radius: var(--h2-radius-md);
     background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
     text-align: center;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
   }
 </style>

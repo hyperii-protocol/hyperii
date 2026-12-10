@@ -1,122 +1,134 @@
 ---
-const kpis = [
-  { value: '1.55 ns', label: 'Zero-Copy HES Parse', tag: 'LAYER 3', tone: 'angel' },
-  { value: '2,876 req/s', label: '4.02× Verified Capacity', tag: 'VERIFIED', tone: 'nature' },
-  { value: '512 B', label: 'Instant CCBF Kill Switch', tag: 'LAYER 4', tone: 'evil' },
-  { value: '0x04 / 0x05', label: 'AI Enclave & Taint Wall', tag: 'LAYER 5', tone: 'blood' },
+const pillars = [
+  {
+    value: '4× Faster',
+    title: 'Handles Heavy Traffic Smoothly',
+    desc: 'Serves 4× more users at the same time with 5× shorter wait times on identical server hardware.',
+    tone: 'nature',
+  },
+  {
+    value: 'Quantum-Safe',
+    title: 'Sealed Inside the Browser',
+    desc: 'Every message is locked before leaving the user device so middlemen and future quantum computers cannot read it.',
+    tone: 'angel',
+  },
+  {
+    value: 'Zero Duplicates',
+    title: 'Safe Against Repeat Clicks',
+    desc: 'Unstable networks or accidental repeated submissions are merged into one clean save automatically.',
+    tone: 'evil',
+  },
+  {
+    value: 'AI-Safe',
+    title: 'Human Control Built In',
+    desc: 'Untrusted text stays isolated from core systems, and sensitive AI actions require real human approval.',
+    tone: 'blood',
+  },
 ];
 ---
 
-<section class="h2-kpi-band" aria-label="Verified HyperII Telemetry">
-  <div class="h2-kpi-grid">
-    {kpis.map((k) => (
-      <div class={`h2-kpi-cell h2-kpi-${k.tone}`}>
-        <div class="h2-kpi-meta">
-          <span class="h2-kpi-tag">{k.tag}</span>
-          <span class="h2-kpi-bar" aria-hidden="true"></span>
+<section class="h2-pillars" aria-label="Core HyperII Benefits">
+  <div class="h2-pillar-grid">
+    {pillars.map((p) => (
+      <article class={`h2-pillar-card h2-p-${p.tone}`}>
+        <div class="h2-pillar-head">
+          <span class="h2-pillar-val tabular-nums">{p.value}</span>
+          <span class="h2-pillar-bar" aria-hidden="true"></span>
         </div>
-        <strong class="h2-kpi-val tabular-nums">{k.value}</strong>
-        <span class="h2-kpi-lbl">{k.label}</span>
-      </div>
+        <h2 class="h2-pillar-title">{p.title}</h2>
+        <p class="h2-pillar-desc">{p.desc}</p>
+      </article>
     ))}
   </div>
 </section>
 
 <style>
-  .h2-kpi-band {
-    margin: 2rem 0 2.75rem;
+  .h2-pillars {
+    margin: 2.5rem 0 3.25rem;
   }
 
-  .h2-kpi-grid {
+  .h2-pillar-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border: 1px solid var(--h2-border);
-    background: var(--h2-bg-surface);
+    grid-template-columns: 1fr;
+    gap: 1rem;
   }
 
-  @media (min-width: 56rem) {
-    .h2-kpi-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+  @media (min-width: 44rem) {
+    .h2-pillar-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  .h2-kpi-cell {
+  @media (min-width: 68rem) {
+    .h2-pillar-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.15rem;
+    }
+  }
+
+  .h2-pillar-card {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    padding: 1.1rem 1.15rem;
-    border-right: 1px solid var(--h2-border);
-    border-bottom: 1px solid var(--h2-border);
-    transition: background-color 120ms ease;
+    gap: 0.45rem;
+    padding: 1.35rem 1.3rem;
+    border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-md);
+    background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-soft);
+    transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
   }
 
-  .h2-kpi-cell:hover {
-    background: var(--h2-bg-hover);
+  .h2-pillar-card:hover {
+    border-color: var(--h2-border-strong);
+    transform: translateY(-2px);
+    box-shadow: var(--h2-shadow-hover);
   }
 
-  .h2-kpi-cell:nth-child(2n) {
-    border-right: none;
-  }
-
-  .h2-kpi-cell:nth-last-child(-n + 2) {
-    border-bottom: none;
-  }
-
-  @media (min-width: 56rem) {
-    .h2-kpi-cell {
-      border-bottom: none;
-      border-right: 1px solid var(--h2-border);
-    }
-    .h2-kpi-cell:nth-child(2n) {
-      border-right: 1px solid var(--h2-border);
-    }
-    .h2-kpi-cell:last-child {
-      border-right: none;
-    }
-  }
-
-  .h2-kpi-meta {
+  .h2-pillar-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    margin-bottom: 0.15rem;
   }
 
-  .h2-kpi-tag {
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--h2-text-muted);
-  }
-
-  .h2-kpi-bar {
-    width: 18px;
-    height: 2px;
-    display: inline-block;
-  }
-
-  .h2-kpi-angel .h2-kpi-bar { background: var(--h2-angel); }
-  .h2-kpi-nature .h2-kpi-bar { background: var(--h2-nature); }
-  .h2-kpi-evil .h2-kpi-bar { background: var(--h2-evil); }
-  .h2-kpi-blood .h2-kpi-bar { background: var(--h2-blood-solid); }
-
-  .h2-kpi-val {
+  .h2-pillar-val {
     font-family: var(--h2-font-display);
-    font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+    font-size: 1.35rem;
     font-weight: 700;
     line-height: 1.15;
+  }
+
+  .h2-pillar-bar {
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .h2-p-nature .h2-pillar-val { color: var(--h2-nature); }
+  .h2-p-nature .h2-pillar-bar { background: var(--h2-nature); }
+
+  .h2-p-angel .h2-pillar-val { color: var(--h2-angel); }
+  .h2-p-angel .h2-pillar-bar { background: var(--h2-angel); }
+
+  .h2-p-evil .h2-pillar-val { color: var(--h2-evil); }
+  .h2-p-evil .h2-pillar-bar { background: var(--h2-evil); }
+
+  .h2-p-blood .h2-pillar-val { color: var(--h2-blood); }
+  .h2-p-blood .h2-pillar-bar { background: var(--h2-blood-solid); }
+
+  .h2-pillar-title {
+    margin: 0 !important;
+    font-size: 0.98rem !important;
+    font-weight: 600;
     color: var(--h2-text-primary);
   }
 
-  .h2-kpi-angel .h2-kpi-val { color: var(--h2-angel); }
-  .h2-kpi-nature .h2-kpi-val { color: var(--h2-nature); }
-  .h2-kpi-evil .h2-kpi-val { color: var(--h2-evil); }
-  .h2-kpi-blood .h2-kpi-val { color: var(--h2-blood); }
-
-  .h2-kpi-lbl {
-    font-size: 0.8rem;
+  .h2-pillar-desc {
+    margin: 0 !important;
+    font-size: 0.86rem;
+    line-height: 1.55;
     color: var(--h2-text-secondary);
-    line-height: 1.35;
   }
 </style>

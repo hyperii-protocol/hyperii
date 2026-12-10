@@ -46,18 +46,18 @@ export default defineConfig({
         },
         {
           tag: 'meta',
-          attrs: { name: 'theme-color', content: '#040406', media: '(prefers-color-scheme: dark)' },
+          attrs: { name: 'theme-color', content: '#0b0e14', media: '(prefers-color-scheme: dark)' },
         },
         {
           tag: 'meta',
-          attrs: { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
+          attrs: { name: 'theme-color', content: '#f9fafb', media: '(prefers-color-scheme: light)' },
         },
       ],
       expressiveCode: {
         themes: ['github-dark-default', 'github-light-default'],
         useStarlightDarkModeSwitch: true,
         styleOverrides: {
-          borderRadius: '0px',
+          borderRadius: '8px',
           borderWidth: '1px',
           codeFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
           codeFontSize: '0.86rem',

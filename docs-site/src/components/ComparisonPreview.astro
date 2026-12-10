@@ -1,20 +1,21 @@
 ---
 ---
 
-<section class="h2-bench-banner" aria-label="Protocol Benchmark Summary">
+<section class="h2-bench-banner" aria-label="Verified Real-World Results">
   <div class="h2-bench-left">
-    <span class="h2-bench-kicker">VERIFIED 1.0 vCPU / 512 MiB BENCHMARK</span>
-    <h2 class="h2-bench-title">HyperII v3 vs. REST, GraphQL &amp; gRPC</h2>
+    <span class="h2-bench-kicker">Side-by-Side Real-World Testing</span>
+    <h2 class="h2-bench-title">Proven Against Traditional Web APIs</h2>
+    <p class="h2-bench-desc">Tested on identical hardware and database workloads against a standard web backend.</p>
   </div>
 
   <div class="h2-bench-stats tabular-nums">
     <div class="h2-stat h2-s-nature">
-      <strong>4.02&times;</strong>
-      <span>Throughput</span>
+      <strong>4&times;</strong>
+      <span>More Traffic</span>
     </div>
     <div class="h2-stat h2-s-angel">
-      <strong>5.00&times;</strong>
-      <span>Faster p95</span>
+      <strong>5&times;</strong>
+      <span>Faster Wait</span>
     </div>
     <div class="h2-stat h2-s-blood">
       <strong>6 / 6</strong>
@@ -23,22 +24,28 @@
   </div>
 
   <a href="/01-overview/comparison-rest-graphql-grpc/" class="h2-bench-cta h2-touch-target">
-    Full Comparison &rarr;
+    <span>See Full Results</span>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M5 12h14M13 5l7 7-7 7"></path>
+    </svg>
   </a>
 </section>
 
 <style>
   .h2-bench-banner {
     position: relative;
-    margin: 2.5rem 0 1.5rem;
-    padding: 1.25rem 1.35rem;
+    margin: 3rem 0 1.5rem;
+    padding: 1.5rem 1.7rem;
     border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-lg);
     background: var(--h2-bg-surface);
+    box-shadow: var(--h2-shadow-soft);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem 1.5rem;
+    gap: 1.25rem 1.75rem;
+    overflow: hidden;
   }
 
   .h2-bench-banner::before {
@@ -47,53 +54,59 @@
     left: 0;
     top: 0;
     bottom: 0;
-    width: 3px;
+    width: 4px;
     background: var(--h2-grad-nature-blood);
   }
 
   .h2-bench-kicker {
     display: block;
     font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--h2-text-muted);
     margin-bottom: 0.25rem;
   }
 
   .h2-bench-title {
     margin: 0 !important;
-    font-size: 1.15rem !important;
+    font-size: 1.25rem !important;
     font-weight: 700;
     color: var(--h2-text-primary);
+  }
+
+  .h2-bench-desc {
+    margin: 0.25rem 0 0 !important;
+    font-size: 0.88rem;
+    color: var(--h2-text-secondary);
   }
 
   .h2-bench-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: 0.75rem;
   }
 
   .h2-stat {
     display: flex;
     flex-direction: column;
-    padding: 0.42rem 0.72rem;
+    padding: 0.55rem 0.9rem;
     border: 1px solid var(--h2-border);
+    border-radius: var(--h2-radius-sm);
     background: var(--h2-bg-canvas);
-    min-width: 6.2rem;
+    min-width: 7rem;
   }
 
   .h2-stat strong {
     font-family: var(--h2-font-display);
-    font-size: 1.05rem;
+    font-size: 1.2rem;
     line-height: 1.15;
   }
 
   .h2-stat span {
-    font-family: var(--sl-font-mono);
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.74rem;
+    font-weight: 500;
     color: var(--h2-text-secondary);
   }
 
@@ -109,15 +122,17 @@
   .h2-bench-cta {
     display: inline-flex;
     align-items: center;
-    padding: 0.58rem 0.95rem;
-    border: 1px solid var(--h2-angel);
+    gap: 0.4rem;
+    padding: 0.65rem 1.15rem;
+    border: 1px solid var(--h2-border-accent);
+    border-radius: var(--h2-radius-sm);
     background: var(--h2-angel-soft);
     color: var(--h2-angel) !important;
-    font-family: var(--sl-font-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-family: var(--h2-font-display);
+    font-size: 0.86rem;
+    font-weight: 600;
     text-decoration: none !important;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 140ms ease, color 140ms ease;
   }
 
   .h2-bench-cta:hover {

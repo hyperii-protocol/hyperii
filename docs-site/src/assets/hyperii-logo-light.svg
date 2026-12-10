@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
   <defs>
     <linearGradient id="h2-ae-light" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="0%" stop-color="#0369a1"/>
       <stop offset="100%" stop-color="#6d28d9"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="32" height="32" fill="#ffffff" stroke="url(#h2-ae-light)" stroke-width="1.75"/>
-  <path d="M10 10V26M18 10V26M26 10V26" stroke="#090b10" stroke-width="2" stroke-linecap="square"/>
-  <path d="M10 18H26" stroke="url(#h2-ae-light)" stroke-width="2" stroke-linecap="square"/>
-  <rect x="24" y="6" width="5" height="2" fill="#b91c1c"/>
-  <rect x="7" y="28" width="5" height="2" fill="#047857"/>
+  <rect x="2" y="2" width="32" height="32" rx="7" fill="#ffffff" stroke="url(#h2-ae-light)" stroke-width="1.75"/>
+  <path d="M10.5 11V25M18 11V25M25.5 11V25" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M10.5 18H25.5" stroke="url(#h2-ae-light)" stroke-width="2" stroke-linecap="round"/>
+  <rect x="23.5" y="6.5" width="5" height="2" rx="1" fill="#b4233c"/>
+  <rect x="7.5" y="27.5" width="5" height="2" rx="1" fill="#0f766e"/>
 </svg>
