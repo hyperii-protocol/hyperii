@@ -3,6 +3,13 @@
 All notable changes to the HyperII v3.0 Protocol Specification and Reference Implementation are documented in this file.
 This project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-rc.3] - 2026-12-10
+
+### Zero-Warning OIDC Release Hardening
+- **npm OIDC Trusted Publishing Fix (`.github/workflows/release.yml`):** Removed redundant `registry-url` from `actions/setup-node@v6` in `publish-npm` so no blank `_authToken=${NODE_AUTH_TOKEN}` entry blocks npm 11 native OIDC token exchange and SLSA provenance publication.
+- **Clean CLI `bin` Normalization (`packages/client/package.json`):** Normalized `"bin"` paths to `"dist/cli.js"` (zero `npm warn publish` corrections, preserving both `hyperii-init` and `hyperii-client` executables).
+- **Zero-Warning Crate Packaging (`Cargo.toml`):** Pointed `[workspace.package].homepage` to `https://hyperii.pages.dev` (eliminating `cargo::redundant_homepage` warnings across all 12 crates).
+
 ## [3.0.0-rc.2] - 2026-12-10
 
 ### Universal Starter Template Scaffolder, Enterprise Docs UI & OIDC Verification

@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-bridge",
  "hyperii-crypto",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-bridge"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
  "hyperii-hcs",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-cli"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-bridge",
  "hyperii-crypto",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-crypto"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "aes-gcm",
  "bech32",
@@ -382,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-ffi"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
  "hyperii-hnx",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-hcs"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
  "hyperii-hnx",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-hds-hnr"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
  "hyperii-hnx",
@@ -406,18 +406,18 @@ dependencies = [
 
 [[package]]
 name = "hyperii-hes"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 
 [[package]]
 name = "hyperii-hnx"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
 ]
 
 [[package]]
 name = "hyperii-sim"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-bridge",
  "hyperii-crypto",
@@ -431,7 +431,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-wasm"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
  "hyperii-hcs",
@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "hyperii-xdp"
-version = "3.0.0-rc.2"
+version = "3.0.0-rc.3"
 dependencies = [
  "hyperii-crypto",
 ]

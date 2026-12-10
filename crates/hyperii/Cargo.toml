@@ -24,14 +24,14 @@ sim = ["dep:hyperii-sim", "ai-safety", "routing", "xdp"]
 full = ["client", "server", "ai-safety", "xdp", "sim"]
 
 [dependencies]
-hyperii-crypto = { version = "=3.0.0-rc.2", path = "../hyperii-crypto" }
-hyperii-hes = { version = "=3.0.0-rc.2", path = "../hyperii-hes" }
-hyperii-hnx = { version = "=3.0.0-rc.2", path = "../hyperii-hnx" }
-hyperii-hds-hnr = { version = "=3.0.0-rc.2", path = "../hyperii-hds-hnr", optional = true }
-hyperii-hcs = { version = "=3.0.0-rc.2", path = "../hyperii-hcs", optional = true }
-hyperii-bridge = { version = "=3.0.0-rc.2", path = "../hyperii-bridge", optional = true }
-hyperii-xdp = { version = "=3.0.0-rc.2", path = "../hyperii-xdp", optional = true }
-hyperii-sim = { version = "=3.0.0-rc.2", path = "../hyperii-sim", optional = true }
+hyperii-crypto = { version = "=3.0.0-rc.3", path = "../hyperii-crypto" }
+hyperii-hes = { version = "=3.0.0-rc.3", path = "../hyperii-hes" }
+hyperii-hnx = { version = "=3.0.0-rc.3", path = "../hyperii-hnx" }
+hyperii-hds-hnr = { version = "=3.0.0-rc.3", path = "../hyperii-hds-hnr", optional = true }
+hyperii-hcs = { version = "=3.0.0-rc.3", path = "../hyperii-hcs", optional = true }
+hyperii-bridge = { version = "=3.0.0-rc.3", path = "../hyperii-bridge", optional = true }
+hyperii-xdp = { version = "=3.0.0-rc.3", path = "../hyperii-xdp", optional = true }
+hyperii-sim = { version = "=3.0.0-rc.3", path = "../hyperii-sim", optional = true }
 
 [lints]
 workspace = true
