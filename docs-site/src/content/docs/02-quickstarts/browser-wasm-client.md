@@ -3,6 +3,10 @@ title: Browser WASM & TypeScript Client Quickstart
 description: Install @hyperii/client to run post-quantum X-Wing handshakes, ChaCha20-Poly1305 AEAD, offline capability delegation, and HITL signing inside the browser.
 ---
 
+:::note[Plain-English Summary]
+**What you'll build:** Install `@hyperii/client` (`3.0.0` GA), load its built-in WebAssembly cryptographic driver, and complete a quantum-safe handshake plus encrypted message roundtrip right inside your browser or Node.js app.
+:::
+
 **`@hyperii/client`** ships the compiled Rust WebAssembly cryptographic driver (`hyperii_wasm_bg.wasm`) wrapped in an ergonomic ESM TypeScript SDK that works out-of-the-box in **Vite, Next.js, Webpack, and Node.js 20+** with zero custom bundler plugins.
 
 ## 1. Install `@hyperii/client`
@@ -58,3 +62,12 @@ If an attacker intercepts the request and alters `post-42` to `post-99`, the ser
 ## Bundler Compatibility
 
 `@hyperii/client` automatically resolves its `.wasm` binary via `new URL('../wasm/hyperii_wasm_bg.wasm', import.meta.url)` in browsers and `node:fs/promises` in Node ESM / Vitest, requiring zero `vite-plugin-wasm` configuration.
+
+### Expected Runtime Verification
+
+After calling `initHyperII()` and `completeHandshake(serverHello)`, `client.sealFrame(...)` returns a binary `Uint8Array` with `32 B` overhead (`16 B` header + `16 B` Poly1305 tag), and `client.openFrame(...)` returns the exact UTF-8 response bytes.
+
+:::tip[Troubleshooting Common Issues]
+- **`AEAD_TAG_FAIL` on first response:** Confirm both client and server completed `completeHandshake(...)` on the same session and no HTTP proxy altered the raw binary WebSocket/HTTP body.
+- **`0x04` Human Enclave rejected:** Ensure the exact `op`, `targetId`, `nonce`, and `expiresAtMs` passed to `computeHitlCommitDigest(...)` match the payload submitted to the server byte-for-byte.
+:::

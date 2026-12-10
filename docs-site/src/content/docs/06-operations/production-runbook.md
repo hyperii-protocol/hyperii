@@ -7,7 +7,11 @@ This runbook covers routine production operations and incident response for Hype
 
 ## Pre-Deployment Verification Checklist
 
-1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:vX.Y.Z`).
+1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) and verify `@hyperii/client` SLSA provenance:
+   ```bash
+   npm audit signatures
+   npm view @hyperii/client@3.0.0 dist.attestations --json
+   ```
 2. Run built-in self-verification before shifting traffic:
    ```bash
    docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors

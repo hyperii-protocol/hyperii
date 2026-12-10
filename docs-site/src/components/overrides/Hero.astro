@@ -2,47 +2,56 @@
 import InstallBar from '../InstallBar.astro';
 ---
 
-<section class="h2-hero" aria-label="HyperII v3.0 Overview">
-  <div class="h2-hero-bg" aria-hidden="true"></div>
+<section class="h2-hero" aria-label="HyperII v3.0.0 GA Overview">
+  <div class="h2-hero-canvas" aria-hidden="true">
+    <div class="h2-hero-grid"></div>
+    <div class="h2-hero-wash h2-wash-blue"></div>
+    <div class="h2-hero-wash h2-wash-purple"></div>
+  </div>
+
   <div class="h2-hero-inner">
-    <a href="/01-overview/" class="h2-status-box">
+    <a href="/06-operations/security-policy/" class="h2-status-pill">
       <span class="h2-status-dot" aria-hidden="true"></span>
-      <span class="h2-status-ver">HyperII v3.0</span>
+      <span class="h2-status-ver">v3.0.0 GA</span>
       <span class="h2-status-sep" aria-hidden="true">&bull;</span>
-      <span class="h2-status-text">Next-Generation Secure Communication</span>
+      <span>Open Source</span>
+      <span class="h2-status-sep" aria-hidden="true">&bull;</span>
+      <span>Keyless SLSA Verified</span>
     </a>
 
     <h1 id="_top" class="h2-hero-title">
-      Faster, Safer Web Apps.<br />
-      <span class="h2-hero-gradient">Built for the Quantum &amp; AI Era.</span>
+      Secure, High-Speed APIs<br />
+      <span class="h2-hero-gradient">Built for the AI &amp; Quantum Era.</span>
     </h1>
 
     <p class="h2-hero-sub">
-      HyperII seals data end-to-end, prevents duplicate orders, blocks stolen credentials, and keeps AI actions under human control — while running up to 4&times; faster than standard web APIs.
+      HyperII gives modern applications fast, end-to-end encrypted communication that blocks stolen-token attacks, stops duplicate transactions, and keeps AI actions under human control &mdash; automatically.
     </p>
 
     <div class="h2-hero-actions">
-      <a href="/01-overview/" class="h2-btn-primary h2-touch-target">
-        <span>Explore How It Works</span>
+      <a href="/02-quickstarts/starter-template/" class="h2-btn-primary h2-touch-target">
+        <span>Get Started</span>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
           <path d="M5 12h14M13 5l7 7-7 7"></path>
         </svg>
       </a>
-      <a href="/02-quickstarts/rust-server/" class="h2-btn-secondary h2-touch-target">
-        <span>Developer Quickstart</span>
+      <a href="/01-overview/" class="h2-btn-secondary h2-touch-target">
+        <span>Understand HyperII</span>
       </a>
       <a
         href="https://github.com/hyperii-protocol/hyperii"
         target="_blank"
         rel="noopener noreferrer"
-        class="h2-btn-ghost h2-touch-target"
+        class="h2-gh-link h2-touch-target"
       >
-        <span>View on GitHub</span>
+        <span>GitHub</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M7 17L17 7M9 7h8v8"></path>
+        </svg>
       </a>
     </div>
 
     <div class="h2-hero-install">
-      <span class="h2-install-caption">Ready to build? Install in one command:</span>
       <InstallBar />
     </div>
   </div>
@@ -51,23 +60,44 @@ import InstallBar from '../InstallBar.astro';
 <style>
   .h2-hero {
     position: relative;
-    padding: 3.5rem 0 3rem;
+    padding: 3.75rem 0 3.5rem;
     border-bottom: 1px solid var(--h2-border);
     overflow: hidden;
   }
 
-  .h2-hero-bg {
+  .h2-hero-canvas {
     position: absolute;
-    inset: -1.5rem -2rem 0;
-    background-image:
-      var(--h2-hero-mesh),
-      linear-gradient(to right, var(--h2-hero-grid) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--h2-hero-grid) 1px, transparent 1px);
-    background-size: 100% 100%, 44px 44px, 44px 44px;
-    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
+    inset: -2rem -3rem 0;
     pointer-events: none;
     z-index: 0;
+    overflow: hidden;
+  }
+
+  .h2-hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, var(--h2-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--h2-grid-line) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+  }
+
+  .h2-hero-wash {
+    position: absolute;
+    inset: -12% -8% 0;
+    will-change: transform;
+  }
+
+  .h2-wash-blue {
+    background: var(--h2-ambient-blue);
+    animation: h2-drift-a 20s ease-in-out infinite;
+  }
+
+  .h2-wash-purple {
+    background: var(--h2-ambient-purple);
+    animation: h2-drift-b 24s ease-in-out infinite;
   }
 
   .h2-hero-inner {
@@ -78,26 +108,31 @@ import InstallBar from '../InstallBar.astro';
     align-items: center;
     text-align: center;
     gap: 1.35rem;
-    max-width: 56rem;
+    max-width: 54rem;
     margin-inline: auto;
   }
 
-  .h2-status-box {
+  .h2-status-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.36rem 0.85rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.48rem;
+    padding: 0.34rem 0.95rem;
     border: 1px solid var(--h2-border-strong);
-    border-radius: var(--h2-radius-sm);
+    border-radius: var(--h2-radius-pill);
     background: var(--h2-bg-glass);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: var(--h2-text-secondary);
-    font-size: 0.8rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
     font-weight: 500;
     text-decoration: none;
     transition: border-color 140ms ease, color 140ms ease;
   }
 
-  .h2-status-box:hover {
+  .h2-status-pill:hover {
     border-color: var(--h2-border-accent);
     color: var(--h2-text-primary);
   }
@@ -105,15 +140,15 @@ import InstallBar from '../InstallBar.astro';
   .h2-status-dot {
     width: 7px;
     height: 7px;
-    border-radius: 2px;
-    background: var(--h2-nature);
+    border-radius: var(--h2-radius-pill);
+    background: var(--h2-grad-brand);
     display: inline-block;
     flex-shrink: 0;
   }
 
   .h2-status-ver {
-    color: var(--h2-angel);
-    font-weight: 600;
+    color: var(--h2-blue);
+    font-weight: 700;
   }
 
   .h2-status-sep {
@@ -123,15 +158,15 @@ import InstallBar from '../InstallBar.astro';
   .h2-hero-title {
     margin: 0;
     font-family: var(--h2-font-display);
-    font-size: clamp(2.15rem, 4.6vw, 3.65rem);
-    line-height: 1.09;
+    font-size: clamp(2.15rem, 4.7vw, 3.6rem);
+    line-height: 1.08;
     font-weight: 700;
     letter-spacing: -0.03em;
     color: var(--h2-text-primary);
   }
 
   .h2-hero-gradient {
-    background: var(--h2-grad-angel-evil);
+    background: var(--h2-grad-brand);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -139,10 +174,10 @@ import InstallBar from '../InstallBar.astro';
 
   .h2-hero-sub {
     margin: 0;
-    font-size: clamp(1rem, 1.45vw, 1.14rem);
+    font-size: clamp(1rem, 1.45vw, 1.12rem);
     line-height: 1.65;
     color: var(--h2-text-secondary);
-    max-width: 44rem;
+    max-width: 42rem;
   }
 
   .h2-hero-actions {
@@ -155,14 +190,13 @@ import InstallBar from '../InstallBar.astro';
   }
 
   .h2-btn-primary,
-  .h2-btn-secondary,
-  .h2-btn-ghost {
+  .h2-btn-secondary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    padding: 0.72rem 1.35rem;
-    border-radius: var(--h2-radius-sm);
+    padding: 0.72rem 1.45rem;
+    border-radius: var(--h2-radius-pill);
     font-family: var(--h2-font-display);
     font-size: 0.92rem;
     font-weight: 600;
@@ -171,59 +205,57 @@ import InstallBar from '../InstallBar.astro';
   }
 
   .h2-btn-primary {
-    background: var(--h2-grad-angel-evil);
+    background: var(--h2-grad-cta);
     color: var(--h2-accent-ink);
     border: 1px solid transparent;
     box-shadow: var(--h2-shadow-soft);
   }
 
   .h2-btn-primary:hover {
-    opacity: 0.94;
+    opacity: 0.93;
     transform: translateY(-1px);
     color: var(--h2-accent-ink);
   }
 
   .h2-btn-secondary {
-    background: var(--h2-bg-surface);
+    background: var(--h2-bg-glass);
     color: var(--h2-text-primary);
     border: 1px solid var(--h2-border-strong);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .h2-btn-secondary:hover {
     border-color: var(--h2-border-accent);
-    color: var(--h2-angel);
+    color: var(--h2-blue);
     background: var(--h2-bg-hover);
   }
 
-  .h2-btn-ghost {
-    background: transparent;
+  .h2-gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.45rem 0.65rem;
+    font-family: var(--h2-font-display);
+    font-size: 0.88rem;
+    font-weight: 500;
     color: var(--h2-text-secondary);
-    border: 1px solid var(--h2-border);
+    text-decoration: none;
+    transition: color 140ms ease;
   }
 
-  .h2-btn-ghost:hover {
-    border-color: var(--h2-evil-border);
-    color: var(--h2-evil);
-    background: var(--h2-evil-soft);
+  .h2-gh-link:hover {
+    color: var(--h2-purple);
   }
 
   .h2-hero-install {
     width: 100%;
     margin-top: 0.85rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.55rem;
-  }
-
-  .h2-install-caption {
-    font-size: 0.8rem;
-    color: var(--h2-text-muted);
   }
 
   @media (min-width: 64rem) {
     .h2-hero {
-      padding: 4.5rem 0 3.75rem;
+      padding: 4.75rem 0 4.25rem;
     }
   }
 </style>

@@ -7,16 +7,23 @@ description: Root cause and remediation for Layer 4 Holder-of-Key HCapTokenV3 id
 **Severity:** High (Suspected stolen-token replay)  
 **State Mutation:** **Zero**
 
-## Meaning
+## 1. What Happened (Plain English)
 
-`HCAP_HOLDER_MISMATCH` occurs when the `audience_hgei` embedded inside the presented `HCapTokenV3` leaf capability does **not** match the cryptographic `HgeiV3` identity of the active X-Wing session.
+Someone presented an access pass (`HCapTokenV3`) that belongs to a **different device or session**. Unlike a standard JWT, HyperII refuses to accept a copied token from another host and blocks the request immediately.
 
-## Common Causes
+## 2. Exact Wire / Runtime Trigger
 
-1. **Cross-Host Stolen Token Replay:** An attacker copied a serialized `HCapTokenV3` from a victim's browser or network capture and attempted to replay it from an attacker-controlled session.
-2. **Delegation Target Mistake:** When attenuating an offline child token in WASM, the parent mistakenly bound `audience_hgei` to the parent's own identity instead of the delegate's `HgeiV3`.
+During Layer 4 verification (`74.31 µs/op`), the `audience_hgei` embedded inside the leaf `HCapTokenV3` did not match the cryptographic `HgeiV3` identity authenticated during the active X-Wing session handshake. Common triggers:
 
-## Operator Remediation
+- **Stolen Token Replay:** An attacker copied a serialized token from a victim browser and replayed it from an attacker session.
+- **Delegation Binding Bug:** Offline WASM attenuation accidentally bound the child token to the parent's `HgeiV3` instead of the target worker's `HgeiV3`.
 
-- **If triggered from an unexpected IP / session:** Active stolen-token replay was blocked deterministically (`74.31 µs/op`). Optionally revoke the exposed `token_id` via the `512-byte` CCBF so the token cannot be abused even on the original device.
-- **If triggered during local delegation development:** Verify the child capability is attenuated against the target client's exact `HgeiV3`.
+## 3. How to Fix (Client & Server)
+
+- **Client:** When attenuating a delegated child capability offline in WASM, pass the exact recipient's `HgeiV3` as `audience_hgei`. Never share a session's root token across separate browser tabs or hosts with distinct session keys.
+- **Server / Operator:** If observed from an unexpected source IP, treat the exposed `token_id` as compromised and immediately revoke it via the `512 B` [CCBF kill switch](/03-guides/ccbf-instant-revocation/).
+
+## 4. How to Verify the Fix
+
+- Re-issue or attenuate the capability targeting the active client's exact `HgeiV3` (`client.hgei`) and confirm the privileged operation succeeds.
+- Replay the same token from a second `HyperIIClient` instance and confirm it deterministically rejects with `HCAP_HOLDER_MISMATCH`.

@@ -3,7 +3,20 @@ title: FLIP — Fenced Lease-Idempotency Protocol
 description: Eliminate duplicate database commits during unstable links and concurrent retry storms using BLAKE3 content-bound FLIP leases.
 ---
 
+:::note[Plain-English Summary]
+When a mobile user taps **Submit** five times on a shaky train connection, FLIP guarantees your database records the action **exactly once** — without hand-coding custom idempotency tables for every endpoint.
+:::
+
 **FLIP (Fenced Lease-Idempotency Protocol)** operates at **Layer 2** of the HyperII pipeline to guarantee **at-most-once state mutation** even under aggressive concurrent retry bursts (`5×` or higher).
+
+<pre class="h2-flow-box" aria-label="FLIP Retry Storm Deduplication Flow">
+5x Concurrent Client Retries (same FLIP nonce + BLAKE3 payload digest)
+  ├── Retry #1 ──► FlipGatekeeper::check_and_fence() ──► ExecuteFirstTime      ──► 1 DB Commit
+  ├── Retry #2 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  ├── Retry #3 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  ├── Retry #4 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+  └── Retry #5 ──► FlipGatekeeper::check_and_fence() ──► CoalesceInFlightLease ──► FLIP_DEDUPLICATED (0 extra writes)
+</pre>
 
 ## How FLIP Differs from Ad-Hoc Idempotency Keys
 

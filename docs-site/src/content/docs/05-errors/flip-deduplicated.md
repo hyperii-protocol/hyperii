@@ -4,18 +4,24 @@ description: Operational meaning of Layer 2 Fenced Lease-Idempotency Protocol co
 ---
 
 **Layer:** Layer 2 — FLIP Fenced Lease-Idempotency  
-**Severity:** Informational (Successful duplicate protection)  
+**Severity:** Safe / Informational (Successful duplicate protection)  
 **State Mutation:** **Exactly One** (duplicate retries coalesced cleanly)
 
-## Meaning
+## 1. What Happened (Plain English)
 
-`FLIP_DEDUPLICATED` signals that a client submitted a valid, newly encrypted mutation frame whose **FLIP lease nonce and BLAKE3 content digest** matched an already active or recently completed mutation.
+A client sent the exact same action more than once (for example, from a double-click or a mobile retry storm). HyperII recognized the duplicate automatically, committed the database change **once**, and safely coalesced the extra attempts.
 
-## Why This Is Healthy Behavior
+## 2. Exact Wire / Runtime Trigger
 
-During double-clicks, mobile radio reconnects, or `5×` concurrent retry storms, **FLIP** executes the database write **once** (`FlipDecision::ExecuteFirstTime`) and coalesces all duplicate arrivals (`FlipDecision::CoalesceInFlightLease`) without creating duplicate PostgreSQL rows.
+A newly sealed frame arrived whose **FLIP lease nonce and 32-byte BLAKE3 content digest** matched an active in-flight lease (`FlipDecision::CoalesceInFlightLease`) or a recently completed lease inside the TTL window.
 
-## When to Investigate
+## 3. How to Fix (Client & Server)
 
-- **Normal:** Occasional bursts during mobile connectivity drops or load-test retry verification.
-- **Investigate if:** A client reuses the same FLIP nonce with a **different** payload digest — HyperII rejects that as a lease conflict, indicating a client bug generating non-unique nonces across distinct mutations.
+- **Client (Normal Retries):** Treat `FLIP_DEDUPLICATED` as a safe idempotent outcome — do not alarm the user or generate a new nonce for the same logical submission.
+- **Client (Bug Check):** Ensure your client generates a **new unique FLIP nonce** for each *distinct* user action. Reusing a nonce with a *different* BLAKE3 payload digest triggers a lease conflict rejection.
+- **Server:** Ensure `FlipGatekeeper` lease TTLs cover your worst-case mobile retry window (e.g., `60_000 ms`).
+
+## 4. How to Verify the Fix
+
+- Send a `5×` concurrent burst with the same FLIP nonce and payload; verify `1` database row is committed and `4` requests resolve with `FLIP_DEDUPLICATED`.
+- Send two distinct mutations with unique nonces and confirm both execute with `FlipDecision::ExecuteFirstTime`.

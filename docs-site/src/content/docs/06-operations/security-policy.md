@@ -33,3 +33,14 @@ Please report all suspected cryptographic flaws, wire-parsing issues, capability
 - **No Static Registry Tokens:** Official releases on `crates.io` and `npmjs.com` use **GitHub Actions OIDC Trusted Publishing** locked to `hyperii-protocol/hyperii`, `.github/workflows/release.yml`, and the protected `release` environment.
 - **SLSA Provenance:** `@hyperii/client` publishes verifiable npm SLSA provenance attestations bound to the exact GitHub commit and workflow run.
 - **Automated Auditing:** CI executes `cargo-deny`, `clippy -D warnings`, `#![forbid(unsafe_code)]` enforcement checks, golden vector verification, and deterministic chaos testing on every push.
+
+### Verify Published `v3.0.0` GA Provenance Locally
+
+```bash
+# Verify npm SLSA Build Level 3 provenance attestation & Sigstore signatures
+npm audit signatures
+npm view @hyperii/client@3.0.0 dist.attestations --json
+
+# Verify GitHub SLSA v1.0 build provenance on release artifacts
+gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
+```

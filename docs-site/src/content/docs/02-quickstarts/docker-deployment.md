@@ -3,6 +3,10 @@ title: Docker & GHCR Deployment
 description: Deploy the hardened distroless HyperII gateway container from GitHub Container Registry (ghcr.io) with minimal privileges.
 ---
 
+:::note[Plain-English Summary]
+**What you'll run:** Pull the official, read-only HyperII `v3.0.0` container from GitHub Container Registry, verify its built-in cryptographic self-check, and run it inside a tight `1.0 vCPU / 512 MiB` budget.
+:::
+
 HyperII builds a reproducible, multi-stage **distroless non-root** OCI container image (`gcr.io/distroless/cc-debian12:nonroot`, `UID 65532:65532`) published automatically via GitHub Actions to **GitHub Container Registry (GHCR)**.
 
 ## Pull & Run from GHCR
@@ -31,6 +35,19 @@ Every container image runs both `hyperii verify-vectors` and `hyperii certify` d
 docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
 docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
 ```
+
+### Expected Verification Output
+
+```text
+[PASS] X-Wing + ChaCha20-Poly1305 test vectors verified
+[PASS] HES-Aligned v3 framing & 64-pkt anti-replay verified
+[PASS] Conformance certification suite passed (0 failures)
+```
+
+:::tip[Troubleshooting Common Issues]
+- **Port already in use (`8080` or `4433`):** Map a different host port such as `-p 18080:8080` while keeping the container port `8080` unchanged.
+- **Permission denied on bind mounts:** Because the image runs as non-root `UID 65532:65532` with `--read-only`, mount TLS certificates read-only (`:ro`) and readable by `65532`.
+:::
 
 ## Recommended Docker Compose Resource Profile
 

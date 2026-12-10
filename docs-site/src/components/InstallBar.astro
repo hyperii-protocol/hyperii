@@ -1,9 +1,9 @@
 ---
 const targets = [
+  { id: 'scaffold', label: 'Quick Scaffold', command: 'npx @hyperii/client init my-app --preset web-app' },
   { id: 'cargo', label: 'Rust', command: 'cargo add hyperii' },
-  { id: 'npm', label: 'Web / JS', command: 'npm install @hyperii/client' },
+  { id: 'npm', label: 'Web / TS', command: 'npm install @hyperii/client' },
   { id: 'docker', label: 'Docker', command: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0' },
-  { id: 'agents', label: 'AI Agents', command: 'curl -fsSL https://hyperii.pages.dev/AGENTS.md -o AGENTS.md' },
 ];
 ---
 
@@ -118,10 +118,10 @@ const targets = [
     max-width: 44rem;
     margin-inline: auto;
     border: 1px solid var(--h2-border-strong);
-    border-radius: var(--h2-radius-md);
+    border-radius: var(--h2-radius-panel);
     background: var(--h2-bg-glass);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     box-shadow: var(--h2-shadow-soft);
     overflow: hidden;
     text-align: left;
@@ -130,7 +130,7 @@ const targets = [
   .h2-install-tabs {
     display: flex;
     gap: 0.25rem;
-    padding: 0.38rem 0.5rem 0;
+    padding: 0.42rem 0.55rem 0;
     border-bottom: 1px solid var(--h2-border);
     background: var(--h2-bg-surface);
     overflow-x: auto;
@@ -146,12 +146,12 @@ const targets = [
     background: transparent;
     border: none;
     border-bottom: 2px solid transparent;
-    border-radius: var(--h2-radius-xs) var(--h2-radius-xs) 0 0;
+    border-radius: var(--h2-radius-box) var(--h2-radius-box) 0 0;
     color: var(--h2-text-secondary);
     font-family: var(--h2-font-display);
     font-size: 0.8rem;
     font-weight: 500;
-    padding: 0.45rem 0.85rem;
+    padding: 0.44rem 0.85rem;
     white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
@@ -164,8 +164,8 @@ const targets = [
   }
 
   .h2-install-tab.is-active {
-    color: var(--h2-angel);
-    border-bottom-color: var(--h2-angel);
+    color: var(--h2-blue);
+    border-bottom-color: var(--h2-purple);
     font-weight: 600;
   }
 
@@ -174,7 +174,7 @@ const targets = [
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.75rem 0.9rem;
+    padding: 0.78rem 0.95rem;
     background: var(--h2-bg-canvas);
   }
 
@@ -187,7 +187,7 @@ const targets = [
     align-items: center;
     gap: 0.55rem;
     font-family: var(--sl-font-mono);
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     color: var(--h2-text-primary);
     overflow-x: auto;
     white-space: nowrap;
@@ -199,9 +199,9 @@ const targets = [
   }
 
   .h2-install-prefix {
-    color: var(--h2-nature);
+    color: var(--h2-purple);
     user-select: none;
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .h2-copy-btn {
@@ -209,13 +209,13 @@ const targets = [
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.4rem 0.75rem;
+    padding: 0.38rem 0.8rem;
     border: 1px solid var(--h2-border-strong);
-    border-radius: var(--h2-radius-sm);
+    border-radius: var(--h2-radius-pill);
     background: var(--h2-bg-surface);
     color: var(--h2-text-primary);
     font-family: var(--sl-font);
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -223,7 +223,7 @@ const targets = [
 
   .h2-copy-btn:hover {
     border-color: var(--h2-border-accent);
-    color: var(--h2-angel);
+    color: var(--h2-blue);
     background: var(--h2-bg-hover);
   }
 
@@ -232,9 +232,9 @@ const targets = [
   }
 
   .h2-copy-btn.is-copied {
-    background: var(--h2-nature-soft);
-    border-color: var(--h2-nature-border);
-    color: var(--h2-nature);
+    background: var(--h2-ok-soft);
+    border-color: var(--h2-ok-border);
+    color: var(--h2-ok);
   }
 
   .h2-copy-btn.is-copied .h2-icon-copy {

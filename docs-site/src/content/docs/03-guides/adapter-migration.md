@@ -3,6 +3,10 @@ title: Incremental Adapter Migration
 description: Migrate an existing REST/WebSocket web application to HyperII v3.0 without rewriting UI components or database schemas.
 ---
 
+:::note[Plain-English Summary]
+You do not have to throw away your existing React frontend or PostgreSQL schema to adopt HyperII. By routing network calls through one thin adapter interface, you can migrate endpoints incrementally with instant feature-flag rollback.
+:::
+
 Adopting HyperII v3.0 does **not** require rewriting your React/Vue frontend or migrating away from PostgreSQL. HyperII's controlled reference architecture (**StandardDispatch**) proves that an entire production web application can move from REST + plain WebSockets to full post-quantum HyperII by swapping **one transport abstraction boundary**.
 
 ## The Single-Boundary Adapter Pattern

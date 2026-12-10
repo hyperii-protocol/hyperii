@@ -3,6 +3,10 @@ title: Rust Server Quickstart
 description: Install the unified hyperii Rust crate and execute a verified five-layer protocol check in under five minutes.
 ---
 
+:::note[Plain-English Summary]
+**What you'll build:** In under five minutes, you will add the official `hyperii` Rust crate (`3.0.0` GA), generate a self-certifying endpoint identity, prove that duplicate retries coalesce cleanly, and verify that untrusted AI input is blocked automatically.
+:::
+
 The unified **`hyperii`** facade crate re-exports the core HyperII v3.0 subsystems behind clean Cargo feature flags with `#![forbid(unsafe_code)]` enforced across all protocol logic.
 
 ## Prerequisites
@@ -76,5 +80,17 @@ cargo install hyperii-cli
 hyperii verify-vectors
 hyperii certify
 ```
+
+Expected verification output:
+
+```text
+TV-1..TV-4 Golden Conformance Vectors: PASS
+CONF-001..CONF-057 Conformance Suite: 57/57 PASS
+```
+
+:::tip[Common Pitfalls & Troubleshooting]
+- **MSRV compile errors:** Run `rustc --version` and confirm you are on **Rust `1.93` or newer** (`rustup update stable`).
+- **Unexpected `0x05` or `0x04` rejections when testing Layer 5:** Review the exact triage steps in [Error Catalog: 0x05](/05-errors/0x05-ai-taint/) and [0x04](/05-errors/0x04-human-enclave/).
+:::
 
 Next, wire up a browser client in the [Browser WASM & TypeScript Client Quickstart](/02-quickstarts/browser-wasm-client/).

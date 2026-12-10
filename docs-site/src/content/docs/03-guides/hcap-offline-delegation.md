@@ -3,7 +3,23 @@ title: HCapTokenV3 & Offline WASM Attenuation
 description: Issue holder-of-key cryptographic capabilities bound to HgeiV3 identities and delegate narrower child tokens offline inside WebAssembly.
 ---
 
+:::note[Plain-English Summary]
+Standard web login tokens act like copied house keys — anyone who steals one can walk right in. HyperII locks each digital pass to the exact device session and lets users mint strictly narrower sub-passes offline inside WebAssembly.
+:::
+
 HyperII v3.0 replaces stealable bearer tokens (JWT/OAuth2) with **`HCapTokenV3`** — a **Holder-of-Key cryptographic capability** bound directly to the holder's self-certifying **`HgeiV3`** identity.
+
+<pre class="h2-flow-box" aria-label="HCapTokenV3 Holder Binding and Offline Attenuation">
+Root Issuer ──► Signs Root HCapTokenV3 (scope: admin:rw, audience: Alice HgeiV3)
+                      │
+                      ├── Alice WASM (offline, 0 round-trips) ──► Attenuates Child Token
+                      │                                           (scope: read-only, audience: Worker HgeiV3)
+                      │                                                  │
+                      │                                                  ▼
+                      │                                           Worker Session (HgeiV3 matches) ──► ALLOWED
+                      │
+                      └── Stolen Token Replayed by Attacker Session (HgeiV3 mismatch) ──► HCAP_HOLDER_MISMATCH
+</pre>
 
 ## Why Bearer Tokens Fail
 

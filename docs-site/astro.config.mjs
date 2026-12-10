@@ -3,6 +3,10 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
   site: 'https://hyperii.pages.dev',
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'hover',
+  },
   integrations: [
     starlight({
       title: 'HyperII',
@@ -46,21 +50,21 @@ export default defineConfig({
         },
         {
           tag: 'meta',
-          attrs: { name: 'theme-color', content: '#0b0e14', media: '(prefers-color-scheme: dark)' },
+          attrs: { name: 'theme-color', content: '#040407', media: '(prefers-color-scheme: dark)' },
         },
         {
           tag: 'meta',
-          attrs: { name: 'theme-color', content: '#f9fafb', media: '(prefers-color-scheme: light)' },
+          attrs: { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
         },
       ],
       expressiveCode: {
         themes: ['github-dark-default', 'github-light-default'],
         useStarlightDarkModeSwitch: true,
         styleOverrides: {
-          borderRadius: '8px',
+          borderRadius: '4px',
           borderWidth: '1px',
           codeFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-          codeFontSize: '0.86rem',
+          codeFontSize: '0.855rem',
         },
       },
       social: [
@@ -92,7 +96,7 @@ export default defineConfig({
         },
         {
           label: 'Quickstarts',
-          badge: { text: 'START', variant: 'success' },
+          badge: { text: 'START', variant: 'tip' },
           items: [
             { label: 'Universal Starter Template', slug: '02-quickstarts/starter-template' },
             { label: 'Rust Server Quickstart', slug: '02-quickstarts/rust-server' },
@@ -115,7 +119,7 @@ export default defineConfig({
         },
         {
           label: 'Protocol Specification',
-          badge: { text: 'SPEC', variant: 'tip' },
+          badge: { text: 'SPEC', variant: 'note' },
           collapsed: true,
           items: [
             { label: 'HES-Aligned v3 Wire Format', slug: '04-specification/wire-format' },
@@ -141,7 +145,6 @@ export default defineConfig({
         },
         {
           label: 'Operations & Governance',
-          badge: { text: 'OPS', variant: 'caution' },
           collapsed: true,
           items: [
             { label: 'Observability & Logging', slug: '06-operations/observability-logging' },

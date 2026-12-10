@@ -202,7 +202,7 @@ const filters = [
     gap: 0.7rem;
     padding: 1rem;
     border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-md);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-surface);
   }
 
@@ -224,7 +224,7 @@ const filters = [
     min-height: 42px;
     padding: 0.5rem 0.9rem 0.5rem 2.4rem;
     border: 1px solid var(--h2-border-strong);
-    border-radius: var(--h2-radius-sm);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-canvas);
     color: var(--h2-text-primary);
     font-family: var(--sl-font);
@@ -236,9 +236,9 @@ const filters = [
   }
 
   .h2-err-input:focus {
-    outline: 2px solid var(--h2-angel);
+    outline: 2px solid var(--h2-blue);
     outline-offset: 1px;
-    border-color: var(--h2-angel);
+    border-color: var(--h2-blue);
   }
 
   .h2-err-pills {
@@ -249,9 +249,9 @@ const filters = [
 
   .h2-err-pill {
     appearance: none;
-    padding: 0.38rem 0.75rem;
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-sm);
+    padding: 0.38rem 0.85rem;
+    border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-pill);
     background: var(--h2-bg-canvas);
     color: var(--h2-text-secondary);
     font-family: var(--h2-font-display);
@@ -267,7 +267,7 @@ const filters = [
   }
 
   .h2-err-pill.is-active {
-    background: var(--h2-grad-angel-evil);
+    background: var(--h2-grad-cta);
     border-color: transparent;
     color: var(--h2-accent-ink);
     font-weight: 600;
@@ -297,8 +297,8 @@ const filters = [
     gap: 0.55rem;
     padding: 1.05rem 1.15rem;
     border: 1px solid var(--h2-border);
-    border-left: 3px solid var(--h2-blood-solid);
-    border-radius: var(--h2-radius-md);
+    border-left: 3px solid var(--h2-crimson-solid);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-surface);
     box-shadow: var(--h2-shadow-soft);
     text-decoration: none !important;
@@ -306,11 +306,11 @@ const filters = [
   }
 
   .h2-err-card[data-category='idempotency'] {
-    border-left-color: var(--h2-nature);
+    border-left-color: var(--h2-ok);
   }
 
   .h2-err-card[data-category='capabilities'] {
-    border-left-color: var(--h2-evil);
+    border-left-color: var(--h2-purple);
   }
 
   .h2-err-card:hover {
@@ -338,7 +338,7 @@ const filters = [
     color: var(--h2-text-primary) !important;
     background: var(--h2-bg-elevated) !important;
     border: 1px solid var(--h2-border-strong) !important;
-    border-radius: var(--h2-radius-xs);
+    border-radius: var(--h2-radius-box);
     padding: 0.16rem 0.5rem !important;
   }
 
@@ -353,33 +353,33 @@ const filters = [
     font-family: var(--sl-font-mono);
     font-size: 0.68rem;
     font-weight: 600;
-    padding: 0.14rem 0.45rem;
-    border-radius: var(--h2-radius-xs);
+    padding: 0.14rem 0.5rem;
+    border-radius: var(--h2-radius-pill);
   }
 
   .h2-err-layer {
-    background: var(--h2-angel-soft);
-    color: var(--h2-angel);
-    border: 1px solid var(--h2-border-accent);
+    background: var(--h2-blue-soft);
+    color: var(--h2-blue);
+    border: 1px solid var(--h2-blue-border);
   }
 
   .h2-sev-critical,
   .h2-sev-high {
-    background: var(--h2-blood-soft);
-    color: var(--h2-blood);
-    border: 1px solid var(--h2-blood-border);
+    background: var(--h2-crimson-soft);
+    color: var(--h2-crimson);
+    border: 1px solid var(--h2-crimson-border);
   }
 
   .h2-sev-medium {
-    background: var(--h2-evil-soft);
-    color: var(--h2-evil);
-    border: 1px solid var(--h2-evil-border);
+    background: var(--h2-purple-soft);
+    color: var(--h2-purple);
+    border: 1px solid var(--h2-purple-border);
   }
 
   .h2-sev-safe {
-    background: var(--h2-nature-soft);
-    color: var(--h2-nature);
-    border: 1px solid var(--h2-nature-border);
+    background: var(--h2-ok-soft);
+    color: var(--h2-ok);
+    border: 1px solid var(--h2-ok-border);
   }
 
   .h2-err-summary {
@@ -394,13 +394,13 @@ const filters = [
     font-family: var(--h2-font-display);
     font-size: 0.8rem;
     font-weight: 600;
-    color: var(--h2-angel);
+    color: var(--h2-blue);
   }
 
   .h2-err-empty {
     padding: 1.2rem;
     border: 1px dashed var(--h2-border-strong);
-    border-radius: var(--h2-radius-md);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
     text-align: center;

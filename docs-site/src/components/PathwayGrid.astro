@@ -1,54 +1,47 @@
 ---
 const tracks = [
   {
-    step: '01',
-    role: 'Decision Makers & Teams',
-    tag: 'Plain-English Overview',
-    summary: 'Understand why HyperII beats traditional web APIs on speed, security, and long-term upgrade cost.',
+    audience: 'Decision Makers & Newcomers',
+    title: 'New to HyperII?',
+    summary: 'Read the plain-English architecture overview and verified head-to-head comparison against REST, GraphQL, and gRPC.',
     href: '/01-overview/',
     cta: 'Read Overview',
   },
   {
-    step: '02',
-    role: 'Backend Developers',
-    tag: 'Rust Server',
-    summary: 'Add the HyperII server package and verify end-to-end encryption and safe writes in five minutes.',
+    audience: 'Backend Engineers',
+    title: 'Build a Backend (Rust)',
+    summary: 'Add the unified hyperii crate (MSRV 1.93) and verify post-quantum encryption, FLIP deduplication, and AI taint barriers in five minutes.',
     href: '/02-quickstarts/rust-server/',
     cta: 'Rust Quickstart',
   },
   {
-    step: '03',
-    role: 'Web & Frontend Teams',
-    tag: 'Browser & TypeScript',
-    summary: 'Connect React, Vite, or Next.js apps with zero bundler hacks and no UI rewrites required.',
-    href: '/02-quickstarts/browser-wasm-client/',
-    cta: 'Web Client Guide',
+    audience: 'Frontend & Full-Stack Teams',
+    title: 'Build a Web App (JS / TS)',
+    summary: 'Scaffold a complete commented starter app or drop @hyperii/client WebAssembly directly into React, Next.js, or Vite.',
+    href: '/02-quickstarts/starter-template/',
+    cta: 'Starter Template & SDK',
   },
   {
-    step: '04',
-    role: 'AI & DevOps Teams',
-    tag: 'Docker & AI Agents',
-    summary: 'Deploy hardened containers or equip AI coding assistants with verified HyperII recipes.',
+    audience: 'AI Coding Assistants',
+    title: 'Use With AI Assistants',
+    summary: 'Point Cursor, Copilot, Claude, or Antigravity at /llms.txt, AGENTS.md, and verified step-by-step protocol recipes.',
     href: '/07-agents/using-ai-agents/',
-    cta: 'AI & Ops Recipes',
+    cta: 'AI Agent Recipes',
   },
 ];
 ---
 
 <section class="h2-pathways" aria-labelledby="h2-pathways-heading">
-  <div class="h2-head-row">
-    <span class="h2-kicker">Where Would You Like to Start?</span>
-    <h2 id="h2-pathways-heading" class="h2-title">Tailored Paths for Every Role</h2>
+  <div class="h2-sec-head">
+    <span class="h2-kicker">Start Exploring</span>
+    <h2 id="h2-pathways-heading" class="h2-sec-title">Pick the Path That Fits Your Team</h2>
   </div>
 
-  <div class="h2-pathway-grid" data-pointer-grid>
+  <div class="h2-pathway-grid">
     {tracks.map((t) => (
-      <a href={t.href} class="h2-pathway-card" data-glow-card>
-        <div class="h2-p-top">
-          <span class="h2-p-code tabular-nums">{t.step}</span>
-          <span class="h2-p-tag">{t.tag}</span>
-        </div>
-        <h3 class="h2-p-title">{t.role}</h3>
+      <a href={t.href} class="h2-pathway-card">
+        <span class="h2-p-audience">{t.audience}</span>
+        <h3 class="h2-p-title">{t.title}</h3>
         <p class="h2-p-line">{t.summary}</p>
         <span class="h2-p-arrow">
           <span>{t.cta}</span>
@@ -61,88 +54,56 @@ const tracks = [
   </div>
 </section>
 
-<script>
-  const finePointer = window.matchMedia('(pointer: fine)').matches;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (finePointer && !reducedMotion) {
-    document.querySelectorAll<HTMLElement>('[data-glow-card]').forEach((card) => {
-      card.addEventListener('pointermove', (e) => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-        card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-      });
-    });
-  }
-</script>
-
 <style>
   .h2-pathways {
-    margin: 3.25rem 0;
+    margin: 3.75rem 0 2.5rem;
   }
 
-  .h2-head-row {
-    margin-bottom: 1.35rem;
+  .h2-sec-head {
+    margin-bottom: 1.4rem;
   }
 
   .h2-kicker {
     display: inline-block;
     font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--h2-angel);
-    margin-bottom: 0.3rem;
+    color: var(--h2-blue);
+    margin-bottom: 0.35rem;
   }
 
-  .h2-title {
+  .h2-sec-title {
     margin: 0 !important;
-    font-size: clamp(1.45rem, 2.5vw, 1.95rem) !important;
+    font-size: clamp(1.45rem, 2.4vw, 1.9rem) !important;
+    line-height: 1.2;
     color: var(--h2-text-primary);
   }
 
   .h2-pathway-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 1.1rem;
   }
 
-  @media (min-width: 44rem) {
+  @media (min-width: 48rem) {
     .h2-pathway-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 68rem) {
-    .h2-pathway-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1.15rem;
+      gap: 1.25rem;
     }
   }
 
   .h2-pathway-card {
-    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 1.35rem 1.3rem;
+    gap: 0.55rem;
+    padding: 1.45rem 1.45rem;
     border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-md);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-surface);
-    box-shadow: var(--h2-shadow-soft);
     text-decoration: none !important;
-    overflow: hidden;
     transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-  }
-
-  .h2-pathway-card::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--h2-glow-pointer), transparent 70%);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 160ms ease;
   }
 
   .h2-pathway-card:hover {
@@ -151,58 +112,36 @@ const tracks = [
     box-shadow: var(--h2-shadow-hover);
   }
 
-  .h2-pathway-card:hover::after {
-    opacity: 1;
-  }
-
   .h2-pathway-card:focus-visible {
-    outline: 2px solid var(--h2-angel);
+    outline: 2px solid var(--h2-blue);
     outline-offset: 2px;
   }
 
-  .h2-p-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    position: relative;
-    z-index: 1;
-  }
-
-  .h2-p-code {
+  .h2-p-audience {
+    align-self: flex-start;
     font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: var(--h2-evil);
-  }
-
-  .h2-p-tag {
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: var(--h2-text-muted);
-    background: var(--h2-bg-elevated);
-    border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-xs);
-    padding: 0.14rem 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--h2-purple);
+    background: var(--h2-purple-soft);
+    border: 1px solid var(--h2-purple-border);
+    border-radius: var(--h2-radius-pill);
+    padding: 0.16rem 0.6rem;
   }
 
   .h2-p-title {
-    margin: 0.15rem 0 0 !important;
-    font-size: 1.06rem !important;
+    margin: 0.2rem 0 0 !important;
+    font-size: 1.12rem !important;
     font-weight: 700;
     color: var(--h2-text-primary);
-    position: relative;
-    z-index: 1;
   }
 
   .h2-p-line {
     margin: 0 !important;
-    font-size: 0.86rem;
-    line-height: 1.55;
+    font-size: 0.9rem;
+    line-height: 1.58;
     color: var(--h2-text-secondary);
     flex-grow: 1;
-    position: relative;
-    z-index: 1;
   }
 
   .h2-p-arrow {
@@ -210,11 +149,9 @@ const tracks = [
     align-items: center;
     gap: 0.35rem;
     font-family: var(--h2-font-display);
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     font-weight: 600;
-    color: var(--h2-angel);
-    margin-top: 0.3rem;
-    position: relative;
-    z-index: 1;
+    color: var(--h2-blue);
+    margin-top: 0.45rem;
   }
 </style>

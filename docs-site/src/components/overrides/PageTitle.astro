@@ -18,8 +18,8 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
 
 <div class="h2-page-header">
   <div class="h2-page-meta">
-    <span class="h2-section-tag">{sectionLabel}</span>
-    <span class="h2-release-tag">v3.0.0</span>
+    <span class="h2-section-crumb">{sectionLabel}</span>
+    <span class="h2-release-pill">v3.0.0 GA</span>
   </div>
 
   <h1 id="_top" class="h2-page-title">{entry.data.title}</h1>
@@ -42,7 +42,7 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
       <svg class="h2-ico-done" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
         <polyline points="20 6 9 17 4 12"></polyline>
       </svg>
-      <span class="h2-util-label">Copy Page</span>
+      <span class="h2-util-label">Copy Page Text</span>
     </button>
 
     <a href="/llms.txt" class="h2-util-link h2-touch-target" target="_blank" rel="noopener noreferrer">
@@ -74,7 +74,7 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
         if (label) label.textContent = 'Copied';
         window.setTimeout(() => {
           btn.classList.remove('is-copied');
-          if (label) label.textContent = 'Copy Page';
+          if (label) label.textContent = 'Copy Page Text';
         }, 1800);
       } catch {
         if (label) label.textContent = 'Failed';
@@ -87,8 +87,8 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
   .h2-page-header {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-    padding-bottom: 1rem;
+    gap: 0.6rem;
+    padding-bottom: 1.05rem;
     border-bottom: 1px solid var(--h2-border);
   }
 
@@ -99,33 +99,34 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
     gap: 0.45rem;
   }
 
-  .h2-section-tag {
+  .h2-section-crumb {
     font-family: var(--sl-font-mono);
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0.04em;
-    color: var(--h2-angel);
-    background: var(--h2-angel-soft);
-    border: 1px solid var(--h2-border-accent);
-    border-radius: var(--h2-radius-xs);
-    padding: 0.16rem 0.55rem;
+    text-transform: uppercase;
+    color: var(--h2-blue);
+    background: var(--h2-blue-soft);
+    border: 1px solid var(--h2-blue-border);
+    border-radius: var(--h2-radius-box);
+    padding: 0.14rem 0.52rem;
   }
 
-  .h2-release-tag {
+  .h2-release-pill {
     font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: var(--h2-evil);
-    background: var(--h2-evil-soft);
-    border: 1px solid var(--h2-evil-border);
-    border-radius: var(--h2-radius-xs);
-    padding: 0.16rem 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--h2-purple);
+    background: var(--h2-purple-soft);
+    border: 1px solid var(--h2-purple-border);
+    border-radius: var(--h2-radius-pill);
+    padding: 0.14rem 0.6rem;
   }
 
   .h2-page-title {
     margin: 0.1rem 0 0;
     font-size: var(--sl-text-h1);
-    line-height: 1.15;
+    line-height: 1.14;
     font-weight: 700;
     color: var(--h2-text-primary);
   }
@@ -135,7 +136,7 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
     font-size: 1rem;
     line-height: 1.58;
     color: var(--h2-text-secondary);
-    max-width: 64ch;
+    max-width: 66ch;
   }
 
   .h2-utility-bar {
@@ -143,7 +144,7 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
-    margin-top: 0.3rem;
+    margin-top: 0.35rem;
   }
 
   .h2-util-btn,
@@ -151,13 +152,13 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
     display: inline-flex;
     align-items: center;
     gap: 0.38rem;
-    padding: 0.36rem 0.72rem;
+    padding: 0.34rem 0.72rem;
     border: 1px solid var(--h2-border);
-    border-radius: var(--h2-radius-sm);
+    border-radius: var(--h2-radius-box-md);
     background: var(--h2-bg-surface);
     color: var(--h2-text-secondary);
     font-family: var(--sl-font-mono);
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
@@ -166,14 +167,14 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
 
   .h2-util-btn:hover,
   .h2-util-link:hover {
-    color: var(--h2-angel);
+    color: var(--h2-blue);
     border-color: var(--h2-border-accent);
     background: var(--h2-bg-hover);
   }
 
   .h2-util-btn:focus-visible,
   .h2-util-link:focus-visible {
-    outline: 2px solid var(--h2-angel);
+    outline: 2px solid var(--h2-blue);
     outline-offset: 1px;
   }
 
@@ -182,9 +183,9 @@ const sectionLabel = sectionMap[firstSegment] ?? 'Documentation';
   }
 
   .h2-util-btn.is-copied {
-    color: var(--h2-nature);
-    border-color: var(--h2-nature-border);
-    background: var(--h2-nature-soft);
+    color: var(--h2-ok);
+    border-color: var(--h2-ok-border);
+    background: var(--h2-ok-soft);
   }
 
   .h2-util-btn.is-copied .h2-ico-copy {

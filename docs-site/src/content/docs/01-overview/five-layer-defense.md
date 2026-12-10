@@ -3,7 +3,27 @@ title: Five-Layer Defense Model
 description: How HyperII v3.0 enforces end-to-end cryptographic secrecy, idempotency, zero-copy scheduling, capability authorization, and AI safety in five deterministic layers.
 ---
 
+:::note[Plain-English Summary]
+Think of HyperII as a five-checkpoint security corridor. Every incoming request must clear all five checkpoints in strict order — if any check fails, the message is dropped immediately before touching your business logic or database.
+:::
+
 HyperII v3.0 processes every incoming application frame through a strict, non-bypassable **five-layer verification pipeline**. A frame that fails any lower layer is dropped immediately in constant time before reaching application logic or database pools.
+
+<pre class="h2-flow-box" aria-label="Five-Layer Verification Pipeline Flow">
+Client (@hyperii/client WASM / Rust)
+  │
+  ▼  [Layer 1] X-Wing (ML-KEM-768 + X25519) + ChaCha20-Poly1305 AEAD ──► fail: AEAD_TAG_FAIL
+  │
+  ▼  [Layer 2] 64-Packet Anti-Replay + BLAKE3 FLIP Lease Fence      ──► fail: REPLAY_DROPPED / FLIP_DEDUPLICATED
+  │
+  ▼  [Layer 3] HES-Aligned v3 Zero-Copy (1.55 ns) + 4-Tier CPCP     ──► P0 Control preempts P3 Bulk
+  │
+  ▼  [Layer 4] HgeiV3 PoP + HCapTokenV3 Chain + 512 B CCBF Check    ──► fail: HCAP_HOLDER_MISMATCH / HCAP_REVOKED_CCBF
+  │
+  ▼  [Layer 5] Contract Tainted&lt;T&gt; Barrier + Ed25519 Human Enclave  ──► fail: 0x05 / 0x04
+  │
+  ▼  Application Handler &amp; PostgreSQL / Storage Commit
+</pre>
 
 | Layer | Subsystem | Primary Mechanisms | Failure Signal |
 | :--- | :--- | :--- | :--- |

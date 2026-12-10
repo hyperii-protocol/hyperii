@@ -32,8 +32,10 @@ Measured using symmetric 40-VU `k6` load testing and OpenTelemetry `docker_stats
 | **Container CPU Throttling** | Occasional spikes | **`0 ms/s`** | **Zero throttling under load** |
 | **Wire Serialization Microbenchmark** | `334.40 ns/op` (JSON) | **`1.55 ns/op` (HES-Aligned)** | **`215×` faster framing** |
 
-## When to Adopt HyperII
+## Transparent Engineering Tradeoffs
 
-- **Keep REST** for public cacheable static feeds, third-party webhook ingestion, or simple CRUD apps where external CDN caching dominates.
-- **Adopt HyperII** for authenticated first-party web applications, high-throughput internal RPCs, financial/transactional mutations, edge/IoT links prone to retries, and AI agent backends executing privileged actions.
-- **Migrate Incrementally:** You do not need a rewrite. See the [Incremental Adapter Migration Guide](/03-guides/adapter-migration/) to wrap existing frontends behind a single transport boundary.
+Enterprise architecture decisions depend on matching the tool to the workload:
+
+- **Where HyperII Excels:** Authenticated first-party web apps, high-throughput internal RPCs, financial or transactional write paths vulnerable to retry storms, mobile/edge links, and AI-agent backends executing privileged tool calls.
+- **Where Traditional REST Still Wins:** Public, unauthenticated read-only feeds relying on shared CDN edge caching (`Cache-Control`), third-party webhook ingestion where you cannot control the caller, or trivial prototypes where human-readable JSON curl debugging outweighs performance and cryptographic guarantees.
+- **Pragmatic Incremental Adoption:** You do not need a big-bang rewrite. Keep public REST endpoints where they shine and wrap authenticated mutations behind a single transport boundary using the [Incremental Adapter Migration Guide](/03-guides/adapter-migration/).

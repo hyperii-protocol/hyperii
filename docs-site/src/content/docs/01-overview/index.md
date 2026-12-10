@@ -3,7 +3,11 @@ title: Introduction to HyperII v3.0
 description: Overview of the HyperII v3.0 identity-first, post-quantum, capability-secured binary application communication architecture.
 ---
 
-**HyperII v3.0** is an identity-first, post-quantum, capability-secured binary communication protocol and modular software stack engineered in memory-safe Rust (`#![forbid(unsafe_code)]` across protocol crates) with a native WebAssembly browser client (`@hyperii/client`).
+:::note[Plain-English Summary]
+**What you'll learn:** Why traditional web APIs struggle with quantum-era privacy, duplicate retries, stolen login tokens, and unsafe AI automation — and how HyperII v3.0 solves all five in one fast binary protocol without forcing a UI or database rewrite.
+:::
+
+**HyperII v3.0** is an identity-first, post-quantum, capability-secured binary communication protocol and modular software stack engineered in memory-safe Rust (`#![forbid(unsafe_code)]` across protocol crates, MSRV `1.93`) with a native WebAssembly browser client (`@hyperii/client`).
 
 Unlike conventional HTTP/JSON stacks that bolt transport encryption, bearer authentication, idempotency keys, streaming backpressure, and AI safety onto separate middleware layers, HyperII enforces all five guarantees deterministically inside a single compact binary wire envelope.
 

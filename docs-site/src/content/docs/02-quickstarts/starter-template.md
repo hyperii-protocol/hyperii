@@ -3,6 +3,10 @@ title: Universal Starter Template & Scaffolder
 description: Opt-in, heavily-commented HyperII v3.0 project scaffolding for Rust servers, Web/TypeScript apps, CLI tools, and AI-safe agents.
 ---
 
+:::note[Plain-English Summary]
+**What you'll create:** A ready-to-run HyperII project folder with clearly labeled security boundaries (`[HYPERII-CORE]` vs. `[CUSTOMIZE HERE]`) generated in one command—without touching existing files or locking you into any frontend framework.
+:::
+
 HyperII ships a **universal, heavily-commented starter template** available identically from both the Rust CLI (`hyperii init`) and the npm SDK (`npx @hyperii/client init`).
 
 :::note[Template-Only & Opt-In Security Policy]
@@ -77,3 +81,20 @@ npm update @hyperii/client
 
 ### Track Baseline & Guide AI Agents
 - Every scaffolded project includes **`hyperii.template.json`** (recording template version, preset, and HyperII version) and a tailored **`AGENTS.md`** pointing coding agents to `https://hyperii.pages.dev/llms.txt` and enforcing your `[HYPERII-CORE]` boundaries automatically.
+
+### Expected Output (`--dry-run`)
+
+```text
+[dry-run] Preset: web-app (HyperII v3.0.0)
+  + my-app/contracts/app.hcs
+  + my-app/backend/Cargo.toml
+  + my-app/backend/src/main.rs
+  + my-app/client/src/transport/hyperiiAdapter.ts
+  + my-app/hyperii.template.json
+  + my-app/AGENTS.md
+```
+
+:::tip[Troubleshooting Common Issues]
+- **Target directory already has files:** By design, `init` refuses to overwrite existing files. Inspect with `--dry-run`, scaffold into a clean subfolder, or pass `--force` only when overwriting is intentional.
+- **Need to verify package authenticity first:** Run `npm view @hyperii/client@3.0.0 dist.attestations --json` or see the [Security Policy & SLSA Verification](/06-operations/security-policy/) guide.
+:::

@@ -7,16 +7,23 @@ description: Root cause and handling for Layer 2 64-packet sliding anti-replay w
 **Severity:** Medium (Replay attack or severe network duplication)  
 **State Mutation:** **Zero**
 
-## Meaning
+## 1. What Happened (Plain English)
 
-`REPLAY_DROPPED` indicates that an incoming encrypted frame carried a `packet_number` that has **already been accepted** or falls behind the active **64-packet sliding anti-replay window**.
+An incoming encrypted packet carried a sequence number that the server has already processed (or that arrived too late behind newer packets). HyperII discarded the duplicate packet so captured traffic cannot be replayed.
 
-## Common Causes
+## 2. Exact Wire / Runtime Trigger
 
-1. **Captured Frame Replay Attack:** An attacker recorded a valid encrypted frame on the wire and re-injected it to repeat an authenticated action.
-2. **Extreme Packet Reordering (> 64 frames):** On lossy UDP/DTN links, a severely delayed packet arrived more than 64 sequence numbers behind the highest accepted packet.
+The decrypted frame's `packet_number` either already had its bit set in the **64-packet sliding anti-replay window** or fell below `highest_seen_pn - 63`. Common triggers:
 
-## Operator Remediation
+- **Captured Frame Replay:** An attacker recorded valid encrypted bytes on the wire and re-injected them.
+- **Extreme Packet Reordering (`> 64` frames):** A severely delayed packet on a lossy link arrived outside the 64-packet sliding window.
 
-- **Security Audits:** Expected behavior when testing wire-level replay bursts; verify counter increments in Grafana/Prometheus dashboards.
-- **Application Retries:** Legitimate client retries must always seal a **new** monotonic packet number carrying the same **FLIP** idempotency lease nonce — never re-transmit raw historical ciphertext bytes.
+## 3. How to Fix (Client & Server)
+
+- **Client:** Never re-send previously encrypted ciphertext bytes when retrying an application request. Always call `sealFrame(...)` to mint a fresh monotonic `packet_number` carrying the same **FLIP** idempotency key.
+- **Server:** No change required during security audits — `REPLAY_DROPPED` confirms Layer 2 anti-replay is working as designed.
+
+## 4. How to Verify the Fix
+
+- Trigger a legitimate application retry and confirm it advances the wire `packet_number` while returning `FLIP_DEDUPLICATED` (not `REPLAY_DROPPED`).
+- Confirm replay-attack tests increment the `REPLAY_DROPPED` counter with zero duplicate database commits.

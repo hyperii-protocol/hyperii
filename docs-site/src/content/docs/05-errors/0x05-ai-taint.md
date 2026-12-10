@@ -8,20 +8,20 @@ description: Root cause and remediation for Layer 5 contract-enforced Tainted<T>
 **Severity:** High (Unsanitized untrusted data reached privileged sink)  
 **State Mutation:** **Zero**
 
-## Meaning
+## 1. What Happened (Plain English)
 
-Error **`0x05`** indicates that a payload field declared `tainted<T>` in the HCS v3 contract attempted to enter a privileged execution sink **without passing through an authorized sanitizer policy**.
+Untrusted outside text (such as a user submission, web scrape, or external prompt) tried to enter a privileged action without first passing through an approved sanitizer. HyperII blocked it structurally — even if the text looked completely polite and contained no attack keywords.
 
-## Why Benign Text Still Triggers `0x05`
+## 2. Exact Wire / Runtime Trigger
 
-HyperII does **not** rely on fragile prompt-injection keyword blacklists. Even completely benign user-supplied text triggers `0x05` if the caller selects policy `none` or attempts to bypass sanitizer promotion. Security is enforced structurally by provenance types, not string matching.
+A payload field declared `tainted<T>` in the `.hcs` contract was passed into a privileged sink via `Tainted::into_trusted_sink(None)` (or with an unauthorized sanitizer policy). Security is enforced by cryptographic provenance types rather than keyword blacklists.
 
-## Common Causes
+## 3. How to Fix (Client & Server)
 
-1. **Indirect Prompt Injection:** External untrusted text attempted to trigger an automated triage or database action directly.
-2. **Missing Sanitizer Policy:** Application code submitted an untrusted field without routing it through an approved sanitizer (such as `clean_summary`).
+- **Client / AI Agent:** Route untrusted inputs through an approved, whitelisted sanitizer policy declared in the operation's `.hcs` contract before requesting privileged execution.
+- **Server:** Never unwrap `Tainted<T>` with raw string extraction; require an explicit sanitizer (`into_trusted_sink(Some(approved_sanitizer))`) and pair destructive AI sinks with a Layer 5 Human Enclave (`0x04`) approval gate.
 
-## Operator Remediation
+## 4. How to Verify the Fix
 
-- **Security Audits:** Confirm `0x05` blocked the request with zero database side effects.
-- **Application Development:** Route all `Tainted<T>` fields through an explicit, whitelisted sanitizer before calling `Tainted::into_trusted_sink(Some(sanitizer))`, and pair destructive AI actions with a Layer 5 Human Enclave (`0x04`) approval gate.
+- Send benign untrusted text with sanitizer policy `none` and confirm the server still rejects it with `0x05` and zero database writes.
+- Route the input through the contract-approved sanitizer (and attach a valid `0x04` Human Enclave signature for destructive sinks) and confirm execution succeeds.

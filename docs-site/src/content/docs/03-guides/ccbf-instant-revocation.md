@@ -3,7 +3,21 @@ title: CCBF — 512-Byte Instant Revocation
 description: Revoke compromised capabilities globally in under a millisecond using HyperII's fixed-size 512-byte Cascading Bloom Filter (CCBF).
 ---
 
+:::note[Plain-English Summary]
+When a laptop or API credential is stolen, waiting 15 minutes for a JWT to expire is too slow. HyperII broadcasts a compact **512-byte kill switch** over its highest-priority control lane so every server rejects the stolen pass — and all sub-passes minted from it — in under a millisecond.
+:::
+
 Traditional stateless JWTs cannot be revoked immediately without adding a synchronous Redis or database lookup to every request. HyperII solves this with the **Cascading Bloom Filter (CCBF)** — a fixed **`512-byte` (`4,096-bit`)** probabilistic membership filter verified inline at Layer 4.
+
+<pre class="h2-flow-box" aria-label="CCBF Sub-Millisecond Revocation Flow">
+Admin / Anomaly Detector ──► Insert compromised token_id into 512 B CCBF
+                                      │
+                                      ▼ Broadcast over CPCP Lane P0 (preempts P1..P3 bulk traffic)
+                           Edge Gateways &amp; Workers
+                                      │
+                                      ├── Root token presented          ──► HCAP_REVOKED_CCBF (74.31 µs)
+                                      └── Delegated child token presented ──► HCAP_REVOKED_CCBF (cascade)
+</pre>
 
 ## Key Properties
 

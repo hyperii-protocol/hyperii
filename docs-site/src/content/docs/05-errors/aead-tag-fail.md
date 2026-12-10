@@ -7,18 +7,24 @@ description: Root cause, security interpretation, and remediation for Layer 1 Ch
 **Severity:** High (Active tampering or key desynchronization)  
 **State Mutation:** **Zero** (frame dropped prior to replay-window advance or deserialization)
 
-## Meaning
+## 1. What Happened (Plain English)
 
-`AEAD_TAG_FAIL` occurs when constant-time **ChaCha20-Poly1305** (RFC 8439) verification fails over a received HyperII frame's `16-byte` AAD header, encrypted payload, and `16-byte` Poly1305 tag.
+HyperII detected that an incoming encrypted message was modified in transit or sealed with the wrong session key. The message was dropped immediately before any application code or database query ran.
 
-## Common Causes
+## 2. Exact Wire / Runtime Trigger
 
-1. **Active MITM / Hex Tampering:** An intermediary proxy (such as Burp Suite) flipped one or more bits in the encrypted WebSocket/binary frame.
-2. **Mismatched Session Epoch:** The client and server drifted across a key rotation boundary or sent a frame encrypted under an abandoned handshake session.
-3. **Proxy Payload Modification:** A misconfigured reverse proxy altered binary WebSocket frames (for example, attempting text transcoding or compression).
+Constant-time **ChaCha20-Poly1305** (RFC 8439) verification failed over the frame's `16-byte` AAD header, encrypted payload, and `16-byte` Poly1305 authentication tag. Common triggers:
 
-## Operator Remediation
+- **Active MITM / Bit Flip:** A proxy (such as Burp Suite) or network attacker flipped one or more bits in the encrypted binary frame.
+- **Mismatched Session Epoch:** The client sent a frame encrypted under a stale or restarted handshake session.
+- **Proxy Payload Mutation:** A misconfigured reverse proxy applied compression or text transcoding to binary WebSocket frames.
 
-- **If triggered by a single external IP or test proxy:** Expected security defense — HyperII dropped the tampered frame cleanly without crashing the session manager. Monitor structured logs for repeated probing.
-- **If affecting legitimate browsers globally:** Verify Nginx/CDN proxy rules follow [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/) (`gzip off`, binary WebSocket passthrough, no buffering).
-- **Client Recovery:** Trigger a fresh X-Wing handshake via `new HyperIIClient(...)` if a session experienced network corruption across a proxy restart.
+## 3. How to Fix (Client & Server)
+
+- **Client:** Re-establish a clean X-Wing session (`await HyperIIClient.create()`) if the upstream server restarted or network corruption broke synchronization.
+- **Server / Proxy:** Confirm your reverse proxy follows [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/) (`gzip off`, `proxy_buffering off`, raw binary WebSocket passthrough). If isolated to a single external attacker IP, block that source at your edge WAF — active sessions remain unaffected.
+
+## 4. How to Verify the Fix
+
+- Confirm normal traffic roundtrips with zero `AEAD_TAG_FAIL` increments in your OpenTelemetry/Prometheus metrics.
+- Confirm golden vector validation passes locally (`hyperii verify-vectors`).
