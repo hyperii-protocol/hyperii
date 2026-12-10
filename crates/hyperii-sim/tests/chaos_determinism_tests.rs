@@ -28,7 +28,12 @@ fn integration_xdp_line_rate_chaos_invariants() {
     let res = hyperii_xdp::XdpLineRateBenchmark::run(10_000);
     assert!(res.xdp_latency_ns > 0.0);
     let min_mpps = if cfg!(debug_assertions) { 0.1 } else { 10.0 };
-    assert!(res.xdp_throughput_mpps >= min_mpps);
+    assert!(
+        res.xdp_throughput_mpps >= min_mpps,
+        "XDP throughput fell below threshold: got {:.2} Mpps, expected >= {:.2} Mpps",
+        res.xdp_throughput_mpps,
+        min_mpps
+    );
     assert!(res.speedup_factor > 0.0);
 }
 

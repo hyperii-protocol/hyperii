@@ -33,8 +33,40 @@ pub use stress::{
 };
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
+
+/// Fast non-cryptographic hasher for integer keys (`u64` DCIDs / `u32` queue IDs)
+/// on the XDP hot path.
+#[derive(Default)]
+struct FastIntHasher(u64);
+
+impl Hasher for FastIntHasher {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline(always)]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = self.0.wrapping_mul(0x517c_c1b7_2722_0a95) ^ (b as u64);
+        }
+    }
+
+    #[inline(always)]
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (i as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline(always)]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = i.wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type FastBuildHasher = BuildHasherDefault<FastIntHasher>;
 
 /// Expected fixed size in bytes of the HNX v3 Short Header (ADR-005).
 pub const HNX_SHORT_HEADER_LEN: usize = 16;
@@ -271,23 +303,25 @@ impl XdpDescriptorRing {
     }
 
     /// Enqueues a frame descriptor into the ring.
+    #[inline(always)]
     pub fn enqueue(&mut self, desc: UmemFrameDesc) -> bool {
         if self.count >= self.capacity {
             return false;
         }
         self.ring[self.tail] = desc;
-        self.tail = (self.tail + 1) % self.capacity;
+        self.tail = (self.tail + 1) & (self.capacity - 1);
         self.count += 1;
         true
     }
 
     /// Dequeues the next available frame descriptor.
+    #[inline(always)]
     pub fn dequeue(&mut self) -> Option<UmemFrameDesc> {
         if self.count == 0 {
             return None;
         }
         let desc = self.ring[self.head];
-        self.head = (self.head + 1) % self.capacity;
+        self.head = (self.head + 1) & (self.capacity - 1);
         self.count -= 1;
         Some(desc)
     }
@@ -330,16 +364,44 @@ impl XskSocketQueue {
     }
 }
 
+/// Consolidated routing state held behind a single read-mostly lock on the XDP hot path.
+struct XdpRoutingTable {
+    /// Map of active Destination Connection IDs to target queue IDs (mimics BPF_MAP_TYPE_HASH).
+    active_dcids: HashMap<u64, u32, FastBuildHasher>,
+    /// Direct-indexed AF_XDP sockets for standard hardware queue indices (`0..64`).
+    fast_queues: Vec<Option<Arc<XskSocketQueue>>>,
+    /// Overflow map for hardware queue indices `>= 64`.
+    extra_queues: HashMap<u32, Arc<XskSocketQueue>, FastBuildHasher>,
+    /// Set of known blacklisted DCIDs.
+    blacklisted_dcids: HashSet<u64, FastBuildHasher>,
+}
+
+impl XdpRoutingTable {
+    fn new() -> Self {
+        Self {
+            active_dcids: HashMap::with_hasher(FastBuildHasher::default()),
+            fast_queues: vec![None; 64],
+            extra_queues: HashMap::with_hasher(FastBuildHasher::default()),
+            blacklisted_dcids: HashSet::with_hasher(FastBuildHasher::default()),
+        }
+    }
+
+    #[inline(always)]
+    fn get_queue(&self, queue_id: u32) -> Option<&Arc<XskSocketQueue>> {
+        if (queue_id as usize) < self.fast_queues.len() {
+            self.fast_queues[queue_id as usize].as_ref()
+        } else {
+            self.extra_queues.get(&queue_id)
+        }
+    }
+}
+
 /// Hardware-level Ingress Packet Filter and Offload Engine.
 ///
 /// Executes normative eBPF logic in user-space or interfaces with the Linux BPF subsystem.
 pub struct XdpFilterEngine {
-    /// Map of active Destination Connection IDs to target queue IDs (mimics BPF_MAP_TYPE_HASH).
-    active_dcids: RwLock<HashMap<u64, u32>>,
-    /// Sockets registered per hardware queue index.
-    queues: RwLock<HashMap<u32, Arc<XskSocketQueue>>>,
-    /// Set of known blacklisted DCIDs.
-    blacklisted_dcids: RwLock<HashSet<u64>>,
+    /// Unified read-mostly routing & ACL table.
+    routing: RwLock<XdpRoutingTable>,
     /// Monitored destination UDP port.
     target_port: u16,
     /// Real-time hardware telemetry counters.
@@ -356,9 +418,7 @@ impl XdpFilterEngine {
     /// Instantiates an XDP filter engine targeting the specified UDP port.
     pub fn new(target_port: u16) -> Self {
         Self {
-            active_dcids: RwLock::new(HashMap::new()),
-            queues: RwLock::new(HashMap::new()),
-            blacklisted_dcids: RwLock::new(HashSet::new()),
+            routing: RwLock::new(XdpRoutingTable::new()),
             target_port,
             telemetry: Arc::new(XdpTelemetryCounters::default()),
         }
@@ -366,29 +426,30 @@ impl XdpFilterEngine {
 
     /// Registers a new active Connection ID (DCID) mapped to a specific AF_XDP queue.
     pub fn register_dcid(&self, dcid: u64, target_queue: u32) {
-        let mut map = self.active_dcids.write().unwrap_or_else(|e| e.into_inner());
-        map.insert(dcid, target_queue);
+        let mut table = self.routing.write().unwrap_or_else(|e| e.into_inner());
+        table.active_dcids.insert(dcid, target_queue);
     }
 
     /// Unregisters an active DCID upon session termination.
     pub fn unregister_dcid(&self, dcid: u64) -> bool {
-        let mut map = self.active_dcids.write().unwrap_or_else(|e| e.into_inner());
-        map.remove(&dcid).is_some()
+        let mut table = self.routing.write().unwrap_or_else(|e| e.into_inner());
+        table.active_dcids.remove(&dcid).is_some()
     }
 
     /// Adds a DCID to the immediate drop blacklist.
     pub fn blacklist_dcid(&self, dcid: u64) {
-        let mut bl = self
-            .blacklisted_dcids
-            .write()
-            .unwrap_or_else(|e| e.into_inner());
-        bl.insert(dcid);
+        let mut table = self.routing.write().unwrap_or_else(|e| e.into_inner());
+        table.blacklisted_dcids.insert(dcid);
     }
 
     /// Binds an AF_XDP queue pair to the engine.
     pub fn bind_queue(&self, queue_id: u32, queue: Arc<XskSocketQueue>) {
-        let mut q_map = self.queues.write().unwrap_or_else(|e| e.into_inner());
-        q_map.insert(queue_id, queue);
+        let mut table = self.routing.write().unwrap_or_else(|e| e.into_inner());
+        if (queue_id as usize) < table.fast_queues.len() {
+            table.fast_queues[queue_id as usize] = Some(queue);
+        } else {
+            table.extra_queues.insert(queue_id, queue);
+        }
     }
 
     /// Returns a copy of current telemetry counters.
@@ -473,34 +534,23 @@ impl XdpFilterEngine {
             }
         };
 
-        // 5. Blacklist Check
-        {
-            let bl = self
-                .blacklisted_dcids
-                .read()
-                .unwrap_or_else(|e| e.into_inner());
-            if bl.contains(&parsed.dcid) {
-                self.telemetry
-                    .dropped_unknown_dcid
-                    .fetch_add(1, Ordering::Relaxed);
-                return (
-                    XdpAction::Drop(XdpDropReason::UnregisteredDcid),
-                    Some(parsed),
-                );
-            }
+        // 5-7. Single read-lock lookup across blacklist, DCID table, and AF_XDP queue binding
+        let table = self.routing.read().unwrap_or_else(|e| e.into_inner());
+
+        if !table.blacklisted_dcids.is_empty() && table.blacklisted_dcids.contains(&parsed.dcid) {
+            self.telemetry
+                .dropped_unknown_dcid
+                .fetch_add(1, Ordering::Relaxed);
+            return (
+                XdpAction::Drop(XdpDropReason::UnregisteredDcid),
+                Some(parsed),
+            );
         }
 
-        // 6. DCID Hash Map Lookup
-        let target_queue = {
-            let map = self.active_dcids.read().unwrap_or_else(|e| e.into_inner());
-            map.get(&parsed.dcid).copied()
-        };
-
-        match target_queue {
+        match table.active_dcids.get(&parsed.dcid).copied() {
             Some(queue_id) => {
-                // 7. Zero-Copy Enqueue to AF_XDP Socket Ring
-                let queues = self.queues.read().unwrap_or_else(|e| e.into_inner());
-                if let Some(xsk) = queues.get(&queue_id) {
+                // Zero-Copy Enqueue to AF_XDP Socket Ring
+                if let Some(xsk) = table.get_queue(queue_id) {
                     let desc = UmemFrameDesc {
                         addr: frame_offset,
                         len: payload.len() as u32,
