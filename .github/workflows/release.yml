@@ -10,6 +10,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   verify:
@@ -226,7 +227,7 @@ jobs:
 
   publish-release:
     name: Publish Container Image (GHCR) & GitHub Release
-    needs: [publish-crates, publish-npm]
+    needs: [verify, publish-crates, publish-npm]
     runs-on: ubuntu-latest
     environment: release
     permissions:

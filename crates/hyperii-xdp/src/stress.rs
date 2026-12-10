@@ -85,6 +85,17 @@ pub struct XdpBatchResult {
 }
 
 impl XdpBatchResult {
+    /// Creates an empty batch result with pre-allocated output buffers for zero-allocation reuse.
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            redirected_count: 0,
+            dropped_count: 0,
+            passed_count: 0,
+            actions: Vec::with_capacity(capacity),
+            parsed_headers: Vec::with_capacity(capacity),
+        }
+    }
+
     /// Returns the total number of packets evaluated in this batch.
     pub fn total_packets(&self) -> u32 {
         self.redirected_count + self.dropped_count + self.passed_count
@@ -204,9 +215,24 @@ impl XdpBatchEngine {
     /// Minimizes atomic synchronization overhead by amortizing counter updates across the batch.
     #[inline]
     pub fn inspect_batch(&self, batch: &XdpPacketBatch) -> XdpBatchResult {
+        let mut out = XdpBatchResult::with_capacity(batch.len());
+        self.inspect_batch_into(batch, &mut out);
+        out
+    }
+
+    /// Zero-allocation batch sweep writing results directly into a caller-owned `XdpBatchResult`.
+    ///
+    /// Reusing `out` eliminates per-burst heap allocations (`HeapAlloc`/`HeapFree`) on the
+    /// line-rate data plane while preserving identical per-packet validation and RSS steering.
+    #[inline]
+    pub fn inspect_batch_into(&self, batch: &XdpPacketBatch, out: &mut XdpBatchResult) {
         let count = batch.len();
-        let mut actions = Vec::with_capacity(count);
-        let mut parsed_headers = Vec::with_capacity(count);
+        out.actions.clear();
+        out.parsed_headers.clear();
+        out.actions.reserve(count);
+        out.parsed_headers.reserve(count);
+        let actions = &mut out.actions;
+        let parsed_headers = &mut out.parsed_headers;
         let mut redirected_count = 0u32;
         let mut dropped_count = 0u32;
         let mut passed_count = 0u32;
@@ -355,13 +381,9 @@ impl XdpBatchEngine {
             .passed_legacy
             .fetch_add(passed_count as u64, Ordering::Relaxed);
 
-        XdpBatchResult {
-            redirected_count,
-            dropped_count,
-            passed_count,
-            actions,
-            parsed_headers,
-        }
+        out.redirected_count = redirected_count;
+        out.dropped_count = dropped_count;
+        out.passed_count = passed_count;
     }
 }
 
@@ -415,16 +437,19 @@ impl Xdp100MppsStressHarness {
             / (XDP_BATCH_SIZE as u64))
             .max(1);
 
+        // Pre-allocate reusable zero-allocation batch output buffer (DPDK/AF_XDP hot-path style)
+        let mut out = XdpBatchResult::with_capacity(XDP_BATCH_SIZE);
+
         // Warmup pass
-        for _ in 0..10 {
-            let _ = engine.inspect_batch(&batch);
+        for _ in 0..16 {
+            engine.inspect_batch_into(&batch, &mut out);
         }
 
         // Timed stress execution
         let start = Instant::now();
         for _ in 0..num_batches {
-            let res = engine.inspect_batch(&batch);
-            assert_eq!(res.redirected_count, XDP_BATCH_SIZE as u32);
+            engine.inspect_batch_into(&batch, &mut out);
+            assert_eq!(out.redirected_count, XDP_BATCH_SIZE as u32);
         }
         let elapsed = start.elapsed();
 

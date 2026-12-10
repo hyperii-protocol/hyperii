@@ -12,6 +12,10 @@ env:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-conformance-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-workspace-and-golden-vectors:
     name: Rust Workspace (#![forbid(unsafe_code)]) & Golden Vectors (TV-1..TV-4)
@@ -23,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Run Workspace Unit & Integration Tests
         run: cargo test --workspace --release --locked -- --test-threads=1
       - name: Run End-to-End 6-Layer Session Example
