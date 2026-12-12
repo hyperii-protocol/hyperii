@@ -1,58 +1,81 @@
-# HyperII v3.0 — Documentation Index (llms.txt)
+# HyperII v3.0.0 GA
 
-> Unified Identity-First, Post-Quantum, Capability-Secured Binary Application Communication Architecture.
-> Dual-licensed Apache-2.0 OR MIT | Repository: https://github.com/hyperii-protocol/hyperii
-> Rust Crate: `hyperii` (MSRV 1.93) | npm SDK: `@hyperii/client` | Container: `ghcr.io/hyperii-protocol/hyperii-server`
-> Full Consolidated Corpus (GEO / LLM Context): https://hyperii.pages.dev/llms-full.txt
-> XML Sitemap: https://hyperii.pages.dev/sitemap-index.xml
+> Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Application Communication Architecture (`#![forbid(unsafe_code)]` Rust 12-crate workspace + Browser WebAssembly/TypeScript `@hyperii/client` + official Windows Smart Installer `.exe`).
 
-## 01 — Overview
-- [Introduction to HyperII v3.0](/01-overview/): Architecture goals, core design principles, and problem statement.
-- [Five-Layer Defense Model](/01-overview/five-layer-defense/): Complete breakdown of Layers 1 through 5 and deterministic rejection signals.
-- [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/): Architectural matrix and verified 40-VU symmetric benchmark results (`2,875.90 req/s`, `15.79 ms` p95, `2.254 MiB` post-50 MiB export RAM).
-- [Frequently Asked Questions (FAQ)](/01-overview/faq/): Direct answers on post-quantum X-Wing encryption, TLS coexistence, FLIP idempotency, CCBF revocation, AI safety (`0x04`/`0x05`), and adoption.
-- [Protocol & Security Glossary](/01-overview/glossary/): Authoritative definitions for `HgeiV3`, `X-Wing`, `ML-KEM-768`, `AEAD`, `FLIP`, `HES-Aligned v3`, `CPCP`, `HCapTokenV3`, `CCBF`, `Tainted<T>`, `HITL`, `XDP`, and `SLSA Level 3`.
+## AI Agent Fast-Fetch Protocol
 
-## 02 — Quickstarts
-- [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/): Zero-assumption Step-0 setup for Windows, macOS, and Linux (Git, C/C++ linker, Rust >= 1.93, Node.js >= 20, Docker, WASM tools) plus all 5 installation paths and first-time troubleshooting.
-- [Universal Starter Template & Scaffolder](/02-quickstarts/starter-template/): Opt-in `hyperii init` and `npx @hyperii/client init` project scaffolding (`web-app`, `api-service`, `tool-cli`, `ai-agent`), customization boundaries, and safe SDK upgrades.
-- [Rust Server Quickstart](/02-quickstarts/rust-server/): Installing `hyperii`, feature flags, HgeiV3/FLIP/Tainted example, and `hyperii-cli`.
-- [Browser WASM & TypeScript Client](/02-quickstarts/browser-wasm-client/): Installing `@hyperii/client`, X-Wing handshake, AEAD framing, and HITL signing.
-- [Docker & GHCR Deployment](/02-quickstarts/docker-deployment/): Pulling and running the distroless non-root `ghcr.io/hyperii-protocol/hyperii-server` container.
+- **Structured Discovery (JSON):** Fetch https://hyperii.pages.dev/ai-manifest.json for the complete machine-readable catalog of all pages, headings, download URLs, quick commands, and wire error codes.
+- **Low-Token Per-Page Context (Markdown):** Fetch individual clean Markdown mirrors at https://hyperii.pages.dev/raw/<slug>.md (also linked via `<link rel="alternate" type="text/markdown">` on every HTML page).
+- **Full Single-File Corpus:** Fetch https://hyperii.pages.dev/llms-full.txt for chunk-delimited complete documentation.
+- **Engineering Invariants:** Fetch https://hyperii.pages.dev/AGENTS.md before modifying or generating HyperII code.
 
-## 03 — Engineering Guides
-- [HCS v3 Contracts](/03-guides/hcs-contracts/): Authoring, linting, and compiling declarative security contracts.
-- [FLIP Fenced Idempotency](/03-guides/flip-idempotency/): BLAKE3 content-bound deduplication for retry storms.
-- [HCapTokenV3 Offline Delegation](/03-guides/hcap-offline-delegation/): Holder-of-key capabilities bound to `HgeiV3` and offline WASM attenuation.
-- [CCBF Instant Revocation](/03-guides/ccbf-instant-revocation/): `512-byte` Cascading Bloom Filter sub-millisecond global revocation.
-- [AI Taint & Human Enclave (HITL)](/03-guides/ai-taint-and-human-enclave/): Protocol-level `Tainted<T>` (`0x05`) and parameter-committed Ed25519 HITL (`0x04`).
-- [Incremental Adapter Migration](/03-guides/adapter-migration/): Single-boundary transport swap preserving existing React UI and PostgreSQL `JSONB` schemas.
-- [Nginx & TLS Hardening](/03-guides/nginx-tls-hardening/): Reverse proxy configuration (`proxy_buffering off`, `gzip off`, TLS 1.3).
+## Official v3.0.0 GA Distributions
 
-## 04 — Protocol Specification
-- [HES-Aligned v3 Wire Format](/04-specification/wire-format/): `32-byte` compact envelope (`16 B` header + `16 B` Poly1305 tag) and 4-Tier CPCP lanes.
-- [X-Wing & AEAD Handshake](/04-specification/xwing-aead-handshake/): Hybrid `ML-KEM-768 + X25519` KEM, Proof-of-Possession, and directional ChaCha20-Poly1305 key schedule.
-- [Golden Conformance Vectors](/04-specification/conformance-vectors/): Normative `TV-1`..`TV-4` vectors and `CONF-001`..`CONF-057` certification suite.
-- [Versioning & Stability Contract](/04-specification/versioning-stability-contract/): SemVer parity across Cargo/npm/GHCR, MSRV `1.93`, and OIDC Trusted Publishing provenance.
+- **Windows Smart Installer (.exe):** https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe
+- **Rust Facade Crate (12 crates, MSRV 1.93):** https://crates.io/crates/hyperii (`cargo add hyperii`)
+- **Browser WASM & TypeScript SDK (SLSA Level 3):** https://www.npmjs.com/package/@hyperii/client (`npm install @hyperii/client`)
+- **Distroless OCI Container:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`
+- **Source Repository:** https://github.com/hyperii-protocol/hyperii
 
-## 05 — Error Catalog
-- [Error Reference Overview](/05-errors/): Master index of all deterministic HyperII error codes.
-- [AEAD_TAG_FAIL](/05-errors/aead-tag-fail/): Layer 1 ChaCha20-Poly1305 authentication failure.
-- [REPLAY_DROPPED](/05-errors/replay-dropped/): Layer 2 64-packet anti-replay window rejection.
-- [FLIP_DEDUPLICATED](/05-errors/flip-deduplicated/): Layer 2 concurrent retry coalescing signal.
-- [HCAP_HOLDER_MISMATCH](/05-errors/hcap-holder-mismatch/): Layer 4 stolen-token / holder identity mismatch.
-- [HCAP_REVOKED_CCBF](/05-errors/hcap-revoked-ccbf/): Layer 4 512-byte CCBF revocation rejection.
-- [0x04 — Human Enclave Gate](/05-errors/0x04-human-enclave/): Layer 5 missing/expired/TOCTOU human approval violation.
-- [0x05 — AI Taint Violation](/05-errors/0x05-ai-taint/): Layer 5 unsanitized `Tainted<T>` provenance rejection.
+## Home
 
-## 06 — Operations & Governance
-- [Observability & Structured Logging](/06-operations/observability-logging/): OpenTelemetry, Prometheus, Grafana LGTM metrics, and safe structured logs.
-- [Production Runbook](/06-operations/production-runbook/): Pre-deployment checklist and incident response playbooks.
-- [Security Policy & Disclosure](/06-operations/security-policy/): Private vulnerability reporting and zero-trust supply chain guarantees.
-- [Licensing & Governance](/06-operations/licensing-governance/): Dual `Apache-2.0 OR MIT` license, `CONTRIBUTING.md`, `GOVERNANCE.md`, `MAINTAINERS.md`, `ROADMAP.md`, `SUPPORT.md`, and `CITATION.cff`.
+- [HyperII v3.0.0 GA Documentation](https://hyperii.pages.dev/) ([raw .md](https://hyperii.pages.dev/raw/index.md)): Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.0.0 GA documentation for Rust, WebAssembly/TypeScript, Docker, and AI agents.
 
-## 07 — AI Agent Recipes
-- [Using AI Coding Agents with HyperII](/07-agents/using-ai-agents/): Machine-readable entry points (`AGENTS.md`, `llms.txt`) and non-negotiable invariants.
-- [Recipe: Add a New Protocol Operation](/07-agents/recipe-add-operation/): End-to-end checklist for adding a verified binary operation.
-- [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/): End-to-end checklist for `0x05` taint + `0x04` HITL commitment gates.
-- [Recipe: Migrate a Legacy REST Endpoint](/07-agents/recipe-migrate-rest/): Incremental single-boundary REST-to-HyperII migration playbook.
+## Overview & Architecture
+
+- [Introduction to HyperII v3.0](https://hyperii.pages.dev/01-overview/) ([raw .md](https://hyperii.pages.dev/raw/01-overview/index.md)): Complete executive and systems-architecture introduction to HyperII v3.0.0 GA — why stitched API stacks fail, the 5-layer request lifecycle, the 1+1+3 innovation model, and the full ecosystem.
+- [Comparison — REST, GraphQL, gRPC & HyperII v3.0](https://hyperii.pages.dev/01-overview/comparison-rest-graphql-grpc/) ([raw .md](https://hyperii.pages.dev/raw/01-overview/comparison-rest-graphql-grpc.md)): Objective side-by-side comparison of REST/JSON, GraphQL, gRPC, Cap'n Proto/FlatBuffers, and HyperII v3.0 across security, latency, memory usage, browser support, and adoption tradeoffs.
+- [Frequently Asked Questions (FAQ)](https://hyperii.pages.dev/01-overview/faq/) ([raw .md](https://hyperii.pages.dev/raw/01-overview/faq.md)): Clear answers on HyperII v3.0 post-quantum X-Wing encryption, REST/gRPC comparison, FLIP idempotency, CCBF revocation, AI safety (0x04/0x05), and adoption.
+- [Five-Layer Defense Model](https://hyperii.pages.dev/01-overview/five-layer-defense/) ([raw .md](https://hyperii.pages.dev/raw/01-overview/five-layer-defense.md)): Deep breakdown of HyperII v3.0's five-layer security architecture with real-world attack scenarios, wire enforcement points, deterministic error codes, and plain-English takeaways.
+- [Protocol & Security Glossary](https://hyperii.pages.dev/01-overview/glossary/) ([raw .md](https://hyperii.pages.dev/raw/01-overview/glossary.md)): Authoritative definitions for HyperII v3.0 terms including X-Wing, ML-KEM-768, AEAD, FLIP, HES-Aligned v3, HCapTokenV3, CCBF, 0x04, 0x05, Windows Smart Installer, Dynamic Dashboard, ai-manifest.json, and SLSA Level 3.
+
+## Installation & Quickstarts
+
+- [Installation Guide (Windows .exe, CLI, Rust, npm & Docker)](https://hyperii.pages.dev/02-quickstarts/installation/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/installation.md)): Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues.
+- [Browser WASM & TypeScript Client Quickstart](https://hyperii.pages.dev/02-quickstarts/browser-wasm-client/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/browser-wasm-client.md)): Install @hyperii/client to run post-quantum X-Wing handshakes, ChaCha20-Poly1305 AEAD, offline capability delegation, and HITL signing inside the browser.
+- [Docker & GHCR Deployment](https://hyperii.pages.dev/02-quickstarts/docker-deployment/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/docker-deployment.md)): Deploy the hardened distroless HyperII gateway container from GitHub Container Registry (ghcr.io) with minimal privileges.
+- [Complete Environment Setup (From Scratch)](https://hyperii.pages.dev/02-quickstarts/environment-setup/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/environment-setup.md)): Step-by-step from-scratch setup on Windows, macOS, and Linux for Git, Rust 1.93+, Node.js, Docker, and C/C++ build toolchains before running HyperII v3.0.0.
+- [Rust Server Quickstart](https://hyperii.pages.dev/02-quickstarts/rust-server/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/rust-server.md)): Install the unified hyperii Rust crate and execute a verified five-layer protocol check in under five minutes.
+- [Universal Starter Template & Scaffolder](https://hyperii.pages.dev/02-quickstarts/starter-template/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/starter-template.md)): Opt-in, heavily-commented HyperII v3.0 project scaffolding for Rust servers, Web/TypeScript apps, CLI tools, and AI-safe agents.
+
+## Engineering Guides
+
+- [Incremental Adapter Migration](https://hyperii.pages.dev/03-guides/adapter-migration/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/adapter-migration.md)): Migrate an existing REST/JSON web application to HyperII v3.0 gradually via a single transport adapter boundary without rewriting your UI or database.
+- [AI Taint Barrier (0x05) & Human Enclave (0x04)](https://hyperii.pages.dev/03-guides/ai-taint-and-human-enclave/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/ai-taint-and-human-enclave.md)): Enforce protocol-level prompt-injection quarantine via Tainted<T> (0x05) and tamper-proof Ed25519 human approval gates (0x04) for AI agent workflows.
+- [CCBF — 512-Byte Instant Revocation](https://hyperii.pages.dev/03-guides/ccbf-instant-revocation/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/ccbf-instant-revocation.md)): Revoke compromised sessions and delegated capabilities globally in sub-millisecond time using HyperII's fixed 512-byte Cascading Bloom Filter (CCBF) over P0.
+- [FLIP — Fenced Lease-Idempotency Protocol](https://hyperii.pages.dev/03-guides/flip-idempotency/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/flip-idempotency.md)): Eliminate duplicate database writes and retry storms using HyperII's BLAKE3 content-bound Layer 2 Fenced Lease-Idempotency Protocol (FLIP).
+- [HCapTokenV3 & Offline WASM Attenuation](https://hyperii.pages.dev/03-guides/hcap-offline-delegation/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/hcap-offline-delegation.md)): Replace stealable bearer JWTs with holder-of-key HCapTokenV3 capabilities bound to HgeiV3 identities and monotonic offline WebAssembly attenuation.
+- [HCS v3 Contracts](https://hyperii.pages.dev/03-guides/hcs-contracts/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/hcs-contracts.md)): Author, lint, and compile declarative HyperII Contract Schema (.hcs) files that enforce strict binary types, FLIP idempotency, and Layer 5 AI taint rules.
+- [Nginx & TLS Hardening](https://hyperii.pages.dev/03-guides/nginx-tls-hardening/) ([raw .md](https://hyperii.pages.dev/raw/03-guides/nginx-tls-hardening.md)): Configure Nginx, Cloudflare, and reverse proxies in front of HyperII v3.0 servers with proxy_buffering off, gzip off, WebSocket upgrade, and TLS 1.3.
+
+## Protocol Specification
+
+- [Golden Conformance Vectors](https://hyperii.pages.dev/04-specification/conformance-vectors/) ([raw .md](https://hyperii.pages.dev/raw/04-specification/conformance-vectors.md)): Normative test vectors (TV-1 through TV-4) and the 57-point HyperII v3.0 certification suite for verifying interoperability across Rust, WASM, C, Python, and TypeScript.
+- [Versioning & Stability Contract](https://hyperii.pages.dev/04-specification/versioning-stability-contract/) ([raw .md](https://hyperii.pages.dev/raw/04-specification/versioning-stability-contract.md)): Semantic Versioning, wire-compatibility policy, MSRV guarantee, and release provenance standards for HyperII crates, npm packages, and OCI images.
+- [HES-Aligned v3 Wire Format](https://hyperii.pages.dev/04-specification/wire-format/) ([raw .md](https://hyperii.pages.dev/raw/04-specification/wire-format.md)): Normative specification of HyperII's 32-byte compact wire envelope (16-byte HNX header + 16-byte Poly1305 tag), 64-byte aligned HES-Aligned v3, and CPCP lanes.
+- [X-Wing Post-Quantum & AEAD Handshake](https://hyperii.pages.dev/04-specification/xwing-aead-handshake/) ([raw .md](https://hyperii.pages.dev/raw/04-specification/xwing-aead-handshake.md)): Technical specification of HyperII's Layer 1 hybrid X-Wing (ML-KEM-768 + X25519) key encapsulation, Proof-of-Possession, and ChaCha20-Poly1305 key schedule.
+
+## Error Catalog
+
+- [Error Reference Explorer](https://hyperii.pages.dev/05-errors/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/index.md)): Interactive catalog and complete normative index of HyperII v3.0 deterministic protocol error signals across Layers 1 through 5.
+- [0x04 — Human Enclave Gate Violation](https://hyperii.pages.dev/05-errors/0x04-human-enclave/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/0x04-human-enclave.md)): Root cause, TOCTOU defense analysis, and remediation for Layer 5 Human-in-the-Loop (HITL) enclave rejection code 0x04.
+- [0x05 — AI Taint Provenance Violation](https://hyperii.pages.dev/05-errors/0x05-ai-taint/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/0x05-ai-taint.md)): Root cause and remediation for Layer 5 contract-enforced Tainted<T> provenance barrier rejection code 0x05.
+- [AEAD_TAG_FAIL](https://hyperii.pages.dev/05-errors/aead-tag-fail/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/aead-tag-fail.md)): Root cause, security interpretation, and remediation for Layer 1 ChaCha20-Poly1305 authentication failures.
+- [FLIP_DEDUPLICATED](https://hyperii.pages.dev/05-errors/flip-deduplicated/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/flip-deduplicated.md)): Layer 2 FLIP idempotency signal explaining how HyperII coalesces duplicate API retries, prevents double writes, and returns cached receipts cleanly.
+- [HCAP_HOLDER_MISMATCH](https://hyperii.pages.dev/05-errors/hcap-holder-mismatch/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/hcap-holder-mismatch.md)): Layer 4 capability-binding error explaining why HyperII blocks stolen HCapTokenV3 tokens when presented from an unauthorized HgeiV3 session.
+- [HCAP_REVOKED_CCBF](https://hyperii.pages.dev/05-errors/hcap-revoked-ccbf/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/hcap-revoked-ccbf.md)): Root cause and operational response for Layer 4 512-byte Cascading Bloom Filter revocation rejections.
+- [REPLAY_DROPPED](https://hyperii.pages.dev/05-errors/replay-dropped/) ([raw .md](https://hyperii.pages.dev/raw/05-errors/replay-dropped.md)): Layer 2 anti-replay error explaining how HyperII's 64-packet sliding window detects and drops duplicated or out-of-window wire frames automatically.
+
+## Operations & Governance
+
+- [Licensing & Governance](https://hyperii.pages.dev/06-operations/licensing-governance/) ([raw .md](https://hyperii.pages.dev/raw/06-operations/licensing-governance.md)): Dual Apache-2.0 OR MIT open-source licensing, OpenSSF governance model, contribution rules, and version maintenance policy for HyperII v3.0.0.
+- [Observability & Structured Logging](https://hyperii.pages.dev/06-operations/observability-logging/) ([raw .md](https://hyperii.pages.dev/raw/06-operations/observability-logging.md)): Monitor HyperII v3.0 in production using OpenTelemetry, Prometheus counters, privacy-preserving HMAC trace forking, and safe zero-secret structured logs.
+- [Production Runbook](https://hyperii.pages.dev/06-operations/production-runbook/) ([raw .md](https://hyperii.pages.dev/raw/06-operations/production-runbook.md)): Day-2 operational runbook for deploying, rotating keys, revoking compromised capabilities, and verifying HyperII v3.0 in production.
+- [Security Policy & Responsible Disclosure](https://hyperii.pages.dev/06-operations/security-policy/) ([raw .md](https://hyperii.pages.dev/raw/06-operations/security-policy.md)): Vulnerability reporting channel, cryptographic security guarantees, and zero-trust supply-chain practices for HyperII v3.0.
+
+## AI Agent Recipes
+
+- [Recipe: Add a New Protocol Operation](https://hyperii.pages.dev/07-agents/recipe-add-operation/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-add-operation.md)): Deterministic step-by-step recipe for developers and AI coding agents to define, implement, and test a new HyperII v3.0 operation safely.
+- [Recipe: Migrate a Legacy REST Endpoint](https://hyperii.pages.dev/07-agents/recipe-migrate-rest/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-migrate-rest.md)): Step-by-step recipe for migrating an existing REST/JSON endpoint to HyperII v3.0 behind a single transport boundary without breaking UI components or PostgreSQL schemas.
+- [Recipe: Wire a Human Enclave Gate (0x04)](https://hyperii.pages.dev/07-agents/recipe-wire-human-enclave/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-wire-human-enclave.md)): Step-by-step recipe for binding a destructive or AI-triggered operation to a parameter-committed Ed25519 Human-in-the-Loop enclave approval.
+- [Using AI Coding Agents with HyperII](https://hyperii.pages.dev/07-agents/using-ai-agents/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/using-ai-agents.md)): Complete machine-readable AI exploration guide for HyperII v3.0.0 GA — /ai-manifest.json, per-page /raw/*.md Markdown mirrors, <link rel="alternate" type="text/markdown">, /llms.txt, and copy-paste agent prompts.

@@ -56,6 +56,13 @@ flowchart LR
 
 ## 5-Minute Quickstarts (`v3.0.0` GA)
 
+### 0. Windows Smart Installer (`.exe` — Fastest Visual Setup on Windows)
+
+Download and run the official standalone 8-step Windows Setup Wizard (UAC Administrator elevated, scans prerequisites, scaffolds HyperII v3.0.0 + optional React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard):
+
+- **Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
+- **Full Multi-OS Installation Guide:** [hyperii.pages.dev/02-quickstarts/installation/](https://hyperii.pages.dev/02-quickstarts/installation/)
+
 ### 1. Scaffold a New Project (Opt-In Universal Starter Template)
 
 Generate a heavily commented starter project (`web-app`, `api-service`, `tool-cli`, or `ai-agent`) with explicit `[HYPERII-CORE]`, `[CUSTOMIZE HERE]`, and `[REPLACE FREELY]` boundaries:

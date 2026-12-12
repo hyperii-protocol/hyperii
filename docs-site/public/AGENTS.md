@@ -1,10 +1,18 @@
-# HyperII v3.0 — AI Coding Agent Instructions (`AGENTS.md`)
+# HyperII v3.0.0 GA — AI Coding Agent Instructions (`AGENTS.md`)
 
-Repository: `https://github.com/hyperii-protocol/hyperii`
-License: Dual `Apache-2.0 OR MIT`
-Rust Facade Crate: `hyperii` (`cargo add hyperii`, MSRV `1.93`)
-Browser WASM & TypeScript SDK: `@hyperii/client` (`npm install @hyperii/client`)
-Container Image: `ghcr.io/hyperii-protocol/hyperii-server`
+- **Repository:** `https://github.com/hyperii-protocol/hyperii`
+- **Documentation Portal:** `https://hyperii.pages.dev/`
+- **License:** Dual `Apache-2.0 OR MIT`
+- **Rust Facade Crate:** `hyperii` (`cargo add hyperii`, 12 crates, MSRV `1.93`)
+- **Browser WASM & TypeScript SDK:** `@hyperii/client` (`npm install @hyperii/client`, SLSA Level 3)
+- **Windows Smart Installer (`.exe`):** `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe`
+- **Container Image:** `ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`
+
+## AI Agent Documentation Exploration Protocol (CORS Enabled)
+
+1. **Structured Discovery:** Fetch `https://hyperii.pages.dev/ai-manifest.json` to discover all pages (`htmlUrl`, `markdownUrl`, `headings`), official downloads, quick install commands, and the `errorCodeIndex` (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `FLIP_DEDUPLICATED`, `REPLAY_DROPPED`, `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`).
+2. **Low-Token Per-Page Context:** Fetch clean Markdown directly from `https://hyperii.pages.dev/raw/<slug>.md` (also advertised on every HTML page via `<link rel="alternate" type="text/markdown">`).
+3. **Full Corpus / Router:** Use `https://hyperii.pages.dev/llms.txt` for concise routing or `https://hyperii.pages.dev/llms-full.txt` for chunk-delimited full documentation.
 
 ## Non-Negotiable Engineering Invariants
 
@@ -18,16 +26,15 @@ Container Image: `ghcr.io/hyperii-protocol/hyperii-server`
 3. Never hardcode, print, or commit secrets, private keys, or registry tokens. Releases use GitHub Actions OIDC Trusted Publishing exclusively.
 4. Keep version numbers strictly synchronized across `Cargo.toml`, internal `=X.Y.Z` crate pins, `crates/hyperii/src/lib.rs`, and `packages/client/package.json`.
 
-## Opt-In Project Scaffolding
+## Opt-In Project Scaffolding & Windows Installer
 
-- Rust: `hyperii init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
-- JS / TypeScript: `npx @hyperii/client init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
+- **Windows GUI Wizard:** `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe` (8-step wizard, 6 frontend stacks, `hyperii.install.manifest.json`, Dynamic HyperII Dashboard)
+- **Rust CLI:** `hyperii init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
+- **JS / TypeScript CLI:** `npx @hyperii/client init [dir] --preset web-app|api-service|tool-cli|ai-agent [--dry-run] [--force]`
 - Never add `postinstall` or `build.rs` mutations; keep `[HYPERII-CORE]` wire-safety sections intact when customizing scaffolded repos.
 
 ## Verification Gates
 
 - Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace --release --locked`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`.
 - TypeScript / WASM: `cd packages/client && npm ci && npm run build && npm test && npm pack --dry-run`.
-- Docs: `cd docs-site && npm ci && npm run build`.
-
-See `/llms.txt` for the complete documentation index.
+- Docs & AI Assets: `cd docs-site && npm ci && npm run build`.

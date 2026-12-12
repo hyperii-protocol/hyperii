@@ -1,10 +1,10 @@
 ---
 title: Protocol & Security Glossary
-description: Authoritative definitions for HyperII v3.0 and security terms including X-Wing, ML-KEM-768, AEAD, FLIP, HES-Aligned v3, HCapTokenV3, CCBF, 0x04, 0x05, and SLSA.
+description: Authoritative definitions for HyperII v3.0 terms including X-Wing, ML-KEM-768, AEAD, FLIP, HES-Aligned v3, HCapTokenV3, CCBF, 0x04, 0x05, Windows Smart Installer, Dynamic Dashboard, ai-manifest.json, and SLSA Level 3.
 ---
 
 :::note[How to Use This Glossary]
-A single reference dictionary for every cryptographic, transport, capability, and AI-safety term used across the **HyperII v3.0** protocol specification, Rust crates, and `@hyperii/client` WebAssembly SDK.
+A single reference dictionary for every cryptographic, transport, capability, AI-safety, installer, and AI-discovery term used across the **HyperII v3.0.0 GA** ecosystem.
 :::
 
 ## Layer 1 — Identity & Post-Quantum Cryptography
@@ -13,7 +13,7 @@ A single reference dictionary for every cryptographic, transport, capability, an
 A self-certifying 256-bit (`32-byte`) endpoint identifier derived deterministically from a node's inception public keys and encoded in human-readable **Bech32m** (`hgei1...`). Because identity is bound mathematically to cryptographic keys rather than DNS or mutable database IDs, capabilities and handshake transcripts cannot be spoofed across nodes. See [Golden Conformance Vectors](/04-specification/conformance-vectors/).
 
 ### `X-Wing` (Hybrid Post-Quantum KEM)
-A hybrid Key Encapsulation Mechanism combining **NIST ML-KEM-768** (post-quantum lattice-based cryptography) with **X25519** (classical elliptic-curve Diffie-Hellman). X-Wing defends against "harvest now, decrypt later" interception while preserving full classical security guarantees. See [X-Wing & AEAD Handshake](/04-specification/xwing-aead-handshake/).
+A hybrid Key Encapsulation Mechanism combining **NIST ML-KEM-768** (post-quantum lattice-based cryptography) with **X25519** (classical elliptic-curve Diffie-Hellman). X-Wing defends against *"harvest now, decrypt later"* interception while preserving full classical security guarantees. See [X-Wing & AEAD Handshake](/04-specification/xwing-aead-handshake/).
 
 ### `ML-KEM-768`
 The NIST FIPS 203 standardized Module-Lattice Key Encapsulation Mechanism (formerly CRYSTALS-Kyber-768) paired with X25519 inside HyperII's Layer 1 hybrid handshake.
@@ -66,6 +66,22 @@ A wire- and type-level provenance wrapper marking untrusted external data (such 
 
 ### `Human Enclave / HITL Gate` (`0x04`)
 A cryptographic Human-in-the-Loop approval gate for destructive or high-privilege AI agent actions. The human approver signs a deterministic BLAKE3 digest committing to the exact operation ID, target resource ID, and fresh 16-byte nonce using an isolated Ed25519 key. Missing approvals, expired nonces, or TOCTOU target swaps are blocked with error [`0x04`](/05-errors/0x04-human-enclave/).
+
+---
+
+## Developer Experience, Installer & AI Discovery
+
+### `HyperII Smart Windows Installer` (`HyperII-Setup-v3.0.0-win-x64.exe`)
+The official standalone C# WPF 8-step setup wizard for Windows 10/11 x64 (`requireAdministrator` UAC elevated). Automates environment pre-flight scanning, optional `winget` installs, official HyperII v3.0.0 scaffolding, optional `frontend/` creation across 6 modern web frameworks, `@hyperii/client@3.0.0` wiring, `hyperii.install.manifest.json` generation, and Dynamic Dashboard injection. See [Installation Guide](/02-quickstarts/installation/).
+
+### `Dynamic HyperII Dashboard`
+The custom Obsidian + Angled Blue × Evil Purple landing dashboard automatically injected by the Windows Smart Installer into newly provisioned `frontend/` apps (with zero external icon libraries). Displays dynamic project/stack metadata, an interactive 5-Layer Defense Explorer (`L1`–`L5`), and a 5-stage animated Wire Verification simulator, marked `// [REPLACE FREELY]` so developers can customize or replace it immediately.
+
+### `ai-manifest.json`, `/raw/*.md` & `llms.txt`
+HyperII's machine-readable AI documentation discovery layer hosted with CORS enabled on `https://hyperii.pages.dev/`:
+- **`/ai-manifest.json`** — structured JSON catalog of all pages, headings, download URLs, quick commands, and error codes.
+- **`/raw/<slug>.md`** — clean per-page Markdown mirrors stripped of MDX/JSX wrappers (advertised via `<link rel="alternate" type="text/markdown">` on every HTML page).
+- **`/llms.txt` & `/llms-full.txt`** — concise agent router and chunk-delimited full corpus. See [Using AI Coding Agents](/07-agents/using-ai-agents/).
 
 ---
 

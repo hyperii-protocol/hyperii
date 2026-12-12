@@ -3,10 +3,12 @@
 #   Traditional: Googlebot, Bingbot, DuckDuckBot, Yandex, Slurp, Applebot, Brave, Ecosia
 #   AI Search / Retrieval: OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, Google-Extended
 #
-# Machine-readable AI documentation indices (GEO):
-#   Concise Index : https://hyperii.pages.dev/llms.txt
-#   Full Corpus   : https://hyperii.pages.dev/llms-full.txt
-#   Agent Rules   : https://hyperii.pages.dev/AGENTS.md
+# Machine-readable AI documentation & structured discovery endpoints (CORS enabled):
+#   JSON Manifest        : https://hyperii.pages.dev/ai-manifest.json
+#   Per-Page Markdown    : https://hyperii.pages.dev/raw/<slug>.md
+#   Concise Agent Router : https://hyperii.pages.dev/llms.txt
+#   Full Chunked Corpus  : https://hyperii.pages.dev/llms-full.txt
+#   Engineering Rules    : https://hyperii.pages.dev/AGENTS.md
 
 User-agent: *
 Allow: /

@@ -1,0 +1,238 @@
+---
+title: Installation Guide (Windows .exe, CLI, Rust, npm & Docker)
+description: Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues.
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+:::note[Choose Your Fastest Path]
+Every official HyperII v3.0.0 GA package is published directly from GitHub Actions via keyless **OIDC Trusted Publishing** (`SLSA Build Level 3`). Pick the installation method below that matches your operating system and project setup.
+:::
+
+## Quick Decision Matrix
+
+| Your Goal | Recommended Method | Required Tools | Jump To |
+| :--- | :--- | :--- | :--- |
+| **Visual full-stack setup on Windows (fastest & easiest)** | **HyperII Smart Windows Installer (`.exe`)** | Windows 10/11 x64 (wizard can install missing tools via `winget`) | [Method 1](#method-1--official-windows-smart-installer-gui-exe) |
+| **Cross-platform scaffold without installing Rust first** | **`npx @hyperii/client init`** | Node.js `20+` (`npm`) | [Method 3](#method-3--zero-rust-nodejs-scaffolder-npx-hyperiiclient-init) |
+| **Native Rust CLI, contract linter & conformance runner** | **`cargo install hyperii-cli`** | Rust `1.93+` (`rustup`) | [Method 2](#method-2--native-rust-cli-hyperii-cli--path-setup) |
+| **Add HyperII into an existing Rust or JS/TS repository** | **`cargo add hyperii`** / **`npm install @hyperii/client`** | Existing Rust or Node.js project | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
+| **Zero-install production gateway or CI conformance check** | **`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`** | Docker Engine / Docker Desktop | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
+
+---
+
+## Method 1 — Official Windows Smart Installer (GUI `.exe`)
+
+The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-win-x64.exe`) is a standalone C# / WPF classic Windows setup wizard that inspects your environment, scaffolds official HyperII v3.0.0 contracts and Rust backend, optionally provisions a complete modern `frontend/` stack wired to `@hyperii/client@3.0.0`, and replaces the generic framework welcome page with the animated **Dynamic HyperII Dashboard**.
+
+<div class="h2-download-card">
+  <div class="h2-download-meta">
+    <span class="h2-download-badge">OFFICIAL WINDOWS INSTALLER · v3.0.0 GA</span>
+    <strong>HyperII-Setup-v3.0.0-win-x64.exe</strong>
+    <p>Standalone 64-bit Windows Setup Wizard · Self-contained .NET 9 Desktop · UAC Administrator Elevated · Dual MIT / Apache-2.0</p>
+  </div>
+  <a
+    href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe"
+    class="h2-download-cta"
+    rel="noopener noreferrer"
+  >
+    Download Windows Installer (.exe)
+  </a>
+</div>
+
+### System Requirements
+- **Operating System:** Windows 10 (64-bit) or Windows 11 (64-bit).
+- **Privileges:** Windows Administrator (`requireAdministrator` UAC manifest) for optional global `hyperii-cli` installation, `winget` prerequisites, and System `PATH` registration.
+- **Network Access:** Internet access to fetch official `v3.0.0` GA artifacts from `crates.io` and `npmjs.com`.
+- **Toolchains:** Node.js `20+` (for `npx` / frontend scaffolding) and Rust `1.93+` (for compiling the Rust backend). If Node.js, Rustup, or Git is missing, Step 2 detects it automatically and offers optional one-click `winget` installation checkboxes.
+
+:::caution[Windows SmartScreen & UAC Prompt Guidance]
+1. **Windows Defender SmartScreen:** Because `HyperII-Setup-v3.0.0-win-x64.exe` is an open-source release hosted directly on GitHub Releases, Windows SmartScreen may show *"Windows protected your PC"* on first run. Verify the download URL starts with `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/`, then click **More info** → **Run anyway**.
+2. **UAC Administrator Prompt:** The installer declares `requireAdministrator` in its embedded PE manifest so optional `winget` installs and System `PATH` updates succeed cleanly without permission errors. Click **Yes** when prompted by Windows User Account Control.
+:::
+
+### 8-Step Setup Wizard Walkthrough
+
+<Steps>
+1. **Welcome:** Confirms `v3.0.0 GA` and active Administrator elevation badge.
+2. **License Agreement & System Pre-Flight Scan:** Accept the dual `Apache-2.0 OR MIT` license and review the live readiness table (`Windows Administrator`, `Node.js`, `npm`, `Rust / Cargo`, `Git`, `hyperii-cli`). Check optional `winget` auto-install boxes if any prerequisite is missing.
+3. **Smart Project Survey:** Answer 3 quick questions (*What are you building?*, *Recommended vs. Custom mode*, *Security & Demo Profile*) to pre-select ideal defaults.
+4. **Select Components & Optional Features:** Review or manually toggle Core `.hcs` Contracts, Rust Backend Workspace, `@hyperii/client@3.0.0` SDK, 5-Layer Security Metadata (`hyperii.defense.profile.json`), Global `hyperii-cli` + System `PATH`, and optional Desktop Shortcut.
+5. **Project Identity & Destination Folder:** Enter a lowercase project slug (e.g., `my-hyperii-app`) and choose a parent folder with the native Windows `Browse...` dialog. Non-empty destination folders are protected unless overwrite is explicitly enabled.
+6. **Optional `frontend/` Folder & Stack Selection:** Choose whether to generate a dedicated `frontend/` workspace, pick one of **6 supported frameworks**, select **Styling** (`Tailwind CSS`, `Modern Custom CSS`, or `CSS Modules`) and **Language** (`TypeScript` or `JavaScript`, auto-locked to TypeScript for Angular), and keep **"Replace default framework landing page with the animated HyperII Dynamic Dashboard"** checked.
+7. **Ready to Install → Live Installation Progress:** Review the configuration summary and click **Install**. Watch real-time percentage progress and toggle **Show details** to inspect live non-interactive `stdout`/`stderr` provisioning logs.
+8. **Setup Complete:** View verified milestone checkmarks and optionally open the folder in File Explorer, open in Visual Studio Code (if `code` is detected), or launch `npm run dev` to open the **Dynamic HyperII Dashboard**.
+</Steps>
+
+### Supported Frontend Stacks (Smart Installer)
+
+| Frontend Framework | Languages | Styling Options | Dashboard Entry Injected |
+| :--- | :--- | :--- | :--- |
+| **React + Vite** | TypeScript / JavaScript | Tailwind CSS v4, Modern Custom CSS, CSS Modules | `frontend/src/App.tsx` (`.jsx`) + `src/lib/hyperiiBridge.ts` |
+| **React + Next.js** (App Router) | TypeScript / JavaScript | Tailwind CSS, Modern Custom CSS, CSS Modules | `frontend/src/app/page.tsx` (`.jsx`) + `src/lib/hyperiiBridge.ts` |
+| **Vue 3 + Vite** | TypeScript / JavaScript | Tailwind CSS v4, Modern Custom CSS, CSS Modules | `frontend/src/App.vue` + `src/lib/hyperiiBridge.ts` |
+| **Nuxt 3** | TypeScript | Tailwind CSS, Modern Custom CSS, CSS Modules | `frontend/app/app.vue` (or `app.vue`) + `lib/hyperiiBridge.ts` |
+| **Angular + TypeScript** | TypeScript (enforced) | Tailwind CSS, Modern Custom CSS, CSS Modules | `frontend/src/app/app.ts` (or `app.component.ts`) + `src/lib/hyperiiBridge.ts` |
+| **Svelte + Vite** | TypeScript / JavaScript | Tailwind CSS v4, Modern Custom CSS, CSS Modules | `frontend/src/App.svelte` + `src/lib/hyperiiBridge.ts` |
+
+:::tip[Instant Visual Proof: The Dynamic HyperII Dashboard]
+When you run `npm run dev` inside `frontend/`, the injected Obsidian + Angled Blue × Evil Purple **Dynamic HyperII Dashboard** displays your exact project name, selected stack badge, `@hyperii/client@3.0.0` status, an interactive **Five-Layer Defense Explorer (`L1`–`L5`)**, and a live 5-stage **Simulate Wire Verification** sequence. It has zero external icon dependencies and begins with `// [REPLACE FREELY — HYPERII SMART INSTALLER DYNAMIC DASHBOARD]` so you can edit or replace it whenever ready.
+:::
+
+### Post-Install Verification Checklist (Windows `.exe`)
+
+```powershell
+# 1. Confirm generated workspace files
+Get-ChildItem "<your-project-dir>"
+# Expected: hyperii.install.manifest.json, hyperii.defense.profile.json, contracts/, backend/, frontend/
+
+# 2. Inspect your recorded install manifest
+Get-Content "<your-project-dir>\hyperii.install.manifest.json"
+
+# 3. Verify frontend production build and launch the Dynamic HyperII Dashboard
+cd "<your-project-dir>\frontend"
+npm run build
+npm run dev
+```
+
+---
+
+## Method 2 — Native Rust CLI (`hyperii-cli`) & `PATH` Setup
+
+Best for backend engineers, Linux/macOS workstations, CI pipelines, and developers running `hyperii verify-vectors`, `hyperii certify`, or `hyperii contract lint`.
+
+### 1. Install `hyperii-cli` from `crates.io`
+
+```bash
+# Requires Rust 1.93+ (verify with: rustc --version)
+cargo install hyperii-cli --locked
+
+# Verify installation and version
+hyperii --version
+# Expected output: hyperii 3.0.0
+
+# Run cryptographic golden vectors and 5-layer conformance checks
+hyperii verify-vectors
+hyperii certify
+```
+
+### 2. Scaffold Any of the 4 Official Presets
+
+```bash
+# Preview files safely before writing to disk
+hyperii init my-app --preset web-app --dry-run
+
+# Create a project using one of the 4 official presets:
+#   web-app | api-service | tool-cli | ai-agent
+hyperii init my-app --preset web-app
+```
+
+### 3. Cross-Platform `PATH` Configuration (If `hyperii` Is Not Recognized)
+
+<Tabs>
+  <TabItem label="Windows (PowerShell)">
+```powershell
+# Add Cargo's bin directory to your User PATH permanently
+$cargoBin = "$env:USERPROFILE\.cargo\bin"
+$current = [Environment]::GetEnvironmentVariable("Path", "User")
+if ($current -notlike "*$cargoBin*") {
+  [Environment]::SetEnvironmentVariable("Path", "$current;$cargoBin", "User")
+}
+# Open a NEW PowerShell window, then verify:
+hyperii --version
+```
+  </TabItem>
+  <TabItem label="Linux (bash / zsh)">
+```bash
+# Add Cargo's bin directory to ~/.bashrc or ~/.zshrc
+echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+
+# Verify:
+which hyperii && hyperii --version
+```
+  </TabItem>
+  <TabItem label="macOS (zsh)">
+```bash
+# Add Cargo's bin directory to ~/.zshrc
+echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+
+# Verify:
+which hyperii && hyperii --version
+```
+  </TabItem>
+</Tabs>
+
+---
+
+## Method 3 — Zero-Rust Node.js Scaffolder (`npx @hyperii/client init`)
+
+Best for frontend/TypeScript developers or teams that want to scaffold a complete HyperII project with **only Node.js `20+`** installed (no Rust compiler needed to run the browser WebAssembly driver).
+
+```bash
+# Option A: Zero-install one-shot scaffolder (recommended)
+npx @hyperii/client init my-app --preset web-app
+
+# Preview files without touching disk
+npx @hyperii/client init my-app --preset ai-agent --dry-run
+
+# Option B: Install the CLI globally
+npm install -g @hyperii/client
+hyperii-init my-app --preset web-app
+```
+
+**Expected output:** Prints the scaffolded file manifest (`contracts/app.hcs`, `backend/`, `client/`, `TEMPLATE_NOTICE.md`, `AGENTS.md`) and exact next commands. Both `hyperii init` and `npx @hyperii/client init` are 100% opt-in (zero `postinstall` mutations) and refuse to overwrite existing files unless `--force` is passed.
+
+---
+
+## Method 4 — Existing Project SDKs & Docker/GHCR
+
+### Add HyperII to an Existing Rust Project
+```bash
+cargo add hyperii
+# Optional feature flags: client, server, ai-safety, routing, xdp, sim, full
+cargo add hyperii --features full
+```
+
+### Add `@hyperii/client` to an Existing Web / TypeScript Project
+```bash
+npm install @hyperii/client
+
+# Verify cryptographic SLSA Build Level 3 provenance & Sigstore signatures
+npm audit signatures
+```
+Expected `npm audit signatures` result: `verified registry signatures` and `verified attestations` with **0 invalid signatures**.
+
+### Pull & Verify the Hardened Distroless Container (`ghcr.io`)
+```bash
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+
+# Run built-in cryptographic golden vectors & conformance certification
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+```
+
+---
+
+## Bulletproof Troubleshooting & Recovery
+
+| Symptom / Error | Root Cause | Exact Fix |
+| :--- | :--- | :--- |
+| `'hyperii' is not recognized` (Windows) or `command not found: hyperii` (Linux/macOS) | `~/.cargo/bin` is not in the active shell's `PATH`, or terminal was not restarted after installation. | Follow [PATH Setup](#3-cross-platform-path-configuration-if-hyperii-is-not-recognized) above, then **close and reopen** your terminal window. |
+| Windows SmartScreen *"Windows protected your PC"* dialog | Newly published open-source `.exe` binary from GitHub Releases. | Confirm the URL is `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe`, then click **More info → Run anyway**. |
+| PowerShell *"running scripts is disabled on this system"* | Default Windows PowerShell `Restricted` execution policy blocks `.ps1` / `npm.ps1` shims. | Run once in PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| Rust build error mentioning MSRV or edition features | Installed `rustc` is older than `1.93`. | Run `rustup update stable && rustc --version` and confirm `>= 1.93.0`. |
+| `npm` / `npx` syntax or ESM errors | Installed Node.js is older than `20.0.0`. | Upgrade to Node.js `20 LTS` or `22/24 LTS` (`winget install OpenJS.NodeJS.LTS` on Windows) and re-run `node -v`. |
+| Scaffolder refuses to write into existing directory | Built-in safety guard prevents accidental file overwrites. | Choose a new project name, or explicitly enable overwrite (`--force` in CLI / *"Allow installing into an existing non-empty folder"* in the Windows `.exe`). |
+| `EADDRINUSE` / port already in use during `npm run dev` | Another local dev server is listening on port `5173` or `3000`. | Start on another port: `npm run dev -- --port 5180` (Vite) or `npm run dev -- -p 3005` (Next.js). |
+| Need to upgrade HyperII without losing custom app code | Re-scaffolding is unnecessary for minor/patch updates. | Run `cargo update -p hyperii` (Rust) and `npm update @hyperii/client` (frontend). Your custom files stay untouched. |
+
+---
+
+## Next Steps After Installation
+
+- **Need step-by-step Rust, Node.js, Git & Docker install instructions from scratch?** See [Complete Environment Setup (First-Time Setup)](/02-quickstarts/environment-setup/).
+- **Explore the 4 starter presets and customization boundaries:** Read [Universal Starter Template](/02-quickstarts/starter-template/).
+- **Write your first Rust backend handler:** Continue to [Rust Server Quickstart](/02-quickstarts/rust-server/).
+- **Wire the Browser WebAssembly client:** Continue to [Browser WASM & TypeScript Quickstart](/02-quickstarts/browser-wasm-client/).

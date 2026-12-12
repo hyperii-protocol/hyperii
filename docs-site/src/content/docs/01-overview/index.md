@@ -1,91 +1,110 @@
 ---
 title: Introduction to HyperII v3.0
-description: Plain-English and technical overview of HyperII v3.0 — an identity-first, post-quantum, capability-secured, AI-safe binary communication architecture.
+description: Complete executive and systems-architecture introduction to HyperII v3.0.0 GA — why stitched API stacks fail, the 5-layer request lifecycle, the 1+1+3 innovation model, and the full ecosystem.
 ---
 
-:::note[Plain-English Summary]
-**In one sentence:** HyperII v3.0 is a fast, modern replacement for fragile REST/JSON/JWT plumbing that builds **quantum-safe encryption**, **duplicate-request protection**, **instant access revocation**, and **AI safety guardrails** directly into the network wire—so application developers do not have to bolt them on by hand.
+:::note[Plain-English Executive Summary]
+**What HyperII v3.0.0 is in one sentence:** HyperII is a fast, memory-safe, binary communication architecture that replaces fragile REST/JSON/JWT middleware glue with **one unified, self-protecting wire protocol**—enforcing post-quantum encryption, duplicate-transaction protection, stolen-token immunity, sub-millisecond revocation, and AI prompt-injection barriers directly before your business logic ever runs.
 :::
 
-## 1. Why Modern Applications Need a New Protocol
+## 1. Mental Model — What Adopting HyperII Feels Like
 
-### The Real-World Analogy (Non-Technical View)
-Think of sending sensitive business instructions through traditional web APIs (REST + JSON + JWT) like mailing a paper form in an ordinary envelope with a photocopiable employee badge taped to the front:
-- **Anyone who steals the badge (JWT)** can impersonate that user from another computer until the badge expires hours later.
-- **If a mail carrier retries delivery during a bad network signal**, the receiving office can accidentally charge a customer twice unless every team builds custom deduplication code.
-- **If a future quantum computer decrypts recorded traffic**, private data archived years ago becomes readable ("harvest now, decrypt later").
-- **If an AI assistant reads an untrusted customer message**, a hidden prompt injection can trick the AI into deleting records unless strict provenance boundaries exist.
+If you have ever built a production web or backend service (for example, adding a **Spring Boot starter**, an **Express/Fastify security pipeline**, or a **gRPC service boundary**), you already know the hidden tax of modern APIs: you never just send data. You spend weeks bolting together reverse proxies, JSON schemas, JWT libraries, Redis idempotency locks, token revocation tables, rate limiters, and—in the AI era—prompt guardrails.
 
-**HyperII v3.0** solves all four problems automatically at the protocol layer—before your business logic ever executes a single line of code.
-
-### The Engineering Reality (Technical View)
-Conventional stacks scatter security across middleware, API gateways, Redis locks, token blacklists, and ad-hoc prompt filters. When a single endpoint forgets a check, the entire system breaks. HyperII consolidates five orthogonal guarantees into a single **`#![forbid(unsafe_code)]` Rust core** compiled identically for **native servers** and **browser WebAssembly (`@hyperii/client`)**:
-
-| Pillar | Traditional REST / JSON / JWT | HyperII v3.0 Wire Architecture |
-| :--- | :--- | :--- |
-| **Endpoint Identity** | IP addresses, cookies, or bearer strings | Self-certifying 256-bit **`HgeiV3`** (`hgei1...`) bound to cryptographic keys |
-| **Wire Secrecy** | Classical TLS only (vulnerable to future quantum harvesting) | Hybrid **`X-Wing` (`ML-KEM-768 + X25519`)** + **`ChaCha20-Poly1305`** AEAD (`32 B` overhead) |
-| **Retry Safety** | Manual Redis idempotency middleware per route | Built-in **Layer 2 `FLIP`** BLAKE3 content-locked lease fencing (`FLIP_DEDUPLICATED`) |
-| **Authorization** | Stealable bearer JWTs + database blacklist queries | Holder-bound **`HCapTokenV3`** + offline WASM attenuation + **512-byte `CCBF`** revocation |
-| **AI Agent Safety** | Fragile regex / prompt-engineering filters | Wire-level **`Tainted<T>` (`0x05`)** quarantine + Ed25519 **Human Enclave (`0x04`)** |
+**HyperII v3.0.0 works like dropping a single unified, cryptographically verified communication engine into your application boundary:**
+- **For non-technical evaluators and leaders:** Think of HyperII like replacing ordinary paper mail (where anyone who intercepts the envelope can photocopy an employee badge, replay a payment instruction twice, or sneak a forged instruction past an AI assistant) with a **quantum-sealed armored courier** that verifies sender identity, prevents duplicate charges, honors instant global kill switches, and demands a human supervisor's cryptographic signature before any destructive action executes.
+- **For senior systems architects:** HyperII consolidates five orthogonal security and transport invariants into one **`#![forbid(unsafe_code)]` Rust core** (12 crates, MSRV `1.93`) compiled identically for **native backends (`cargo add hyperii`)** and **browser WebAssembly (`npm install @hyperii/client`)**.
 
 ---
 
-## 2. How a Request Travels Through HyperII
+## 2. The Problem With Modern Stitched API Stacks
+
+Today, most production teams must stitch together **four completely separate infrastructure layers** just to approximate baseline enterprise safety:
+
+| Legacy Layer | Typical Bolted-On Tools | Where Real-World Breaches & Outages Happen |
+| :--- | :--- | :--- |
+| **1. Transport Secrecy** | Nginx / Envoy TLS 1.3 + classical ECDHE | Traffic terminates to plaintext JSON inside internal meshes and proxies; classical TLS captures remain exposed to *"harvest now, decrypt later"* quantum decryption. |
+| **2. Serialization & QoS** | REST/JSON, GraphQL, or gRPC/Protobuf + custom queues | Heap-heavy JSON parsing causes GC latency spikes; a single 50 MiB bulk export starves interactive user requests and control traffic on shared queues. |
+| **3. Replay & Idempotency** | Hand-rolled Redis `SETNX` locks + database unique constraints | One forgotten endpoint allows flaky mobile retries or intentional retry storms to double-charge payments or create duplicate records. |
+| **4. Identity, Auth & AI Safety** | OAuth2 / Bearer JWTs + DB blacklists + regex prompt filters | Stolen bearer JWTs replay cleanly from any attacker host until TTL expiry; revocation requires slow DB lookups; regex AI filters fail against benign phrasing and TOCTOU parameter swaps. |
+
+When **even one route** forgets one middleware hook, the entire security posture collapses. HyperII moves all five guarantees **down onto the wire boundary** so no route can opt out by accident.
+
+---
+
+## 3. Architecture Comparison — Legacy Multi-Stack vs. HyperII v3.0
 
 <div class="h2-flow-box">
-Browser (@hyperii/client WASM) or Rust Client
-   │
-   ├─ 1. Establish X-Wing (ML-KEM-768 + X25519) Post-Quantum Session
-   ├─ 2. Pack binary HES-Aligned v3 payload + CPCP lane (P0..P3) + FLIP lease key
-   ├─ 3. Seal frame with ChaCha20-Poly1305 AEAD (16B header + 16B Poly1305 tag)
-   ▼
-HyperII Rust Server (crates/hyperii)
-   ├─ Layer 1: Verify AEAD tag (tamper → AEAD_TAG_FAIL)
-   ├─ Layer 2: Check 64-pkt anti-replay window (REPLAY_DROPPED) & FLIP lease (FLIP_DEDUPLICATED)
-   ├─ Layer 3: Zero-copy HES bounds check & CPCP priority dispatch
-   ├─ Layer 4: Verify HgeiV3 holder binding (HCAP_HOLDER_MISMATCH) & 512B CCBF (HCAP_REVOKED_CCBF)
-   ├─ Layer 5: Enforce Tainted&lt;T&gt; provenance (0x05) & Human Enclave Ed25519 signature (0x04)
-   ▼
-Your Business Logic & Database (PostgreSQL, SQLite, etc.) — receives only verified, safe inputs
+LEGACY STITCHED API STACK (4+ Disconnected Middleware Layers)
+══════════════════════════════════════════════════════════════════════════════
+Client (JSON + Bearer JWT)
+  ──▶ Edge TLS Proxy (plaintext JSON after termination)
+        ──▶ API Gateway / JWT Middleware (stolen token still valid until TTL)
+              ──▶ Redis Idempotency Lock (easy to miss on new endpoints)
+                    ──▶ App JSON Parser + Ad-hoc AI Regex Filter (bypassable)
+                          ──▶ Business Logic & Database
+
+HYPERII v3.0.0 UNIFIED SINGLE-WIRE ENVELOPE (5 Enforced Wire Layers)
+══════════════════════════════════════════════════════════════════════════════
+Client (@hyperii/client WASM or Rust hyperii)
+  ──▶ [Single 32B-Overhead X-Wing + ChaCha20-Poly1305 Encrypted Binary Frame]
+        ├─ L1: X-Wing (ML-KEM-768 + X25519) + AEAD Tag      ──▶ AEAD_TAG_FAIL
+        ├─ L2: 64-Pkt Anti-Replay + BLAKE3 FLIP Lease       ──▶ REPLAY_DROPPED / FLIP_DEDUPLICATED
+        ├─ L3: HES-Aligned v3 Zero-Copy + 4-Tier CPCP Lanes ──▶ Bounded O(1) Heap
+        ├─ L4: HgeiV3 Holder-Bound HCapTokenV3 + 512B CCBF  ──▶ HCAP_HOLDER_MISMATCH / HCAP_REVOKED_CCBF
+        └─ L5: Wire Tainted&lt;T&gt; (0x05) + Human Enclave (0x04)──▶ 0x05 / 0x04
+              ▼
+        Application Handler &amp; Database (PostgreSQL, SQLite, etc.) — Verified Inputs Only
 </div>
 
-### What Happens When Something Goes Wrong?
-Every rejection in HyperII is **deterministic, explicit, and constant-time**—no vague `500 Internal Server Error` stack traces or silent data corruption. Each layer emits a dedicated, documented error signal in the [Error Reference Explorer](/05-errors/).
+---
+
+## 4. End-to-End Request Lifecycle Walkthrough
+
+Follow a single real API call—for example, an AI-assisted finance or editorial workflow executing a state-changing mutation—from click to database commit:
+
+1. **Client Framing (`@hyperii/client` WASM or Rust `hyperii`):** The browser WebAssembly module (or Rust client) constructs an 8/64-byte aligned **HES-Aligned v3** binary payload matching the service's `.hcs` contract, assigns its **CPCP priority lane** (`P0` Control, `P1` Realtime RPC, `P2` Interactive, `P3` Bulk), attaches its `HCapTokenV3` capability proof and `FLIP` lease metadata, and seals the frame with directional **ChaCha20-Poly1305 AEAD** keys established during the **X-Wing (`ML-KEM-768 + X25519`)** handshake. Total wire overhead is exactly **`32 bytes`** (`16 B` compact header + `16 B` Poly1305 tag).
+2. **Layer 1 — Cryptographic Verification:** The server verifies the Poly1305 tag in constant time before parsing a single byte of payload. Any 1-bit modification anywhere in the header or ciphertext fails immediately with [`AEAD_TAG_FAIL`](/05-errors/aead-tag-fail/).
+3. **Layer 2 — Replay & Idempotency Gate (`FLIP`):** The 64-packet sliding anti-replay window rejects replayed packets immediately with [`REPLAY_DROPPED`](/05-errors/replay-dropped/). For mutations, `FlipGatekeeper` evaluates the `(flipKey, fencingToken, BLAKE3 payload digest)` tuple—coalescing concurrent retry storms and returning cached receipts ([`FLIP_DEDUPLICATED`](/05-errors/flip-deduplicated/)) while rejecting stale zombie writes.
+4. **Layer 3 — Zero-Copy Framing & CPCP Dispatch:** `HesArenaVerifier` validates every binary offset monotonically in a single pass with zero intermediate heap allocations, while the 4-tier **CPCP** scheduler guarantees `P0` control revocations and `P2` interactive clicks are never starved by `P3` bulk exports.
+5. **Layer 4 — Capability Holder Proof & 512-Byte `CCBF` Check:** The server proves the `HCapTokenV3` was issued to the session's self-certifying 256-bit `HgeiV3` keypair (blocking stolen tokens with [`HCAP_HOLDER_MISMATCH`](/05-errors/hcap-holder-mismatch/)) and performs a constant-time O(1) RAM lookup against the fixed **512-byte Cascading Bloom Filter (`CCBF`)** broadcast on `P0` (blocking revoked sessions in sub-millisecond time with [`HCAP_REVOKED_CCBF`](/05-errors/hcap-revoked-ccbf/)).
+6. **Layer 5 — AI Taint Barrier & Human Approval Enclave:** Any untrusted external input arrives wrapped in `Tainted<T>` provenance. Passing it raw into a privileged sink fails deterministically with [`0x05`](/05-errors/0x05-ai-taint/). Destructive operations additionally require an Ed25519 **Human Enclave** signature committing to the exact `(nonce, opId, targetResourceId)`; missing approvals or TOCTOU parameter swaps fail with [`0x04`](/05-errors/0x04-human-enclave/).
+7. **Application Handler Execution:** Only after clearing all five layers does your Rust handler interact with PostgreSQL, SQLite, or downstream services.
 
 ---
 
-## 3. Core Architectural Principles
+## 5. Honest Engineering Innovation Breakdown (`1 + 1 + 3` Model)
 
-### Priority Order: Stability → Quality → Uniqueness
-HyperII's engineering standard prioritizes **#1 Stability** (predictable wire contracts, strict SemVer, zero panics on untrusted bytes), **#2 Quality** (zero compiler/clippy/rustdoc warnings, 389+ release tests, SLSA Level 3 provenance), and **#3 Uniqueness** (post-quantum + capability + AI-safety unification).
+Academic reviewers and principal engineers rightly ask: *What in HyperII is genuinely novel versus proven cryptography?* HyperII is transparent about its engineering design:
 
-### Compile-Time Memory Safety (`#![forbid(unsafe_code)]`)
-All protocol crates—cryptography, framing, transport, routing, contracts, bridge, simulation, and CLI—forbid `unsafe` Rust at the compiler level. `unsafe` is strictly isolated to the C-ABI FFI bridge (`hyperii-ffi`).
-
-### Zero Lock-In & Gradual Adoption
-You do **not** have to rewrite your frontend UI or migrate your database schema to adopt HyperII:
-- Keep **React, Next.js, Vue, Svelte, or plain TypeScript** in the browser—swap only the network transport adapter via `@hyperii/client`.
-- Keep **PostgreSQL, MySQL, SQLite, or MongoDB** on the backend.
-- Terminate standard **TLS 1.3** on **Nginx or Cloudflare** in front of HyperII servers cleanly.
+| Category | Count | HyperII Mechanism | Why It Matters |
+| :--- | :---: | :--- | :--- |
+| **100% Protocol-Native Innovation** | **1** | **Layer 5 Wire `Tainted<T>` Provenance (`0x05`) + Parameter-Committed Ed25519 Human Enclave (`0x04`)** | Moves AI prompt-injection quarantine and anti-TOCTOU human-in-the-loop authorization out of brittle regexes and directly into the binary wire contract. |
+| **Unique Architectural Synthesis** | **1** | **Self-Certifying `HgeiV3` + Offline WASM `HCapTokenV3` Attenuation + 512-Byte O(1) RAM `CCBF` Kill Switch** | Combines holder-bound capabilities, browser-side least-privilege delegation without server roundtrips, and sub-millisecond global revocation in 512 bytes of RAM. |
+| **Hardened Industry Standards Unified on the Wire** | **3** | **1.** Post-TLS Hybrid `X-Wing` (`ML-KEM-768 + X25519`) + RFC 8439 `ChaCha20-Poly1305` AEAD<br/>**2.** Mandatory 64-packet Anti-Replay + BLAKE3 `FLIP` Fenced Idempotency<br/>**3.** Zero-Copy `HES-Aligned v3` Binary Framing + 4-Tier `CPCP` + `.hcs` Contracts | Eliminates the "forgotten middleware" failure mode by unifying battle-tested cryptography, idempotency, and zero-copy framing inside one `#![forbid(unsafe_code)]` Rust engine. |
 
 ---
 
-## 4. What Ships in HyperII v3.0.0 GA
+## 6. Complete HyperII v3.0.0 GA Ecosystem Map
 
-| Artifact | Registry / Distribution | Primary Use |
+HyperII v3.0.0 ships four official, keyless OIDC-verified delivery surfaces so every team can start in minutes:
+
+| Delivery Surface | Official Artifact / Command | Best For |
 | :--- | :--- | :--- |
-| **`hyperii`** *(+ 11 modular sub-crates)* | `crates.io` (`cargo add hyperii`) | Rust servers, microservices, CLI tools, custom gateways |
-| **`@hyperii/client`** | `npmjs.com` (`npm install @hyperii/client`) | Browser WASM + TypeScript & Node.js 20+ ESM clients |
-| **`hyperii init` / `npx @hyperii/client init`** | Built into Rust CLI & npm SDK | Opt-in 4-preset universal starter scaffolder (`web-app`, `api-service`, `tool-cli`, `ai-agent`) |
-| **`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`** | GitHub Container Registry | Hardened distroless non-root OCI gateway image |
-| **`hyperii-ffi`** (`hyperii_v3.h`) | `crates.io` / native `cdylib` | Zero-copy C-ABI bridge for C99, Python, Node.js, and future JVM Panama bindings |
+| **Windows Smart Installer (`.exe`)** | [`HyperII-Setup-v3.0.0-win-x64.exe`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe) | Guided 8-step Windows GUI wizard with live pre-flight check, 6 frontend framework stacks, `@hyperii/client@3.0.0`, and an instant animated **Dynamic HyperII Dashboard** |
+| **12 Modular Rust Crates** | `cargo add hyperii` / `cargo install hyperii-cli` ([crates.io](https://crates.io/crates/hyperii)) | Memory-safe Rust servers, gateways, CLI tools, custom contracts, and C-ABI FFI bindings (`MSRV 1.93`) |
+| **Browser WASM & TypeScript SDK** | `npm install @hyperii/client` / `npx @hyperii/client init` ([npmjs.com](https://www.npmjs.com/package/@hyperii/client)) | Pre-compiled Rust WebAssembly browser driver + opt-in 4-preset universal scaffolder (SLSA Level 3 attested) |
+| **Distroless OCI Container** | `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0` | Hardened non-root production gateway, conformance verifier, and CI runner |
+
+:::tip[Ready to Install?]
+Jump directly to the **[Multi-Path Installation Guide](/02-quickstarts/installation/)** to download the Windows Smart Installer `.exe` or set up HyperII on Windows, Linux, or macOS in under 5 minutes.
+:::
 
 ---
 
-## 5. Recommended Reading Paths
+## 7. Recommended Next Reads
 
-- **New to Rust, Node.js, or Docker?** Start with [Complete Environment Setup & Installation](/02-quickstarts/environment-setup/).
-- **Want to understand the security architecture deeply?** Continue to [Five-Layer Defense Model](/01-overview/five-layer-defense/).
-- **Evaluating HyperII against REST, GraphQL, or gRPC?** Read [Comparison: REST, GraphQL & gRPC](/01-overview/comparison-rest-graphql-grpc/).
-- **Have quick questions?** Browse the [Frequently Asked Questions (FAQ)](/01-overview/faq/) and [Protocol & Security Glossary](/01-overview/glossary/).
+- **Install HyperII now:** [Installation Guide (Windows .exe, CLI, Rust, npm & Docker)](/02-quickstarts/installation/)
+- **Deep security walkthrough:** [Five-Layer Defense Model](/01-overview/five-layer-defense/)
+- **Tradeoffs & symmetric benchmarks:** [Comparison: REST, GraphQL, gRPC & HyperII v3.0](/01-overview/comparison-rest-graphql-grpc/)
+- **Quick answers & terminology:** [Frequently Asked Questions](/01-overview/faq/) · [Protocol & Security Glossary](/01-overview/glossary/)

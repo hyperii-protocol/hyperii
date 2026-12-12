@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "generate:llms": "node scripts/generate-llms-full.mjs",
-    "build": "node scripts/generate-llms-full.mjs && astro build",
+    "generate:llms": "node scripts/generate-ai-assets.mjs",
+    "generate:ai": "node scripts/generate-ai-assets.mjs",
+    "build": "node scripts/generate-ai-assets.mjs && astro build",
     "preview": "astro preview",
     "astro": "astro"
   },

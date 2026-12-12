@@ -20,7 +20,7 @@ If any manifest disagrees with the Git tag, `.github/workflows/release.yml` abor
 - **Major (`3.x` -> `4.x`):** Permitted to introduce incompatible wire header versions or mandatory cryptographic suite transitions.
 - **Minor (`3.0` -> `3.1`):** Strictly additive opcodes, optional contract fields, and backward-compatible feature flags.
 - **Patch (`3.0.0` -> `3.0.1`):** Security fixes, performance optimizations, and bug fixes with zero breaking API or wire changes.
-- **Pre-releases (`3.0.0-rc.N`):** Published to npm under the `next` dist-tag and marked as GitHub Pre-releases while final OIDC & external-consumer soak checks complete.
+- **Pre-releases (`X.Y.Z-rc.N`):** Published to npm under the `next` dist-tag and marked as GitHub Pre-releases while final OIDC & external-consumer soak checks complete.
 
 ## Minimum Supported Rust Version (MSRV)
 

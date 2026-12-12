@@ -1,5 +1,9 @@
 ---
+const WIN_EXE_URL =
+  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe';
+
 const targets = [
+  { id: 'win-exe', label: 'Windows .exe', command: 'HyperII-Setup-v3.0.0-win-x64.exe (8-Step GUI Wizard + 6 Frontend Stacks)', downloadUrl: WIN_EXE_URL },
   { id: 'scaffold', label: 'Quick Scaffold', command: 'npx @hyperii/client init my-app --preset web-app' },
   { id: 'cargo', label: 'Rust', command: 'cargo add hyperii' },
   { id: 'npm', label: 'Web / TS', command: 'npm install @hyperii/client' },
@@ -14,10 +18,10 @@ const targets = [
         type="button"
         role="tab"
         id={`h2-tab-${t.id}`}
-        class={`h2-install-tab h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
-        aria-selected={idx === 0 ? 'true' : 'false'}
+        class={`h2-install-tab h2-btn-touch ${idx === 1 ? 'is-active' : ''}`}
+        aria-selected={idx === 1 ? 'true' : 'false'}
         aria-controls={`h2-panel-${t.id}`}
-        tabindex={idx === 0 ? '0' : '-1'}
+        tabindex={idx === 1 ? '0' : '-1'}
         data-install-tab={t.id}
       >
         {t.label}
@@ -31,28 +35,42 @@ const targets = [
       role="tabpanel"
       aria-labelledby={`h2-tab-${t.id}`}
       class="h2-install-panel"
-      hidden={idx !== 0}
+      hidden={idx !== 1}
       data-install-panel={t.id}
     >
       <code class="h2-install-code">
-        <span class="h2-install-prefix" aria-hidden="true">$</span>
+        <span class="h2-install-prefix" aria-hidden="true">{t.downloadUrl ? '↓' : '$'}</span>
         <span class="h2-install-text">{t.command}</span>
       </code>
-      <button
-        type="button"
-        class="h2-copy-btn h2-btn-touch"
-        data-copy-value={t.command}
-        aria-label={`Copy ${t.label} install command`}
-      >
-        <svg class="h2-icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-        </svg>
-        <svg class="h2-icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-        <span class="h2-copy-label">Copy</span>
-      </button>
+      {t.downloadUrl ? (
+        <a
+          href={t.downloadUrl}
+          rel="noopener noreferrer"
+          class="h2-copy-btn h2-btn-touch h2-dl-btn"
+          aria-label="Download HyperII v3.0.0 Smart Windows Installer"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+          <span>Download .exe</span>
+        </a>
+      ) : (
+        <button
+          type="button"
+          class="h2-copy-btn h2-btn-touch"
+          data-copy-value={t.command}
+          aria-label={`Copy ${t.label} install command`}
+        >
+          <svg class="h2-icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <svg class="h2-icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span class="h2-copy-label">Copy</span>
+        </button>
+      )}
     </div>
   ))}
 </div>

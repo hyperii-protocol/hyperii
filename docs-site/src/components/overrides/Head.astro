@@ -4,6 +4,8 @@ import { HYPERII_FAQ_ITEMS } from '../../data/faqData';
 
 const SITE_URL = 'https://hyperii.pages.dev';
 const OG_IMAGE_URL = `${SITE_URL}/og-card.png`;
+const WIN_EXE_URL =
+  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe';
 
 const { starlightRoute } = Astro.locals;
 const entry = starlightRoute.entry;
@@ -19,6 +21,14 @@ const canonicalUrl = `${SITE_URL}${pathname === '//' ? '/' : pathname}`;
 const isHome = pathname === '/' || entry.id === 'index';
 const isFaq = pathname === '/01-overview/faq/';
 
+const cleanSlug = pathname.replace(/^\/|\/$/g, '');
+const INDEX_SLUGS = new Set(['01-overview', '05-errors']);
+const rawMarkdownUrl = isHome
+  ? `${SITE_URL}/raw/index.md`
+  : INDEX_SLUGS.has(cleanSlug)
+    ? `${SITE_URL}/raw/${cleanSlug}/index.md`
+    : `${SITE_URL}/raw/${cleanSlug}.md`;
+
 const SECTION_LABELS: Record<string, { name: string; path: string; topics: string[] }> = {
   '01-overview': {
     name: 'Overview',
@@ -27,8 +37,8 @@ const SECTION_LABELS: Record<string, { name: string; path: string; topics: strin
   },
   '02-quickstarts': {
     name: 'Quickstarts',
-    path: '/02-quickstarts/environment-setup/',
-    topics: ['Rust API Server', 'WebAssembly TypeScript SDK', 'Project Scaffolder', 'Docker GHCR'],
+    path: '/02-quickstarts/installation/',
+    topics: ['Windows Smart Installer', 'Rust API Server', 'WebAssembly TypeScript SDK', 'Project Scaffolder', 'Docker GHCR'],
   },
   '03-guides': {
     name: 'Engineering Guides',
@@ -113,7 +123,8 @@ if (isHome) {
         programmingLanguage: ['Rust', 'TypeScript', 'WebAssembly'],
         license: 'https://opensource.org/licenses/MIT',
         codeRepository: 'https://github.com/hyperii-protocol/hyperii',
-        downloadUrl: 'https://crates.io/crates/hyperii',
+        downloadUrl: WIN_EXE_URL,
+        installUrl: `${SITE_URL}/02-quickstarts/installation/`,
         author: { '@id': `${SITE_URL}/#organization` },
         offers: {
           '@type': 'Offer',
@@ -213,6 +224,8 @@ if (isHome) {
 
 <Default {...Astro.props} />
 
+<link rel="alternate" type="text/markdown" href={rawMarkdownUrl} title="Markdown version for AI agents" />
+<link rel="alternate" type="application/json" href={`${SITE_URL}/ai-manifest.json`} title="HyperII AI Documentation Manifest" />
 <meta property="og:image" content={OG_IMAGE_URL} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
