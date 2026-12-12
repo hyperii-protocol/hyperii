@@ -1,0 +1,433 @@
+<Window x:Class="HyperII.Installer.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HyperII v3.0.0 Smart Setup"
+        Width="760" Height="550"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="#FFFFFF"
+        FontFamily="Segoe UI"
+        Icon="pack://application:,,,/Assets/hyperii.ico">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="1" />
+            <RowDefinition Height="54" />
+        </Grid.RowDefinitions>
+
+        <!-- MAIN BODY: Switches between Split Branding Layout (Steps 1 & 8) and Classic Header+Body (Steps 2-7) -->
+        <Grid Grid.Row="0">
+            <!-- =============== STEP 1: WELCOME (SPLIT BRANDING) =============== -->
+            <Grid x:Name="Step1Panel" Visibility="Visible">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="206" />
+                    <ColumnDefinition Width="2" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="#06070D">
+                    <Grid Margin="14,22,14,18">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Image Grid.Row="0" Source="pack://application:,,,/Assets/hyperii-logo-dark.png"
+                               Stretch="Uniform" MaxHeight="165" Margin="0,6,0,12" />
+
+                        <StackPanel Grid.Row="1" VerticalAlignment="Top" Margin="4,6,4,0">
+                            <Border Background="#0F172A" BorderBrush="#1D6BFF" BorderThickness="1" Padding="8,4" HorizontalAlignment="Left">
+                                <TextBlock Text="v3.0.0 GA · OFFICIAL" Foreground="#38BDF8" FontSize="10.5" FontWeight="Bold" />
+                            </Border>
+                            <TextBlock Text="Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication"
+                                       Foreground="#94A3B8" FontSize="11.5" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="17" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Margin="4,0">
+                            <Border x:Name="WelcomeAdminBadge" Background="#0C1F17" BorderBrush="#22C55E" BorderThickness="1" Padding="8,6">
+                                <TextBlock x:Name="WelcomeAdminText" Text="✓ Administrator Elevated" Foreground="#86EFAC" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <TextBlock Text="MIT / Apache-2.0 Dual License" Foreground="#64748B" FontSize="10" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Background="{StaticResource AngledAccentBrush}" />
+
+                <StackPanel Grid.Column="2" Margin="28,28,28,20">
+                    <TextBlock Text="Welcome to the HyperII v3.0.0 Smart Setup Wizard"
+                               FontSize="20" FontWeight="Bold" Foreground="#0F172A" TextWrapping="Wrap" />
+                    <TextBlock Text="This wizard will provision a production-ready HyperII v3.0.0 workspace on your computer—including post-quantum wire contracts, official Rust/WASM SDKs, and an optional modern frontend."
+                               FontSize="13" Foreground="#334155" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="20" />
+
+                    <Border Background="#F8FAFC" BorderBrush="#DCE3EE" BorderThickness="1" Padding="14,12" Margin="0,18,0,0">
+                        <StackPanel>
+                            <TextBlock Text="What this Smart Installer configures:" FontWeight="SemiBold" FontSize="12.5" Foreground="#0F172A" Margin="0,0,0,8" />
+                            <TextBlock Text="• Official HyperII v3.0.0 Rust backend workspace &amp; .hcs contracts" FontSize="12" Foreground="#334155" Margin="0,2" />
+                            <TextBlock Text="• Official @hyperii/client@3.0.0 Browser WebAssembly &amp; TypeScript SDK" FontSize="12" Foreground="#334155" Margin="0,2" />
+                            <TextBlock Text="• Optional frontend/ stack (React, Next.js, Vue 3, Nuxt 3, Angular, Svelte)" FontSize="12" Foreground="#334155" Margin="0,2" />
+                            <TextBlock Text="• Custom animated HyperII Dynamic Dashboard wired for instant verification" FontSize="12" Foreground="#334155" Margin="0,2" />
+                            <TextBlock Text="• Optional global hyperii-cli installation &amp; Windows System PATH registration" FontSize="12" Foreground="#334155" Margin="0,2" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Click Next to review the license agreement and run the live system pre-flight check."
+                               FontSize="12.5" Foreground="#475569" Margin="0,22,0,0" />
+                </StackPanel>
+            </Grid>
+
+            <!-- =============== STEPS 2–7 CONTAINER (CLASSIC HEADER + CONTENT) =============== -->
+            <Grid x:Name="InnerStepsHost" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="66" />
+                    <RowDefinition Height="2" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Classic White Header Strip with Official Logo -->
+                <Grid Grid.Row="0" Background="#FFFFFF">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="22,0,12,0">
+                        <TextBlock x:Name="HeaderTitle" Text="License Agreement &amp; Pre-Flight" FontSize="15.5" FontWeight="Bold" Foreground="#0F172A" />
+                        <TextBlock x:Name="HeaderSubtitle" Text="Please review the license terms and system readiness before continuing." FontSize="12" Foreground="#475569" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <Image Grid.Column="1" Source="pack://application:,,,/Assets/hyperii-logo-light.png"
+                           Height="42" Stretch="Uniform" Margin="0,0,18,0" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="1" Background="{StaticResource AngledAccentBrush}" />
+
+                <!-- Inner Step Pages -->
+                <Grid Grid.Row="2" Background="#F9FAFB">
+                    <!-- STEP 2: LICENSE & PRE-FLIGHT -->
+                    <Grid x:Name="Step2Panel" Visibility="Collapsed" Margin="22,14,22,12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="130" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBox x:Name="LicenseTextBox" Grid.Row="0" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                                 TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" Background="#FFFFFF"
+                                 BorderBrush="#CBD5E1" Padding="8" />
+
+                        <CheckBox x:Name="AcceptLicenseCheck" Grid.Row="1" Content="I accept the terms of the dual Apache-2.0 OR MIT License Agreement"
+                                  FontWeight="SemiBold" FontSize="12.5" Foreground="#0F172A" Margin="0,10,0,10"
+                                  Checked="OnLicenseChanged" Unchecked="OnLicenseChanged" />
+
+                        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="System Pre-Flight Readiness" FontWeight="Bold" FontSize="12" Foreground="#0F172A" />
+                                    <Button x:Name="RefreshPreflightBtn" Content="Re-scan" DockPanel.Dock="Right"
+                                            Style="{StaticResource WizardSecondaryBtn}" Height="22" MinWidth="68" FontSize="11"
+                                            Click="OnRefreshPreflightClick" />
+                                </DockPanel>
+                                <DataGrid x:Name="PreflightGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="#FFFFFF"
+                                          BorderThickness="0" RowHeight="23" FontSize="11.5">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Component" Binding="{Binding Name}" Width="165" />
+                                        <DataGridTextColumn Header="Status" Binding="{Binding StatusBadge}" Width="95" />
+                                        <DataGridTextColumn Header="Detected Version / Details" Binding="{Binding VersionOrStatus}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel x:Name="WingetFixPanel" Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                            <TextBlock Text="Auto-install missing via winget:" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <CheckBox x:Name="AutoNodeCheck" Content="Node.js LTS" Margin="0,0,12,0" FontSize="11.5" Visibility="Collapsed" />
+                            <CheckBox x:Name="AutoRustCheck" Content="Rustup" Margin="0,0,12,0" FontSize="11.5" Visibility="Collapsed" />
+                            <CheckBox x:Name="AutoGitCheck" Content="Git" FontSize="11.5" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- STEP 3: SMART PROJECT SURVEY -->
+                    <ScrollViewer x:Name="Step3Panel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="22,14,22,12">
+                        <StackPanel>
+                            <TextBlock Text="1. What are you building with HyperII v3.0.0?" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" Margin="0,0,0,6" />
+                            <UniformGrid Columns="2" Margin="0,0,0,12">
+                                <RadioButton x:Name="SurveyWebAppRadio" GroupName="UseCase" IsChecked="True" Margin="0,3,8,3"
+                                             Content="Full-Stack Web Application (Rust + Frontend)" Checked="OnSurveyChanged" />
+                                <RadioButton x:Name="SurveyApiRadio" GroupName="UseCase" Margin="0,3,0,3"
+                                             Content="Headless API Microservice (Rust Backend Only)" Checked="OnSurveyChanged" />
+                                <RadioButton x:Name="SurveyAiRadio" GroupName="UseCase" Margin="0,3,8,3"
+                                             Content="AI Agent / Enclave App (Layer 5 Taint + HITL)" Checked="OnSurveyChanged" />
+                                <RadioButton x:Name="SurveyCliRadio" GroupName="UseCase" Margin="0,3,0,3"
+                                             Content="CLI / Automation Tool (Client &amp; Rust SDK)" Checked="OnSurveyChanged" />
+                            </UniformGrid>
+
+                            <TextBlock Text="2. Setup Mode" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" Margin="0,4,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <RadioButton x:Name="ModeRecommendedRadio" GroupName="SetupMode" IsChecked="True" Margin="0,0,22,0"
+                                             Content="Recommended (Apply smart defaults automatically)" Checked="OnSurveyChanged" />
+                                <RadioButton x:Name="ModeCustomRadio" GroupName="SetupMode"
+                                             Content="Custom (Manually configure every component)" Checked="OnSurveyChanged" />
+                            </StackPanel>
+
+                            <TextBlock Text="3. Security &amp; Interactive Dashboard Profile" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" Margin="0,4,0,6" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <RadioButton x:Name="ProfileFullDemoRadio" GroupName="DemoProfile" IsChecked="True" Margin="0,0,22,0"
+                                             Content="Full Interactive Verification Pack (Recommended)" Checked="OnSurveyChanged" />
+                                <RadioButton x:Name="ProfileStandardRadio" GroupName="DemoProfile"
+                                             Content="Standard Clean Starter" Checked="OnSurveyChanged" />
+                            </StackPanel>
+
+                            <Border Background="#0B0F1A" BorderBrush="#1D6BFF" BorderThickness="1" Padding="14,12">
+                                <StackPanel>
+                                    <TextBlock Text="SMART SURVEY RECOMMENDATION" Foreground="#38BDF8" FontSize="10.5" FontWeight="Bold" />
+                                    <TextBlock x:Name="SurveyPreviewText" Foreground="#F1F5F9" FontSize="12.5" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                    <TextBlock Text="You can override any recommended option in the next steps." Foreground="#94A3B8" FontSize="11" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- STEP 4: SELECT COMPONENTS & OPTIONAL FEATURES -->
+                    <ScrollViewer x:Name="Step4Panel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="22,14,22,12">
+                        <StackPanel>
+                            <TextBlock Text="Select the HyperII v3.0.0 components to install into your workspace:" FontSize="12.5" Foreground="#334155" Margin="0,0,0,10" />
+
+                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" Padding="14,12">
+                                <StackPanel>
+                                    <CheckBox x:Name="CompCoreCheck" IsChecked="True" IsEnabled="False" Margin="0,4"
+                                              Content="HyperII v3.0.0 Core Project Layout &amp; .hcs Contracts (Required)" FontWeight="SemiBold" />
+                                    <CheckBox x:Name="CompRustBackendCheck" IsChecked="True" Margin="0,5"
+                                              Content="Rust Backend Starter Workspace (hyperii = &quot;3.0.0&quot;)" />
+                                    <CheckBox x:Name="CompClientSdkCheck" IsChecked="True" Margin="0,5"
+                                              Content="Official @hyperii/client@3.0.0 Browser WASM &amp; TypeScript SDK" />
+                                    <CheckBox x:Name="CompSecurityMetaCheck" IsChecked="True" Margin="0,5"
+                                              Content="5-Layer Defense Inspection Profile Metadata (hyperii.defense.profile.json)" />
+                                    <Separator Margin="0,8" />
+                                    <CheckBox x:Name="CompGlobalCliCheck" IsChecked="False" Margin="0,5"
+                                              Content="Install Global hyperii-cli &amp; Register System PATH (Requires Admin)" />
+                                    <CheckBox x:Name="CompDesktopShortcutCheck" IsChecked="False" Margin="0,5"
+                                              Content="Create Desktop Shortcut to Generated Project Workspace" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Note: All packages are fetched directly from official public registries (crates.io / npmjs.com) at v3.0.0 GA."
+                                       FontSize="11.5" Foreground="#64748B" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- STEP 5: DESTINATION FOLDER & PROJECT IDENTITY -->
+                    <StackPanel x:Name="Step5Panel" Visibility="Collapsed" Margin="22,16,22,12">
+                        <TextBlock Text="Project Name (lowercase letters, numbers, and hyphens)" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" />
+                        <TextBox x:Name="ProjectNameBox" Height="30" VerticalContentAlignment="Center" Padding="8,0"
+                                 FontFamily="Consolas" FontSize="13" Margin="0,6,0,14" Text="my-hyperii-app"
+                                 TextChanged="OnDestinationChanged" />
+
+                        <TextBlock Text="Parent Destination Folder" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" />
+                        <DockPanel Margin="0,6,0,14">
+                            <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource WizardSecondaryBtn}"
+                                    Margin="8,0,0,0" Click="OnBrowseFolderClick" />
+                            <TextBox x:Name="BaseDirBox" Height="30" VerticalContentAlignment="Center" Padding="8,0"
+                                     FontSize="12.5" TextChanged="OnDestinationChanged" />
+                        </DockPanel>
+
+                        <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="Resolved Project Directory:" FontSize="11" FontWeight="Bold" Foreground="#475569" />
+                                <TextBlock x:Name="ResolvedPathText" FontFamily="Consolas" FontSize="12.5" Foreground="#0F172A"
+                                           TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <CheckBox x:Name="AllowOverwriteCheck" Content="Allow installing into an existing non-empty destination folder (--force)"
+                                  FontSize="12" Margin="0,12,0,0" Checked="OnDestinationChanged" Unchecked="OnDestinationChanged" />
+
+                        <Border x:Name="DestValidationBorder" Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1"
+                                Padding="10,8" Margin="0,12,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="DestValidationText" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- STEP 6: OPTIONAL FRONTEND FOLDER & STACK SELECTION -->
+                    <ScrollViewer x:Name="Step6Panel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="22,12,22,12">
+                        <StackPanel>
+                            <CheckBox x:Name="IncludeFrontendCheck" IsChecked="True" FontWeight="Bold" FontSize="13"
+                                      Content="Create a dedicated frontend/ folder and install a modern web framework"
+                                      Checked="OnFrontendToggleChanged" Unchecked="OnFrontendToggleChanged" />
+
+                            <Border x:Name="FrontendOptionsPanel" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1"
+                                    Padding="14,12" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Frontend Framework" FontWeight="Bold" FontSize="12" Foreground="#0F172A" Margin="0,0,0,6" />
+                                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                                        <RadioButton x:Name="FwReactVite" GroupName="Fw" Content="React + Vite" IsChecked="True" Margin="0,3" Checked="OnFrameworkChanged" />
+                                        <RadioButton x:Name="FwNextJs" GroupName="Fw" Content="React + Next.js" Margin="0,3" Checked="OnFrameworkChanged" />
+                                        <RadioButton x:Name="FwVueVite" GroupName="Fw" Content="Vue 3 + Vite" Margin="0,3" Checked="OnFrameworkChanged" />
+                                        <RadioButton x:Name="FwNuxt3" GroupName="Fw" Content="Nuxt 3" Margin="0,3" Checked="OnFrameworkChanged" />
+                                        <RadioButton x:Name="FwAngular" GroupName="Fw" Content="Angular + TS" Margin="0,3" Checked="OnFrameworkChanged" />
+                                        <RadioButton x:Name="FwSvelteVite" GroupName="Fw" Content="Svelte + Vite" Margin="0,3" Checked="OnFrameworkChanged" />
+                                    </UniformGrid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Styling System" FontWeight="Bold" FontSize="12" Foreground="#0F172A" Margin="0,0,0,5" />
+                                            <RadioButton x:Name="StyleTailwind" GroupName="Style" Content="Tailwind CSS" IsChecked="True" Margin="0,2" />
+                                            <RadioButton x:Name="StyleModernCss" GroupName="Style" Content="Modern Custom CSS" Margin="0,2" />
+                                            <RadioButton x:Name="StyleCssModules" GroupName="Style" Content="CSS Modules" Margin="0,2" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="Language" FontWeight="Bold" FontSize="12" Foreground="#0F172A" Margin="0,0,0,5" />
+                                            <RadioButton x:Name="LangTs" GroupName="Lang" Content="TypeScript (Recommended)" IsChecked="True" Margin="0,2" />
+                                            <RadioButton x:Name="LangJs" GroupName="Lang" Content="JavaScript" Margin="0,2" />
+                                            <TextBlock x:Name="AngularTsNote" Text="Angular enforces TypeScript automatically."
+                                                       FontSize="11" Foreground="#1D6BFF" Margin="0,4,0,0" Visibility="Collapsed" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Separator Margin="0,4,0,10" />
+                                    <CheckBox x:Name="InjectDashboardCheck" IsChecked="True" FontWeight="SemiBold"
+                                              Content="Replace default framework landing page with the animated HyperII Dynamic Dashboard" />
+                                    <TextBlock Text="Installs @hyperii/client@3.0.0 and replaces the starter screen with an Obsidian + Angled Blue × Evil Purple 5-layer diagnostics view."
+                                               FontSize="11" Foreground="#64748B" Margin="20,3,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- STEP 7: READY TO INSTALL & LIVE PROGRESS -->
+                    <Grid x:Name="Step7Panel" Visibility="Collapsed" Margin="22,14,22,12">
+                        <!-- Pre-Install Confirmation Summary -->
+                        <StackPanel x:Name="ReadySummaryView" Visibility="Visible">
+                            <TextBlock Text="Review your installation settings below and click Install to begin provisioning:"
+                                       FontSize="12.5" Foreground="#334155" Margin="0,0,0,10" />
+                            <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" Padding="14,12">
+                                <TextBox x:Name="ReadySummaryText" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                         FontFamily="Consolas" FontSize="12" Foreground="#0F172A" TextWrapping="Wrap"
+                                         Height="240" VerticalScrollBarVisibility="Auto" />
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Active Installation Progress View -->
+                        <Grid x:Name="LiveProgressView" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,2,0,6">
+                                <TextBlock x:Name="ProgressPhaseText" Text="Preparing installation..." FontWeight="Bold" FontSize="13.5" Foreground="#0F172A" />
+                                <TextBlock x:Name="ProgressPercentText" DockPanel.Dock="Right" Text="0%" FontWeight="Bold" FontSize="13.5" Foreground="#1D6BFF" />
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Height="14" Background="#E2E8F0" BorderBrush="#CBD5E1" BorderThickness="1">
+                                <ProgressBar x:Name="InstallProgressBar" Minimum="0" Maximum="100" Value="0"
+                                             Foreground="{StaticResource AngledAccentBrush}" Background="Transparent" BorderThickness="0" />
+                            </Border>
+
+                            <DockPanel Grid.Row="2" Margin="0,8,0,8">
+                                <TextBlock x:Name="ProgressActionText" Text="Initializing provisioner..." FontSize="12" Foreground="#475569" VerticalAlignment="Center" />
+                                <ToggleButton x:Name="ShowDetailsToggle" DockPanel.Dock="Right" Content="Show details"
+                                              Padding="10,3" FontSize="11.5" Cursor="Hand" IsChecked="True"
+                                              Checked="OnToggleDetails" Unchecked="OnToggleDetails" />
+                            </DockPanel>
+
+                            <TextBox x:Name="LiveLogConsole" Grid.Row="3" IsReadOnly="True"
+                                     Background="#06070D" Foreground="#E2E8F0" BorderBrush="#1E293B"
+                                     FontFamily="Consolas" FontSize="11.5" Padding="10"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     TextWrapping="NoWrap" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- =============== STEP 8: SETUP COMPLETE (SPLIT BRANDING) =============== -->
+            <Grid x:Name="Step8Panel" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="206" />
+                    <ColumnDefinition Width="2" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="#06070D">
+                    <Grid Margin="14,22,14,18">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Image Grid.Row="0" Source="pack://application:,,,/Assets/hyperii-logo-dark.png"
+                               Stretch="Uniform" MaxHeight="165" Margin="0,6,0,12" />
+                        <StackPanel Grid.Row="1" Margin="4,6">
+                            <Border x:Name="FinishStatusBadge" Background="#0C1F17" BorderBrush="#22C55E" BorderThickness="1" Padding="8,5">
+                                <TextBlock x:Name="FinishStatusBadgeText" Text="✓ SETUP VERIFIED" Foreground="#86EFAC" FontSize="11" FontWeight="Bold" />
+                            </Border>
+                            <TextBlock Text="HyperII v3.0.0 GA workspace provisioned cleanly." Foreground="#94A3B8" FontSize="11.5" TextWrapping="Wrap" Margin="0,12,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Text="https://hyperii.pages.dev/" Foreground="#38BDF8" FontSize="11" Margin="4,0" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Background="{StaticResource AngledAccentBrush}" />
+
+                <StackPanel Grid.Column="2" Margin="28,24,28,18">
+                    <TextBlock x:Name="FinishTitle" Text="Completing the HyperII v3.0.0 Smart Setup"
+                               FontSize="19" FontWeight="Bold" Foreground="#0F172A" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FinishSubtitle" FontSize="12.5" Foreground="#334155" TextWrapping="Wrap" Margin="0,8,0,12" />
+
+                    <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Padding="12,10" MaxHeight="165">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="MilestonesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="#0F172A" Margin="0,2" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+
+                    <StackPanel x:Name="PostActionsPanel" Margin="0,16,0,0">
+                        <TextBlock Text="Post-Install Actions:" FontWeight="Bold" FontSize="12" Foreground="#0F172A" Margin="0,0,0,6" />
+                        <CheckBox x:Name="ActionOpenExplorerCheck" IsChecked="True" Content="Open project folder in File Explorer" Margin="0,3" FontSize="12.5" />
+                        <CheckBox x:Name="ActionOpenVsCodeCheck" IsChecked="False" Content="Open workspace in Visual Studio Code" Margin="0,3" FontSize="12.5" />
+                        <CheckBox x:Name="ActionLaunchDevCheck" IsChecked="False" Content="Start frontend dev server (npm run dev) &amp; open HyperII Dashboard" Margin="0,3" FontSize="12.5" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- HORIZONTAL DIVIDER -->
+        <Border Grid.Row="1" Background="{StaticResource HairlineBorder}" />
+
+        <!-- CLASSIC WINDOWS SETUP FOOTER BAR -->
+        <Grid Grid.Row="2" Background="{StaticResource WizardFooterBg}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock x:Name="FooterStepIndicator" Grid.Column="0" Text="Step 1 of 8  ·  HyperII v3.0.0 Smart Windows Installer"
+                       VerticalAlignment="Center" Margin="20,0,0,0" FontSize="11.5" Foreground="#64748B" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                <Button x:Name="BackBtn" Content="&lt; Back" Style="{StaticResource WizardSecondaryBtn}" Margin="0,0,8,0" Click="OnBackClick" />
+                <Button x:Name="NextBtn" Content="Next &gt;" Style="{StaticResource WizardPrimaryBtn}" Margin="0,0,14,0" Click="OnNextClick" />
+                <Button x:Name="CancelBtn" Content="Cancel" Style="{StaticResource WizardSecondaryBtn}" Click="OnCancelClick" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
