@@ -259,4 +259,39 @@ public sealed class InstallerUnitTests
             if (Directory.Exists(tempFrontend)) Directory.Delete(tempFrontend, true);
         }
     }
+
+    [Fact]
+    public void DriveSpaceInfo_ReportsValidVolumeMetricsForSystemTempPath()
+    {
+        var info = EnvironmentInspector.GetDriveSpaceInfo(Path.GetTempPath(), 64L * 1024L * 1024L);
+        Assert.NotNull(info);
+        Assert.True(info!.TotalBytes > 0);
+        Assert.True(info.AvailableBytes > 0);
+        Assert.False(string.IsNullOrWhiteSpace(info.FormattedAvailable));
+        Assert.InRange(info.UsedPercent, 0.0, 100.0);
+    }
+
+    [Fact]
+    public void InstallPlan_ComputesEstimatedSizeAndWorkspaceTreePreview()
+    {
+        var plan = new InstallPlan
+        {
+            ProjectName = "enterprise-edge",
+            IncludeFrontend = true,
+            FrontendFramework = FrontendFramework.NextJs,
+            Styling = StylingOption.TailwindCss,
+            InjectHyperIIDashboard = true,
+            InstallRustBackend = true,
+            InstallSecurityMetadata = true
+        };
+
+        Assert.True(plan.EstimatedSizeMb >= 350);
+        Assert.True(plan.SelectedComponentCount >= 5);
+
+        var tree = plan.BuildWorkspaceTreePreview();
+        Assert.Contains("enterprise-edge/", tree);
+        Assert.Contains("contracts/app.hcs", tree);
+        Assert.Contains("hyperii.install.manifest.json", tree);
+        Assert.Contains("React + Next.js + Dynamic HyperII Dashboard", tree);
+    }
 }

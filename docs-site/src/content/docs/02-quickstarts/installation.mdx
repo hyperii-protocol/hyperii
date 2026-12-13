@@ -27,9 +27,9 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
 
 <div class="h2-download-card">
   <div class="h2-download-meta">
-    <span class="h2-download-badge">OFFICIAL WINDOWS INSTALLER · v3.0.0 GA</span>
+    <span class="h2-download-badge">OFFICIAL WINDOWS INSTALLER · v3.0.0 GA · 60.09 MB</span>
     <strong>HyperII-Setup-v3.0.0-win-x64.exe</strong>
-    <p>Standalone 64-bit Windows Setup Wizard · Self-contained .NET 9 Desktop · UAC Administrator Elevated · Dual MIT / Apache-2.0</p>
+    <p>Standalone 64-bit Enterprise WPF Setup Wizard · Interactive 8-Step Rail · Live Disk &amp; Registry Checks · UAC Admin · Dual MIT / Apache-2.0</p>
   </div>
   <a
     href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe"
@@ -39,6 +39,12 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
     Download Windows Installer (.exe)
   </a>
 </div>
+
+**SHA-256 Checksum ([`.sha256` file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)):**
+```powershell
+# Expected: 15a9e182e1a10b454d001ff1d051650fa835679722c46e10daca8e038a54059f
+certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+```
 
 ### System Requirements
 - **Operating System:** Windows 10 (64-bit) or Windows 11 (64-bit).
@@ -54,14 +60,14 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
 ### 8-Step Setup Wizard Walkthrough
 
 <Steps>
-1. **Welcome:** Confirms `v3.0.0 GA` and active Administrator elevation badge.
-2. **License Agreement & System Pre-Flight Scan:** Accept the dual `Apache-2.0 OR MIT` license and review the live readiness table (`Windows Administrator`, `Node.js`, `npm`, `Rust / Cargo`, `Git`, `hyperii-cli`). Check optional `winget` auto-install boxes if any prerequisite is missing.
-3. **Smart Project Survey:** Answer 3 quick questions (*What are you building?*, *Recommended vs. Custom mode*, *Security & Demo Profile*) to pre-select ideal defaults.
-4. **Select Components & Optional Features:** Review or manually toggle Core `.hcs` Contracts, Rust Backend Workspace, `@hyperii/client@3.0.0` SDK, 5-Layer Security Metadata (`hyperii.defense.profile.json`), Global `hyperii-cli` + System `PATH`, and optional Desktop Shortcut.
-5. **Project Identity & Destination Folder:** Enter a lowercase project slug (e.g., `my-hyperii-app`) and choose a parent folder with the native Windows `Browse...` dialog. Non-empty destination folders are protected unless overwrite is explicitly enabled.
-6. **Optional `frontend/` Folder & Stack Selection:** Choose whether to generate a dedicated `frontend/` workspace, pick one of **6 supported frameworks**, select **Styling** (`Tailwind CSS`, `Modern Custom CSS`, or `CSS Modules`) and **Language** (`TypeScript` or `JavaScript`, auto-locked to TypeScript for Angular), and keep **"Replace default framework landing page with the animated HyperII Dynamic Dashboard"** checked.
-7. **Ready to Install → Live Installation Progress:** Review the configuration summary and click **Install**. Watch real-time percentage progress and toggle **Show details** to inspect live non-interactive `stdout`/`stderr` provisioning logs.
-8. **Setup Complete:** View verified milestone checkmarks and optionally open the folder in File Explorer, open in Visual Studio Code (if `code` is detected), or launch `npm run dev` to open the **Dynamic HyperII Dashboard**.
+1. **Welcome:** Enterprise borderless shell (`940 × 640`) with persistent interactive 8-step left rail, `v3.0.0 GA` badge, and live UAC elevation + registry status indicators.
+2. **License Agreement & System Pre-Flight Scan:** Accept the dual `Apache-2.0 OR MIT` license and review the live readiness table (`Windows Administrator`, `Node.js`, `npm`, `Rust / Cargo`, `Git`, `hyperii-cli`, and live `crates.io`/`npmjs.com` registry reachability). Check optional `winget` auto-install boxes if any prerequisite is missing.
+3. **Smart Project Survey:** Click one of 4 workload cards (*Full-Stack Web App*, *Headless API Microservice*, *AI Agent & Human Enclave*, *CLI / Automation Tool*), pick Recommended vs. Custom mode, and choose your diagnostics profile.
+4. **Select Components & Features:** Modern toggle switches for Core `.hcs` Contracts, Rust Backend Workspace, `@hyperii/client@3.0.0` SDK, 5-Layer Security Metadata + `hyperii-install.log`, automatic **local Git repository initialization (`git init -b main`)**, Global `hyperii-cli` + System `PATH`, and optional Desktop Shortcut.
+5. **Workspace Identity & Destination:** Enter a lowercase project slug, pick a folder with the native Windows `Browse...` dialog, and inspect the live **Volume Disk Capacity Analyzer** (available vs. estimated `~MB`) plus real-time **Generated Workspace Layout Preview**.
+6. **Optional `frontend/` Stack & Dashboard:** Pick one of **6 supported frameworks**, select **Styling** (`Tailwind CSS`, `Modern Custom CSS`, `CSS Modules`) and **Language** (`TypeScript` / `JavaScript`, auto-locked to TypeScript for Angular), keep **Dynamic HyperII Dashboard** enabled, and optionally enable automatic **`npm run build` production build verification**.
+7. **Review & Live Installation Engine:** Inspect structured summary cards and click **Install Now**. Track the 5-stage visual pipeline (`Pre-Flight → HyperII Core → Frontend → Verify & Git → Finalize`), live `mm:ss` timer, and color-coded collapsible console with **Copy Log**, **Save Log**, and **Retry** support.
+8. **Setup Complete:** View total elapsed time, one-click **Copy Path**, verified milestones (including `hyperii-install.log`), and toggle post-install launchers (File Explorer, Visual Studio Code, or `npm run dev` + Dynamic HyperII Dashboard).
 </Steps>
 
 ### Supported Frontend Stacks (Smart Installer)

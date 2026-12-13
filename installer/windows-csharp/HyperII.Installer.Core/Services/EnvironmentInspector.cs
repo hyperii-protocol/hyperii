@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using HyperII.Installer.Core.Models;
@@ -25,6 +26,54 @@ public sealed class EnvironmentInspector
         return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
+    public static DriveSpaceInfo? GetDriveSpaceInfo(string targetPath, long requiredBytes)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(targetPath))
+            {
+                return null;
+            }
+
+            var root = Path.GetPathRoot(Path.GetFullPath(targetPath));
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                return null;
+            }
+
+            var drive = new DriveInfo(root);
+            if (!drive.IsReady || drive.TotalSize <= 0)
+            {
+                return null;
+            }
+
+            var avail = drive.AvailableFreeSpace;
+            var total = drive.TotalSize;
+            var usedPct = Math.Clamp((1.0 - (double)avail / total) * 100.0, 0.0, 100.0);
+
+            return new DriveSpaceInfo(
+                DriveName: drive.Name.TrimEnd('\\'),
+                AvailableBytes: avail,
+                TotalBytes: total,
+                FormattedAvailable: FormatBytes(avail),
+                FormattedTotal: FormatBytes(total),
+                UsedPercent: usedPct,
+                HasSufficientSpace: avail >= requiredBytes);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string FormatBytes(long bytes)
+    {
+        const double gb = 1024d * 1024d * 1024d;
+        const double mb = 1024d * 1024d;
+        if (bytes >= gb) return $"{bytes / gb:F1} GB";
+        return $"{Math.Max(1, bytes / mb):F0} MB";
+    }
+
     public async Task<EnvironmentReport> InspectAsync(CancellationToken ct = default)
     {
         var isAdmin = IsCurrentProcessAdministrator();
@@ -36,8 +85,11 @@ public sealed class EnvironmentInspector
         var hyperiiTask = CheckToolAsync("hyperii-cli", "hyperii", "--version", null, false, false, ct);
         var codeTask = ProbeSimpleAsync("code", "--version", ct);
         var wingetTask = ProbeSimpleAsync("winget", "--version", ct);
+        var registryTask = ProbeRegistriesAsync(ct);
 
-        await Task.WhenAll(nodeTask, npmTask, cargoTask, gitTask, hyperiiTask, codeTask, wingetTask);
+        await Task.WhenAll(nodeTask, npmTask, cargoTask, gitTask, hyperiiTask, codeTask, wingetTask, registryTask);
+
+        var (registriesOk, registryText) = await registryTask;
 
         var tools = new List<ToolCheckResult>
         {
@@ -60,7 +112,27 @@ public sealed class EnvironmentInspector
             RuntimeInformation.OSDescription,
             tools,
             await codeTask,
-            await wingetTask);
+            await wingetTask,
+            registriesOk,
+            registryText);
+    }
+
+    private static async Task<(bool Reachable, string Status)> ProbeRegistriesAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("HyperII-Smart-Installer/3.0.0");
+            using var req = new HttpRequestMessage(HttpMethod.Head, "https://registry.npmjs.org/@hyperii/client/latest");
+            using var resp = await client.SendAsync(req, ct);
+            return resp.IsSuccessStatusCode
+                ? (true, "Online · crates.io & npmjs.com reachable")
+                : (false, $"Registry HTTP {(int)resp.StatusCode}");
+        }
+        catch
+        {
+            return (false, "Offline or restricted network (local fallback only)");
+        }
     }
 
     private async Task<ToolCheckResult> CheckToolAsync(

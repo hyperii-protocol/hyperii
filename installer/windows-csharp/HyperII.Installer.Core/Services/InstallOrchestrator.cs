@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using HyperII.Installer.Core.Models;
 
 namespace HyperII.Installer.Core.Services;
@@ -24,56 +26,122 @@ public sealed class InstallOrchestrator
         IProgress<InstallLogEntry>? log,
         CancellationToken ct = default)
     {
+        var sw = Stopwatch.StartNew();
         var milestones = new List<string>();
+        var capturedLogs = new StringBuilder();
+        var logLock = new object();
+
+        var teeLog = new Progress<InstallLogEntry>(entry =>
+        {
+            lock (logLock)
+            {
+                capturedLogs.AppendLine(entry.Formatted);
+            }
+            log?.Report(entry);
+        });
+
+        void LogLine(string level, string msg)
+        {
+            var entry = new InstallLogEntry(DateTimeOffset.Now, level, msg);
+            lock (logLock)
+            {
+                capturedLogs.AppendLine(entry.Formatted);
+            }
+            log?.Report(entry);
+        }
+
         var targetDir = Path.GetFullPath(plan.TargetProjectDirectory);
         string? frontendDir = null;
         var manifestPath = Path.Combine(targetDir, "hyperii.install.manifest.json");
+        string? installLogPath = null;
 
         try
         {
-            // Phase 1: Validate & optional winget prerequisite auto-install
-            progress?.Report(new InstallProgressReport(8, "Phase 1/5 — Environment & Prerequisites", "Validating destination path and toolchain..."));
+            // Phase 1: Validate destination, disk capacity & optional winget prerequisite auto-install
+            progress?.Report(new InstallProgressReport(8, "Phase 1/5 — Environment & Prerequisites", "Validating destination path, disk space, and toolchain...", 1));
             var (valid, err) = plan.ValidateDestination();
             if (!valid)
             {
                 throw new InvalidOperationException(err ?? "Invalid installation plan.");
             }
 
-            await InstallRequestedPrerequisitesAsync(plan, log, ct);
-            milestones.Add("Environment pre-flight & destination verified");
+            var driveInfo = EnvironmentInspector.GetDriveSpaceInfo(targetDir, plan.EstimatedSizeMb * 1024L * 1024L);
+            if (driveInfo is not null)
+            {
+                LogLine("INFO", $"Target volume {driveInfo.DriveName}: {driveInfo.FormattedAvailable} free ({plan.EstimatedSizeMb} MB estimated).");
+                if (!driveInfo.HasSufficientSpace)
+                {
+                    throw new InvalidOperationException(
+                        $"Insufficient disk space on {driveInfo.DriveName}. Required ~{plan.EstimatedSizeMb} MB, available {driveInfo.FormattedAvailable}.");
+                }
+            }
+
+            await InstallRequestedPrerequisitesAsync(plan, teeLog, ct);
+            milestones.Add("Environment pre-flight, disk capacity & destination verified");
 
             // Phase 2: Provision official HyperII v3.0.0 core workspace & contracts
-            progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.0.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts..."));
-            manifestPath = await _hyperiiProvisioner.ProvisionCoreAsync(plan, log, ct);
+            progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.0.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts...", 2));
+            manifestPath = await _hyperiiProvisioner.ProvisionCoreAsync(plan, teeLog, ct);
             milestones.Add($"HyperII v{InstallPlan.HyperIIVersion} backend/contracts provisioned ({plan.PresetSlug})");
 
-            // Phase 3 & 4: Optional Frontend stack + @hyperii/client + Custom HyperII Dashboard
+            // Phase 3: Optional Frontend stack + @hyperii/client + Custom HyperII Dashboard
             if (plan.IncludeFrontend)
             {
-                progress?.Report(new InstallProgressReport(56, "Phase 3/5 — Frontend Provisioning", $"Installing {plan.FrontendStackDisplayName} + {plan.StylingDisplayName} + @hyperii/client..."));
-                frontendDir = await _frontendProvisioner.ProvisionFrontendAsync(plan, log, ct);
+                progress?.Report(new InstallProgressReport(52, "Phase 3/5 — Frontend Provisioning", $"Installing {plan.FrontendStackDisplayName} + {plan.StylingDisplayName} + @hyperii/client@3.0.0...", 3));
+                frontendDir = await _frontendProvisioner.ProvisionFrontendAsync(plan, teeLog, ct);
                 milestones.Add($"Frontend provisioned: {plan.FrontendStackDisplayName} ({plan.StylingDisplayName}, {plan.EffectiveLanguage})");
                 milestones.Add($"Official @hyperii/client@{InstallPlan.HyperIIVersion} WASM/TS SDK installed");
                 if (plan.InjectHyperIIDashboard)
                 {
-                    milestones.Add("Default landing page replaced with HyperII Dynamic Dashboard");
+                    milestones.Add("Default landing page replaced with Dynamic HyperII Dashboard");
                 }
             }
             else
             {
-                progress?.Report(new InstallProgressReport(75, "Phase 3/5 — Frontend Skipped", "Headless / backend-only configuration selected."));
+                progress?.Report(new InstallProgressReport(68, "Phase 3/5 — Frontend Skipped", "Headless / backend-only configuration selected.", 3));
             }
 
-            // Phase 5: Finalize manifest & verify outputs
-            progress?.Report(new InstallProgressReport(92, "Phase 5/5 — Finalizing Workspace", "Verifying manifest and project layout..."));
+            // Phase 4: Optional Production Build Smoke Check & Git Initialization
+            progress?.Report(new InstallProgressReport(80, "Phase 4/5 — Verification & Repository Setup", "Running post-scaffold quality checks and Git initialization...", 4));
+            if (plan.IncludeFrontend && plan.RunFrontendBuildCheck && !string.IsNullOrWhiteSpace(frontendDir))
+            {
+                LogLine("INFO", "Running optional frontend production build verification (npm run build)...");
+                var buildExit = await _runner.RunStreamingAsync("npm", "run build", frontendDir, teeLog, TimeSpan.FromMinutes(6), ct);
+                if (buildExit != 0)
+                {
+                    throw new InvalidOperationException($"Optional frontend build check failed with exit code {buildExit}.");
+                }
+                milestones.Add("Frontend production build verified (npm run build exit 0)");
+            }
+
+            if (plan.InitializeGitRepository)
+            {
+                await TryInitializeGitRepositoryAsync(targetDir, plan.ProjectName, teeLog, milestones, ct);
+            }
+
+            // Phase 5: Finalize manifest & persist audit log
+            progress?.Report(new InstallProgressReport(94, "Phase 5/5 — Finalizing Workspace", "Verifying manifest and writing setup audit log...", 5));
             if (!File.Exists(manifestPath))
             {
                 throw new InvalidOperationException("Expected hyperii.install.manifest.json was not found after provisioning.");
             }
 
             milestones.Add("hyperii.install.manifest.json verified");
-            progress?.Report(new InstallProgressReport(100, "Installation Complete", $"HyperII v{InstallPlan.HyperIIVersion} workspace ready at {targetDir}"));
-            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "DONE", "All selected components installed and verified successfully."));
+
+            sw.Stop();
+            LogLine("DONE", $"All selected components installed and verified in {sw.Elapsed:mm\\:ss}.");
+
+            if (plan.SaveInstallLogToProject && Directory.Exists(targetDir))
+            {
+                installLogPath = Path.Combine(targetDir, "hyperii-install.log");
+                lock (logLock)
+                {
+                    File.WriteAllText(installLogPath, capturedLogs.ToString(), Encoding.UTF8);
+                }
+                milestones.Add("Audit log saved (hyperii-install.log)");
+            }
+
+            progress?.Report(new InstallProgressReport(100, "Installation Complete", $"HyperII v{InstallPlan.HyperIIVersion} workspace ready at {targetDir}", 5));
 
             return new InstallOutcome(
                 Succeeded: true,
@@ -81,11 +149,14 @@ public sealed class InstallOrchestrator
                 FrontendDirectory: frontendDir,
                 ManifestPath: manifestPath,
                 SummaryMessage: $"HyperII v{InstallPlan.HyperIIVersion} project '{plan.ProjectName}' is ready.",
-                CompletedMilestones: milestones);
+                CompletedMilestones: milestones,
+                ElapsedDuration: sw.Elapsed,
+                InstallLogPath: installLogPath);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "WARN", "Installation cancelled by user."));
+            sw.Stop();
+            LogLine("WARN", "Installation cancelled by user.");
             return new InstallOutcome(
                 Succeeded: false,
                 TargetDirectory: targetDir,
@@ -93,11 +164,13 @@ public sealed class InstallOrchestrator
                 ManifestPath: manifestPath,
                 SummaryMessage: "Installation was cancelled.",
                 CompletedMilestones: milestones,
-                ErrorDetails: "Cancelled by user.");
+                ErrorDetails: "Cancelled by user.",
+                ElapsedDuration: sw.Elapsed);
         }
         catch (OperationCanceledException)
         {
-            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "ERROR", "An external package manager command timed out."));
+            sw.Stop();
+            LogLine("ERROR", "An external package manager command timed out.");
             return new InstallOutcome(
                 Succeeded: false,
                 TargetDirectory: targetDir,
@@ -105,11 +178,13 @@ public sealed class InstallOrchestrator
                 ManifestPath: manifestPath,
                 SummaryMessage: "Installation failed: an external package manager command timed out.",
                 CompletedMilestones: milestones,
-                ErrorDetails: "Command timeout exceeded.");
+                ErrorDetails: "Command timeout exceeded.",
+                ElapsedDuration: sw.Elapsed);
         }
         catch (Exception ex)
         {
-            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "ERROR", ex.Message));
+            sw.Stop();
+            LogLine("ERROR", ex.Message);
             return new InstallOutcome(
                 Succeeded: false,
                 TargetDirectory: targetDir,
@@ -117,7 +192,40 @@ public sealed class InstallOrchestrator
                 ManifestPath: manifestPath,
                 SummaryMessage: $"Installation failed: {ex.Message}",
                 CompletedMilestones: milestones,
-                ErrorDetails: ex.ToString());
+                ErrorDetails: ex.ToString(),
+                ElapsedDuration: sw.Elapsed);
+        }
+    }
+
+    private async Task TryInitializeGitRepositoryAsync(
+        string targetDir,
+        string projectName,
+        IProgress<InstallLogEntry> log,
+        List<string> milestones,
+        CancellationToken ct)
+    {
+        var gitProbe = await _runner.RunCaptureAsync("git", "--version", targetDir, TimeSpan.FromSeconds(5), ct);
+        if (gitProbe.ExitCode != 0)
+        {
+            log.Report(new InstallLogEntry(DateTimeOffset.Now, "WARN", "Git not detected; skipping repository initialization."));
+            return;
+        }
+
+        if (Directory.Exists(Path.Combine(targetDir, ".git")))
+        {
+            log.Report(new InstallLogEntry(DateTimeOffset.Now, "INFO", "Existing .git repository detected; leaving commit history intact."));
+            return;
+        }
+
+        var initExit = await _runner.RunStreamingAsync("git", "init -b main", targetDir, log, TimeSpan.FromSeconds(20), ct);
+        if (initExit != 0)
+        {
+            initExit = await _runner.RunStreamingAsync("git", "init", targetDir, log, TimeSpan.FromSeconds(20), ct);
+        }
+
+        if (initExit == 0)
+        {
+            milestones.Add($"Initialized local Git repository for '{projectName}'");
         }
     }
 

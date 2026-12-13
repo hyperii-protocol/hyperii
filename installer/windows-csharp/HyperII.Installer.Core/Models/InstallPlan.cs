@@ -50,7 +50,11 @@ public sealed record InstallLogEntry(DateTimeOffset Timestamp, string Level, str
     public string Formatted => $"[{Timestamp:HH:mm:ss}] [{Level}] {Message}";
 }
 
-public sealed record InstallProgressReport(int Percent, string PhaseTitle, string CurrentAction);
+public sealed record InstallProgressReport(
+    int Percent,
+    string PhaseTitle,
+    string CurrentAction,
+    int PhaseIndex = 1);
 
 public sealed record ToolCheckResult(
     string Name,
@@ -60,12 +64,23 @@ public sealed record ToolCheckResult(
     bool RequiredForCore,
     bool RequiredForFrontend);
 
+public sealed record DriveSpaceInfo(
+    string DriveName,
+    long AvailableBytes,
+    long TotalBytes,
+    string FormattedAvailable,
+    string FormattedTotal,
+    double UsedPercent,
+    bool HasSufficientSpace);
+
 public sealed record EnvironmentReport(
     bool IsAdministrator,
     string OsDescription,
     IReadOnlyList<ToolCheckResult> Tools,
     bool HasVsCode,
-    bool HasWinget);
+    bool HasWinget,
+    bool RegistriesReachable = true,
+    string RegistryStatusText = "Online");
 
 public sealed record InstallOutcome(
     bool Succeeded,
@@ -74,7 +89,9 @@ public sealed record InstallOutcome(
     string ManifestPath,
     string SummaryMessage,
     IReadOnlyList<string> CompletedMilestones,
-    string? ErrorDetails = null);
+    string? ErrorDetails = null,
+    TimeSpan ElapsedDuration = default,
+    string? InstallLogPath = null);
 
 public sealed class InstallPlan
 {
@@ -97,6 +114,8 @@ public sealed class InstallPlan
     public bool InstallGlobalCliAndPath { get; set; }
     public bool InstallSecurityMetadata { get; set; } = true;
     public bool CreateDesktopShortcut { get; set; }
+    public bool InitializeGitRepository { get; set; } = true;
+    public bool SaveInstallLogToProject { get; set; } = true;
 
     // Destination & identity
     public string ProjectName { get; set; } = "my-hyperii-app";
@@ -111,6 +130,7 @@ public sealed class InstallPlan
     public StylingOption Styling { get; set; } = StylingOption.TailwindCss;
     public ScriptLanguage Language { get; set; } = ScriptLanguage.TypeScript;
     public bool InjectHyperIIDashboard { get; set; } = true;
+    public bool RunFrontendBuildCheck { get; set; }
 
     public string PresetSlug => UseCase switch
     {
@@ -145,6 +165,76 @@ public sealed class InstallPlan
         StylingOption.CssModules => "CSS Modules",
         _ => "Modern Custom CSS"
     };
+
+    public int EstimatedSizeMb
+    {
+        get
+        {
+            var mb = 16; // Core contracts & manifests
+            if (InstallRustBackend) mb += 42;
+            if (InstallClientSdk) mb += 14;
+            if (InstallGlobalCliAndPath) mb += 36;
+            if (IncludeFrontend)
+            {
+                mb += FrontendFramework switch
+                {
+                    FrontendFramework.NextJs => 340,
+                    FrontendFramework.Angular => 320,
+                    FrontendFramework.Nuxt3 => 290,
+                    _ => 175
+                };
+                if (Styling == StylingOption.TailwindCss) mb += 35;
+            }
+            return mb;
+        }
+    }
+
+    public int SelectedComponentCount
+    {
+        get
+        {
+            var count = 1; // Core contracts required
+            if (InstallRustBackend) count++;
+            if (InstallClientSdk) count++;
+            if (InstallSecurityMetadata) count++;
+            if (InstallGlobalCliAndPath) count++;
+            if (InitializeGitRepository) count++;
+            if (CreateDesktopShortcut) count++;
+            if (IncludeFrontend) count++;
+            return count;
+        }
+    }
+
+    public string BuildWorkspaceTreePreview()
+    {
+        var name = string.IsNullOrWhiteSpace(ProjectName) ? "my-hyperii-app" : ProjectName.Trim();
+        var lines = new List<string>
+        {
+            $"{name}/",
+            "  ├─ contracts/app.hcs              (HCS v3 wire contract)",
+            InstallRustBackend
+                ? "  ├─ backend/Cargo.toml             (hyperii = \"3.0.0\" Rust workspace)"
+                : "  ├─ TEMPLATE_NOTICE.md             (Customization & upgrade guide)",
+            "  ├─ hyperii.install.manifest.json  (Provisioning provenance manifest)"
+        };
+
+        if (InstallSecurityMetadata)
+        {
+            lines.Add("  ├─ hyperii.defense.profile.json   (5-Layer defense metadata)");
+        }
+
+        if (IncludeFrontend)
+        {
+            var dashNote = InjectHyperIIDashboard ? " + Dynamic HyperII Dashboard" : string.Empty;
+            lines.Add($"  └─ frontend/                      ({FrontendStackDisplayName}{dashNote})");
+        }
+        else
+        {
+            lines.Add("  └─ AGENTS.md                      (AI coding agent invariants)");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
 
     public static (bool IsValid, string? Error) ValidateProjectName(string? name)
     {
