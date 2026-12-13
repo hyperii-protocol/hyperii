@@ -74,3 +74,22 @@ npm view @hyperii/client@3.0.0 dist.attestations --json
 # Verify GitHub SLSA v1.0 build provenance on release artifacts
 gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
 ```
+
+---
+
+## 5. Windows Code Signing Policy (SignPath Foundation Readiness)
+
+Official Windows installer executables (`HyperII-Setup-v3.0.0-win-x64.exe`) distributed by **`hyperii-protocol`** (`hyperii-team`) follow a strict, auditable signing policy compatible with **SignPath Foundation** free open-source code signing:
+
+- **Reproducible CI Builds Only:** Official Windows installers are built exclusively from source on public `windows-latest` GitHub Actions runners (`.github/workflows/windows-installer.yml`) with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, SHA-256 digest generation, and GitHub **SLSA Build Provenance Attestation** (`actions/attest-build-provenance`).
+- **Free Code Signing Target:** Free code signing for official Windows release binaries is prepared for **SignPath.io** using a certificate issued by the **SignPath Foundation** (automatically enabled once `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` are configured in the protected repository environment).
+- **Approvers & Maintainer Roles:**
+  - **Committers & Reviewers:** `hyperii-team` maintainers within the `hyperii-protocol` GitHub organization.
+  - **Release Approvers:** Only designated organization owners approving protected GitHub Actions release builds may submit or approve official signed artifacts.
+- **Privacy & Telemetry Guarantee:** The HyperII Smart Windows Installer collects **zero** user telemetry, analytics, or personal data, installs **zero** background Windows services, and documents all optional system changes (`%USERPROFILE%\.cargo\bin` `PATH` entry or `winget` prerequisites) transparently prior to execution.
+- **Public Verification:** Users can verify downloaded Windows binaries against the published `.sha256` checksum and GitHub SLSA attestation:
+
+```powershell
+certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --repo hyperii-protocol/hyperii
+```

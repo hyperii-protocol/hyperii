@@ -101,6 +101,7 @@ public sealed class InstallPlan
     public ProjectUseCase UseCase { get; set; } = ProjectUseCase.FullStackWebApp;
     public SetupMode Mode { get; set; } = SetupMode.Recommended;
     public SecurityDemoProfile DemoProfile { get; set; } = SecurityDemoProfile.FullDemoPack;
+    public CustomArchitectureConfig CustomConfig { get; } = new();
 
     // Optional prerequisite auto-install via winget
     public bool AutoInstallMissingNode { get; set; }
@@ -132,14 +133,16 @@ public sealed class InstallPlan
     public bool InjectHyperIIDashboard { get; set; } = true;
     public bool RunFrontendBuildCheck { get; set; }
 
-    public string PresetSlug => UseCase switch
-    {
-        ProjectUseCase.FullStackWebApp => "web-app",
-        ProjectUseCase.HeadlessApiService => "api-service",
-        ProjectUseCase.AiAgentEnclave => "ai-agent",
-        ProjectUseCase.CliAutomationTool => "tool-cli",
-        _ => "web-app"
-    };
+    public string PresetSlug => Mode == SetupMode.Custom
+        ? "custom-manual"
+        : UseCase switch
+        {
+            ProjectUseCase.FullStackWebApp => "web-app",
+            ProjectUseCase.HeadlessApiService => "api-service",
+            ProjectUseCase.AiAgentEnclave => "ai-agent",
+            ProjectUseCase.CliAutomationTool => "tool-cli",
+            _ => "web-app"
+        };
 
     public string TargetProjectDirectory => Path.Combine(BaseDirectory.Trim(), ProjectName.Trim());
     public string FrontendDirectory => Path.Combine(TargetProjectDirectory, "frontend");
@@ -170,6 +173,11 @@ public sealed class InstallPlan
     {
         get
         {
+            if (Mode == SetupMode.Custom)
+            {
+                return Services.CustomArchitectureEngine.ResolveAndValidate(this).EstimatedDiskMb;
+            }
+
             var mb = 16; // Core contracts & manifests
             if (InstallRustBackend) mb += 42;
             if (InstallClientSdk) mb += 14;
@@ -193,6 +201,12 @@ public sealed class InstallPlan
     {
         get
         {
+            if (Mode == SetupMode.Custom)
+            {
+                var rep = Services.CustomArchitectureEngine.ResolveAndValidate(this);
+                return rep.PlannedFiles.Count;
+            }
+
             var count = 1; // Core contracts required
             if (InstallRustBackend) count++;
             if (InstallClientSdk) count++;
@@ -208,6 +222,18 @@ public sealed class InstallPlan
     public string BuildWorkspaceTreePreview()
     {
         var name = string.IsNullOrWhiteSpace(ProjectName) ? "my-hyperii-app" : ProjectName.Trim();
+        if (Mode == SetupMode.Custom)
+        {
+            var rep = Services.CustomArchitectureEngine.ResolveAndValidate(this);
+            var customLines = new List<string> { $"{name}/  [Custom Manual Architecture · {rep.PlannedFiles.Count} artifacts]" };
+            for (var i = 0; i < rep.PlannedFiles.Count; i++)
+            {
+                var branch = i == rep.PlannedFiles.Count - 1 ? "└─" : "├─";
+                customLines.Add($"  {branch} {rep.PlannedFiles[i]}");
+            }
+            return string.Join(Environment.NewLine, customLines);
+        }
+
         var lines = new List<string>
         {
             $"{name}/",

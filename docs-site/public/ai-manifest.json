@@ -7,11 +7,11 @@
   "crateCount": 12,
   "siteUrl": "https://hyperii.pages.dev",
   "repository": "https://github.com/hyperii-protocol/hyperii",
-  "generatedAt": "2026-12-13T06:25:17.022Z",
+  "generatedAt": "2026-12-13T08:38:36.122Z",
   "downloads": {
     "windowsInstallerExe": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe",
     "windowsInstallerSha256Url": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256",
-    "windowsInstallerSha256": "15a9e182e1a10b454d001ff1d051650fa835679722c46e10daca8e038a54059f",
+    "windowsInstallerSha256": "2e64d494562a411a67ceafde1c55c4db7773b55bbc9363c642107f6d9bdb3bc8",
     "installationGuide": "https://hyperii.pages.dev/02-quickstarts/installation/",
     "cratesIo": "https://crates.io/crates/hyperii",
     "docsRs": "https://docs.rs/hyperii",
@@ -165,7 +165,7 @@
         "Q16: What are the verified performance and memory characteristics of HyperII v3.0?",
         "Q17: How do AI coding agents (Cursor, Claude Code, Copilot, Antigravity) explore and fetch HyperII documentation cleanly?"
       ],
-      "wordCount": 1208
+      "wordCount": 1271
     },
     {
       "id": "01-overview/five-layer-defense",
@@ -261,7 +261,7 @@
         "Bulletproof Troubleshooting & Recovery",
         "Next Steps After Installation"
       ],
-      "wordCount": 1624
+      "wordCount": 1847
     },
     {
       "id": "02-quickstarts/browser-wasm-client",

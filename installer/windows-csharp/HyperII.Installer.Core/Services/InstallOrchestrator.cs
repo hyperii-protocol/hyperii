@@ -8,15 +8,18 @@ public sealed class InstallOrchestrator
 {
     private readonly ProcessRunner _runner;
     private readonly HyperIIProvisioner _hyperiiProvisioner;
+    private readonly CustomWorkspaceGenerator _customGenerator;
     private readonly FrontendProvisioner _frontendProvisioner;
 
     public InstallOrchestrator(
         ProcessRunner? runner = null,
         HyperIIProvisioner? hyperiiProvisioner = null,
-        FrontendProvisioner? frontendProvisioner = null)
+        FrontendProvisioner? frontendProvisioner = null,
+        CustomWorkspaceGenerator? customGenerator = null)
     {
         _runner = runner ?? new ProcessRunner();
         _hyperiiProvisioner = hyperiiProvisioner ?? new HyperIIProvisioner(_runner);
+        _customGenerator = customGenerator ?? new CustomWorkspaceGenerator(_hyperiiProvisioner);
         _frontendProvisioner = frontendProvisioner ?? new FrontendProvisioner(_runner);
     }
 
@@ -57,6 +60,8 @@ public sealed class InstallOrchestrator
 
         try
         {
+            ct.ThrowIfCancellationRequested();
+
             // Phase 1: Validate destination, disk capacity & optional winget prerequisite auto-install
             progress?.Report(new InstallProgressReport(8, "Phase 1/5 — Environment & Prerequisites", "Validating destination path, disk space, and toolchain...", 1));
             var (valid, err) = plan.ValidateDestination();
@@ -79,10 +84,35 @@ public sealed class InstallOrchestrator
             await InstallRequestedPrerequisitesAsync(plan, teeLog, ct);
             milestones.Add("Environment pre-flight, disk capacity & destination verified");
 
-            // Phase 2: Provision official HyperII v3.0.0 core workspace & contracts
-            progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.0.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts...", 2));
-            manifestPath = await _hyperiiProvisioner.ProvisionCoreAsync(plan, teeLog, ct);
-            milestones.Add($"HyperII v{InstallPlan.HyperIIVersion} backend/contracts provisioned ({plan.PresetSlug})");
+            ct.ThrowIfCancellationRequested();
+
+            // Phase 2: Provision HyperII v3.0.0 Core (Recommended Preset OR Custom Manual Architecture)
+            if (plan.Mode == SetupMode.Custom)
+            {
+                var resolution = CustomArchitectureEngine.ResolveAndValidate(plan);
+                if (!resolution.IsValid)
+                {
+                    throw new InvalidOperationException("Custom Architecture validation failed: " + string.Join("; ", resolution.Errors));
+                }
+
+                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — Custom Manual Architecture", $"Synthesizing {resolution.PlannedFiles.Count} custom HyperII v3.0.0 artifacts...", 2));
+                manifestPath = await _customGenerator.GenerateCustomWorkspaceAsync(plan, teeLog, ct);
+                milestones.Add($"Custom Manual HyperII v{InstallPlan.HyperIIVersion} workspace synthesized ({resolution.PlannedFiles.Count} artifacts)");
+                milestones.Add($"Rust features resolved: [{string.Join(", ", resolution.ActiveCargoFeatures)}]");
+                if (plan.InstallGlobalCliAndPath || plan.CreateDesktopShortcut)
+                {
+                    // Reuse global CLI / PATH / Desktop shortcut setup when toggled in Custom Mode
+                    await _hyperiiProvisioner.ApplySystemOptionsAsync(plan, targetDir, teeLog, ct);
+                }
+            }
+            else
+            {
+                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.0.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts...", 2));
+                manifestPath = await _hyperiiProvisioner.ProvisionCoreAsync(plan, teeLog, ct);
+                milestones.Add($"HyperII v{InstallPlan.HyperIIVersion} backend/contracts provisioned ({plan.PresetSlug})");
+            }
+
+            ct.ThrowIfCancellationRequested();
 
             // Phase 3: Optional Frontend stack + @hyperii/client + Custom HyperII Dashboard
             if (plan.IncludeFrontend)
@@ -100,6 +130,8 @@ public sealed class InstallOrchestrator
             {
                 progress?.Report(new InstallProgressReport(68, "Phase 3/5 — Frontend Skipped", "Headless / backend-only configuration selected.", 3));
             }
+
+            ct.ThrowIfCancellationRequested();
 
             // Phase 4: Optional Production Build Smoke Check & Git Initialization
             progress?.Report(new InstallProgressReport(80, "Phase 4/5 — Verification & Repository Setup", "Running post-scaffold quality checks and Git initialization...", 4));

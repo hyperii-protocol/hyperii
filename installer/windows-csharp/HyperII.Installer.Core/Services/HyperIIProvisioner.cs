@@ -77,6 +77,23 @@ public sealed class HyperIIProvisioner
         return manifestPath;
     }
 
+    public async Task ApplySystemOptionsAsync(
+        InstallPlan plan,
+        string targetDir,
+        IProgress<InstallLogEntry>? log,
+        CancellationToken ct = default)
+    {
+        if (plan.InstallGlobalCliAndPath)
+        {
+            await EnsureGlobalCliAndSystemPathAsync(log, ct);
+        }
+
+        if (plan.CreateDesktopShortcut)
+        {
+            TryCreateDesktopShortcut(plan.ProjectName, targetDir, log);
+        }
+    }
+
     public async Task<string> WriteInstallManifestAsync(string targetDir, InstallPlan plan, CancellationToken ct = default)
     {
         var manifest = new InstallManifest(

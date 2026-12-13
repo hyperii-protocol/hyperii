@@ -83,13 +83,18 @@ demo_site/**/node_modules/
 demo_site/**/target/
 demo_site/legacy-webapp/
 
-# 10. Published TypeScript Client & Astro Starlight Docs Build Outputs
+# 10. Published TypeScript Client, Astro Starlight Docs & Windows Installer Build Outputs
 packages/client/dist/
 packages/client/wasm/
 docs-site/dist/
 docs-site/.astro/
+installer/windows-csharp/dist/
+installer/windows-csharp/dist-latest/
+installer/windows-csharp/**/bin/
+installer/windows-csharp/**/obj/
 
 # 11. Private Academic, Viva, Internal Research & Local Lab Assets (Never Publish to Public GitHub)
+/asset/
 /docs/
 /demo_site/
 /monitoring/

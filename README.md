@@ -56,12 +56,13 @@ flowchart LR
 
 ## 5-Minute Quickstarts (`v3.0.0` GA)
 
-### 0. Windows Smart Installer (`.exe` — Fastest Visual Setup on Windows)
+### 0. Windows Smart Installer (`.exe` — Fastest Visual Setup & Custom Architect Studio on Windows)
 
-Download and run the official standalone enterprise 8-step Windows Setup Wizard (UAC Administrator elevated, live disk & registry pre-flight checks, scaffolds HyperII v3.0.0 + optional Git init + React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard):
+Download and run the official standalone enterprise 8-step Windows Setup Wizard (`1040 × 700` resizable shell, UAC Administrator elevated, Windows 10/11 `longPathAware` + `SegmentHeap`, live disk & registry pre-flight checks). Choose **Recommended Defaults** for one-click presets + React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard, or lock presets with **Custom Manual** to unlock the Principal-Engineer **Custom Architect Studio** (algorithmic constraint solver, 8 enterprise databases including PostgreSQL 18 / MySQL 8.4 / MariaDB 11.4 / MongoDB 7 / Oracle 23ai / SQLite, Redis/NATS/Kafka brokers, OpenTelemetry LGTM, Kubernetes `k8s.yaml`, DevContainer, Nginx TLS 1.3, Distroless Docker, GitHub CI, polyglot Node/Python/C99 FFI clients, and JSON Profile Export/Import):
 
-- **Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA · `60.09 MB`)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
-- **SHA-256 Checksum:** [`15a9e182e1a10b454d001ff1d051650fa835679722c46e10daca8e038a54059f`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)
+- **Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA · `60.12 MB`)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
+- **SHA-256 Checksum:** [`2e64d494562a411a67ceafde1c55c4db7773b55bbc9363c642107f6d9bdb3bc8`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)
+- **Reproducible CI & Signing Policy:** [SECURITY.md — Windows Code Signing Policy](SECURITY.md) (SLSA Build Provenance + SignPath Foundation ready)
 - **Full Multi-OS Installation Guide:** [hyperii.pages.dev/02-quickstarts/installation/](https://hyperii.pages.dev/02-quickstarts/installation/)
 
 ### 1. Scaffold a New Project (Opt-In Universal Starter Template)

@@ -6,16 +6,29 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
     <AssemblyName>HyperII-Setup-v3.0.0-win-x64</AssemblyName>
     <RootNamespace>HyperII.Installer.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\hyperii.ico</ApplicationIcon>
-    <Version>3.0.0</Version>
-    <FileVersion>3.0.0.0</FileVersion>
+
+    <!-- Official Publisher & SignPath Foundation Compliant PE Metadata -->
+    <Version>3.0.0.0</Version>
     <AssemblyVersion>3.0.0.0</AssemblyVersion>
-    <Product>HyperII v3.0.0 Smart Windows Installer</Product>
-    <Company>HyperII Protocol Working Group</Company>
-    <Copyright>Copyright (c) 2026 HyperII Protocol Working Group (MIT / Apache-2.0)</Copyright>
+    <FileVersion>3.0.0.0</FileVersion>
+    <InformationalVersion>3.0.0</InformationalVersion>
+    <Company>hyperii-protocol</Company>
+    <Authors>hyperii-team</Authors>
+    <Product>HyperII</Product>
+    <AssemblyTitle>HyperII v3.0.0 Smart Windows Installer</AssemblyTitle>
+    <Description>HyperII Smart Windows Installer — Official Setup Wizard by hyperii-protocol (hyperii-team)</Description>
+    <Copyright>Copyright (c) 2026 hyperii-protocol (hyperii-team)</Copyright>
+    <RepositoryUrl>https://github.com/hyperii-protocol/hyperii</RepositoryUrl>
+    <PackageLicenseExpression>Apache-2.0 OR MIT</PackageLicenseExpression>
+
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -24,6 +37,10 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperII.Installer.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HyperII.Installer.Core\HyperII.Installer.Core.csproj" />

@@ -142,6 +142,91 @@ public sealed class LiveE2EProvisioningTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "LiveE2E")]
+    public async Task LiveCustomManual_Provision_CargoCheck_And_FrontendBuild_Passes()
+    {
+        var tempBase = Path.Combine(Path.GetTempPath(), $"hyperii_custom_e2e_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempBase);
+
+        try
+        {
+            var plan = new InstallPlan
+            {
+                Mode = SetupMode.Custom,
+                BaseDirectory = tempBase,
+                ProjectName = "custom-architect-audit",
+                InstallRustBackend = true,
+                InstallClientSdk = true,
+                InstallSecurityMetadata = true,
+                InitializeGitRepository = true,
+                SaveInstallLogToProject = true,
+                IncludeFrontend = true,
+                FrontendFramework = FrontendFramework.ReactVite,
+                Styling = StylingOption.TailwindCss,
+                Language = ScriptLanguage.TypeScript,
+                InjectHyperIIDashboard = true,
+                RunFrontendBuildCheck = true
+            };
+
+            plan.CustomConfig.Database = DatabaseBackend.PostgreSql18PlusRedis;
+            plan.CustomConfig.Observability = ObservabilityStack.FullOtelGrafanaLgtm;
+            plan.CustomConfig.TlsMode = TlsEdgeMode.NginxTls13Tunnel;
+            plan.CustomConfig.ServerPort = 4242;
+            plan.CustomConfig.FlipLeaseTtlSeconds = 90;
+            plan.CustomConfig.CcbfSyncIntervalMs = 500;
+            plan.CustomConfig.GenerateDockerfile = true;
+            plan.CustomConfig.GenerateGitHubActionsCi = true;
+            plan.CustomConfig.IncludeNodeHeadlessClient = true;
+            plan.CustomConfig.IncludePythonFfiClient = true;
+            plan.CustomConfig.CustomOperationsCsv = "create_invoice, query_ledger, approve_payout";
+
+            var logs = new List<string>();
+            var outcome = await new InstallOrchestrator().ExecuteAsync(
+                plan,
+                null,
+                new Progress<InstallLogEntry>(e => logs.Add(e.Formatted)));
+
+            if (!outcome.Succeeded)
+            {
+                _output.WriteLine(string.Join(Environment.NewLine, logs.TakeLast(40)));
+            }
+
+            Assert.True(outcome.Succeeded, $"Custom Manual E2E failed: {outcome.SummaryMessage} | {outcome.ErrorDetails}");
+            Assert.True(File.Exists(outcome.ManifestPath));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "hyperii-install.log")));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "hyperii.config.toml")));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "deploy", "docker-compose.yml")));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "deploy", "nginx.conf")));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "monitoring", "otel-collector.yaml")));
+            Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "client-python", "hyperii_ffi_client.py")));
+            Assert.True(Directory.Exists(Path.Combine(outcome.TargetDirectory, ".git")));
+
+            // Verify generated Custom Rust backend compiles cleanly with REAL cargo check against crates.io hyperii 3.0.0!
+            var runner = new ProcessRunner();
+            var cargoRes = await runner.RunCaptureAsync(
+                "cargo",
+                "check --manifest-path backend/Cargo.toml",
+                outcome.TargetDirectory,
+                TimeSpan.FromMinutes(6));
+            _output.WriteLine($"[custom-architect-audit] cargo check exit={cargoRes.ExitCode}");
+            if (cargoRes.ExitCode != 0)
+            {
+                _output.WriteLine(cargoRes.StdOut);
+                _output.WriteLine(cargoRes.StdErr);
+            }
+            Assert.Equal(0, cargoRes.ExitCode);
+        }
+        finally
+        {
+            await Task.Delay(300);
+            if (Directory.Exists(tempBase))
+            {
+                try { Directory.Delete(tempBase, recursive: true); } catch { /* ignore */ }
+            }
+        }
+    }
+
     private static void KillProcessTree(Process proc)
     {
         try
