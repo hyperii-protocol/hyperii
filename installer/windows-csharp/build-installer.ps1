@@ -42,7 +42,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 dotnet build (Join-Path $root 'HyperII.Installer.sln') -c Release --no-restore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-dotnet test (Join-Path $root 'HyperII.Installer.Tests\HyperII.Installer.Tests.csproj') -c Release --no-build --filter 'Category!=LiveE2E'
+dotnet test (Join-Path $root 'HyperII.Installer.Tests\HyperII.Installer.Tests.csproj') -c Release --no-build --filter 'Category!=LiveE2E&Category!=PostPublish'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '==> Publishing standalone single-file Administrator .exe...' -ForegroundColor Cyan
@@ -76,6 +76,9 @@ if (-not [string]::IsNullOrWhiteSpace($CertThumbprint)) {
 $hash = Get-Sha256Hex $exe
 $shaFile = "$exe.sha256"
 Set-Content -Path $shaFile -Value ("$hash  HyperII-Setup-v3.0.0-win-x64.exe") -Encoding Ascii
+
+dotnet test (Join-Path $root 'HyperII.Installer.Tests\HyperII.Installer.Tests.csproj') -c Release --no-build --filter 'Category=PostPublish'
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $fi = Get-Item $exe
 $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)

@@ -17,6 +17,7 @@ namespace HyperII.Installer.Tests;
 /// Exhaustive EXE Stability, PE/Manifest Health, Full WPF Control Coverage, Cancellation Safety,
 /// and Multi-Scenario Live E2E Provisioning Audit for HyperII-Setup-v3.0.0-win-x64.exe.
 /// </summary>
+[Collection("WpfUi")]
 public sealed class ExhaustiveExeHealthAuditTests
 {
     private readonly ITestOutputHelper _output;
@@ -37,6 +38,7 @@ public sealed class ExhaustiveExeHealthAuditTests
     }
 
     [Fact]
+    [Trait("Category", "PostPublish")]
     public void ExeBinaryHealth_PeHeader_FileVersionInfo_ManifestXml_Sha256_And_DistHygiene()
     {
         var exePath = ResolveDistExePath();
@@ -171,6 +173,7 @@ public sealed class ExhaustiveExeHealthAuditTests
                 {
                     var app = new HyperII.Installer.App.App();
                     app.InitializeComponent();
+                    app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 }
 
                 var win = new MainWindow();

@@ -7,6 +7,10 @@ using Xunit;
 
 namespace HyperII.Installer.Tests;
 
+[CollectionDefinition("WpfUi", DisableParallelization = true)]
+public sealed class WpfUiTestCollection;
+
+[Collection("WpfUi")]
 public sealed class CustomArchitectureAndUiTests
 {
     [Fact]
@@ -282,6 +286,7 @@ public sealed class CustomArchitectureAndUiTests
                 {
                     var app = new HyperII.Installer.App.App();
                     app.InitializeComponent();
+                    app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 }
 
                 var win = new MainWindow();
