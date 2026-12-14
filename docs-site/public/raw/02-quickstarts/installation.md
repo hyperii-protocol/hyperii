@@ -39,7 +39,7 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
 
 **SHA-256 Checksum ([`.sha256` file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)) & SLSA Provenance:**
 ```powershell
-# Expected: 2e64d494562a411a67ceafde1c55c4db7773b55bbc9363c642107f6d9bdb3bc8
+# Expected: 68963ccd06edaa5bdb4902305ba8c40342d0c280ea430903ef42c3504efb9687
 certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
 
 # Optional: Verify GitHub Actions SLSA Build Provenance Attestation

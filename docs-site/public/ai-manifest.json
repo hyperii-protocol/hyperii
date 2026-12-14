@@ -7,11 +7,11 @@
   "crateCount": 12,
   "siteUrl": "https://hyperii.pages.dev",
   "repository": "https://github.com/hyperii-protocol/hyperii",
-  "generatedAt": "2026-12-13T08:38:36.122Z",
+  "generatedAt": "2026-12-14T07:21:42.000Z",
   "downloads": {
     "windowsInstallerExe": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe",
     "windowsInstallerSha256Url": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256",
-    "windowsInstallerSha256": "2e64d494562a411a67ceafde1c55c4db7773b55bbc9363c642107f6d9bdb3bc8",
+    "windowsInstallerSha256": "68963ccd06edaa5bdb4902305ba8c40342d0c280ea430903ef42c3504efb9687",
     "installationGuide": "https://hyperii.pages.dev/02-quickstarts/installation/",
     "cratesIo": "https://crates.io/crates/hyperii",
     "docsRs": "https://docs.rs/hyperii",

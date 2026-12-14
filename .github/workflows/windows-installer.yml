@@ -10,11 +10,24 @@ on:
     branches: [main]
     paths:
       - 'installer/windows-csharp/**'
-      - '.github/workflows/windows-installer.yml'
   workflow_dispatch:
+    inputs:
+      signing_policy:
+        description: 'SignPath Foundation signing policy (requires SIGNPATH_ORGANIZATION_ID & SIGNPATH_API_TOKEN)'
+        type: choice
+        default: 'none'
+        options:
+          - 'none'
+          - 'test-signing'
+          - 'release-signing'
+      upload_to_release:
+        description: 'Optional flag for manual release workflows (keeps default CI runs read-only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
   id-token: write
   attestations: write
 
@@ -26,25 +39,28 @@ jobs:
   build-and-verify:
     name: Build, Test & Attest Windows Smart Installer (x64)
     runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.upload_unsigned.outputs.artifact-id }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Setup .NET 9 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
 
-      - name: Restore & Release Build (Deterministic)
+      - name: Restore & Deterministic Release Build
         shell: pwsh
         run: |
           dotnet restore installer/windows-csharp/HyperII.Installer.sln
           dotnet build installer/windows-csharp/HyperII.Installer.sln -c Release --no-restore -p:ContinuousIntegrationBuild=true
 
-      - name: Run Installer Unit, Permutation & WPF UI Audit Suite
+      - name: Run Installer Unit, 96-Permutation & WPF UI Compliance Suite
         shell: pwsh
         run: |
-          dotnet test installer/windows-csharp/HyperII.Installer.Tests/HyperII.Installer.Tests.csproj -c Release --no-build --filter "Category!=LiveE2E&Category!=PostPublish" --verbosity normal
+          dotnet test installer/windows-csharp/HyperII.Installer.Tests/HyperII.Installer.Tests.csproj `
+            -c Release --no-build --filter "Category!=LiveE2E&Category!=PostPublish" --verbosity normal
 
       - name: Publish Standalone Single-File Windows Installer (.exe)
         shell: pwsh
@@ -58,50 +74,50 @@ jobs:
             -o installer/windows-csharp/dist
           Remove-Item installer/windows-csharp/dist/*.pdb -ErrorAction SilentlyContinue
 
-      - name: Verify PE Metadata, Embedded Windows 10/11 Manifest & Generate SHA-256
+      - name: SignPath Compliance Gate — PE Metadata, Win10/11 Manifest, Zero Attack Scripts & SHA-256
         shell: pwsh
         run: |
           $exe = "installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe"
+          if (-not (Test-Path $exe)) { throw "Published executable not found at $exe" }
+
+          # 1. Verify exact PE VersionInfo fields required by SignPath Foundation
           $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
-          Write-Host "CompanyName     : $($vi.CompanyName)"
           Write-Host "ProductName     : $($vi.ProductName)"
+          Write-Host "ProductVersion  : $($vi.ProductVersion)"
+          Write-Host "FileVersion     : $($vi.FileVersion)"
+          Write-Host "CompanyName     : $($vi.CompanyName)"
           Write-Host "FileDescription : $($vi.FileDescription)"
           Write-Host "LegalCopyright  : $($vi.LegalCopyright)"
-          Write-Host "FileVersion     : $($vi.FileVersion)"
 
-          if ($vi.CompanyName -ne 'hyperii-protocol') { throw "Unexpected CompanyName: $($vi.CompanyName)" }
           if ($vi.ProductName -ne 'HyperII') { throw "Unexpected ProductName: $($vi.ProductName)" }
+          if ($vi.ProductVersion -ne '3.0.0') { throw "Unexpected ProductVersion: $($vi.ProductVersion)" }
+          if ($vi.CompanyName -ne 'hyperii-protocol') { throw "Unexpected CompanyName: $($vi.CompanyName)" }
+          if ($vi.FileDescription -ne 'HyperII v3.0.0 Smart Windows Installer') { throw "Unexpected FileDescription: $($vi.FileDescription)" }
           if ($vi.FileVersion -ne '3.0.0.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
 
-          $raw = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($exe))
+          # 2. Verify embedded Windows 10/11 compliance manifest declarations
+          $raw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
           foreach ($token in @('requireAdministrator', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')) {
             if (-not $raw.Contains($token)) { throw "Embedded PE manifest missing required token: $token" }
           }
 
-          $sha = [System.Security.Cryptography.SHA256]::Create()
-          $fs = [System.IO.File]::OpenRead($exe)
-          try {
-            $hash = ([System.BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '').ToLower()
-          } finally {
-            $fs.Dispose()
-            $sha.Dispose()
+          # 3. Verify zero offensive / kali_* scripts exist anywhere under installer/windows-csharp/
+          $kaliScripts = Get-ChildItem -Path installer/windows-csharp -Recurse -File |
+            Where-Object { $_.Name -like 'kali_*' }
+          if ($kaliScripts) {
+            throw "Disallowed kali_* script detected under installer/windows-csharp/: $($kaliScripts.FullName -join ', ')"
           }
+
+          # 4. Generate SHA-256 digest file
+          $hash = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLower()
           "$hash  HyperII-Setup-v3.0.0-win-x64.exe" | Out-File -FilePath "$exe.sha256" -Encoding ascii -NoNewline
           Write-Host "SHA256          : $hash"
 
-      - name: Run Post-Publish Binary PE, Manifest & SHA-256 Health Test
+      - name: Run Post-Publish Binary PE, Manifest & SHA-256 xUnit Health Gate
         shell: pwsh
         run: |
-          dotnet test installer/windows-csharp/HyperII.Installer.Tests/HyperII.Installer.Tests.csproj -c Release --no-build --filter "Category=PostPublish" --verbosity normal
-
-      - name: Upload Unsigned Reproducible Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: hyperii-windows-installer-unsigned
-          path: |
-            installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe
-            installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe.sha256
-          retention-days: 30
+          dotnet test installer/windows-csharp/HyperII.Installer.Tests/HyperII.Installer.Tests.csproj `
+            -c Release --no-build --filter "Category=PostPublish" --verbosity normal
 
       - name: Generate GitHub SLSA Build Provenance Attestation
         if: github.event_name != 'pull_request'
@@ -109,54 +125,87 @@ jobs:
         with:
           subject-path: 'installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe'
 
-  signpath-oss-signing:
-    name: SignPath Foundation Authenticode Signing (Optional / When Configured)
+      - name: Upload Unsigned Reproducible Executable Artifact
+        id: upload_unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperii-setup-unsigned
+          path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Unsigned SHA-256 Checksum Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperii-setup-unsigned-sha256
+          path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  sign-with-signpath:
+    name: SignPath Foundation Authenticode Signing
     needs: build-and-verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_policy != 'none' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     runs-on: windows-latest
-    env:
-      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-      SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-      SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-      SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
     steps:
-      - name: Check SignPath Configuration
-        id: sp
+      - name: Verify SignPath API Token Is Configured
         shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -or [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)) {
-            Write-Host "SignPath Foundation credentials not configured yet; skipping Authenticode signing cleanly."
-            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          } else {
-            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)) {
+            throw "Signing policy '${{ inputs.signing_policy }}' was requested, but secret SIGNPATH_API_TOKEN is not set."
           }
 
       - name: Submit Signing Request to SignPath Foundation
-        if: steps.sp.outputs.enabled == 'true'
-        uses: signpath/github-action-submit-signing-request@v1
+        uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'hyperii' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          github-artifact-id: hyperii-windows-installer-unsigned
+          signing-policy-slug: ${{ inputs.signing_policy }}
+          github-artifact-id: ${{ needs.build-and-verify.outputs.artifact-id }}
           wait-for-completion: true
-          output-artifact-directory: signed-dist
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: installer/windows-csharp/dist-signed
 
-      - name: Verify Signed Authenticode Signature & Upload Signed Release Artifact
-        if: steps.sp.outputs.enabled == 'true'
+      - name: Verify Authenticode Signature, RFC 3161 Timestamp & Regenerate SHA-256
         shell: pwsh
         run: |
-          $signedExe = Get-ChildItem -Path signed-dist -Filter "HyperII-Setup-v3.0.0-win-x64.exe" -Recurse | Select-Object -First 1
-          if (-not $signedExe) { throw "Signed executable not found in signed-dist/" }
+          $signedExe = Get-ChildItem -Path installer/windows-csharp/dist-signed -Filter "HyperII-Setup-v3.0.0-win-x64.exe" -Recurse | Select-Object -First 1
+          if (-not $signedExe) { throw "Signed executable not found under installer/windows-csharp/dist-signed" }
+
           $sig = Get-AuthenticodeSignature -FilePath $signedExe.FullName
-          Write-Host "Authenticode Status: $($sig.Status) | Subject: $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { throw "Authenticode signature verification failed: $($sig.Status)" }
+          Write-Host "Authenticode Status : $($sig.Status)"
+          Write-Host "Signer Subject      : $($sig.SignerCertificate.Subject)"
+          Write-Host "TimeStamper         : $($sig.TimeStamperCertificate.Subject)"
+
+          if ($null -eq $sig.SignerCertificate) { throw "Signed binary has no SignerCertificate." }
+          if ($null -eq $sig.TimeStamperCertificate) { throw "Signed binary is missing RFC 3161 TimeStamperCertificate." }
+
+          if ('${{ inputs.signing_policy }}' -eq 'test-signing') {
+            if ($sig.Status -notin @('Valid', 'UnknownError')) {
+              throw "Unexpected Authenticode status for test-signing: $($sig.Status)"
+            }
+          } else {
+            if ($sig.Status -ne 'Valid') {
+              throw "Release Authenticode signature verification failed: $($sig.Status)"
+            }
+          }
+
+          $hash = (Get-FileHash -Path $signedExe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  HyperII-Setup-v3.0.0-win-x64.exe" | Out-File -FilePath "$($signedExe.FullName).sha256" -Encoding ascii -NoNewline
+          Write-Host "Signed SHA-256      : $hash"
+
+      - name: Generate GitHub SLSA Build Provenance Attestation (Signed Binary)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'installer/windows-csharp/dist-signed/**/HyperII-Setup-v3.0.0-win-x64.exe'
 
       - name: Upload Signed Windows Installer Artifact
-        if: steps.sp.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: hyperii-windows-installer-signed
-          path: signed-dist/**
+          name: hyperii-setup-signed
+          path: installer/windows-csharp/dist-signed/**
+          if-no-files-found: error
           retention-days: 90

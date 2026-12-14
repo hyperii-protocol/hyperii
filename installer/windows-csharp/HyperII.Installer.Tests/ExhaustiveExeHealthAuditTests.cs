@@ -63,6 +63,7 @@ public sealed class ExhaustiveExeHealthAuditTests
         var vi = FileVersionInfo.GetVersionInfo(exePath);
         Assert.Equal("hyperii-protocol", vi.CompanyName);
         Assert.Equal("HyperII", vi.ProductName);
+        Assert.Equal("3.0.0", vi.ProductVersion);
         Assert.Equal("HyperII v3.0.0 Smart Windows Installer", vi.FileDescription);
         Assert.Equal("3.0.0.0", vi.FileVersion);
         Assert.Contains("hyperii-protocol", vi.LegalCopyright ?? string.Empty);
@@ -184,6 +185,8 @@ public sealed class ExhaustiveExeHealthAuditTests
                 Assert.Equal(ResizeMode.CanResize, win.ResizeMode);
                 Assert.NotNull(win.Icon);
                 Assert.Equal(1, win.CurrentStepNumber);
+                Assert.Contains("zero telemetry", win.PrivacyNoticeText.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("cargo uninstall hyperii-cli", win.CleanUninstallText.Text, StringComparison.OrdinalIgnoreCase);
                 Assert.False(win.BackBtn.IsEnabled);
                 Assert.True(win.NextBtn.IsEnabled);
 
@@ -456,6 +459,7 @@ public sealed class ExhaustiveExeHealthAuditTests
                 Assert.Contains("C99=Yes", win.SumFrontendText.Text);
                 Assert.Contains("K8s=Y", win.SumSystemText.Text);
                 Assert.Contains("DevC=Y", win.SumSystemText.Text);
+                Assert.Contains("ZERO SYSTEM PATH CHANGES", win.SystemChangeNoticeTitle.Text);
 
                 // Toggle Console Show/Hide button
                 win.ShowDetailsBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

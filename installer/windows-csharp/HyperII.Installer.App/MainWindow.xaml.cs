@@ -622,6 +622,8 @@ public partial class MainWindow : Window
 
     private void PopulateReadySummaryCards()
     {
+        UpdateSystemChangeNoticeBanner();
+
         if (_plan.Mode == SetupMode.Custom)
         {
             var cfg = _plan.CustomConfig;
@@ -672,6 +674,42 @@ public partial class MainWindow : Window
             $"Est. Disk Size: ~{_plan.EstimatedSizeMb} MB\n" +
             $"Git Repo Init: {(_plan.InitializeGitRepository ? "Yes (main)" : "No")} · Build Check: {(_plan.RunFrontendBuildCheck ? "Yes" : "No")}\n" +
             $"Global CLI / PATH: {(_plan.InstallGlobalCliAndPath ? "Enabled (Admin)" : "Not selected")}";
+    }
+
+    private void UpdateSystemChangeNoticeBanner()
+    {
+        var sysChanges = new List<string>();
+        if (_plan.InstallGlobalCliAndPath)
+        {
+            sysChanges.Add("Global hyperii-cli installation + Windows Machine PATH entry (%USERPROFILE%\\.cargo\\bin)");
+        }
+        if (_plan.AutoInstallMissingNode) sysChanges.Add("winget install OpenJS.NodeJS.LTS");
+        if (_plan.AutoInstallMissingRust) sysChanges.Add("winget install Rustlang.Rustup");
+        if (_plan.AutoInstallMissingGit) sysChanges.Add("winget install Git.Git");
+
+        if (sysChanges.Count > 0)
+        {
+            SystemChangeNoticeBorder.Background = new SolidColorBrush(Color.FromRgb(255, 251, 235));
+            SystemChangeNoticeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+            SystemChangeNoticeTitle.Foreground = new SolidColorBrush(Color.FromRgb(146, 64, 14));
+            SystemChangeNoticeTitle.Text = "SYSTEM-LEVEL CHANGES SELECTED (REVIEW BEFORE INSTALL)";
+            SystemChangeNoticeText.Foreground = new SolidColorBrush(Color.FromRgb(120, 53, 15));
+            SystemChangeNoticeText.Text =
+                $"You explicitly enabled: {string.Join("; ", sysChanges)}. " +
+                "All other files stay inside your project folder with zero telemetry or background services. " +
+                "Uninstall cleanly anytime by deleting the project folder, running 'cargo uninstall hyperii-cli', and removing the optional PATH entry.";
+        }
+        else
+        {
+            SystemChangeNoticeBorder.Background = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+            SystemChangeNoticeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254));
+            SystemChangeNoticeTitle.Foreground = new SolidColorBrush(Color.FromRgb(29, 78, 216));
+            SystemChangeNoticeTitle.Text = "WORKSPACE-ONLY INSTALLATION · ZERO SYSTEM PATH CHANGES";
+            SystemChangeNoticeText.Foreground = new SolidColorBrush(Color.FromRgb(30, 58, 138));
+            SystemChangeNoticeText.Text =
+                "Files will be written strictly inside your selected project directory (no Machine PATH modifications, no winget installs, zero telemetry, zero background services). " +
+                "Uninstall cleanly anytime simply by deleting the generated project folder.";
+        }
     }
 
     private void UpdateEstimateAndDestinationPreview()

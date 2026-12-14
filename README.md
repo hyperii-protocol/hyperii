@@ -60,9 +60,10 @@ flowchart LR
 
 Download and run the official standalone enterprise 8-step Windows Setup Wizard (`1040 × 700` resizable shell, UAC Administrator elevated, Windows 10/11 `longPathAware` + `SegmentHeap`, live disk & registry pre-flight checks). Choose **Recommended Defaults** for one-click presets + React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard, or lock presets with **Custom Manual** to unlock the Principal-Engineer **Custom Architect Studio** (algorithmic constraint solver, 8 enterprise databases including PostgreSQL 18 / MySQL 8.4 / MariaDB 11.4 / MongoDB 7 / Oracle 23ai / SQLite, Redis/NATS/Kafka brokers, OpenTelemetry LGTM, Kubernetes `k8s.yaml`, DevContainer, Nginx TLS 1.3, Distroless Docker, GitHub CI, polyglot Node/Python/C99 FFI clients, and JSON Profile Export/Import):
 
-- **Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA · `60.12 MB`)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
-- **SHA-256 Checksum:** [`2e64d494562a411a67ceafde1c55c4db7773b55bbc9363c642107f6d9bdb3bc8`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)
-- **Reproducible CI & Signing Policy:** [SECURITY.md — Windows Code Signing Policy](SECURITY.md) (SLSA Build Provenance + SignPath Foundation ready)
+- **Official Release Page & Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe) · [Release `v3.0.0`](https://github.com/hyperii-protocol/hyperii/releases/tag/v3.0.0) · [`.sha256` Checksum](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)
+- **Build from Source (Windows / .NET 9 SDK):** `powershell -ExecutionPolicy Bypass -File installer/windows-csharp/build-installer.ps1` (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md))
+- **Clean Uninstallation:** Zero telemetry, zero background services, zero hidden registry persistence. Delete the generated workspace folder, run `cargo uninstall hyperii-cli` if Global CLI was enabled, and remove `%USERPROFILE%\.cargo\bin` from Machine `PATH` if added.
+- **Code Signing Policy & SLSA Provenance:** [SECURITY.md — Windows Code Signing Policy](SECURITY.md#windows-code-signing-policy) (GitHub SLSA Build Provenance + SignPath Foundation open-source code signing)
 - **Full Multi-OS Installation Guide:** [hyperii.pages.dev/02-quickstarts/installation/](https://hyperii.pages.dev/02-quickstarts/installation/)
 
 ### 1. Scaffold a New Project (Opt-In Universal Starter Template)

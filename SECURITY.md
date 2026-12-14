@@ -77,19 +77,34 @@ gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
 
 ---
 
-## 5. Windows Code Signing Policy (SignPath Foundation Readiness)
+## Windows Code Signing Policy
 
-Official Windows installer executables (`HyperII-Setup-v3.0.0-win-x64.exe`) distributed by **`hyperii-protocol`** (`hyperii-team`) follow a strict, auditable signing policy compatible with **SignPath Foundation** free open-source code signing:
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) *(onboarding pending approval — automatically activated via public GitHub Actions workflow [`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml) once `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` are configured)*.
 
-- **Reproducible CI Builds Only:** Official Windows installers are built exclusively from source on public `windows-latest` GitHub Actions runners (`.github/workflows/windows-installer.yml`) with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, SHA-256 digest generation, and GitHub **SLSA Build Provenance Attestation** (`actions/attest-build-provenance`).
-- **Free Code Signing Target:** Free code signing for official Windows release binaries is prepared for **SignPath.io** using a certificate issued by the **SignPath Foundation** (automatically enabled once `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` are configured in the protected repository environment).
-- **Approvers & Maintainer Roles:**
-  - **Committers & Reviewers:** `hyperii-team` maintainers within the `hyperii-protocol` GitHub organization.
-  - **Release Approvers:** Only designated organization owners approving protected GitHub Actions release builds may submit or approve official signed artifacts.
-- **Privacy & Telemetry Guarantee:** The HyperII Smart Windows Installer collects **zero** user telemetry, analytics, or personal data, installs **zero** background Windows services, and documents all optional system changes (`%USERPROFILE%\.cargo\bin` `PATH` entry or `winget` prerequisites) transparently prior to execution.
-- **Public Verification:** Users can verify downloaded Windows binaries against the published `.sha256` checksum and GitHub SLSA attestation:
+### Scope of Signed Artifacts
+- Only official Windows installer executables (`HyperII-Setup-v*-win-x64.exe`) built reproducibly from [`https://github.com/hyperii-protocol/hyperii`](https://github.com/hyperii-protocol/hyperii) via public `windows-latest` GitHub Actions runners (`.github/workflows/windows-installer.yml`) are eligible for signing.
+- Every build enforces `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, exact PE VersionInfo parity (`Product=HyperII`, `Company=hyperii-protocol`, `Version=3.0.0`), and embedded Windows 10/11 compliance (`longPathAware`, `SegmentHeap`, `PerMonitorV2`).
+- **Strictly Excluded:** No upstream third-party binaries, browser runtimes, offensive security scripts, or vulnerability-scanning tools are ever bundled or signed.
+
+### Team Roles (SignPath Foundation Mapping)
+- **Committers & Reviewers:** `hyperii-team` maintainers in the `hyperii-protocol` GitHub organization who review pull requests and merge code to `main`.
+- **Approvers:** Designated `hyperii-protocol` repository owners who perform mandatory manual signing approval in SignPath for release builds (`release-signing` policy).
+
+### Privacy & System Integrity Policy
+- **Zero Telemetry:** The HyperII Smart Windows Installer collects zero telemetry, analytics, crash reports, or personal data, and installs zero background Windows services or hidden registry persistence.
+- **Explicit System Change Disclosure:** Administrator privileges (`requireAdministrator`) are requested solely for optional system `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional `winget` developer toolchain setup. Every optional system-level modification is explicitly announced on Step 4 and Step 7 prior to installation.
+- **Clean Uninstallation:** Delete the generated workspace directory, optionally run `cargo uninstall hyperii-cli` if global CLI installation was enabled, and remove `%USERPROFILE%\.cargo\bin` from Machine `PATH` if added (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md)).
+
+### Build Provenance & Integrity Verification
+Every official Windows installer build publishes a matching `.sha256` checksum and a **GitHub SLSA Build Provenance Attestation** (`actions/attest-build-provenance`):
 
 ```powershell
+# 1. Verify SHA-256 digest against the published .sha256 release asset
 certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+
+# 2. Verify GitHub Actions SLSA Build Provenance Attestation
 gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --repo hyperii-protocol/hyperii
+
+# 3. Verify Authenticode signature & RFC 3161 timestamp (on signed releases)
+Get-AuthenticodeSignature .\HyperII-Setup-v3.0.0-win-x64.exe | Format-List Status, SignerCertificate, TimeStamperCertificate
 ```
