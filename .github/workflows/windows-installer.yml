@@ -43,10 +43,10 @@ jobs:
       artifact-id: ${{ steps.upload_unsigned.outputs.artifact-id }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET 9 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '9.0.x'
 
@@ -121,13 +121,13 @@ jobs:
 
       - name: Generate GitHub SLSA Build Provenance Attestation
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe'
 
       - name: Upload Unsigned Reproducible Executable Artifact
         id: upload_unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hyperii-setup-unsigned
           path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe
@@ -135,7 +135,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Unsigned SHA-256 Checksum Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hyperii-setup-unsigned-sha256
           path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe.sha256
@@ -198,12 +198,12 @@ jobs:
           Write-Host "Signed SHA-256      : $hash"
 
       - name: Generate GitHub SLSA Build Provenance Attestation (Signed Binary)
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'installer/windows-csharp/dist-signed/**/HyperII-Setup-v3.0.0-win-x64.exe'
 
       - name: Upload Signed Windows Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hyperii-setup-signed
           path: installer/windows-csharp/dist-signed/**
