@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using HyperII.Installer.Core.Models;
 
 namespace HyperII.Installer.Core.Services;
@@ -11,6 +12,18 @@ public sealed class EnvironmentInspector
     public EnvironmentInspector(ProcessRunner? runner = null)
     {
         _runner = runner ?? new ProcessRunner();
+    }
+
+    public static bool IsCurrentProcessAdministrator()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        using var identity = WindowsIdentity.GetCurrent();
+        var principal = new WindowsPrincipal(identity);
+        return principal.IsInRole(WindowsBuiltInRole.Administrator);
     }
 
     public static DriveSpaceInfo? GetDriveSpaceInfo(string targetPath, long requiredBytes)
@@ -63,6 +76,8 @@ public sealed class EnvironmentInspector
 
     public async Task<EnvironmentReport> InspectAsync(CancellationToken ct = default)
     {
+        var isAdmin = IsCurrentProcessAdministrator();
+
         var nodeTask = CheckToolAsync("Node.js", "node", "--version", "OpenJS.NodeJS.LTS", true, true, ct);
         var npmTask = CheckToolAsync("npm", "npm", "--version", "OpenJS.NodeJS.LTS", true, true, ct);
         var cargoTask = CheckToolAsync("Rust / Cargo", "cargo", "--version", "Rustlang.Rustup", false, false, ct);
@@ -79,9 +94,9 @@ public sealed class EnvironmentInspector
         var tools = new List<ToolCheckResult>
         {
             new(
-                "Execution Mode",
-                true,
-                "Least-Privilege User Mode (No Admin Required)",
+                "Windows Administrator",
+                isAdmin,
+                isAdmin ? "Elevated (UAC Verified)" : "Standard User",
                 null,
                 true,
                 false),
@@ -93,7 +108,7 @@ public sealed class EnvironmentInspector
         };
 
         return new EnvironmentReport(
-            true,
+            isAdmin,
             RuntimeInformation.OSDescription,
             tools,
             await codeTask,

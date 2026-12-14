@@ -74,7 +74,7 @@ public sealed record DriveSpaceInfo(
     bool HasSufficientSpace);
 
 public sealed record EnvironmentReport(
-    bool IsLeastPrivilegeUserMode,
+    bool IsAdministrator,
     string OsDescription,
     IReadOnlyList<ToolCheckResult> Tools,
     bool HasVsCode,

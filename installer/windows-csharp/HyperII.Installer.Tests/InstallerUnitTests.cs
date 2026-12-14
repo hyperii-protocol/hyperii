@@ -104,8 +104,7 @@ public sealed class InstallerUnitTests
         var report = await inspector.InspectAsync();
 
         Assert.NotEmpty(report.OsDescription);
-        Assert.True(report.IsLeastPrivilegeUserMode);
-        Assert.Contains(report.Tools, t => t.Name == "Execution Mode" && t.VersionOrStatus.Contains("Least-Privilege User Mode"));
+        Assert.Contains(report.Tools, t => t.Name == "Windows Administrator");
         Assert.Contains(report.Tools, t => t.Name == "Node.js");
         Assert.Contains(report.Tools, t => t.Name == "npm");
         Assert.Contains(report.Tools, t => t.Name == "Rust / Cargo");

@@ -341,7 +341,7 @@ const manifest = {
   downloads: {
     windowsInstallerExe: WIN_EXE_URL,
     windowsInstallerSha256Url: `${WIN_EXE_URL}.sha256`,
-    windowsInstallerSha256: '252fe8fe349dc59833dec3185358385ea6f782d58fa6522303b68923d6e965ad',
+    windowsInstallerSha256: '4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a',
     installationGuide: `${SITE_URL}/02-quickstarts/installation/`,
     cratesIo: 'https://crates.io/crates/hyperii',
     docsRs: 'https://docs.rs/hyperii',

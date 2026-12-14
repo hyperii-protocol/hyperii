@@ -5,8 +5,8 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Least-Privilege User-Level Execution (no UAC Admin prompt required; matches rustup / uv / VS Code User Setup) -->
-        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+        <!-- Always Run as Windows Administrator (UAC Elevated) for System PATH & winget provisioning -->
+        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>

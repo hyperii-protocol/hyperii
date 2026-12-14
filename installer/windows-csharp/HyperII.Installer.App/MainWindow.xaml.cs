@@ -129,8 +129,18 @@ public partial class MainWindow : Window
             _isSyncingUi = false;
         }
 
-        RailAdminText.Text = "✓ Least-Privilege User Mode";
-        RailRegistryText.Text = "No Admin Required · Scanning...";
+        var isAdmin = EnvironmentInspector.IsCurrentProcessAdministrator();
+        if (isAdmin)
+        {
+            RailAdminText.Text = "✓ Administrator Elevated (UAC)";
+        }
+        else
+        {
+            RailAdminBadge.Background = new SolidColorBrush(Color.FromRgb(45, 32, 12));
+            RailAdminBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+            RailAdminText.Foreground = new SolidColorBrush(Color.FromRgb(253, 224, 71));
+            RailAdminText.Text = "! Standard User Context";
+        }
     }
 
     private async Task RunPreflightScanAsync()
@@ -142,7 +152,7 @@ public partial class MainWindow : Window
             new PreflightRow(
                 "Scanning system...",
                 "RUNNING",
-                "Checking least-privilege user mode, Node.js, npm, Rust, Git, hyperii-cli & registries",
+                "Checking Administrator, Node.js, npm, Rust, Git, hyperii-cli & registries",
                 new SolidColorBrush(Color.FromRgb(224, 242, 254)),
                 new SolidColorBrush(Color.FromRgb(3, 105, 161)))
         };
@@ -176,8 +186,8 @@ public partial class MainWindow : Window
             var readyCount = _envReport.Tools.Count(t => t.IsAvailable);
             PreflightSummaryText.Text = $"{readyCount}/{_envReport.Tools.Count} Tools Ready";
             RailRegistryText.Text = _envReport.RegistriesReachable
-                ? "No Admin Required · Registries Online"
-                : "No Admin Required · Offline Mode";
+                ? "● Registries Online (v3.0.0)"
+                : "● Offline / Local Mode";
 
             var missingNode = !_envReport.Tools.First(t => t.Name == "Node.js").IsAvailable;
             var missingRust = !_envReport.Tools.First(t => t.Name == "Rust / Cargo").IsAvailable;
@@ -522,7 +532,7 @@ public partial class MainWindow : Window
             3 => ("Smart Project Setup Survey", "Pick a Recommended preset or switch to Custom Manual to unlock the full Architect Studio."),
             4 => isCustom
                 ? ("Custom Architect — Crates & 5-Layer Wire Studio", "Configure exact HyperII v3.0.0 Rust crate features and Layer 1–5 wire security parameters.")
-                : ("Select Components & Features", "Fine-tune every HyperII v3.0.0 workspace module, Git init, and User PATH option."),
+                : ("Select Components & Features", "Fine-tune every HyperII v3.0.0 workspace module, Git init, and System PATH option."),
             5 => isCustom
                 ? ("Custom Architect — Storage, DevOps & Destination", "Select persistence, OpenTelemetry/Grafana, Docker/Nginx/CI, and verify target drive capacity.")
                 : ("Workspace Identity & Destination", "Configure your project slug, target drive capacity, and workspace folder layout."),
@@ -663,41 +673,41 @@ public partial class MainWindow : Window
         SumSystemText.Text =
             $"Est. Disk Size: ~{_plan.EstimatedSizeMb} MB\n" +
             $"Git Repo Init: {(_plan.InitializeGitRepository ? "Yes (main)" : "No")} · Build Check: {(_plan.RunFrontendBuildCheck ? "Yes" : "No")}\n" +
-            $"Global CLI / User PATH: {(_plan.InstallGlobalCliAndPath ? "Enabled (User PATH)" : "Not selected")}";
+            $"Global CLI / PATH: {(_plan.InstallGlobalCliAndPath ? "Enabled (Admin)" : "Not selected")}";
     }
 
     private void UpdateSystemChangeNoticeBanner()
     {
-        var userChanges = new List<string>();
+        var sysChanges = new List<string>();
         if (_plan.InstallGlobalCliAndPath)
         {
-            userChanges.Add("Global hyperii-cli installation + Windows User PATH entry (%USERPROFILE%\\.cargo\\bin — no Admin required)");
+            sysChanges.Add("Global hyperii-cli installation + Windows Machine PATH entry (%USERPROFILE%\\.cargo\\bin)");
         }
-        if (_plan.AutoInstallMissingNode) userChanges.Add("optional third-party winget install OpenJS.NodeJS.LTS");
-        if (_plan.AutoInstallMissingRust) userChanges.Add("optional third-party winget install Rustlang.Rustup");
-        if (_plan.AutoInstallMissingGit) userChanges.Add("optional third-party winget install Git.Git");
+        if (_plan.AutoInstallMissingNode) sysChanges.Add("winget install OpenJS.NodeJS.LTS");
+        if (_plan.AutoInstallMissingRust) sysChanges.Add("winget install Rustlang.Rustup");
+        if (_plan.AutoInstallMissingGit) sysChanges.Add("winget install Git.Git");
 
-        if (userChanges.Count > 0)
+        if (sysChanges.Count > 0)
         {
             SystemChangeNoticeBorder.Background = new SolidColorBrush(Color.FromRgb(255, 251, 235));
             SystemChangeNoticeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
             SystemChangeNoticeTitle.Foreground = new SolidColorBrush(Color.FromRgb(146, 64, 14));
-            SystemChangeNoticeTitle.Text = "USER PATH / OPTIONAL TOOLCHAIN CHANGES SELECTED";
+            SystemChangeNoticeTitle.Text = "SYSTEM-LEVEL CHANGES SELECTED (REVIEW BEFORE INSTALL)";
             SystemChangeNoticeText.Foreground = new SolidColorBrush(Color.FromRgb(120, 53, 15));
             SystemChangeNoticeText.Text =
-                $"You explicitly enabled: {string.Join("; ", userChanges)}. " +
-                "HyperII Setup itself runs in least-privilege User Mode (asInvoker) with zero telemetry or background services (only optional third-party winget installers may trigger their own OS prompt if needed). " +
-                "Uninstall cleanly anytime by deleting the project folder, running 'cargo uninstall hyperii-cli', and removing the optional User PATH entry.";
+                $"You explicitly enabled: {string.Join("; ", sysChanges)}. " +
+                "All other files stay inside your project folder with zero telemetry or background services. " +
+                "Uninstall cleanly anytime by deleting the project folder, running 'cargo uninstall hyperii-cli', and removing the optional PATH entry.";
         }
         else
         {
             SystemChangeNoticeBorder.Background = new SolidColorBrush(Color.FromRgb(239, 246, 255));
             SystemChangeNoticeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(191, 219, 254));
             SystemChangeNoticeTitle.Foreground = new SolidColorBrush(Color.FromRgb(29, 78, 216));
-            SystemChangeNoticeTitle.Text = "LEAST-PRIVILEGE USER MODE · ZERO PATH CHANGES";
+            SystemChangeNoticeTitle.Text = "WORKSPACE-ONLY INSTALLATION · ZERO SYSTEM PATH CHANGES";
             SystemChangeNoticeText.Foreground = new SolidColorBrush(Color.FromRgb(30, 58, 138));
             SystemChangeNoticeText.Text =
-                "HyperII Setup runs in least-privilege User Mode (asInvoker — no Admin required). Files will be written strictly inside your selected project directory (no PATH modifications, no winget installs, zero telemetry, zero background services). " +
+                "Files will be written strictly inside your selected project directory (no Machine PATH modifications, no winget installs, zero telemetry, zero background services). " +
                 "Uninstall cleanly anytime simply by deleting the generated project folder.";
         }
     }

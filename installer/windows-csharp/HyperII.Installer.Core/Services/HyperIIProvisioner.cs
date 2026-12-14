@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using HyperII.Installer.Core.Models;
+using Microsoft.Win32;
 
 namespace HyperII.Installer.Core.Services;
 
@@ -165,7 +166,7 @@ public sealed class HyperIIProvisioner
             }
         }
 
-        // Safely register %USERPROFILE%\.cargo\bin in Windows User PATH (least-privilege, zero Admin required).
+        // Safely register %USERPROFILE%\.cargo\bin in Windows System PATH when elevated (with User PATH fallback).
         if (OperatingSystem.IsWindows())
         {
             try
@@ -173,19 +174,38 @@ public sealed class HyperIIProvisioner
                 var cargoBin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo", "bin");
                 if (Directory.Exists(cargoBin))
                 {
-                    var current = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
-                    var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
-                    if (!parts.Any(p => string.Equals(p.TrimEnd('\\'), cargoBin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+                    if (EnvironmentInspector.IsCurrentProcessAdministrator())
                     {
-                        var updated = string.IsNullOrEmpty(current) ? cargoBin : $"{current.TrimEnd(';')};{cargoBin}";
-                        Environment.SetEnvironmentVariable("Path", updated, EnvironmentVariableTarget.User);
-                        log?.Report(new InstallLogEntry(DateTimeOffset.Now, "OK", $"Registered {cargoBin} in Windows User PATH (no Admin required)."));
+                        using var envKey = Registry.LocalMachine.OpenSubKey(
+                            @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment", writable: true);
+                        if (envKey is not null)
+                        {
+                            var current = envKey.GetValue("Path", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? string.Empty;
+                            var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
+                            if (!parts.Any(p => string.Equals(p.TrimEnd('\\'), cargoBin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+                            {
+                                var updated = string.IsNullOrEmpty(current) ? cargoBin : $"{current.TrimEnd(';')};{cargoBin}";
+                                envKey.SetValue("Path", updated, RegistryValueKind.ExpandString);
+                                log?.Report(new InstallLogEntry(DateTimeOffset.Now, "OK", $"Registered {cargoBin} in Windows System PATH."));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        var current = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
+                        var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
+                        if (!parts.Any(p => string.Equals(p.TrimEnd('\\'), cargoBin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+                        {
+                            var updated = string.IsNullOrEmpty(current) ? cargoBin : $"{current.TrimEnd(';')};{cargoBin}";
+                            Environment.SetEnvironmentVariable("Path", updated, EnvironmentVariableTarget.User);
+                            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "OK", $"Registered {cargoBin} in Windows User PATH."));
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
-                log?.Report(new InstallLogEntry(DateTimeOffset.Now, "WARN", $"Could not update User PATH: {ex.Message}"));
+                log?.Report(new InstallLogEntry(DateTimeOffset.Now, "WARN", $"Could not update PATH: {ex.Message}"));
             }
         }
     }

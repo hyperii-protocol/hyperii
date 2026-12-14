@@ -92,8 +92,8 @@
                     <StackPanel Grid.Row="3" Margin="0,8,0,0">
                         <Border x:Name="RailAdminBadge" Background="#0B2216" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
                             <StackPanel>
-                                <TextBlock x:Name="RailAdminText" Text="✓ Least-Privilege User Mode" Foreground="#86EFAC" FontSize="11" FontWeight="SemiBold" />
-                                <TextBlock x:Name="RailRegistryText" Text="No Admin Required · Checking..." Foreground="#94A3B8" FontSize="10" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="RailAdminText" Text="✓ Administrator Elevated (UAC)" Foreground="#86EFAC" FontSize="11" FontWeight="SemiBold" />
+                                <TextBlock x:Name="RailRegistryText" Text="Checking registries..." Foreground="#94A3B8" FontSize="10" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Border>
                         <TextBlock Text="HyperII Protocol · Apache-2.0 OR MIT" Foreground="#475569" FontSize="10" HorizontalAlignment="Center" />
@@ -196,8 +196,8 @@
                                 </Border>
                                 <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="8,0,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="4. User PATH, Git &amp; Audit Logs" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" />
-                                        <TextBlock Text="Runs in least-privilege User Mode (no Admin required), optional hyperii-cli User PATH, Git init &amp; manifest."
+                                        <TextBlock Text="4. System PATH, Git &amp; Audit Logs" FontWeight="Bold" FontSize="12.5" Foreground="#0F172A" />
+                                        <TextBlock Text="Administrator-elevated setup for optional global hyperii-cli System PATH, winget, Git init &amp; manifest."
                                                    FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,0" />
                                     </StackPanel>
                                 </Border>
@@ -416,10 +416,10 @@
                                     <CheckBox x:Name="CompGlobalCliCheck" IsChecked="False" Style="{StaticResource EnterpriseToggleSwitch}" Checked="OnComponentOptionChanged" Unchecked="OnComponentOptionChanged">
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Install Global hyperii-cli &amp; Register User PATH" FontWeight="SemiBold" FontSize="12.5" Foreground="#0F172A" />
-                                                <Border Background="#DCFCE7" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"><TextBlock Text="USER PATH" Foreground="#166534" FontSize="9.5" FontWeight="Bold" /></Border>
+                                                <TextBlock Text="Install Global hyperii-cli &amp; Register Windows System PATH" FontWeight="SemiBold" FontSize="12.5" Foreground="#0F172A" />
+                                                <Border Background="#FEF3C7" CornerRadius="4" Padding="6,1" Margin="8,0,0,0"><TextBlock Text="ADMIN" Foreground="#92400E" FontSize="9.5" FontWeight="Bold" /></Border>
                                             </StackPanel>
-                                            <TextBlock Text="Installs hyperii-cli v3.0.0 via Cargo and registers %USERPROFILE%\.cargo\bin in User PATH (no Admin required)." FontSize="11" Foreground="#64748B" Margin="0,2,0,0" />
+                                            <TextBlock Text="Installs hyperii-cli v3.0.0 via Cargo and registers %USERPROFILE%\.cargo\bin in Machine PATH." FontSize="11" Foreground="#64748B" Margin="0,2,0,0" />
                                         </StackPanel>
                                     </CheckBox>
                                 </Border>
@@ -660,7 +660,7 @@
                                         <CheckBox x:Name="CustomDevContainerCheck" IsChecked="False" Content="VS Code DevContainer" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
                                         <CheckBox x:Name="CustomCiCheck" IsChecked="True" Content="GitHub Actions CI" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
                                         <CheckBox x:Name="CustomGitCheck" IsChecked="True" Content="Git Init (main)" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
-                                        <CheckBox x:Name="CustomGlobalCliCheck" IsChecked="False" Content="Global CLI + User PATH" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
+                                        <CheckBox x:Name="CustomGlobalCliCheck" IsChecked="False" Content="Global CLI + System PATH" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
                                         <CheckBox x:Name="CustomShortcutCheck" IsChecked="False" Content="Desktop Shortcut" Style="{StaticResource EnterpriseCheckBox}" Margin="0,4" Checked="OnCustomArchitectChanged" Unchecked="OnCustomArchitectChanged" />
                                     </UniformGrid>
                                 </StackPanel>
@@ -847,8 +847,8 @@
 
                                 <Border x:Name="SystemChangeNoticeBorder" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="14,11">
                                     <StackPanel>
-                                        <TextBlock x:Name="SystemChangeNoticeTitle" Text="LEAST-PRIVILEGE USER MODE · TRANSPARENT REMOVAL NOTICE" Foreground="#1D4ED8" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
-                                        <TextBlock x:Name="SystemChangeNoticeText" Text="HyperII Setup runs in least-privilege User Mode (asInvoker — no Admin required). Files are written strictly inside your selected project directory; optional Global hyperii-cli updates only your User PATH (%USERPROFILE%\.cargo\bin). Only optional third-party winget tool installs may trigger their own standard OS prompt if missing and selected. To uninstall cleanly later: delete the project folder, run 'cargo uninstall hyperii-cli' if installed, and remove the optional User PATH entry."
+                                        <TextBlock x:Name="SystemChangeNoticeTitle" Text="SYSTEM CHANGES &amp; TRANSPARENT REMOVAL NOTICE" Foreground="#1D4ED8" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                                        <TextBlock x:Name="SystemChangeNoticeText" Text="Files are written strictly inside your selected project directory. System-wide changes occur ONLY if you opted into Global hyperii-cli (appends %USERPROFILE%\.cargo\bin to Machine PATH) or winget prerequisite installs. To uninstall cleanly later: delete the project folder, run 'cargo uninstall hyperii-cli' if installed, and remove the optional PATH entry — zero hidden registry persistence or background services."
                                                    FontSize="11.5" Foreground="#1E3A8A" TextWrapping="Wrap" LineHeight="17" />
                                     </StackPanel>
                                 </Border>
@@ -980,7 +980,7 @@
                             <Border x:Name="CleanUninstallBanner" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,10,0,0">
                                 <StackPanel>
                                     <TextBlock Text="CLEAN UNINSTALLATION GUIDANCE" FontSize="9.5" FontWeight="Bold" Foreground="#334155" />
-                                    <TextBlock x:Name="CleanUninstallText" Text="This workspace is self-contained with zero hidden registry persistence and zero background Windows services. To uninstall completely: (1) delete the scaffolded project folder, (2) run 'cargo uninstall hyperii-cli' if you enabled Global CLI, and (3) remove %USERPROFILE%\.cargo\bin from User PATH if added."
+                                    <TextBlock x:Name="CleanUninstallText" Text="This workspace is self-contained with zero hidden registry persistence and zero background Windows services. To uninstall completely: (1) delete the scaffolded project folder, (2) run 'cargo uninstall hyperii-cli' if you enabled Global CLI, and (3) remove %USERPROFILE%\.cargo\bin from Machine PATH if added."
                                                FontSize="11" Foreground="#475569" TextWrapping="Wrap" Margin="0,3,0,0" />
                                 </StackPanel>
                             </Border>
