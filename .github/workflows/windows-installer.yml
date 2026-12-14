@@ -74,13 +74,13 @@ jobs:
             -o installer/windows-csharp/dist
           Remove-Item installer/windows-csharp/dist/*.pdb -ErrorAction SilentlyContinue
 
-      - name: SignPath Compliance Gate — PE Metadata, Win10/11 Manifest, Zero Attack Scripts & SHA-256
+      - name: Least-Privilege & Compliance Gate — PE Metadata, Win10/11 asInvoker Manifest, Zero Attack Scripts & SHA-256
         shell: pwsh
         run: |
           $exe = "installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe"
           if (-not (Test-Path $exe)) { throw "Published executable not found at $exe" }
 
-          # 1. Verify exact PE VersionInfo fields required by SignPath Foundation
+          # 1. Verify exact PE VersionInfo fields
           $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
           Write-Host "ProductName     : $($vi.ProductName)"
           Write-Host "ProductVersion  : $($vi.ProductVersion)"
@@ -95,17 +95,25 @@ jobs:
           if ($vi.FileDescription -ne 'HyperII v3.0.0 Smart Windows Installer') { throw "Unexpected FileDescription: $($vi.FileDescription)" }
           if ($vi.FileVersion -ne '3.0.0.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
 
-          # 2. Verify embedded Windows 10/11 compliance manifest declarations
+          # 2. Verify embedded Windows 10/11 least-privilege (asInvoker) manifest declarations
           $raw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
-          foreach ($token in @('requireAdministrator', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')) {
+          foreach ($token in @('asInvoker', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')) {
             if (-not $raw.Contains($token)) { throw "Embedded PE manifest missing required token: $token" }
           }
+          if ($raw.Contains('requireAdministrator')) {
+            throw "Embedded PE manifest must NOT contain requireAdministrator (must be least-privilege asInvoker)."
+          }
 
-          # 3. Verify zero offensive / kali_* scripts exist anywhere under installer/windows-csharp/
+          # 3. Verify zero offensive / kali_* scripts and zero Machine-level PATH writes in installer source
           $kaliScripts = Get-ChildItem -Path installer/windows-csharp -Recurse -File |
             Where-Object { $_.Name -like 'kali_*' }
           if ($kaliScripts) {
             throw "Disallowed kali_* script detected under installer/windows-csharp/: $($kaliScripts.FullName -join ', ')"
+          }
+          $machinePathRefs = Get-ChildItem -Path installer/windows-csharp/HyperII.Installer.Core, installer/windows-csharp/HyperII.Installer.App -Recurse -Filter '*.cs' |
+            Select-String -Pattern 'EnvironmentVariableTarget\.Machine|Registry\.LocalMachine'
+          if ($machinePathRefs) {
+            throw "Disallowed Machine-level registry/PATH write found in installer source: $($machinePathRefs.Path -join ', ')"
           }
 
           # 4. Generate SHA-256 digest file

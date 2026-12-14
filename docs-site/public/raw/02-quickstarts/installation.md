@@ -39,27 +39,27 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
 
 **SHA-256 Checksum ([`.sha256` file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)) & SLSA Provenance:**
 ```powershell
-# Expected: 68963ccd06edaa5bdb4902305ba8c40342d0c280ea430903ef42c3504efb9687
+# Expected: 252fe8fe349dc59833dec3185358385ea6f782d58fa6522303b68923d6e965ad
 certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
 
-# Optional: Verify GitHub Actions SLSA Build Provenance Attestation
-gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --repo hyperii-protocol/hyperii
+# Verify GitHub Actions SLSA Build Provenance Attestation
+gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol
 ```
 
 ### System Requirements
 - **Operating System:** Windows 10 (64-bit) or Windows 11 (64-bit).
-- **Privileges:** Windows Administrator (`requireAdministrator` UAC manifest) for optional global `hyperii-cli` installation, `winget` prerequisites, and System `PATH` registration.
+- **Privileges (Zero Admin Required):** Runs in **least-privilege user mode (`asInvoker`)**—matching modern tools like `rustup`, `uv`, and VS Code User Setup. HyperII Setup never triggers a Windows UAC Administrator prompt and restricts optional `PATH` registration strictly to your **User `PATH`**. *(Only optional third-party `winget` installs like Node.js/Git may show their own standard OS prompt if missing and selected by the user.)*
 - **Network Access:** Internet access to fetch official `v3.0.0` GA artifacts from `crates.io` and `npmjs.com`.
 - **Toolchains:** Node.js `20+` (for `npx` / frontend scaffolding) and Rust `1.93+` (for compiling the Rust backend). If Node.js, Rustup, or Git is missing, Step 2 detects it automatically and offers optional one-click `winget` installation checkboxes.
 
-> **Windows SmartScreen, UAC & Code Signing Transparency**
-1. **Windows Defender SmartScreen:** `HyperII-Setup-v3.0.0-win-x64.exe` is built reproducibly from public source on GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `longPathAware`, `SegmentHeap`, and SLSA Build Provenance (prepared for free open-source Authenticode signing via **SignPath Foundation** — see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md)). Until SignPath EV/OV signing completes reputation accrual, SmartScreen may show *"Windows protected your PC"*. Verify the URL and SHA-256 above, then click **More info** → **Run anyway**.
-2. **UAC Administrator Prompt:** The installer declares `requireAdministrator` in its embedded Windows 10/11 PE manifest so optional `winget` installs and System `PATH` updates succeed cleanly without permission errors. Click **Yes** when prompted by Windows User Account Control.
+> **Windows SmartScreen & SLSA Provenance Verification**
+1. **Least-Privilege Execution (No Admin UAC Prompt):** `HyperII-Setup-v3.0.0-win-x64.exe` uses `asInvoker`, writes strictly inside your selected workspace folder and optional User `PATH`, and never requests Administrator rights.
+2. **Windows Defender SmartScreen:** Every official `.exe` is built reproducibly on public GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `longPathAware`, `SegmentHeap`, `.sha256` checksums, and **GitHub SLSA Build Provenance** (`gh attestation verify`). Until public download reputation or an OSS Authenticode certificate is active, SmartScreen may show *"Windows protected your PC"* on first download. Verify the download URL, SHA-256, and SLSA attestation above (see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md#windows-binary-integrity--signing-readiness)), then click **More info** → **Run anyway**.
 
 ### 8-Step Setup Wizard Walkthrough
 
-1. **Welcome:** Resizable enterprise borderless shell (`1040 × 700`, Maximize/Restore enabled) with persistent interactive 8-step left rail, `v3.0.0 GA` badge, and live UAC elevation + registry status indicators.
-2. **License Agreement & System Pre-Flight Scan:** Accept the dual `Apache-2.0 OR MIT` license and review the live readiness table (`Windows Administrator`, `Node.js`, `npm`, `Rust / Cargo`, `Git`, `hyperii-cli`, and live `crates.io`/`npmjs.com` registry reachability). Check optional `winget` auto-install boxes if any prerequisite is missing.
+1. **Welcome:** Resizable enterprise borderless shell (`1040 × 700`, Maximize/Restore enabled) with persistent interactive 8-step left rail, `v3.0.0 GA` badge, Zero-Telemetry Privacy Guarantee, and live **Least-Privilege User Mode (No Admin Required)** + registry status indicators.
+2. **License Agreement & System Pre-Flight Scan:** Accept the dual `Apache-2.0 OR MIT` license and review the live readiness table (`Execution Mode: Least-Privilege User Mode`, `Node.js`, `npm`, `Rust / Cargo`, `Git`, `hyperii-cli`, and live `crates.io`/`npmjs.com` registry reachability). Check optional `winget` auto-install boxes if any prerequisite is missing.
 3. **Smart Project Survey (Recommended Presets vs. Custom Manual Studio):** Click one of 4 workload cards (*Full-Stack Web App*, *Headless API Microservice*, *AI Agent & Human Enclave*, *CLI / Automation Tool*) under **Recommended Defaults**, or switch to **Custom Manual**—which immediately locks the preset cards and unlocks the Principal-Engineer **Custom Architect Studio** across Steps 4–6.
 4. **Components (Recommended) OR Crates & 5-Layer Wire Studio (Custom Manual):** In Recommended mode, toggle core `.hcs` contracts, Rust backend, `@hyperii/client@3.0.0`, security metadata, `git init -b main`, global CLI + `PATH`, and desktop shortcut. In **Custom Manual**, configure individual Rust crate features (`client`, `server`, `ai-safety`, `routing`, `xdp`, `sim`, `hyperii-bridge`, `hyperii-ffi`), Bind Host/Port, Max Frame Size, FLIP lease TTL, CCBF sync cadence, rate limits, concurrency, worker threads, CPCP profile, Taint/HITL `0x04` policies, and **Export/Import Profile JSON**—backed by a live **Algorithmic Constraint Solver**.
 5. **Destination (Recommended) OR Storage, Brokers, DevOps & Path (Custom Manual):** Pick your project slug and destination folder with live **Volume Disk Capacity Analyzer** and **Workspace Tree Preview**. In **Custom Manual**, also pick from **8 Enterprise Databases** (`PostgreSQL 18 JSONB`, `PostgreSQL 18 + Redis`, `MySQL 8.4`, `MariaDB 11.4`, `MongoDB 7`, `Oracle Database 23ai Free`, `SQLite`, or `Stateless`), **4 Cache/Message Brokers** (`None`, `Redis 7`, `NATS JetStream`, `Apache Kafka KRaft`), **3 Observability Stacks** (`Minimal`, `Prometheus`, `Full OpenTelemetry + Grafana LGTM`), plus Distroless Dockerfile, Nginx TLS 1.3, **Kubernetes `deploy/k8s.yaml`**, **VS Code `.devcontainer`**, and GitHub Actions CI.

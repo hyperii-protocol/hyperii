@@ -77,34 +77,28 @@ gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
 
 ---
 
-## Windows Code Signing Policy
+## Windows Binary Integrity & Signing Readiness
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) *(onboarding pending approval — automatically activated via public GitHub Actions workflow [`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml) once `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` are configured)*.
+Official Windows installer executables (`HyperII-Setup-v*-win-x64.exe`) distributed by **`hyperii-protocol`** (`hyperii-team`) follow least-privilege execution and transparent, cryptographically verifiable build provenance:
 
-### Scope of Signed Artifacts
-- Only official Windows installer executables (`HyperII-Setup-v*-win-x64.exe`) built reproducibly from [`https://github.com/hyperii-protocol/hyperii`](https://github.com/hyperii-protocol/hyperii) via public `windows-latest` GitHub Actions runners (`.github/workflows/windows-installer.yml`) are eligible for signing.
-- Every build enforces `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, exact PE VersionInfo parity (`Product=HyperII`, `Company=hyperii-protocol`, `Version=3.0.0`), and embedded Windows 10/11 compliance (`longPathAware`, `SegmentHeap`, `PerMonitorV2`).
-- **Strictly Excluded:** No upstream third-party binaries, browser runtimes, offensive security scripts, or vulnerability-scanning tools are ever bundled or signed.
-
-### Team Roles (SignPath Foundation Mapping)
-- **Committers & Reviewers:** `hyperii-team` maintainers in the `hyperii-protocol` GitHub organization who review pull requests and merge code to `main`.
-- **Approvers:** Designated `hyperii-protocol` repository owners who perform mandatory manual signing approval in SignPath for release builds (`release-signing` policy).
-
-### Privacy & System Integrity Policy
-- **Zero Telemetry:** The HyperII Smart Windows Installer collects zero telemetry, analytics, crash reports, or personal data, and installs zero background Windows services or hidden registry persistence.
-- **Explicit System Change Disclosure:** Administrator privileges (`requireAdministrator`) are requested solely for optional system `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional `winget` developer toolchain setup. Every optional system-level modification is explicitly announced on Step 4 and Step 7 prior to installation.
-- **Clean Uninstallation:** Delete the generated workspace directory, optionally run `cargo uninstall hyperii-cli` if global CLI installation was enabled, and remove `%USERPROFILE%\.cargo\bin` from Machine `PATH` if added (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md)).
-
-### Build Provenance & Integrity Verification
-Every official Windows installer build publishes a matching `.sha256` checksum and a **GitHub SLSA Build Provenance Attestation** (`actions/attest-build-provenance`):
+### What Is Cryptographically Live Today
+- **Least-Privilege Execution (`asInvoker`):** `HyperII-Setup-v3.0.0-win-x64.exe` runs strictly in standard user context (`asInvoker`)—matching modern developer tools like `rustup`, `uv`, and VS Code User Setup. It **never** triggers a Windows UAC Administrator prompt, never modifies Machine-level registry keys, and restricts optional `PATH` updates strictly to the current user (`EnvironmentVariableTarget.User`).
+- **Reproducible Public CI Builds:** Official Windows installers are built exclusively from public source on `windows-latest` GitHub Actions runners ([`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml)) with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, exact PE VersionInfo parity (`Product=HyperII`, `Company=hyperii-protocol`, `Version=3.0.0`), and embedded Windows 10/11 compliance (`asInvoker`, `longPathAware`, `SegmentHeap`, `PerMonitorV2`).
+- **Cryptographic Checksums & SLSA Build Provenance:** Every official build publishes a matching `.sha256` checksum and a **GitHub SLSA Build Provenance Attestation** (`actions/attest-build-provenance@v2`) verifiable directly against this repository:
 
 ```powershell
 # 1. Verify SHA-256 digest against the published .sha256 release asset
 certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
 
 # 2. Verify GitHub Actions SLSA Build Provenance Attestation
-gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --repo hyperii-protocol/hyperii
-
-# 3. Verify Authenticode signature & RFC 3161 timestamp (on signed releases)
-Get-AuthenticodeSignature .\HyperII-Setup-v3.0.0-win-x64.exe | Format-List Status, SignerCertificate, TimeStamperCertificate
+gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol
 ```
+
+### Privacy, Scope & Clean Uninstallation
+- **Zero Telemetry & Zero Background Services:** The installer collects zero telemetry, analytics, crash reports, or personal data, installs zero background Windows services, and creates zero hidden registry persistence.
+- **Strictly Scoped & Clean Artifacts:** Only our benign C# / WPF setup wizard is built and published—no upstream third-party binaries, offensive security scripts, or vulnerability-scanning tools are ever bundled.
+- **Explicit Disclosures & Clean Removal:** Optional User `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional third-party `winget` toolchain installs (which may show their own standard OS prompt only if missing and selected by the user) are clearly announced before installation. Uninstall cleanly anytime by deleting the scaffolded workspace folder, running `cargo uninstall hyperii-cli` if enabled, and removing `%USERPROFILE%\.cargo\bin` from User `PATH` if added (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md)).
+
+### Windows Defender SmartScreen & Future Authenticode Signing Readiness
+- **Current Signing Status (Unsigned Open-Source Binary):** Official Windows binaries are currently **not Authenticode-signed**. Until public download reputation accrues or an open-source / commercial Authenticode certificate is provisioned, Windows Defender SmartScreen may display an unrecognized-app notice on first download. Verify the official download URL, `.sha256` digest, and `gh attestation verify` output above, then select **More info → Run anyway**.
+- **Pre-Wired Future Signing Automation:** Automated Authenticode signing and RFC 3161 timestamping hooks (`signpath/github-action-submit-signing-request@v3` in `.github/workflows/windows-installer.yml` and optional `signtool.exe` support in `build-installer.ps1`) are already pre-wired and ready to activate once community adoption qualifies for OSS signing (e.g., SignPath Foundation) or a dedicated CA certificate is added.

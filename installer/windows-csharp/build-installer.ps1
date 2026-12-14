@@ -62,7 +62,7 @@ if ($IncludeLiveE2E) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-Write-Host '==> 3/5 Publishing standalone single-file Administrator .exe...' -ForegroundColor Cyan
+Write-Host '==> 3/5 Publishing standalone single-file least-privilege (asInvoker) .exe...' -ForegroundColor Cyan
 dotnet publish (Join-Path $root 'HyperII.Installer.App\HyperII.Installer.App.csproj') `
     -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false `
@@ -105,11 +105,14 @@ if ($vi.FileDescription -ne 'HyperII v3.0.0 Smart Windows Installer') { throw "P
 if ($vi.FileVersion -ne '3.0.0.0') { throw "PE FileVersion mismatch: '$($vi.FileVersion)' (expected '3.0.0.0')" }
 
 $rawUtf8 = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
-$manifestChecks = @('requireAdministrator', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')
+$manifestChecks = @('asInvoker', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')
 foreach ($tok in $manifestChecks) {
     if (-not $rawUtf8.Contains($tok)) {
         throw "Embedded Windows manifest missing required declaration: $tok"
     }
+}
+if ($rawUtf8.Contains('requireAdministrator')) {
+    throw 'Embedded Windows manifest must NOT declare requireAdministrator (least-privilege asInvoker required).'
 }
 
 Write-Host '==> 5/5 Running Post-Publish Binary PE/Manifest/SHA-256 xUnit Health Gate...' -ForegroundColor Cyan
@@ -122,5 +125,5 @@ Write-Host ("     Product   : {0} {1} (FileVersion {2})" -f $vi.ProductName, $vi
 Write-Host ("     Company   : {0}" -f $vi.CompanyName)
 Write-Host ("     Desc      : {0}" -f $vi.FileDescription)
 Write-Host ("     Copyright : {0}" -f $vi.LegalCopyright)
-Write-Host ("     Manifest  : requireAdministrator | longPathAware | SegmentHeap | PerMonitorV2 | Win10/11 GUID [PASS]")
+Write-Host ("     Manifest  : asInvoker (No Admin) | longPathAware | SegmentHeap | PerMonitorV2 | Win10/11 GUID [PASS]")
 Write-Host ("     SHA-256   : {0}" -f $hash)

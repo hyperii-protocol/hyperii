@@ -7,11 +7,11 @@
   "crateCount": 12,
   "siteUrl": "https://hyperii.pages.dev",
   "repository": "https://github.com/hyperii-protocol/hyperii",
-  "generatedAt": "2026-12-14T07:21:42.000Z",
+  "generatedAt": "2026-12-14T10:01:19.839Z",
   "downloads": {
     "windowsInstallerExe": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe",
     "windowsInstallerSha256Url": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256",
-    "windowsInstallerSha256": "68963ccd06edaa5bdb4902305ba8c40342d0c280ea430903ef42c3504efb9687",
+    "windowsInstallerSha256": "252fe8fe349dc59833dec3185358385ea6f782d58fa6522303b68923d6e965ad",
     "installationGuide": "https://hyperii.pages.dev/02-quickstarts/installation/",
     "cratesIo": "https://crates.io/crates/hyperii",
     "docsRs": "https://docs.rs/hyperii",
@@ -165,7 +165,7 @@
         "Q16: What are the verified performance and memory characteristics of HyperII v3.0?",
         "Q17: How do AI coding agents (Cursor, Claude Code, Copilot, Antigravity) explore and fetch HyperII documentation cleanly?"
       ],
-      "wordCount": 1271
+      "wordCount": 1277
     },
     {
       "id": "01-overview/five-layer-defense",
@@ -232,7 +232,7 @@
         "XDP (eXpress Data Path / hyperii-xdp)",
         "SLSA Build Level 3 & OIDC Trusted Publishing"
       ],
-      "wordCount": 1090
+      "wordCount": 1097
     },
     {
       "id": "02-quickstarts/installation",
@@ -261,7 +261,7 @@
         "Bulletproof Troubleshooting & Recovery",
         "Next Steps After Installation"
       ],
-      "wordCount": 1847
+      "wordCount": 1911
     },
     {
       "id": "02-quickstarts/browser-wasm-client",

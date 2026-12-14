@@ -69,7 +69,7 @@ public sealed class ExhaustiveExeHealthAuditTests
         Assert.Contains("hyperii-protocol", vi.LegalCopyright ?? string.Empty);
         Assert.Contains("hyperii-team", vi.LegalCopyright ?? string.Empty);
 
-        // 3. Extract and XML-parse embedded Windows UAC / Win10-11 manifest directly from PE binary
+        // 3. Extract and XML-parse embedded Windows least-privilege (asInvoker) & Win10/11 manifest directly from PE binary
         var ascii = Encoding.UTF8.GetString(bytes);
         var startIdx = ascii.LastIndexOf("<assembly manifestVersion=\"1.0\" xmlns=\"urn:schemas-microsoft-com:asm.v1\"", StringComparison.Ordinal);
         Assert.True(startIdx >= 0, "Embedded Windows application manifest not found inside .exe.");
@@ -79,7 +79,8 @@ public sealed class ExhaustiveExeHealthAuditTests
         var manifestXml = ascii.Substring(startIdx, (endIdx - startIdx) + "</assembly>".Length);
         var xdoc = XDocument.Parse(manifestXml);
         Assert.NotNull(xdoc.Root);
-        Assert.Contains("requireAdministrator", manifestXml);
+        Assert.Contains("asInvoker", manifestXml);
+        Assert.DoesNotContain("requireAdministrator", manifestXml);
         Assert.Contains("longPathAware", manifestXml);
         Assert.Contains("SegmentHeap", manifestXml);
         Assert.Contains("PerMonitorV2", manifestXml);
@@ -185,8 +186,10 @@ public sealed class ExhaustiveExeHealthAuditTests
                 Assert.Equal(ResizeMode.CanResize, win.ResizeMode);
                 Assert.NotNull(win.Icon);
                 Assert.Equal(1, win.CurrentStepNumber);
+                Assert.Contains("Least-Privilege User Mode", win.RailAdminText.Text);
                 Assert.Contains("zero telemetry", win.PrivacyNoticeText.Text, StringComparison.OrdinalIgnoreCase);
                 Assert.Contains("cargo uninstall hyperii-cli", win.CleanUninstallText.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("User PATH", win.CleanUninstallText.Text, StringComparison.OrdinalIgnoreCase);
                 Assert.False(win.BackBtn.IsEnabled);
                 Assert.True(win.NextBtn.IsEnabled);
 
@@ -459,7 +462,7 @@ public sealed class ExhaustiveExeHealthAuditTests
                 Assert.Contains("C99=Yes", win.SumFrontendText.Text);
                 Assert.Contains("K8s=Y", win.SumSystemText.Text);
                 Assert.Contains("DevC=Y", win.SumSystemText.Text);
-                Assert.Contains("ZERO SYSTEM PATH CHANGES", win.SystemChangeNoticeTitle.Text);
+                Assert.Contains("LEAST-PRIVILEGE USER MODE", win.SystemChangeNoticeTitle.Text);
 
                 // Toggle Console Show/Hide button
                 win.ShowDetailsBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
