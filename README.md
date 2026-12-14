@@ -20,7 +20,10 @@
 
 ## Executive Overview
 
+
 **HyperII v3.0** replaces fragmented REST, GraphQL, gRPC, WebSocket, and bespoke AI-agent middleware stacks with a single **five-layer, mathematically verified binary wire protocol**. Built in memory-safe Rust (`#![forbid(unsafe_code)]` across all protocol crates, MSRV `1.93`) with a compiled browser WebAssembly + TypeScript SDK (`@hyperii/client`), HyperII enforces post-quantum confidentiality, retry-storm idempotency, holder-of-key authorization, and wire-level AI prompt-injection barriers directly at the transport boundary.
+
+[![HyperII v3.0 Master Architecture](https://i.postimg.cc/pXLx3cPZ/Gemini-Generated-Image-6b4nfw6b4nfw6b4n.jpg)](https://postimg.cc/6TgDv022)
 
 ### Five-Layer Defense vs. Traditional REST / JSON / JWT Stacks
 
