@@ -52,11 +52,15 @@ npm-debug.log*
 # 7. Local Academic & Coursework Documents (Private)
 /edu_doc/
 
-# 7. Fuzzing & Benchmark Scratch Outputs
+# 8. Fuzzing, Core Dumps & Benchmark Scratch Outputs
 /fuzz/corpus/
 /fuzz/artifacts/
+core
+core.*
+*.dmp
+*.stackdump
 
-# 8. Office Lock Files, OS Metadata & Local Reference Assets
+# 9. Office Lock Files, OS Metadata & Local Reference Assets
 ~$*
 ~*.tmp
 *.tmp
@@ -65,12 +69,16 @@ Thumbs.db
 /error_arch/
 /ui_skills/
 
-# 9. Demo Webapps Secrets, Runtime Caches & Frontend Builds
+# 10. Secrets, Certificates, Runtime Caches & Demo Builds
 **/.env
 **/.env.*
 !**/.env.example
 *.key
 *.pem
+*.p12
+*.pfx
+*.jks
+*.secret
 .npmrc
 **/.npmrc
 .cargo/credentials
@@ -83,17 +91,21 @@ demo_site/**/node_modules/
 demo_site/**/target/
 demo_site/legacy-webapp/
 
-# 10. Published TypeScript Client, Astro Starlight Docs & Windows Installer Build Outputs
+# 11. Published TypeScript Client, Astro Starlight Docs & Windows Installer Build Outputs
 packages/client/dist/
 packages/client/wasm/
 docs-site/dist/
 docs-site/.astro/
+docs-site/public/raw/
+docs-site/public/skills/
+docs-site/public/ai-manifest.json
+docs-site/public/llms-full.txt
 installer/windows-csharp/dist/
 installer/windows-csharp/dist-latest/
 installer/windows-csharp/**/bin/
 installer/windows-csharp/**/obj/
 
-# 11. Private Academic, Viva, Internal Research & Local Lab Assets (Never Publish to Public GitHub)
+# 12. Private Academic, Viva, Internal Research & Local Lab Assets (Never Publish to Public GitHub)
 /asset/
 /docs/
 /demo_site/
