@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/hcap-revoked-ccbf/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/hcap-revoked-ccbf.md"
 title: "HCAP_REVOKED_CCBF"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Root cause and operational response for Layer 4 512-byte Cascading Bloom Filter revocation rejections."
 ---
 

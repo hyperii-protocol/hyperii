@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/06-operations/licensing-governance/"
 markdown_url: "https://hyperii.pages.dev/raw/06-operations/licensing-governance.md"
 title: "Licensing & Governance"
 section: "Operations & Governance"
-version: "3.0.0"
+version: "3.1.0"
 description: "Dual Apache-2.0 OR MIT open-source licensing, OpenSSF governance model, contribution rules, and version maintenance policy for HyperII v3.0.0."
 ---
 

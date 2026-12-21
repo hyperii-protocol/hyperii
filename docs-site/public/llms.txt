@@ -1,25 +1,26 @@
-# HyperII v3.0.0 GA
+# HyperII v3.1.0 GA (HyperII v3.0 Protocol)
 
-> Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Application Communication Architecture (`#![forbid(unsafe_code)]` Rust 12-crate workspace + Browser WebAssembly/TypeScript `@hyperii/client` + official Windows Smart Installer `.exe`).
+> Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Application Communication Architecture (`#![forbid(unsafe_code)]` Rust 12-crate workspace + Browser WebAssembly/TypeScript `@hyperii/client` + least-privilege `asInvoker` Windows Smart Installer `.exe` + 14-file `agentskills.io/v1` AI Agent Skill).
 
 ## AI Agent Fast-Fetch Protocol
 
-- **Structured Discovery (JSON):** Fetch https://hyperii.pages.dev/ai-manifest.json for the complete machine-readable catalog of all pages, headings, download URLs, quick commands, and wire error codes.
+- **Official Cross-Agent Skill (agentskills.io/v1 — 14 files):** Fetch https://hyperii.pages.dev/skills/hyperii/SKILL.md, download the web-chat uploadable ZIP at https://hyperii.pages.dev/skills/hyperii-skill.zip, or install via `npx skills add hyperii-protocol/hyperii` / `npx @hyperii/client skill install --target all` / `hyperii skill install --target all`.
+- **Structured Discovery (JSON):** Fetch https://hyperii.pages.dev/ai-manifest.json for the complete machine-readable catalog of all pages, headings, download URLs, quick commands, skill assets, and wire error codes.
 - **Low-Token Per-Page Context (Markdown):** Fetch individual clean Markdown mirrors at https://hyperii.pages.dev/raw/<slug>.md (also linked via `<link rel="alternate" type="text/markdown">` on every HTML page).
 - **Full Single-File Corpus:** Fetch https://hyperii.pages.dev/llms-full.txt for chunk-delimited complete documentation.
 - **Engineering Invariants:** Fetch https://hyperii.pages.dev/AGENTS.md before modifying or generating HyperII code.
 
-## Official v3.0.0 GA Distributions
+## Official v3.1.0 GA Distributions
 
-- **Windows Smart Installer (.exe):** https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe
+- **Windows Smart Installer (.exe, asInvoker):** https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe
 - **Rust Facade Crate (12 crates, MSRV 1.93):** https://crates.io/crates/hyperii (`cargo add hyperii`)
 - **Browser WASM & TypeScript SDK (SLSA Level 3):** https://www.npmjs.com/package/@hyperii/client (`npm install @hyperii/client`)
-- **Distroless OCI Container:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`
+- **Distroless OCI Container:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`
 - **Source Repository:** https://github.com/hyperii-protocol/hyperii
 
 ## Home
 
-- [HyperII v3.0.0 GA Documentation](https://hyperii.pages.dev/) ([raw .md](https://hyperii.pages.dev/raw/index.md)): Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.0.0 GA documentation for Rust, WebAssembly/TypeScript, Docker, and AI agents.
+- [HyperII v3.1.0 GA Documentation](https://hyperii.pages.dev/) ([raw .md](https://hyperii.pages.dev/raw/index.md)): Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.1.0 GA documentation (100% HyperII v3.0 wire-compatible) for Rust, WebAssembly/TypeScript, Docker, and AI agents.
 
 ## Overview & Architecture
 
@@ -31,7 +32,7 @@
 
 ## Installation & Quickstarts
 
-- [Installation Guide (Windows .exe, CLI, Rust, npm & Docker)](https://hyperii.pages.dev/02-quickstarts/installation/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/installation.md)): Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues.
+- [Installation Guide (Windows .exe, CLI, Rust, npm & Docker)](https://hyperii.pages.dev/02-quickstarts/installation/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/installation.md)): Complete end-to-end HyperII v3.1.0 GA installation guide (100% HyperII v3.0 wire-compatible) — interactive Setup Command Builder, least-privilege Windows Smart Installer (.exe), cross-platform CLIs, SLSA L3 verification, and troubleshooting.
 - [Browser WASM & TypeScript Client Quickstart](https://hyperii.pages.dev/02-quickstarts/browser-wasm-client/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/browser-wasm-client.md)): Install @hyperii/client to run post-quantum X-Wing handshakes, ChaCha20-Poly1305 AEAD, offline capability delegation, and HITL signing inside the browser.
 - [Docker & GHCR Deployment](https://hyperii.pages.dev/02-quickstarts/docker-deployment/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/docker-deployment.md)): Deploy the hardened distroless HyperII gateway container from GitHub Container Registry (ghcr.io) with minimal privileges.
 - [Complete Environment Setup (From Scratch)](https://hyperii.pages.dev/02-quickstarts/environment-setup/) ([raw .md](https://hyperii.pages.dev/raw/02-quickstarts/environment-setup.md)): Step-by-step from-scratch setup on Windows, macOS, and Linux for Git, Rust 1.93+, Node.js, Docker, and C/C++ build toolchains before running HyperII v3.0.0.
@@ -78,4 +79,4 @@
 - [Recipe: Add a New Protocol Operation](https://hyperii.pages.dev/07-agents/recipe-add-operation/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-add-operation.md)): Deterministic step-by-step recipe for developers and AI coding agents to define, implement, and test a new HyperII v3.0 operation safely.
 - [Recipe: Migrate a Legacy REST Endpoint](https://hyperii.pages.dev/07-agents/recipe-migrate-rest/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-migrate-rest.md)): Step-by-step recipe for migrating an existing REST/JSON endpoint to HyperII v3.0 behind a single transport boundary without breaking UI components or PostgreSQL schemas.
 - [Recipe: Wire a Human Enclave Gate (0x04)](https://hyperii.pages.dev/07-agents/recipe-wire-human-enclave/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/recipe-wire-human-enclave.md)): Step-by-step recipe for binding a destructive or AI-triggered operation to a parameter-committed Ed25519 Human-in-the-Loop enclave approval.
-- [Using AI Coding Agents with HyperII](https://hyperii.pages.dev/07-agents/using-ai-agents/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/using-ai-agents.md)): Complete machine-readable AI exploration guide for HyperII v3.0.0 GA — /ai-manifest.json, per-page /raw/*.md Markdown mirrors, <link rel="alternate" type="text/markdown">, /llms.txt, and copy-paste agent prompts.
+- [Using AI Coding Agents with HyperII](https://hyperii.pages.dev/07-agents/using-ai-agents/) ([raw .md](https://hyperii.pages.dev/raw/07-agents/using-ai-agents.md)): Complete machine-readable AI exploration guide for HyperII v3.1.0 GA — 14-file agentskills.io/v1 Universal AI Agent Skill (11 agent targets + ZIP upload), /ai-manifest.json, per-page /raw/*.md Markdown mirrors, and /llms.txt.

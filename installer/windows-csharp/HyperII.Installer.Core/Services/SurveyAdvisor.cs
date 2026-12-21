@@ -66,6 +66,6 @@ public static class SurveyAdvisor
             ? $"{plan.FrontendStackDisplayName} ({plan.StylingDisplayName}, {plan.EffectiveLanguage})"
             : "No frontend folder (backend/CLI focused)";
 
-        return $"Preset: {plan.PresetSlug} | Backend: {(plan.InstallRustBackend ? "Rust HyperII v3.0.0" : "Contracts only")} | Frontend: {frontendNote}";
+        return $"Preset: {plan.PresetSlug} | Backend: {(plan.InstallRustBackend ? "Rust HyperII v3.1.0" : "Contracts only")} | Frontend: {frontendNote}";
     }
 }

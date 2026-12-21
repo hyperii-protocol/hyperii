@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/04-specification/wire-format/"
 markdown_url: "https://hyperii.pages.dev/raw/04-specification/wire-format.md"
 title: "HES-Aligned v3 Wire Format"
 section: "Protocol Specification"
-version: "3.0.0"
+version: "3.1.0"
 description: "Normative specification of HyperII's 32-byte compact wire envelope (16-byte HNX header + 16-byte Poly1305 tag), 64-byte aligned HES-Aligned v3, and CPCP lanes."
 ---
 

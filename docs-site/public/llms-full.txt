@@ -1,34 +1,36 @@
-# HyperII v3.0.0 GA — Complete Documentation Corpus (llms-full.txt)
+# HyperII v3.1.0 GA — Complete Documentation Corpus (llms-full.txt)
 
 > Canonical Site: https://hyperii.pages.dev/
 > AI Manifest (JSON): https://hyperii.pages.dev/ai-manifest.json
+> Official Agent Skill (SKILL.md): https://hyperii.pages.dev/skills/hyperii/SKILL.md
 > Concise Router: https://hyperii.pages.dev/llms.txt
 > Per-Page Markdown Mirrors: https://hyperii.pages.dev/raw/<slug>.md
 > Agent Rules: https://hyperii.pages.dev/AGENTS.md
 > Repository: https://github.com/hyperii-protocol/hyperii
-> Windows Smart Installer (.exe): https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe
-> Rust Facade Crate: hyperii@3.0.0 (12 crates, MSRV 1.93) | npm SDK: @hyperii/client@3.0.0 (SLSA Level 3)
+> Windows Smart Installer (.exe, asInvoker): https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe
+> Rust Facade Crate: hyperii@3.1.0 (12 crates, MSRV 1.93) | npm SDK: @hyperii/client@3.1.0 (SLSA Level 3) | Wire Protocol: HyperII v3.0
 > License: Dual Apache-2.0 OR MIT
 
 ================================================================================
 PAGE_URL: https://hyperii.pages.dev/
 RAW_MD_URL: https://hyperii.pages.dev/raw/index.md
 SECTION: Home
-TITLE: HyperII v3.0.0 GA Documentation
-DESCRIPTION: Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.0.0 GA documentation for Rust, WebAssembly/TypeScript, Docker, and AI agents.
+TITLE: HyperII v3.1.0 GA Documentation
+DESCRIPTION: Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.1.0 GA documentation (100% HyperII v3.0 wire-compatible) for Rust, WebAssembly/TypeScript, Docker, and AI agents.
 ================================================================================
 
-# HyperII v3.0.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture
+# HyperII v3.1.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture
 
-HyperII gives modern applications fast, end-to-end encrypted communication that blocks stolen-token attacks, stops duplicate transactions, and keeps AI actions under human control automatically.
+HyperII v3.1.0 GA (100% wire-compatible with HyperII v3.0 Protocol) gives modern applications fast, end-to-end encrypted communication that blocks stolen-token attacks, stops duplicate transactions, and keeps AI actions under human control automatically.
 
 ## Quick Install Commands
 
-- **Windows Smart Installer (.exe):** https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe
-- **Quick Scaffold (Node.js):** `npx @hyperii/client init my-app --preset web-app`
+- **Windows Smart Installer (.exe, asInvoker):** https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe
+- **Quick Scaffold (Node.js):** `npx @hyperii/client init my-app --preset web-app --yes`
 - **Rust Server / Library:** `cargo add hyperii`
 - **Browser WASM & TypeScript SDK:** `npm install @hyperii/client`
-- **Docker / GHCR Distroless Server:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`
+- **Universal AI Agent Skill:** `npx skills add hyperii-protocol/hyperii`
+- **Docker / GHCR Distroless Server:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`
 
 ## Primary Entry Points
 
@@ -133,10 +135,10 @@ HyperII v3.0.0 ships four official, keyless OIDC-verified delivery surfaces so e
 
 | Delivery Surface | Official Artifact / Command | Best For |
 | :--- | :--- | :--- |
-| **Windows Smart Installer (`.exe`)** | [`HyperII-Setup-v3.0.0-win-x64.exe`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe) | Guided 8-step Windows GUI wizard with live pre-flight check, 6 frontend framework stacks, `@hyperii/client@3.0.0`, and an instant animated **Dynamic HyperII Dashboard** |
+| **Windows Smart Installer (`.exe`)** | [`HyperII-Setup-v3.1.0-win-x64.exe`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) | Guided 8-step Windows GUI wizard with live pre-flight check, 6 frontend framework stacks, `@hyperii/client@3.1.0`, and an instant animated **Dynamic HyperII Dashboard** |
 | **12 Modular Rust Crates** | `cargo add hyperii` / `cargo install hyperii-cli` ([crates.io](https://crates.io/crates/hyperii)) | Memory-safe Rust servers, gateways, CLI tools, custom contracts, and C-ABI FFI bindings (`MSRV 1.93`) |
 | **Browser WASM & TypeScript SDK** | `npm install @hyperii/client` / `npx @hyperii/client init` ([npmjs.com](https://www.npmjs.com/package/@hyperii/client)) | Pre-compiled Rust WebAssembly browser driver + opt-in 4-preset universal scaffolder (SLSA Level 3 attested) |
-| **Distroless OCI Container** | `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0` | Hardened non-root production gateway, conformance verifier, and CI runner |
+| **Distroless OCI Container** | `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0` | Hardened non-root production gateway, conformance verifier, and CI runner |
 
 > **Ready to Install?**
 Jump directly to the **[Multi-Path Installation Guide](/02-quickstarts/installation/)** to download the Windows Smart Installer `.exe` or set up HyperII on Windows, Linux, or macOS in under 5 minutes.
@@ -237,7 +239,7 @@ Adding HyperII feels similar to dropping a Spring Boot starter into your service
 
 ## Q3: What is the HyperII Smart Windows Installer (.exe) and what does it set up?
 
-HyperII-Setup-v3.0.0-win-x64.exe is the official standalone 8-step C# WPF Windows Setup Wizard (UAC Administrator elevated, resizable 1040×700 enterprise shell). In Recommended mode it runs a quick Setup Survey and scaffolds official HyperII v3.0.0 contracts, Rust backend, and an optional frontend/ (React+Vite, React+Next.js, Vue 3+Vite, Nuxt 3, Angular+TypeScript, or Svelte+Vite with Tailwind CSS, Modern Custom CSS, or CSS Modules) plus the animated Dynamic HyperII Dashboard. Switching to Custom Manual locks the preset cards and unlocks the Principal-Engineer Custom Architect Studio with an algorithmic constraint solver, 8 enterprise databases (PostgreSQL 18, MySQL 8.4, MariaDB 11.4, MongoDB 7, Oracle 23ai, SQLite, Stateless), 4 cache/message brokers (Redis 7, NATS JetStream, Apache Kafka KRaft), OpenTelemetry LGTM, Kubernetes k8s.yaml, VS Code DevContainer, Nginx TLS 1.3, Distroless Docker, polyglot Node/Python/C99 FFI clients, and JSON profile export/import.
+HyperII-Setup-v3.1.0-win-x64.exe is the official standalone 8-step C# WPF Windows Setup Wizard (least-privilege asInvoker standard user mode, resizable 1040×700 enterprise shell). In Recommended mode it runs a quick Setup Survey and scaffolds official HyperII v3.1.0 contracts, Rust backend, and an optional frontend/ (React+Vite, React+Next.js, Vue 3+Vite, Nuxt 3, Angular+TypeScript, or Svelte+Vite with Tailwind CSS, Modern Custom CSS, or CSS Modules) plus the animated Dynamic HyperII Dashboard. Switching to Custom Manual locks the preset cards and unlocks the Principal-Engineer Custom Architect Studio with an algorithmic constraint solver, 8 enterprise databases (PostgreSQL 18, MySQL 8.4, MariaDB 11.4, MongoDB 7, Oracle 23ai, SQLite, Stateless), 4 cache/message brokers (Redis 7, NATS JetStream, Apache Kafka KRaft), OpenTelemetry LGTM, Kubernetes k8s.yaml, VS Code DevContainer, Nginx TLS 1.3, Distroless Docker, polyglot Node/Python/C99 FFI clients, and JSON profile export/import.
 
 ## Q4: What is the Dynamic HyperII Dashboard generated by the Windows Smart Installer?
 
@@ -277,7 +279,7 @@ No. The @hyperii/client npm package ships the pre-compiled Rust WebAssembly cryp
 
 ## Q13: How do I scaffold a new HyperII project without lock-in?
 
-On Windows, you can run the visual HyperII-Setup-v3.0.0-win-x64.exe Smart Installer, or on any OS run npx @hyperii/client init my-app or hyperii init my-app with one of four opt-in presets: web-app, api-service, tool-cli, or ai-agent. Preview files safely with --dry-run; the CLI scaffolders never run silent postinstall mutations and never overwrite existing files unless you pass --force.
+On Windows, you can run the visual HyperII-Setup-v3.1.0-win-x64.exe Smart Installer, or on any OS run npx @hyperii/client init my-app or hyperii init my-app with one of four opt-in presets: web-app, api-service, tool-cli, or ai-agent. Preview files safely with --dry-run; the CLI scaffolders never run silent postinstall mutations and never overwrite existing files unless you pass --force.
 
 ## Q14: What is the Minimum Supported Rust Version (MSRV) and memory safety guarantee?
 
@@ -495,8 +497,8 @@ A cryptographic Human-in-the-Loop approval gate for destructive or high-privileg
 
 ## Developer Experience, Installer & AI Discovery
 
-### `HyperII Smart Windows Installer` (`HyperII-Setup-v3.0.0-win-x64.exe`)
-The official standalone C# WPF 8-step setup wizard for Windows 10/11 x64 (`requireAdministrator` UAC elevated). Automates environment pre-flight scanning, optional `winget` installs, official HyperII v3.0.0 scaffolding, optional `frontend/` creation across 6 modern web frameworks, `@hyperii/client@3.0.0` wiring, `hyperii.install.manifest.json` generation, and Dynamic Dashboard injection. See [Installation Guide](/02-quickstarts/installation/).
+### `HyperII Smart Windows Installer` (`HyperII-Setup-v3.1.0-win-x64.exe`)
+The official standalone C# WPF 8-step setup wizard for Windows 10/11 x64 (least-privilege `asInvoker` standard user mode). Automates environment pre-flight scanning, optional `winget` installs, official HyperII v3.1.0 scaffolding, optional `frontend/` creation across 6 modern web frameworks, `@hyperii/client@3.1.0` wiring, `hyperii.install.manifest.json` generation, and Dynamic Dashboard injection. See [Installation Guide](/02-quickstarts/installation/).
 
 ### `Dynamic HyperII Dashboard`
 The custom Obsidian + Angled Blue × Evil Purple landing dashboard automatically injected by the Windows Smart Installer into newly provisioned `frontend/` apps (with zero external icon libraries). Displays dynamic project/stack metadata, an interactive 5-Layer Defense Explorer (`L1`–`L5`), and a 5-stage animated Wire Verification simulator, marked `// [REPLACE FREELY]` so developers can customize or replace it immediately.
@@ -522,11 +524,13 @@ PAGE_URL: https://hyperii.pages.dev/02-quickstarts/installation/
 RAW_MD_URL: https://hyperii.pages.dev/raw/02-quickstarts/installation.md
 SECTION: Installation & Quickstarts
 TITLE: Installation Guide (Windows .exe, CLI, Rust, npm & Docker)
-DESCRIPTION: Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues.
+DESCRIPTION: Complete end-to-end HyperII v3.1.0 GA installation guide (100% HyperII v3.0 wire-compatible) — interactive Setup Command Builder, least-privilege Windows Smart Installer (.exe), cross-platform CLIs, SLSA L3 verification, and troubleshooting.
 ================================================================================
 
-> **Choose Your Fastest Path**
-Every official HyperII v3.0.0 GA package is published directly from GitHub Actions via keyless **OIDC Trusted Publishing** (`SLSA Build Level 3`). Pick the installation method below that matches your operating system and project setup.
+> **Release v3.1.0 GA — 100% Wire-Compatible with HyperII v3.0 Protocol**
+Every official HyperII **v3.1.0 GA** package is published directly from GitHub Actions via keyless **OIDC Trusted Publishing** (`SLSA Build Level 3`). Use the interactive builder below or pick the exact installation method for your platform.
+
+Use `npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --dashboard --with-agent-skill auto --yes` or `hyperii init ...` (100% flag parity).
 
 ## Quick Decision Matrix
 
@@ -536,18 +540,18 @@ Every official HyperII v3.0.0 GA package is published directly from GitHub Actio
 | **Cross-platform scaffold without installing Rust first** | **`npx @hyperii/client init`** | Node.js `20+` (`npm`) | [Method 3](#method-3--zero-rust-nodejs-scaffolder-npx-hyperiiclient-init) |
 | **Native Rust CLI, contract linter & conformance runner** | **`cargo install hyperii-cli`** | Rust `1.93+` (`rustup`) | [Method 2](#method-2--native-rust-cli-hyperii-cli--path-setup) |
 | **Add HyperII into an existing Rust or JS/TS repository** | **`cargo add hyperii`** / **`npm install @hyperii/client`** | Existing Rust or Node.js project | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
-| **Zero-install production gateway or CI conformance check** | **`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`** | Docker Engine / Docker Desktop | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
+| **Zero-install production gateway or CI conformance check** | **`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`** | Docker Engine / Docker Desktop | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
 
 ---
 
 ## Method 1 — Official Windows Smart Installer (GUI `.exe`)
 
-The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-win-x64.exe`) is a standalone C# / WPF classic Windows setup wizard that inspects your environment, scaffolds official HyperII v3.0.0 contracts and Rust backend, optionally provisions a complete modern `frontend/` stack wired to `@hyperii/client@3.0.0`, and replaces the generic framework welcome page with the animated **Dynamic HyperII Dashboard**.
+The official **HyperII v3.1.0 Smart Windows Installer** (`HyperII-Setup-v3.1.0-win-x64.exe`) is a standalone, least-privilege (`asInvoker`) C# / WPF classic Windows setup wizard that inspects your environment, scaffolds official HyperII v3.1.0 contracts and Rust backend, optionally provisions a complete modern `frontend/` stack wired to `@hyperii/client@3.1.0`, and replaces the generic framework welcome page with the animated **Dynamic HyperII Dashboard**.
 
-> **Official Windows Smart Installer (v3.0.0 GA):** [Download HyperII-Setup-v3.0.0-win-x64.exe](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
+> **Official v3.1.0 GA Download:** [HyperII-Setup-v3.1.0-win-x64.exe](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) | [hyperii-skill.zip](https://hyperii.pages.dev/skills/hyperii-skill.zip)
 
 <a
-    href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe"
+    href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe"
     class="h2-download-cta"
     rel="noopener noreferrer"
   >
@@ -555,24 +559,28 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
   </a>
 </div>
 
-**SHA-256 Checksum ([`.sha256` file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)) & SLSA Provenance:**
-```powershell
-# Expected: 4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a
-certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+### Cryptographic Verification Box (SHA-256 + SLSA Provenance + npm Signatures)
 
-# Verify GitHub Actions SLSA Build Provenance Attestation
-gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol
+Verify every downloaded artifact before running it ([`.sha256` checksum file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe.sha256)):
+```powershell
+# 1. Verify Windows Installer SHA-256 against the published v3.1.0 .sha256 release asset
+Get-FileHash .\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256
+
+# 2. Verify GitHub Actions SLSA Build Provenance Attestation
+gh attestation verify .\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol
+
+# 3. Verify @hyperii/client npm SLSA Level 3 signatures
+npm audit signatures
 ```
 
 ### System Requirements
 - **Operating System:** Windows 10 (64-bit) or Windows 11 (64-bit).
-- **Privileges:** Windows Administrator (`requireAdministrator` UAC manifest) so optional global `hyperii-cli` System `PATH` registration and `winget` prerequisites succeed cleanly without permission errors.
-- **Network Access:** Internet access to fetch official `v3.0.0` GA artifacts from `crates.io` and `npmjs.com`.
+- **Privileges:** Least-privilege Standard User (`asInvoker` manifest — zero UAC Administrator prompt required, matching `rustup`, `uv`, and VS Code User Setup). Optional global CLI `PATH` updates write cleanly to your User `PATH`.
+- **Network Access:** Internet access to fetch official `v3.1.0` GA artifacts from `crates.io` and `npmjs.com`.
 - **Toolchains:** Node.js `20+` (for `npx` / frontend scaffolding) and Rust `1.93+` (for compiling the Rust backend). If Node.js, Rustup, or Git is missing, Step 2 detects it automatically and offers optional one-click `winget` installation checkboxes.
 
-> **Windows SmartScreen, UAC & SLSA Provenance Verification**
-1. **Windows Defender SmartScreen:** Every official `.exe` is built reproducibly on public GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `longPathAware`, `SegmentHeap`, `.sha256` checksums, and **GitHub SLSA Build Provenance** (`gh attestation verify`). Until public download reputation or an OSS Authenticode certificate is active, SmartScreen may show *"Windows protected your PC"* on first download. Verify the download URL, SHA-256, and SLSA attestation above (see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md#windows-binary-integrity--signing-readiness)), then click **More info** → **Run anyway**.
-2. **UAC Administrator Prompt:** The installer declares `requireAdministrator` in its embedded Windows 10/11 PE manifest so optional `winget` installs and System `PATH` updates complete cleanly without permission errors. Click **Yes** when prompted by Windows User Account Control.
+> **Windows SmartScreen & Honest Binary Verification**
+Every official `.exe` is built reproducibly on public GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `asInvoker`, `longPathAware`, `SegmentHeap`, `.sha256` checksums, and **GitHub SLSA Build Provenance** (`gh attestation verify`). Official Windows binaries are currently unsigned open-source builds (SignPath Foundation signing hooks are pre-wired for future activation). On first download, Windows Defender SmartScreen may display *"Windows protected your PC"*. Verify the download URL, SHA-256 digest, and `gh attestation verify` output above (see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md#windows-binary-integrity--signing-readiness)), then click **More info** → **Run anyway**.
 
 ### 8-Step Setup Wizard Walkthrough
 
@@ -629,22 +637,36 @@ cargo install hyperii-cli --locked
 
 # Verify installation and version
 hyperii --version
-# Expected output: hyperii 3.0.0
+# Expected output: hyperii 3.1.0
 
 # Run cryptographic golden vectors and 5-layer conformance checks
 hyperii verify-vectors
 hyperii certify
 ```
 
-### 2. Scaffold Any of the 4 Official Presets
+### 2. Scaffold Projects & Frontends With Full CLI Parity
+
+Both `hyperii init` and `npx @hyperii/client init` support an **interactive terminal wizard** (on TTY terminals without `--yes`) and **100% non-interactive flags** (auto-enabled on `CI=true` / pipes or with `--yes`) matching the Windows `.exe` Smart Installer:
 
 ```bash
 # Preview files safely before writing to disk
-hyperii init my-app --preset web-app --dry-run
+hyperii init my-app --preset web-app --frontend react-vite --style tailwind --db sqlite --dry-run
 
-# Create a project using one of the 4 official presets:
-#   web-app | api-service | tool-cli | ai-agent
-hyperii init my-app --preset web-app
+# Non-interactive full-stack scaffold (Rust backend + React/Vite/Tailwind + Dynamic Dashboard + SQLite + AI Skill)
+hyperii init my-app \
+  --preset web-app \
+  --profile security-demo \
+  --db sqlite \
+  --frontend react-vite \
+  --style tailwind \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill all \
+  --yes
+
+# Install or verify the official HyperII AI Agent Skill in any existing repository
+hyperii skill install --target auto
+hyperii skill check
 ```
 
 ### 3. Cross-Platform `PATH` Configuration (If `hyperii` Is Not Recognized)
@@ -695,18 +717,31 @@ which hyperii && hyperii --version
 Best for frontend/TypeScript developers or teams that want to scaffold a complete HyperII project with **only Node.js `20+`** installed (no Rust compiler needed to run the browser WebAssembly driver).
 
 ```bash
-# Option A: Zero-install one-shot scaffolder (recommended)
-npx @hyperii/client init my-app --preset web-app
+# Option A: Interactive TTY setup wizard (or pass --yes for CI / AI agents)
+npx @hyperii/client init my-app
+
+# Full-stack non-interactive scaffold with Vue 3 + Dynamic HyperII Dashboard + AI Agent Skill
+npx @hyperii/client init my-app \
+  --preset ai-agent \
+  --frontend vue-vite \
+  --style css \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill auto \
+  --yes
 
 # Preview files without touching disk
-npx @hyperii/client init my-app --preset ai-agent --dry-run
+npx @hyperii/client init my-app --preset ai-agent --frontend nextjs --dry-run
+
+# Install the official HyperII AI Agent Skill offline into an existing repo
+npx @hyperii/client skill install --target all
 
 # Option B: Install the CLI globally
 npm install -g @hyperii/client
-hyperii-init my-app --preset web-app
+hyperii-init my-app --preset web-app --yes
 ```
 
-**Expected output:** Prints the scaffolded file manifest (`contracts/app.hcs`, `backend/`, `client/`, `TEMPLATE_NOTICE.md`, `AGENTS.md`) and exact next commands. Both `hyperii init` and `npx @hyperii/client init` are 100% opt-in (zero `postinstall` mutations) and refuse to overwrite existing files unless `--force` is passed.
+**Expected output:** Generates `hyperii.install.manifest.json`, `contracts/app.hcs`, optional `backend/`, `client/`, `frontend/` (with the Obsidian **Dynamic HyperII Dashboard** and `hyperiiBridge`), optional `config/database.example.toml`, `hyperii.defense.profile.json`, `AGENTS.md`, and `.agents/skills/hyperii/SKILL.md`. Both CLIs are 100% opt-in (zero `postinstall` mutations) and refuse to overwrite existing files unless `--force` is passed.
 
 ---
 
@@ -730,11 +765,11 @@ Expected `npm audit signatures` result: `verified registry signatures` and `veri
 
 ### Pull & Verify the Hardened Distroless Container (`ghcr.io`)
 ```bash
-docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
 
 # Run built-in cryptographic golden vectors & conformance certification
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
 ```
 
 ---
@@ -744,7 +779,7 @@ docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
 | Symptom / Error | Root Cause | Exact Fix |
 | :--- | :--- | :--- |
 | `'hyperii' is not recognized` (Windows) or `command not found: hyperii` (Linux/macOS) | `~/.cargo/bin` is not in the active shell's `PATH`, or terminal was not restarted after installation. | Follow [PATH Setup](#3-cross-platform-path-configuration-if-hyperii-is-not-recognized) above, then **close and reopen** your terminal window. |
-| Windows SmartScreen *"Windows protected your PC"* dialog | Newly published open-source `.exe` binary from GitHub Releases. | Confirm the URL is `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe`, then click **More info → Run anyway**. |
+| Windows SmartScreen *"Windows protected your PC"* dialog | Newly published open-source `.exe` binary from GitHub Releases. | Confirm the URL is `https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe`, verify SHA-256 & `gh attestation verify`, then click **More info → Run anyway**. |
 | PowerShell *"running scripts is disabled on this system"* | Default Windows PowerShell `Restricted` execution policy blocks `.ps1` / `npm.ps1` shims. | Run once in PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Rust build error mentioning MSRV or edition features | Installed `rustc` is older than `1.93`. | Run `rustup update stable && rustc --version` and confirm `>= 1.93.0`. |
 | `npm` / `npx` syntax or ESM errors | Installed Node.js is older than `20.0.0`. | Upgrade to Node.js `20 LTS` or `22/24 LTS` (`winget install OpenJS.NodeJS.LTS` on Windows) and re-run `node -v`. |
@@ -862,7 +897,7 @@ HyperII builds a reproducible, multi-stage **distroless non-root** OCI container
 ## Pull & Run from GHCR
 
 ```bash
-docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
 
 docker run --rm -d \
   --name hyperii-server \
@@ -874,7 +909,7 @@ docker run --rm -d \
   -p 8080:8080 \
   -p 4433:4433/tcp \
   -p 4433:4433/udp \
-  ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+  ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
 ```
 
 ## Verify Container Conformance Locally
@@ -882,8 +917,8 @@ docker run --rm -d \
 Every container image runs both `hyperii verify-vectors` and `hyperii certify` during its Docker build stage before the binary is copied into the final distroless runtime layer. You can re-run the self-check at any time:
 
 ```bash
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
 ```
 
 ### Expected Verification Output
@@ -905,7 +940,7 @@ HyperII sustains **`2,875.90 req/s`** and **`2.254 MiB`** steady-state streaming
 ```yaml
 services:
   hyperii-server:
-    image: ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+    image: ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
     restart: unless-stopped
     read_only: true
     user: "65532:65532"
@@ -1328,7 +1363,7 @@ Required for `@hyperii/client`, the `npx @hyperii/client init` scaffolder, Vite/
 
 ## Step 6 — Install Docker (Optional — Container & Production Track)
 
-Install Docker if you want to pull and run the pre-built distroless HyperII server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) or run isolated Docker Compose stacks.
+Install Docker if you want to pull and run the pre-built distroless HyperII server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`) or run isolated Docker Compose stacks.
 
   
 #### Windows (PowerShell)
@@ -1587,20 +1622,20 @@ Requires **Docker only** (no local Rust or Node.js installation needed).
   1. Pull the hardened non-root distroless image:
 
      ```bash
-     docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
      ```
 
   2. Run the built-in cryptographic and conformance self-checks:
 
      ```bash
-     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
      ```
 
   3. Start the server inside the recommended `1.0 vCPU / 512 MiB` read-only sandbox:
 
      ```bash
-     docker run --rm -d --name hyperii-server --cpus="1.0" --memory="512m" --read-only --cap-drop=ALL -p 8080:8080 ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     docker run --rm -d --name hyperii-server --cpus="1.0" --memory="512m" --read-only --cap-drop=ALL -p 8080:8080 ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
      ```
 
 Continue with Compose profiles and edge hardening in [Docker & GHCR Deployment](/02-quickstarts/docker-deployment/).
@@ -1775,35 +1810,75 @@ HyperII **never** uses silent `npm postinstall` scripts or Rust `build.rs` hooks
 
 Generated files are a **customizable starter template — not a rigid framework**. You own 100% of every generated file and can freely replace sample shells with React, Next.js, Vue, Svelte, Tauri, Electron, Spring Boot, or CLI tooling.
 
-## 1. Scaffold a Project in One Command
+## 1. Scaffold a Project in One Command (100% Cross-Platform Parity)
+
+Both the **Rust CLI** (`hyperii init`) and **Node.js CLI** (`npx @hyperii/client init`) share the exact same flag matrix, interactive TTY survey, frontend provisioning, Dynamic HyperII Dashboard injection, database configuration stubs, `hyperii.install.manifest.json` schema, and offline **AI Agent Skill** installer as the Windows Smart Installer `.exe`.
+
+### Interactive Mode vs. Non-Interactive CI / AI Agent Mode
+- **Interactive TTY Survey:** Running `hyperii init my-app` or `npx @hyperii/client init my-app` in an interactive terminal without `--yes` launches a guided 6-step survey (Preset, Security Profile, Database, Optional `frontend/` stack/style/language/dashboard, and AI Agent Skill target).
+- **Zero-Hang Automation:** Passing `--yes` (or running with `CI=true` / redirected stdin) skips all prompts immediately so CI pipelines and autonomous AI coding agents never hang.
 
 ### Using the Rust CLI (`hyperii-cli`)
 
 ```bash
-# Default full-stack starter (Rust backend + Browser WASM/TS adapter + HTML shell + .hcs)
-hyperii init my-app
+# Full-stack non-interactive scaffold (React + Vite + Tailwind + Dynamic Dashboard + SQLite + All Agent Skills)
+hyperii init my-app \
+  --preset web-app \
+  --profile security-demo \
+  --db sqlite \
+  --frontend react-vite \
+  --style tailwind \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill all \
+  --yes
 
-# Preview files without touching disk
-hyperii init my-app --preset ai-agent --dry-run
+# Preview planned files without touching disk
+hyperii init my-app --preset ai-agent --frontend nextjs --dry-run
 
-# Choose a specific preset & custom display name
-hyperii init my-service --name "Order Service" --preset api-service
+# Headless Rust microservice with PostgreSQL config stub
+hyperii init my-service --name "Order Service" --preset api-service --db postgres --yes
 ```
 
 ### Using the npm / TypeScript SDK (`@hyperii/client`)
 
 ```bash
-# Default full-stack starter
-npx @hyperii/client init my-app
+# Full-stack non-interactive scaffold (Vue 3 + Vite + Modern CSS + Dynamic Dashboard + Agent Skill)
+npx @hyperii/client init my-app \
+  --preset ai-agent \
+  --frontend vue-vite \
+  --style css \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill auto \
+  --yes
 
-# Or invoke the direct bin alias
-npx hyperii-init my-tool --preset tool-cli
+# Direct bin alias
+npx hyperii-init my-tool --preset tool-cli --yes
 
-# Overwrite existing files explicitly (only if intended)
-npx @hyperii/client init my-app --force
+# Overwrite existing files explicitly (only when intentional)
+npx @hyperii/client init my-app --force --yes
 ```
 
-## 2. Choose One of Four Presets
+## 2. Unified CLI Parity Flag Matrix
+
+| Flag | Values / Default | Behavior |
+| :--- | :--- | :--- |
+| `--name <display-name>` | Defaults to target directory name | Human-readable project display name interpolated into templates, manifest, and dashboard |
+| `--preset <preset>` | `web-app` *(default)*, `api-service`, `tool-cli`, `ai-agent` | Selects starter architecture and Layer 5 AI hooks |
+| `--profile <profile>` | `standard` *(default)*, `security-demo` | `security-demo` writes `hyperii.defense.profile.json` with L1–L5 demo policy metadata |
+| `--components <csv>` | `backend,client,contracts,demo-meta` | Fine-grained component toggles (or use `--no-backend`, `--no-client`, `--demo-meta`) |
+| `--db <db>` / `--storage <db>` | `none` *(default)*, `sqlite`, `postgres`, `mysql`, `mongodb`, `redis` | Writes `config/database.example.toml` and appends safe placeholder vars to `.env.example` |
+| `--frontend <stack>` | `none` *(default)*, `react-vite`, `nextjs`, `vue-vite`, `nuxt3`, `angular`, `svelte-vite` | Scaffolds `frontend/`, installs `@hyperii/client@3.0.0`, and wires `hyperiiBridge` |
+| `--style <style>` | `tailwind` *(default)*, `css`, `css-modules` | Configures Tailwind CSS v4 (or framework-native setup), Modern Custom CSS, or CSS Modules |
+| `--lang <lang>` | `ts` *(default)*, `js` | Selects TypeScript or JavaScript (`--frontend angular` auto-enforces `ts`) |
+| `--dashboard` / `--no-dashboard` | Enabled by default when `--frontend != none` | Replaces framework default page with the Obsidian **Dynamic HyperII Dashboard** |
+| `--with-agent-skill <target>` | `auto` *(default)*, `agents`, `claude`, `cursor`, `codex`, `agy`, `gemini`, `windsurf`, `copilot`, `all`, `none` | Installs the official offline **HyperII AI Agent Skill** bundle & IDE adapters |
+| `-y`, `--yes` | `false` *(auto-enabled on non-TTY / `CI=true`)* | Non-interactive mode with deterministic defaults |
+| `--dry-run` | `false` | Lists every planned file without creating directories or touching disk |
+| `--force` | `false` | Allows writing into an existing non-empty directory / overwriting files |
+
+## 3. Choose One of Four Presets
 
 | Preset | Included Modules | Best For |
 | :--- | :--- | :--- |
@@ -1812,7 +1887,7 @@ npx @hyperii/client init my-app --force
 | **`tool-cli`** | `contracts/app.hcs`, `client/` (TS/WASM adapter + Node entry), `TEMPLATE_NOTICE.md`, `AGENTS.md` | Desktop apps (Tauri/Electron), automation scripts, and CLI clients |
 | **`ai-agent`** | `contracts/app.hcs`, `backend/` (Rust), `client/` (TS/WASM), pre-wired Layer 5 `0x05` / `0x04` hooks | Agentic workflows requiring `Tainted<T>` quarantine and Human Enclave approval |
 
-## 3. Clear Customization Boundaries
+## 4. Clear Customization Boundaries
 
 Every generated source file begins with a structured header banner and uses three explicit inline markers so both engineers and AI coding assistants know what to preserve versus replace:
 
@@ -1822,7 +1897,7 @@ Every generated source file begins with a structured header banner and uses thre
 | **`[CUSTOMIZE HERE]`** | `contracts/app.hcs`, `backend/src/handlers.rs`, `backend/Cargo.toml`, `client/package.json`, `.env.example` | **Tailor to your domain.** Plug in PostgreSQL (`sqlx`/`tokio-postgres`), SQLite, MongoDB, Tokio/Axum, or your own operations. |
 | **`[REPLACE FREELY — DEMO SHELL ONLY]`** | `client/src/app/index.ts`, `client/index.html`, demo self-check block in `main.rs` | **Delete or swap freely.** Replace with React, Next.js, Vue, Tauri, Electron, Spring Boot, or production UIs. |
 
-## 4. How to Manage & Upgrade a Scaffolded Project
+## 5. How to Manage & Upgrade a Scaffolded Project
 
 ### Upgrade SDKs Without Re-Scaffolding
 Once your project is customized, **never** overwrite it with `init --force`. Update the underlying HyperII crates and npm package cleanly:
@@ -1840,7 +1915,7 @@ npm update @hyperii/client
 - Across HyperII `3.x`, evolve schemas additively (new opcodes or optional fields) to keep wire compatibility intact.
 
 ### Track Baseline & Guide AI Agents
-- Every scaffolded project includes **`hyperii.template.json`** (recording template version, preset, and HyperII version) and a tailored **`AGENTS.md`** pointing coding agents to `https://hyperii.pages.dev/llms.txt` and enforcing your `[HYPERII-CORE]` boundaries automatically.
+- Every scaffolded project writes **`hyperii.install.manifest.json`** (matching the Windows Smart Installer schema: installer source, preset, profile, database, frontend stack/style/language, dashboard status, and agent skill target), **`hyperii.template.json`**, a tailored **`AGENTS.md`**, and the offline **`.agents/skills/hyperii/SKILL.md`** bundle (verified deterministically via `node .agents/skills/hyperii/scripts/verify-workspace.mjs .`).
 
 ### Expected Output (`--dry-run`)
 
@@ -3137,15 +3212,15 @@ This runbook covers routine production operations and incident response for Hype
 
 ## Pre-Deployment Verification Checklist
 
-1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) and verify `@hyperii/client` SLSA provenance:
+1. Confirm container image digest matches a signed release tag (`ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`) and verify `@hyperii/client` SLSA provenance:
    ```bash
    npm audit signatures
-   npm view @hyperii/client@3.0.0 dist.attestations --json
+   npm view @hyperii/client@3.1.0 dist.attestations --json
    ```
 2. Run built-in self-verification before shifting traffic:
    ```bash
-   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+   docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
    ```
 3. Verify reverse proxy has `proxy_buffering off` and `gzip off` on `/hyperii`.
 4. Confirm database connection pool limits match container memory quotas (`512 MiB` minimum recommended).
@@ -3342,17 +3417,82 @@ PAGE_URL: https://hyperii.pages.dev/07-agents/using-ai-agents/
 RAW_MD_URL: https://hyperii.pages.dev/raw/07-agents/using-ai-agents.md
 SECTION: AI Agent Recipes
 TITLE: Using AI Coding Agents with HyperII
-DESCRIPTION: Complete machine-readable AI exploration guide for HyperII v3.0.0 GA — /ai-manifest.json, per-page /raw/*.md Markdown mirrors, <link rel="alternate" type="text/markdown">, /llms.txt, and copy-paste agent prompts.
+DESCRIPTION: Complete machine-readable AI exploration guide for HyperII v3.1.0 GA — 14-file agentskills.io/v1 Universal AI Agent Skill (11 agent targets + ZIP upload), /ai-manifest.json, per-page /raw/*.md Markdown mirrors, and /llms.txt.
 ================================================================================
 
 > **Plain-English Summary**
 **Built for autonomous coding assistants from day one.** Instead of forcing AI agents to scrape messy HTML navigation bars, every single page of `https://hyperii.pages.dev/` publishes a clean, low-token **Markdown mirror (`/raw/*.md`)** plus a structured **`/ai-manifest.json`** index with CORS enabled.
 
-## 1. Machine-Readable Discovery Endpoints (CORS Enabled)
+## 1. Official Full-Lifecycle Cross-Agent HyperII Skill (`agentskills.io/v1`)
+
+HyperII ships an official, 14-file **Full-Lifecycle AI Agent Skill** (`skills/hyperii/`) following the open [`agentskills.io`](https://agentskills.io) standard — covering architecture design, all 12 Rust crates, `@hyperii/client` WASM/TS & 6 frontend stacks, `.hcs` contracts, `X-Wing`/`FLIP`/`HCapTokenV3`/`CCBF` security, Layer 5 `0x05`/`0x04` AI enclaves, REST/Spring Boot hybrid bridging, wire error triage, and CLI scaffolding with **zero hallucinated APIs**.
+
+> **Official v3.1.0 GA Download:** [HyperII-Setup-v3.1.0-win-x64.exe](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) | [hyperii-skill.zip](https://hyperii.pages.dev/skills/hyperii-skill.zip)
+
+<a href="/skills/hyperii-skill.zip" class="h2-download-cta" download>
+    Download hyperii-skill.zip
+  </a>
+</div>
+
+### Install in One Command (Every Ecosystem)
+
+```bash
+# Universal skills CLI (from GitHub skills/hyperii/)
+npx skills add hyperii-protocol/hyperii
+
+# Via npm / Node.js (100% offline bundled — zero Rust required)
+npx @hyperii/client skill install --target all --dir .
+
+# Via Rust CLI (100% offline compile-time embedded)
+hyperii skill install --target all --dir .
+
+# Install globally into your home directory (~/.claude, ~/.agents, ~/.gemini, ~/.codex, ~/.openclaw)
+npx @hyperii/client skill install --target claude --global
+
+# Web-chat UIs (Claude.ai, etc.) — direct uploadable ZIP archive:
+# https://hyperii.pages.dev/skills/hyperii-skill.zip
+
+# Verify installed skill files & version parity
+hyperii skill check --dir .
+
+# Print canonical SKILL.md directly to stdout
+hyperii skill print
+```
+
+### Supported AI Agent Targets (`--target`)
+
+| `--target` Value | Installed Path(s) | Compatible Agents |
+| :--- | :--- | :--- |
+| `auto` *(default)* / `agents` / `agy` | `.agents/skills/hyperii/` | Open Agent Skills Standard, Antigravity (AGY), OpenCode, Goose |
+| `claude` | `.claude/skills/hyperii/` | Claude Code (`--global` → `~/.claude/skills/hyperii/`) |
+| `cursor` | `.cursor/skills/hyperii/` + `.cursor/rules/hyperii.mdc` | Cursor IDE (project-scoped) |
+| `codex` | `.agents/skills/hyperii/` + `.codex/skills/hyperii/` | OpenAI Codex CLI (`--global` supported) |
+| `gemini` | `.gemini/skills/hyperii/` | Google Gemini CLI (`--global` supported) |
+| `copilot` | `.github/skills/hyperii/` + `.github/instructions/hyperii.instructions.md` | GitHub Copilot & VS Code |
+| `windsurf` | `.agents/skills/hyperii/` + `.windsurf/rules/hyperii.md` | Windsurf Cascade |
+| `openclaw` | `.openclaw/skills/hyperii/` | OpenClaw (`--global` supported) |
+| `all` | Full 14-file canonical bundle + native adapters for every agent above | Multi-editor enterprise teams |
+
+### Two Zero-Dependency Auditors Included (`--json` Supported)
+Every installed skill bundle includes two pure Node.js (`20+`, zero `npm install`) verification scripts:
+
+```bash
+# 1. Verify workspace manifest, .hcs contract, .env DB parity, @hyperii/client wiring & zero placeholders
+node .agents/skills/hyperii/scripts/verify-workspace.mjs . --json
+
+# 2. Audit Layer 1-5 security invariants (unsafe code, 0x05 taint bypasses, 0x04 HITL disabled, FLIP=0 mutations, secret leaks)
+node .agents/skills/hyperii/scripts/audit-security-invariants.mjs . --json
+```
+
+---
+
+## 2. Machine-Readable Discovery Endpoints (CORS Enabled)
 
 | Endpoint | Format | Best Used For |
 | :--- | :--- | :--- |
-| **[`/ai-manifest.json`](/ai-manifest.json)** | `application/json` | Deterministic agent discovery: lists every page (`htmlUrl`, `markdownUrl`, `headings`, `wordCount`), official `v3.0.0` GA download links (including the Windows Smart Installer `.exe`), quick install commands, and the full `errorCodeIndex` (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `FLIP_DEDUPLICATED`, `REPLAY_DROPPED`, `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`). |
+| **[`/skills/hyperii/SKILL.md`](/skills/hyperii/SKILL.md)** | `text/markdown` | Hosted mirror of the official 14-file Cross-Agent Skill (`references/01..07-*.md`, `assets/*`, `scripts/*`). |
+| **[`/skills/hyperii-skill.zip`](/skills/hyperii-skill.zip)** | `application/zip` | Ready-to-upload `agentskills.io` ZIP package (`hyperii/SKILL.md` at top level) for Claude.ai & web chat agents. |
+| **[`/ai-manifest.json`](/ai-manifest.json)** | `application/json` | Deterministic agent discovery: lists every page (`htmlUrl`, `markdownUrl`, `headings`, `wordCount`), `skill` asset URLs, official `v3.0.0` GA download links (including the Windows Smart Installer `.exe`), quick install commands, and the full `errorCodeIndex` (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `FLIP_DEDUPLICATED`, `REPLAY_DROPPED`, `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`). |
 | **[`/raw/<slug>.md`](/raw/01-overview/index.md)** | `text/markdown` | Ultra-clean, zero-JSX per-page Markdown mirrors stripped of HTML/Astro chrome. Every HTML page also advertises its mirror directly via `<link rel="alternate" type="text/markdown" href="...">`. |
 | **[`/llms.txt`](/llms.txt)** | `text/plain` | Concise `llms.txt` directory pairing every HTML page with its `/raw/*.md` link and fast-fetch protocol rules. |
 | **[`/llms-full.txt`](/llms-full.txt)** | `text/plain` | Complete single-file corpus delimited by `================================================================================` page headers for RAG pipelines and offline context injection. |
@@ -3370,7 +3510,7 @@ curl -s https://hyperii.pages.dev/raw/05-errors/0x04-human-enclave.md
 
 ---
 
-## 2. Copy-Paste Prompts for Popular AI Coding Agents
+## 3. Copy-Paste Prompts for Popular AI Coding Agents
 
 ### Cursor / Windsurf
 ```text
@@ -3393,7 +3533,7 @@ Generate idiomatic Rust (MSRV 1.93, hyperii 3.0.0) and TypeScript (@hyperii/clie
 
 ---
 
-## 3. Non-Negotiable Rules for AI Agents
+## 4. Non-Negotiable Rules for AI Agents
 
 When instructing an AI coding agent to integrate or modify HyperII code, enforce these five invariants:
 
@@ -3405,7 +3545,7 @@ When instructing an AI coding agent to integrate or modify HyperII code, enforce
 
 ---
 
-## 4. Agent-Ready Engineering Recipes
+## 5. Agent-Ready Engineering Recipes
 
 - [Recipe: Add a New Protocol Operation](/07-agents/recipe-add-operation/)
 - [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/)

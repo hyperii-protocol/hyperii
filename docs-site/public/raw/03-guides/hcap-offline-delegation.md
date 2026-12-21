@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/hcap-offline-delegation/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/hcap-offline-delegation.md"
 title: "HCapTokenV3 & Offline WASM Attenuation"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Replace stealable bearer JWTs with holder-of-key HCapTokenV3 capabilities bound to HgeiV3 identities and monotonic offline WebAssembly attenuation."
 ---
 

@@ -122,7 +122,7 @@ public sealed class EnvironmentInspector
         try
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("HyperII-Smart-Installer/3.0.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("HyperII-Smart-Installer/3.1.0");
             using var req = new HttpRequestMessage(HttpMethod.Head, "https://registry.npmjs.org/@hyperii/client/latest");
             using var resp = await client.SendAsync(req, ct);
             return resp.IsSuccessStatusCode

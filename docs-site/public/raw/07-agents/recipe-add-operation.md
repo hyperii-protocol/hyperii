@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/07-agents/recipe-add-operation/"
 markdown_url: "https://hyperii.pages.dev/raw/07-agents/recipe-add-operation.md"
 title: "Recipe: Add a New Protocol Operation"
 section: "AI Agent Recipes"
-version: "3.0.0"
+version: "3.1.0"
 description: "Deterministic step-by-step recipe for developers and AI coding agents to define, implement, and test a new HyperII v3.0 operation safely."
 ---
 

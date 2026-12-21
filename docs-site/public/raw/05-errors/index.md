@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/index.md"
 title: "Error Reference Explorer"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Interactive catalog and complete normative index of HyperII v3.0 deterministic protocol error signals across Layers 1 through 5."
 ---
 

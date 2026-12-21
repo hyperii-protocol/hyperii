@@ -202,7 +202,7 @@ public sealed class LiveE2EProvisioningTests
             Assert.True(File.Exists(Path.Combine(outcome.TargetDirectory, "client-python", "hyperii_ffi_client.py")));
             Assert.True(Directory.Exists(Path.Combine(outcome.TargetDirectory, ".git")));
 
-            // Verify generated Custom Rust backend compiles cleanly with REAL cargo check against crates.io hyperii 3.0.0!
+            // Verify generated Custom Rust backend compiles cleanly with REAL cargo check against crates.io hyperii 3.1.0!
             var runner = new ProcessRunner();
             var cargoRes = await runner.RunCaptureAsync(
                 "cargo",

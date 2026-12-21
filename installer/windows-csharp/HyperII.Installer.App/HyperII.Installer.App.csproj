@@ -10,22 +10,22 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
-    <AssemblyName>HyperII-Setup-v3.0.0-win-x64</AssemblyName>
+    <AssemblyName>HyperII-Setup-v3.1.0-win-x64</AssemblyName>
     <RootNamespace>HyperII.Installer.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\hyperii.ico</ApplicationIcon>
 
     <!-- Official Publisher & SignPath Foundation Compliant PE Metadata -->
-    <Version>3.0.0</Version>
-    <AssemblyVersion>3.0.0.0</AssemblyVersion>
-    <FileVersion>3.0.0.0</FileVersion>
-    <InformationalVersion>3.0.0</InformationalVersion>
+    <Version>3.1.0</Version>
+    <AssemblyVersion>3.1.0.0</AssemblyVersion>
+    <FileVersion>3.1.0.0</FileVersion>
+    <InformationalVersion>3.1.0</InformationalVersion>
     <Company>hyperii-protocol</Company>
     <Authors>hyperii-team</Authors>
     <Product>HyperII</Product>
-    <AssemblyTitle>HyperII v3.0.0 Smart Windows Installer</AssemblyTitle>
-    <FileDescription>HyperII v3.0.0 Smart Windows Installer</FileDescription>
-    <Description>HyperII v3.0.0 Smart Windows Installer — Official Setup Wizard by hyperii-protocol (hyperii-team)</Description>
+    <AssemblyTitle>HyperII v3.1.0 Smart Windows Installer</AssemblyTitle>
+    <FileDescription>HyperII v3.1.0 Smart Windows Installer</FileDescription>
+    <Description>HyperII v3.1.0 Smart Windows Installer — Official Setup Wizard by hyperii-protocol (hyperii-team)</Description>
     <Copyright>Copyright (c) 2026 hyperii-protocol (hyperii-team)</Copyright>
     <RepositoryUrl>https://github.com/hyperii-protocol/hyperii</RepositoryUrl>
     <PackageLicenseExpression>Apache-2.0 OR MIT</PackageLicenseExpression>

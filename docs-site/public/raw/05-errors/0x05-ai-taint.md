@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/0x05-ai-taint/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/0x05-ai-taint.md"
 title: "0x05 — AI Taint Provenance Violation"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Root cause and remediation for Layer 5 contract-enforced Tainted<T> provenance barrier rejection code 0x05."
 ---
 

@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/02-quickstarts/environment-setup/"
 markdown_url: "https://hyperii.pages.dev/raw/02-quickstarts/environment-setup.md"
 title: "Complete Environment Setup (From Scratch)"
 section: "Installation & Quickstarts"
-version: "3.0.0"
+version: "3.1.0"
 description: "Step-by-step from-scratch setup on Windows, macOS, and Linux for Git, Rust 1.93+, Node.js, Docker, and C/C++ build toolchains before running HyperII v3.0.0."
 ---
 
@@ -401,7 +401,7 @@ Required for `@hyperii/client`, the `npx @hyperii/client init` scaffolder, Vite/
 
 ## Step 6 — Install Docker (Optional — Container & Production Track)
 
-Install Docker if you want to pull and run the pre-built distroless HyperII server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`) or run isolated Docker Compose stacks.
+Install Docker if you want to pull and run the pre-built distroless HyperII server container (`ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`) or run isolated Docker Compose stacks.
 
   
 #### Windows (PowerShell)
@@ -660,20 +660,20 @@ Requires **Docker only** (no local Rust or Node.js installation needed).
   1. Pull the hardened non-root distroless image:
 
      ```bash
-     docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
      ```
 
   2. Run the built-in cryptographic and conformance self-checks:
 
      ```bash
-     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+     docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
      ```
 
   3. Start the server inside the recommended `1.0 vCPU / 512 MiB` read-only sandbox:
 
      ```bash
-     docker run --rm -d --name hyperii-server --cpus="1.0" --memory="512m" --read-only --cap-drop=ALL -p 8080:8080 ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+     docker run --rm -d --name hyperii-server --cpus="1.0" --memory="512m" --read-only --cap-drop=ALL -p 8080:8080 ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
      ```
 
 Continue with Compose profiles and edge hardening in [Docker & GHCR Deployment](/02-quickstarts/docker-deployment/).

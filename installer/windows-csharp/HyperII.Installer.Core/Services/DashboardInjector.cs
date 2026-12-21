@@ -4,7 +4,7 @@ using HyperII.Installer.Core.Models;
 namespace HyperII.Installer.Core.Services;
 
 /// <summary>
-/// Replaces the default framework landing page with the signature HyperII v3.0.0
+/// Replaces the default framework landing page with the signature HyperII v3.1.0
 /// Obsidian + Angled Blue x Evil Purple Dynamic Dashboard (zero external icon libraries).
 /// </summary>
 public sealed class DashboardInjector
@@ -866,7 +866,7 @@ public sealed class DashboardInjector
                       <article className="hii-panel">
                         <h2 className="hii-panel-title">Five-Layer Defense Explorer</h2>
                         <p className="hii-panel-desc">
-                          Inspect every cryptographic and provenance boundary active across your HyperII v3.0.0 workspace.
+                          Inspect every cryptographic and provenance boundary active across your HyperII v3.1.0 workspace.
                         </p>
 
                         <div className="hii-layer-tabs" role="tablist">

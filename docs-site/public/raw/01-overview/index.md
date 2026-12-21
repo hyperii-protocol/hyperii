@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/01-overview/"
 markdown_url: "https://hyperii.pages.dev/raw/01-overview/index.md"
 title: "Introduction to HyperII v3.0"
 section: "Overview & Architecture"
-version: "3.0.0"
+version: "3.1.0"
 description: "Complete executive and systems-architecture introduction to HyperII v3.0.0 GA — why stitched API stacks fail, the 5-layer request lifecycle, the 1+1+3 innovation model, and the full ecosystem."
 ---
 
@@ -94,10 +94,10 @@ HyperII v3.0.0 ships four official, keyless OIDC-verified delivery surfaces so e
 
 | Delivery Surface | Official Artifact / Command | Best For |
 | :--- | :--- | :--- |
-| **Windows Smart Installer (`.exe`)** | [`HyperII-Setup-v3.0.0-win-x64.exe`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe) | Guided 8-step Windows GUI wizard with live pre-flight check, 6 frontend framework stacks, `@hyperii/client@3.0.0`, and an instant animated **Dynamic HyperII Dashboard** |
+| **Windows Smart Installer (`.exe`)** | [`HyperII-Setup-v3.1.0-win-x64.exe`](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) | Guided 8-step Windows GUI wizard with live pre-flight check, 6 frontend framework stacks, `@hyperii/client@3.1.0`, and an instant animated **Dynamic HyperII Dashboard** |
 | **12 Modular Rust Crates** | `cargo add hyperii` / `cargo install hyperii-cli` ([crates.io](https://crates.io/crates/hyperii)) | Memory-safe Rust servers, gateways, CLI tools, custom contracts, and C-ABI FFI bindings (`MSRV 1.93`) |
 | **Browser WASM & TypeScript SDK** | `npm install @hyperii/client` / `npx @hyperii/client init` ([npmjs.com](https://www.npmjs.com/package/@hyperii/client)) | Pre-compiled Rust WebAssembly browser driver + opt-in 4-preset universal scaffolder (SLSA Level 3 attested) |
-| **Distroless OCI Container** | `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0` | Hardened non-root production gateway, conformance verifier, and CI runner |
+| **Distroless OCI Container** | `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0` | Hardened non-root production gateway, conformance verifier, and CI runner |
 
 > **Ready to Install?**
 Jump directly to the **[Multi-Path Installation Guide](/02-quickstarts/installation/)** to download the Windows Smart Installer `.exe` or set up HyperII on Windows, Linux, or macOS in under 5 minutes.

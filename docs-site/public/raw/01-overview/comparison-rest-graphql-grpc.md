@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/01-overview/comparison-rest-graphql-grpc/
 markdown_url: "https://hyperii.pages.dev/raw/01-overview/comparison-rest-graphql-grpc.md"
 title: "Comparison — REST, GraphQL, gRPC & HyperII v3.0"
 section: "Overview & Architecture"
-version: "3.0.0"
+version: "3.1.0"
 description: "Objective side-by-side comparison of REST/JSON, GraphQL, gRPC, Cap'n Proto/FlatBuffers, and HyperII v3.0 across security, latency, memory usage, browser support, and adoption tradeoffs."
 ---
 

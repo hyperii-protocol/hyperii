@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/07-agents/recipe-migrate-rest/"
 markdown_url: "https://hyperii.pages.dev/raw/07-agents/recipe-migrate-rest.md"
 title: "Recipe: Migrate a Legacy REST Endpoint"
 section: "AI Agent Recipes"
-version: "3.0.0"
+version: "3.1.0"
 description: "Step-by-step recipe for migrating an existing REST/JSON endpoint to HyperII v3.0 behind a single transport boundary without breaking UI components or PostgreSQL schemas."
 ---
 

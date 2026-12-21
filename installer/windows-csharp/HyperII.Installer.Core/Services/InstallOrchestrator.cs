@@ -86,7 +86,7 @@ public sealed class InstallOrchestrator
 
             ct.ThrowIfCancellationRequested();
 
-            // Phase 2: Provision HyperII v3.0.0 Core (Recommended Preset OR Custom Manual Architecture)
+            // Phase 2: Provision HyperII v3.1.0 Core (Recommended Preset OR Custom Manual Architecture)
             if (plan.Mode == SetupMode.Custom)
             {
                 var resolution = CustomArchitectureEngine.ResolveAndValidate(plan);
@@ -95,7 +95,7 @@ public sealed class InstallOrchestrator
                     throw new InvalidOperationException("Custom Architecture validation failed: " + string.Join("; ", resolution.Errors));
                 }
 
-                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — Custom Manual Architecture", $"Synthesizing {resolution.PlannedFiles.Count} custom HyperII v3.0.0 artifacts...", 2));
+                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — Custom Manual Architecture", $"Synthesizing {resolution.PlannedFiles.Count} custom HyperII v3.1.0 artifacts...", 2));
                 manifestPath = await _customGenerator.GenerateCustomWorkspaceAsync(plan, teeLog, ct);
                 milestones.Add($"Custom Manual HyperII v{InstallPlan.HyperIIVersion} workspace synthesized ({resolution.PlannedFiles.Count} artifacts)");
                 milestones.Add($"Rust features resolved: [{string.Join(", ", resolution.ActiveCargoFeatures)}]");
@@ -107,7 +107,7 @@ public sealed class InstallOrchestrator
             }
             else
             {
-                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.0.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts...", 2));
+                progress?.Report(new InstallProgressReport(28, "Phase 2/5 — HyperII v3.1.0 Core", $"Scaffolding official {plan.PresetSlug} preset & .hcs contracts...", 2));
                 manifestPath = await _hyperiiProvisioner.ProvisionCoreAsync(plan, teeLog, ct);
                 milestones.Add($"HyperII v{InstallPlan.HyperIIVersion} backend/contracts provisioned ({plan.PresetSlug})");
             }
@@ -117,7 +117,7 @@ public sealed class InstallOrchestrator
             // Phase 3: Optional Frontend stack + @hyperii/client + Custom HyperII Dashboard
             if (plan.IncludeFrontend)
             {
-                progress?.Report(new InstallProgressReport(52, "Phase 3/5 — Frontend Provisioning", $"Installing {plan.FrontendStackDisplayName} + {plan.StylingDisplayName} + @hyperii/client@3.0.0...", 3));
+                progress?.Report(new InstallProgressReport(52, "Phase 3/5 — Frontend Provisioning", $"Installing {plan.FrontendStackDisplayName} + {plan.StylingDisplayName} + @hyperii/client@3.1.0...", 3));
                 frontendDir = await _frontendProvisioner.ProvisionFrontendAsync(plan, teeLog, ct);
                 milestones.Add($"Frontend provisioned: {plan.FrontendStackDisplayName} ({plan.StylingDisplayName}, {plan.EffectiveLanguage})");
                 milestones.Add($"Official @hyperii/client@{InstallPlan.HyperIIVersion} WASM/TS SDK installed");

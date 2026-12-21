@@ -1,16 +1,16 @@
 <div align="center">
 
-# HyperII v3.0
+# HyperII v3.1.0 GA *(HyperII v3.0 Wire Protocol)*
 
 **Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Communication Architecture**
 
 [![Crates.io](https://img.shields.io/crates/v/hyperii?style=flat-square&logo=rust&label=crates.io)](https://crates.io/crates/hyperii)
-[![docs.rs](https://img.shields.io/docsrs/hyperii/3.0.0?style=flat-square&logo=docs.rs&label=docs.rs)](https://docs.rs/hyperii)
+[![docs.rs](https://img.shields.io/docsrs/hyperii/3.1.0?style=flat-square&logo=docs.rs&label=docs.rs)](https://docs.rs/hyperii)
 [![npm](https://img.shields.io/npm/v/@hyperii/client?style=flat-square&logo=npm&label=%40hyperii%2Fclient)](https://www.npmjs.com/package/@hyperii/client)
 [![CI](https://img.shields.io/github/actions/workflow/status/hyperii-protocol/hyperii/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/hyperii-protocol/hyperii/actions/workflows/ci.yml)
 [![Conformance](https://img.shields.io/github/actions/workflow/status/hyperii-protocol/hyperii/ci-conformance.yml?branch=main&style=flat-square&logo=githubactions&label=Conformance)](https://github.com/hyperii-protocol/hyperii/actions/workflows/ci-conformance.yml)
 [![Supply Chain](https://img.shields.io/github/actions/workflow/status/hyperii-protocol/hyperii/security-audit.yml?branch=main&style=flat-square&logo=githubactions&label=Supply-Chain)](https://github.com/hyperii-protocol/hyperii/actions/workflows/security-audit.yml)
-[![SLSA Level 3](https://img.shields.io/badge/SLSA-Level%203%20%7C%20Keyless%20OIDC-1f6feb?style=flat-square)](https://registry.npmjs.org/-/npm/v1/attestations/@hyperii%2fclient@3.0.0)
+[![SLSA Level 3](https://img.shields.io/badge/SLSA-Level%203%20%7C%20Keyless%20OIDC-1f6feb?style=flat-square)](https://registry.npmjs.org/-/npm/v1/attestations/@hyperii%2fclient@3.1.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue?style=flat-square)](LICENSE-APACHE)
 [![Docs Portal](https://img.shields.io/badge/docs-hyperii.pages.dev-0f172a?style=flat-square)](https://hyperii.pages.dev/)
 
@@ -21,7 +21,9 @@
 ## Executive Overview
 
 
-**HyperII v3.0** replaces fragmented REST, GraphQL, gRPC, WebSocket, and bespoke AI-agent middleware stacks with a single **five-layer, mathematically verified binary wire protocol**. Built in memory-safe Rust (`#![forbid(unsafe_code)]` across all protocol crates, MSRV `1.93`) with a compiled browser WebAssembly + TypeScript SDK (`@hyperii/client`), HyperII enforces post-quantum confidentiality, retry-storm idempotency, holder-of-key authorization, and wire-level AI prompt-injection barriers directly at the transport boundary.
+**HyperII v3.1.0 GA** *(100% wire-compatible with the HyperII v3.0 Protocol)* replaces fragmented REST, GraphQL, gRPC, WebSocket, and bespoke AI-agent middleware stacks with a single **five-layer, mathematically verified binary wire protocol**. Built in memory-safe Rust (`#![forbid(unsafe_code)]` across all protocol crates, MSRV `1.93`) with a compiled browser WebAssembly + TypeScript SDK (`@hyperii/client`), HyperII enforces post-quantum confidentiality, retry-storm idempotency, holder-of-key authorization, and wire-level AI prompt-injection barriers directly at the transport boundary.
+
+> **When to Use HyperII vs. Plain REST:** Use **Native HyperII** for high-trust APIs, financial/gov/healthcare backends, zero-trust RPC, and autonomous AI-agent tool execution. Use **Hybrid Architecture** (CDN-cached REST reads + HyperII sidecar for sensitive writes & AI workflows) alongside existing Spring Boot / Express / Next.js stacks. For simple public blogs or static storefronts, stick with plain REST + CDN.
 
 [![HyperII v3.0 Master Architecture](https://i.postimg.cc/pXLx3cPZ/Gemini-Generated-Image-6b4nfw6b4nfw6b4n.jpg)](https://postimg.cc/6TgDv022)
 
@@ -57,30 +59,34 @@ flowchart LR
 
 ---
 
-## 5-Minute Quickstarts (`v3.0.0` GA)
+## 5-Minute Quickstarts (`v3.1.0` GA — 100% HyperII v3.0 Wire-Compatible)
 
-### 0. Windows Smart Installer (`.exe` — Fastest Visual Setup & Custom Architect Studio on Windows)
+### 0. Windows Smart Installer (`.exe` — Least-Privilege `asInvoker` Visual Setup & Custom Architect Studio)
 
-Download and run the official standalone enterprise 8-step Windows Setup Wizard (`1040 × 700` resizable shell, **UAC Administrator elevated (`requireAdministrator`)**, Windows 10/11 `longPathAware` + `SegmentHeap`, live disk & registry pre-flight checks). Choose **Recommended Defaults** for one-click presets + React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard, or lock presets with **Custom Manual** to unlock the Principal-Engineer **Custom Architect Studio** (algorithmic constraint solver, 8 enterprise databases including PostgreSQL 18 / MySQL 8.4 / MariaDB 11.4 / MongoDB 7 / Oracle 23ai / SQLite, Redis/NATS/Kafka brokers, OpenTelemetry LGTM, Kubernetes `k8s.yaml`, DevContainer, Nginx TLS 1.3, Distroless Docker, GitHub CI, polyglot Node/Python/C99 FFI clients, and JSON Profile Export/Import):
+Download and run the official standalone enterprise 8-step Windows Setup Wizard (`1040 × 700` resizable shell, **least-privilege standard user mode (`asInvoker` — zero UAC admin prompt)**, Windows 10/11 `longPathAware` + `SegmentHeap`, live disk & registry pre-flight checks). Choose **Recommended Defaults** for one-click presets + React/Next.js/Vue/Nuxt/Angular/Svelte `frontend/` + animated Dynamic HyperII Dashboard, or lock presets with **Custom Manual** to unlock the Principal-Engineer **Custom Architect Studio** (8 enterprise databases, Redis/NATS/Kafka brokers, OpenTelemetry LGTM, Kubernetes `k8s.yaml`, DevContainer, Nginx TLS 1.3, Distroless Docker, GitHub CI, and polyglot Node/Python/C99 FFI clients):
 
-- **Official Release Page & Direct Download:** [`HyperII-Setup-v3.0.0-win-x64.exe` (v3.0.0 GA · `60.12 MB`)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe) · [Release `v3.0.0`](https://github.com/hyperii-protocol/hyperii/releases/tag/v3.0.0) · [`.sha256` Checksum](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)
-- **SHA-256 & SLSA Provenance:** `4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a` · `gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol`
+- **Official Release Page & Direct Download:** [`HyperII-Setup-v3.1.0-win-x64.exe` (v3.1.0 GA)](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) · [Release `v3.1.0`](https://github.com/hyperii-protocol/hyperii/releases/tag/v3.1.0) · [`.sha256` Checksum](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe.sha256)
+- **Verify Integrity & SLSA Provenance:** `Get-FileHash .\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256` · `gh attestation verify .\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol`
 - **Build from Source (Windows / .NET 9 SDK):** `powershell -ExecutionPolicy Bypass -File installer/windows-csharp/build-installer.ps1` (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md))
-- **Clean Uninstallation:** Zero telemetry, zero background services, zero hidden registry persistence. Delete the generated workspace folder, run `cargo uninstall hyperii-cli` if Global CLI was enabled, and remove `%USERPROFILE%\.cargo\bin` from Machine `PATH` if added.
-- **Binary Integrity & Future Signing Readiness:** [SECURITY.md — Windows Binary Integrity & Signing Readiness](SECURITY.md#windows-binary-integrity--signing-readiness) (reproducible GitHub Actions builds + SHA-256 + GitHub SLSA Build Provenance)
-- **Full Multi-OS Installation Guide:** [hyperii.pages.dev/02-quickstarts/installation/](https://hyperii.pages.dev/02-quickstarts/installation/)
+- **Clean Uninstallation:** Zero telemetry, zero background services, zero hidden registry persistence. Delete the generated workspace folder, run `cargo uninstall hyperii-cli` if enabled, and remove `%USERPROFILE%\.cargo\bin` from User `PATH` if added.
+- **Binary Integrity & Signing Readiness:** [SECURITY.md — Windows Binary Integrity & Signing Readiness](SECURITY.md#windows-binary-integrity--signing-readiness) · [Interactive Setup Command Builder (`hyperii.pages.dev/02-quickstarts/installation/`)](https://hyperii.pages.dev/02-quickstarts/installation/)
 
-### 1. Scaffold a New Project (Opt-In Universal Starter Template)
+### 1. Scaffold a Full-Stack Project & Install the Official AI Agent Skill (`agentskills.io/v1`)
 
-Generate a heavily commented starter project (`web-app`, `api-service`, `tool-cli`, or `ai-agent`) with explicit `[HYPERII-CORE]`, `[CUSTOMIZE HERE]`, and `[REPLACE FREELY]` boundaries:
+Both `hyperii init` (Rust) and `npx @hyperii/client init` (Node.js) share **100% flag parity** (interactive TTY survey OR non-interactive `--yes`, 6 frontend stacks, DB stubs, Dynamic Dashboard, and 14-file AI Agent Skill):
 
 ```bash
-# Via Node.js / npm (zero global install required)
-npx @hyperii/client init my-app --preset web-app
+# Full-stack scaffold via Node.js (zero Rust required to scaffold)
+npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --dashboard --db sqlite --with-agent-skill auto --yes
 
 # Or via the Rust CLI
-cargo install hyperii-cli
-hyperii init my-app --preset web-app
+cargo install hyperii-cli --locked
+hyperii init my-app --preset web-app --frontend svelte-vite --style tailwind --dashboard --with-agent-skill all --yes
+
+# Install the official 14-file HyperII AI Agent Skill (AGY, Claude Code, Cursor, Codex, Gemini, Copilot, Windsurf, OpenClaw)
+npx skills add hyperii-protocol/hyperii
+# Or offline via CLI: npx @hyperii/client skill install --target all --dir .
+# Or download ZIP for web chats: https://hyperii.pages.dev/skills/hyperii-skill.zip
 ```
 
 > Both scaffolders are strictly opt-in (zero `postinstall` or `build.rs` mutations), protect existing files unless `--force` is passed, and support `--dry-run`.
@@ -92,27 +98,29 @@ cargo add hyperii
 ```
 
 ```rust
-use hyperii::crypto::HgeiV3;
-use hyperii::hcs::taint::Tainted;
-use hyperii::hnx::flip::{FlipDecision, FlipGatekeeper};
+#![forbid(unsafe_code)]
+use hyperii::prelude::*;
 
 fn main() {
     let identity = HgeiV3::from_inception_bytes(b"api.example.internal/v3");
     assert!(identity.to_bech32m().starts_with("hgei1"));
 
     let mut flip = FlipGatekeeper::new();
-    let digest = *blake3::hash(b"op:create_order:42").as_bytes();
-    assert!(matches!(
-        flip.check_and_fence(1, &digest, 1_000, 60_000),
-        FlipDecision::ExecuteFirstTime { .. }
-    ));
-    assert!(matches!(
-        flip.check_and_fence(1, &digest, 1_005, 60_000),
-        FlipDecision::CoalesceInFlightLease { .. }
-    ));
+    let digest = blake3_hash(b"op:create_order:42");
+    assert_eq!(
+        flip.check_and_fence(1, digest, 1),
+        FlipDecision::ExecuteFirstTime { fencing_token: 1 }
+    );
+    assert_eq!(
+        flip.check_and_fence(1, digest, 1),
+        FlipDecision::CoalesceInFlightLease { fencing_token: 1 }
+    );
 
-    let untrusted = Tainted::new_untrusted("external agent input".to_string());
-    assert!(untrusted.into_trusted_sink(None).is_err());
+    let untrusted = Tainted::new_untrusted("external agent input".to_string(), identity);
+    assert_eq!(
+        untrusted.into_trusted_sink(),
+        Err(CanonicalErrorCategory::TaintPolicyViolation)
+    );
 }
 ```
 
@@ -150,9 +158,9 @@ server.dispose();
 ### 4. Distroless Container (`ghcr.io`)
 
 ```bash
-docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
 ```
 
 ---
@@ -174,7 +182,7 @@ All protocol crates enforce `#![forbid(unsafe_code)]`; `unsafe` is strictly isol
 | **`hyperii-bridge`** | Bidirectional REST / GraphQL / gRPC / WebSocket / MCP / A2A gateway & OpenTelemetry exporter | `#![forbid(unsafe_code)]` | [crates.io](https://crates.io/crates/hyperii-bridge) · [docs.rs](https://docs.rs/hyperii-bridge) |
 | **`hyperii-wasm`** | Browser WebAssembly (`wasm32-unknown-unknown`) cryptographic driver packaged into `@hyperii/client` | `#![deny(unsafe_code)]` | [crates.io](https://crates.io/crates/hyperii-wasm) · [docs.rs](https://docs.rs/hyperii-wasm) |
 | **`hyperii-sim`** | Deterministic seeded chaos simulator, formal trace validator, and in-process fuzz harness | `#![forbid(unsafe_code)]` | [crates.io](https://crates.io/crates/hyperii-sim) · [docs.rs](https://docs.rs/hyperii-sim) |
-| **`hyperii-cli`** | Conformance certification (`CONF-001`..`CONF-057`), golden vectors (`TV-1`..`TV-4`), `hyperii init`, and studio CLI | `#![forbid(unsafe_code)]` | [crates.io](https://crates.io/crates/hyperii-cli) · [docs.rs](https://docs.rs/hyperii-cli) |
+| **`hyperii-cli`** | Conformance certification (`CONF-001`..`CONF-057`), golden vectors (`TV-1`..`TV-4`), full-parity `hyperii init`, `hyperii skill`, and studio CLI | `#![forbid(unsafe_code)]` | [crates.io](https://crates.io/crates/hyperii-cli) · [docs.rs](https://docs.rs/hyperii-cli) |
 
 ---
 
@@ -198,7 +206,7 @@ Verify published provenance locally:
 ```bash
 # 1. Verify npm SLSA Build Level 3 provenance attestation & Rekor transparency log
 npm audit signatures
-npm view @hyperii/client@3.0.0 dist.attestations --json
+npm view @hyperii/client@3.1.0 dist.attestations --json
 
 # 2. Verify GitHub Artifact Build Provenance (SLSA v1.0) on release binaries
 gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
@@ -217,8 +225,8 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 HyperII ships first-class, machine-readable context for AI coding assistants and engineering teams:
 
 - **Enterprise Docs Portal:** [`https://hyperii.pages.dev/`](https://hyperii.pages.dev/)
-- **Machine-Readable Docs Index (`llms.txt`):** [`https://hyperii.pages.dev/llms.txt`](https://hyperii.pages.dev/llms.txt)
-- **Repository Agent Instructions:** [`AGENTS.md`](AGENTS.md)
+- **Universal AI Agent Skill (`agentskills.io/v1`):** `npx skills add hyperii-protocol/hyperii` · [`SKILL.md`](https://hyperii.pages.dev/skills/hyperii/SKILL.md) · [`hyperii-skill.zip`](https://hyperii.pages.dev/skills/hyperii-skill.zip)
+- **Machine-Readable Discovery:** [`ai-manifest.json`](https://hyperii.pages.dev/ai-manifest.json) · [`llms.txt`](https://hyperii.pages.dev/llms.txt) · [`AGENTS.md`](AGENTS.md)
 - **IETF Internet-Draft:** [`specs/ietf-drafts/draft-hyperii-core-protocol-03.txt`](specs/ietf-drafts/draft-hyperii-core-protocol-03.txt)
 
 ---

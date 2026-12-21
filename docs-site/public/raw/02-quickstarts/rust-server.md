@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/02-quickstarts/rust-server/"
 markdown_url: "https://hyperii.pages.dev/raw/02-quickstarts/rust-server.md"
 title: "Rust Server Quickstart"
 section: "Installation & Quickstarts"
-version: "3.0.0"
+version: "3.1.0"
 description: "Install the unified hyperii Rust crate and execute a verified five-layer protocol check in under five minutes."
 ---
 

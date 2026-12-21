@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/01-overview/five-layer-defense/"
 markdown_url: "https://hyperii.pages.dev/raw/01-overview/five-layer-defense.md"
 title: "Five-Layer Defense Model"
 section: "Overview & Architecture"
-version: "3.0.0"
+version: "3.1.0"
 description: "Deep breakdown of HyperII v3.0's five-layer security architecture with real-world attack scenarios, wire enforcement points, deterministic error codes, and plain-English takeaways."
 ---
 

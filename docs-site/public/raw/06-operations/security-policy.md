@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/06-operations/security-policy/"
 markdown_url: "https://hyperii.pages.dev/raw/06-operations/security-policy.md"
 title: "Security Policy & Responsible Disclosure"
 section: "Operations & Governance"
-version: "3.0.0"
+version: "3.1.0"
 description: "Vulnerability reporting channel, cryptographic security guarantees, and zero-trust supply-chain practices for HyperII v3.0."
 ---
 

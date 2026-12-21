@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Documentation & OpenSSF Governance
-- Upgraded root `README.md`, `crates/hyperii/README.md`, and `packages/client/README.md` with live `v3.0.0` GA badges, architecture diagrams, unpinned quickstarts, 12-crate registry table, and SLSA Level 3 provenance verification commands.
-- Added international OpenSSF / CNCF governance suite (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `MAINTAINERS.md`, `SECURITY.md`, `SUPPORT.md`, `ROADMAP.md`, `CITATION.cff`).
-- Added structured GitHub Issue Forms (`.github/ISSUE_TEMPLATE/`), upgraded `.github/PULL_REQUEST_TEMPLATE.md`, configured `.github/CODEOWNERS`, and enabled weekly grouped `.github/dependabot.yml` across Cargo, npm, GitHub Actions, and Docker.
+## [3.1.0] - 2026-12-21
+
+### Full Cross-Platform CLI Parity, Universal AI Agent Skill (`agentskills.io/v1`), Interactive Docs Builder & Least-Privilege Windows Installer
+*100% wire-compatible with the HyperII v3.0 Protocol (`X-Wing`+AEAD, `FLIP`, `HES-Aligned v3`, `HCapTokenV3`/`CCBF`, Layer 5 `0x05`/`0x04`).*
+
+- **100% Cross-Platform CLI Parity (`hyperii-cli` & `@hyperii/client`):** Upgraded both `hyperii init` and `npx @hyperii/client init` with a unified flag matrix (`--name`, `--preset`, `--profile`, `--components`, `--no-backend`, `--no-client`, `--demo-meta`, `--db`/`--storage`, `--frontend`, `--style`, `--lang`, `--dashboard`/`--no-dashboard`, `--with-agent-skill`, `-y`/`--yes`, `--dry-run`, `--force`), TTY-only interactive setup survey (auto-disabled under `CI=true` / pipes), strict slug & path-traversal validation, unified `hyperii.install.manifest.json`, `.env` + `.env.example` + `config/database.example.toml` DB stubs, and 6 frontend stacks (`react-vite`, `nextjs`, `vue-vite`, `nuxt3`, `angular` with auto-TS lock, `svelte-vite` with zero-warning Svelte 5 runes) + Obsidian Dynamic HyperII Dashboard.
+- **Official Full-Lifecycle AI Agent Skill (`skills/hyperii/`, `agentskills.io/v1`):** Added a 14-file progressive-disclosure skill package (`SKILL.md`, 7 code-verified references, 4 blueprints including a lint-verified normative `.hcs` contract and strict `tsc`-verified TypeScript bridges, plus 2 zero-dependency `--json` Node.js auditors: `verify-workspace.mjs` and `audit-security-invariants.mjs`). Supports `npx skills add hyperii-protocol/hyperii`, offline `skill install|check|print` across 11 agent targets (`auto`, `agents`, `claude`, `cursor`, `codex`, `agy`, `gemini`, `windsurf`, `copilot`, `openclaw`, `all`) + `--global` scope + idempotency, and a web-chat uploadable `hyperii-skill.zip` archive.
+- **Least-Privilege Windows Smart Installer (`HyperII-Setup-v3.1.0-win-x64.exe`):** Upgraded to `3.1.0` with standard-user **`asInvoker`** execution (zero UAC admin prompt, User `PATH` registration), Windows 10/11 `longPathAware` / `SegmentHeap` / `PerMonitorV2`, reproducible GitHub Actions builds, `.sha256` checksums, and GitHub SLSA Build Provenance (`gh attestation verify`).
+- **Interactive Docs Portal Upgrade (`docs-site/`):** Added the zero-bloat interactive `SetupCommandBuilder` on `/02-quickstarts/installation/`, expanded the homepage `InstallBar` with `AI Skill` + `Windows .exe (v3.1.0)`, mirrored `/skills/hyperii/` + `/skills/hyperii-skill.zip` with CORS headers, and refreshed `/ai-manifest.json`, `/llms.txt`, `/llms-full.txt`, and `/raw/*.md` to `v3.1.0`.
+- **OpenSSF Governance Suite:** Included international governance docs (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `MAINTAINERS.md`, `SECURITY.md`, `SUPPORT.md`, `ROADMAP.md`, `CITATION.cff`), GitHub Issue Forms, `CODEOWNERS`, and `.github/dependabot.yml`.
 
 ## [3.0.0] - 2026-12-10
 
@@ -54,7 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Real Browser WebAssembly Bindings (`crates/hyperii-wasm`):** Exposed `#[wasm_bindgen] HyperIISession` with real `X-Wing` hybrid handshake, `HES-Aligned v3` binary framing, RFC 8439 `ChaCha20-Poly1305` AEAD sealing/opening with 64-packet anti-replay window, 4-pool `CPCP` priority tagging, and `FLIP` idempotency fencing.
 - **Normative Conformance & Forensic Audit:** Verified `57/57` conformance checks (`CONF-001`..`CONF-057`), Golden Vectors `TV-1`..`TV-4`, deterministic chaos invariants, and C-ABI `catch_unwind` isolation.
 
-[Unreleased]: https://github.com/hyperii-protocol/hyperii/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/hyperii-protocol/hyperii/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/hyperii-protocol/hyperii/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/hyperii-protocol/hyperii/compare/v3.0.0-rc.4...v3.0.0
 [3.0.0-rc.4]: https://github.com/hyperii-protocol/hyperii/compare/v3.0.0-rc.3...v3.0.0-rc.4
 [3.0.0-rc.3]: https://github.com/hyperii-protocol/hyperii/compare/v3.0.0-rc.2...v3.0.0-rc.3

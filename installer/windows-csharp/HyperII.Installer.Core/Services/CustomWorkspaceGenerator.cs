@@ -5,7 +5,7 @@ using HyperII.Installer.Core.Models;
 namespace HyperII.Installer.Core.Services;
 
 /// <summary>
-/// Generates a complete, conflict-free, compiler-ready HyperII v3.0.0 workspace from any
+/// Generates a complete, conflict-free, compiler-ready HyperII v3.1.0 workspace from any
 /// valid Custom Manual permutation resolved by CustomArchitectureEngine.
 /// </summary>
 public sealed class CustomWorkspaceGenerator
@@ -412,7 +412,7 @@ public sealed class CustomWorkspaceGenerator
         """;
 
     private static string BuildNginxConfig(int serverPort) => $$"""
-        # Hardened Nginx TLS 1.3 Reverse Proxy Tunnel for HyperII v3.0.0 Binary Frames
+        # Hardened Nginx TLS 1.3 Reverse Proxy Tunnel for HyperII v3.1.0 Binary Frames
         worker_processes auto;
         events { worker_connections 2048; }
 
@@ -470,7 +470,7 @@ public sealed class CustomWorkspaceGenerator
                   type: RuntimeDefault
               containers:
                 - name: hyperii-server
-                  image: ghcr.io/hyperii-protocol/{plan.ProjectName}:v3.0.0
+                  image: ghcr.io/hyperii-protocol/{plan.ProjectName}:v3.1.0
                   ports:
                     - containerPort: {plan.CustomConfig.ServerPort}
                   securityContext:

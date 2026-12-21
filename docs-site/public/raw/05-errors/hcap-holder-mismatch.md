@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/hcap-holder-mismatch/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/hcap-holder-mismatch.md"
 title: "HCAP_HOLDER_MISMATCH"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Layer 4 capability-binding error explaining why HyperII blocks stolen HCapTokenV3 tokens when presented from an unauthorized HgeiV3 session."
 ---
 

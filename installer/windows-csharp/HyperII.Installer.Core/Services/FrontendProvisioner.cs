@@ -63,7 +63,7 @@ public sealed class FrontendProvisioner
                 throw new NotSupportedException($"Unsupported frontend framework: {plan.FrontendFramework}");
         }
 
-        // Wire official @hyperii/client@3.0.0 SDK into frontend/package.json
+        // Wire official @hyperii/client@3.1.0 SDK into frontend/package.json
         log?.Report(new InstallLogEntry(DateTimeOffset.Now, "INFO",
             $"Installing official @hyperii/client@{InstallPlan.HyperIIVersion} WASM/TS SDK into frontend/..."));
         var sdkExit = await _runner.RunStreamingAsync(

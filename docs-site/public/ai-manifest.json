@@ -1,34 +1,89 @@
 {
   "protocol": "HyperII",
-  "version": "3.0.0",
+  "version": "3.1.0",
+  "protocolVersion": "3.0.0",
   "status": "GA",
   "license": "Apache-2.0 OR MIT",
   "msrv": "1.93",
   "crateCount": 12,
   "siteUrl": "https://hyperii.pages.dev",
   "repository": "https://github.com/hyperii-protocol/hyperii",
-  "generatedAt": "2026-12-14T10:35:32.492Z",
+  "generatedAt": "2026-12-21T14:19:35.238Z",
   "downloads": {
-    "windowsInstallerExe": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe",
-    "windowsInstallerSha256Url": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256",
-    "windowsInstallerSha256": "4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a",
+    "windowsInstallerExe": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe",
+    "windowsInstallerSha256Url": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe.sha256",
     "installationGuide": "https://hyperii.pages.dev/02-quickstarts/installation/",
     "cratesIo": "https://crates.io/crates/hyperii",
     "docsRs": "https://docs.rs/hyperii",
     "npmClient": "https://www.npmjs.com/package/@hyperii/client",
-    "ghcrContainer": "ghcr.io/hyperii-protocol/hyperii-server:v3.0.0",
+    "ghcrContainer": "ghcr.io/hyperii-protocol/hyperii-server:v3.1.0",
     "llmsTxt": "https://hyperii.pages.dev/llms.txt",
     "llmsFullTxt": "https://hyperii.pages.dev/llms-full.txt",
     "agentsMd": "https://hyperii.pages.dev/AGENTS.md",
+    "skillMd": "https://hyperii.pages.dev/skills/hyperii/SKILL.md",
+    "skillZip": "https://hyperii.pages.dev/skills/hyperii-skill.zip",
     "sitemapIndex": "https://hyperii.pages.dev/sitemap-index.xml"
   },
+  "skill": {
+    "name": "hyperii",
+    "version": "3.1.0",
+    "protocolVersion": "3.0.0",
+    "standard": "agentskills.io/v1",
+    "fileCount": 14,
+    "skillMdUrl": "https://hyperii.pages.dev/skills/hyperii/SKILL.md",
+    "skillZipUrl": "https://hyperii.pages.dev/skills/hyperii-skill.zip",
+    "references": [
+      "https://hyperii.pages.dev/skills/hyperii/references/01-architecture-and-decision-guide.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/02-rust-server-and-crates-guide.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/03-client-wasm-ts-and-frontends.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/04-hcs-contracts-and-binary-framing.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/05-security-hcap-ccbf-and-l5-ai-agents.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/06-hybrid-migration-and-legacy-bridges.md",
+      "https://hyperii.pages.dev/skills/hyperii/references/07-error-triage-testing-and-production.md"
+    ],
+    "assets": [
+      "https://hyperii.pages.dev/skills/hyperii/assets/ai-agent-l5-guard-pattern.ts",
+      "https://hyperii.pages.dev/skills/hyperii/assets/rust-service-pattern.rs",
+      "https://hyperii.pages.dev/skills/hyperii/assets/starter-contract.hcs",
+      "https://hyperii.pages.dev/skills/hyperii/assets/ts-client-bridge.ts"
+    ],
+    "scripts": [
+      "https://hyperii.pages.dev/skills/hyperii/scripts/audit-security-invariants.mjs",
+      "https://hyperii.pages.dev/skills/hyperii/scripts/verify-workspace.mjs"
+    ],
+    "verifyScriptUrl": "https://hyperii.pages.dev/skills/hyperii/scripts/verify-workspace.mjs",
+    "securityAuditScriptUrl": "https://hyperii.pages.dev/skills/hyperii/scripts/audit-security-invariants.mjs",
+    "installCommands": {
+      "npxSkillsAdd": "npx skills add hyperii-protocol/hyperii",
+      "rust": "hyperii skill install --target auto",
+      "npm": "npx @hyperii/client skill install --target auto",
+      "globalClaude": "npx @hyperii/client skill install --target claude --global",
+      "allAgents": "npx @hyperii/client skill install --target all"
+    },
+    "supportedTargets": [
+      "auto",
+      "agents",
+      "claude",
+      "cursor",
+      "codex",
+      "agy",
+      "gemini",
+      "windsurf",
+      "copilot",
+      "openclaw",
+      "all"
+    ]
+  },
   "quickCommands": {
-    "windowsInstallerDownload": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe",
-    "scaffoldNpm": "npx @hyperii/client init my-app --preset web-app",
-    "scaffoldRust": "cargo install hyperii-cli --locked && hyperii init my-app --preset web-app",
+    "windowsInstallerDownload": "https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe",
+    "scaffoldNpm": "npx @hyperii/client init my-app --preset web-app --yes",
+    "scaffoldNpmFullStack": "npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --lang ts --dashboard --db sqlite --with-agent-skill auto --yes",
+    "scaffoldRust": "cargo install hyperii-cli --locked && hyperii init my-app --preset web-app --yes",
+    "installSkillNpm": "npx @hyperii/client skill install --target auto",
+    "installSkillRust": "hyperii skill install --target auto",
     "addRustCrate": "cargo add hyperii",
     "addBrowserSdk": "npm install @hyperii/client",
-    "pullDocker": "docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0",
+    "pullDocker": "docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0",
     "verifyVectors": "hyperii verify-vectors",
     "certifyConformance": "hyperii certify",
     "verifySlsaProvenance": "npm audit signatures"
@@ -88,18 +143,18 @@
   "pages": [
     {
       "id": "index",
-      "title": "HyperII v3.0.0 GA Documentation",
+      "title": "HyperII v3.1.0 GA Documentation",
       "section": "root",
       "sectionTitle": "Home",
-      "description": "Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.0.0 GA documentation for Rust, WebAssembly/TypeScript, Docker, and AI agents.",
+      "description": "Secure, high-speed APIs built for the AI and quantum era — official HyperII v3.1.0 GA documentation (100% HyperII v3.0 wire-compatible) for Rust, WebAssembly/TypeScript, Docker, and AI agents.",
       "htmlUrl": "https://hyperii.pages.dev/",
       "markdownUrl": "https://hyperii.pages.dev/raw/index.md",
       "headings": [
-        "HyperII v3.0.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture",
+        "HyperII v3.1.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture",
         "Quick Install Commands",
         "Primary Entry Points"
       ],
-      "wordCount": 157
+      "wordCount": 177
     },
     {
       "id": "01-overview",
@@ -165,7 +220,7 @@
         "Q16: What are the verified performance and memory characteristics of HyperII v3.0?",
         "Q17: How do AI coding agents (Cursor, Claude Code, Copilot, Antigravity) explore and fetch HyperII documentation cleanly?"
       ],
-      "wordCount": 1271
+      "wordCount": 1274
     },
     {
       "id": "01-overview/five-layer-defense",
@@ -225,33 +280,34 @@
         "Tainted<T> (0x05)",
         "Human Enclave / HITL Gate (0x04)",
         "Developer Experience, Installer & AI Discovery",
-        "HyperII Smart Windows Installer (HyperII-Setup-v3.0.0-win-x64.exe)",
+        "HyperII Smart Windows Installer (HyperII-Setup-v3.1.0-win-x64.exe)",
         "Dynamic HyperII Dashboard",
         "ai-manifest.json, /raw/*.md & llms.txt",
         "Data Plane & Supply Chain Security",
         "XDP (eXpress Data Path / hyperii-xdp)",
         "SLSA Build Level 3 & OIDC Trusted Publishing"
       ],
-      "wordCount": 1090
+      "wordCount": 1093
     },
     {
       "id": "02-quickstarts/installation",
       "title": "Installation Guide (Windows .exe, CLI, Rust, npm & Docker)",
       "section": "02-quickstarts",
       "sectionTitle": "Installation & Quickstarts",
-      "description": "Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues.",
+      "description": "Complete end-to-end HyperII v3.1.0 GA installation guide (100% HyperII v3.0 wire-compatible) — interactive Setup Command Builder, least-privilege Windows Smart Installer (.exe), cross-platform CLIs, SLSA L3 verification, and troubleshooting.",
       "htmlUrl": "https://hyperii.pages.dev/02-quickstarts/installation/",
       "markdownUrl": "https://hyperii.pages.dev/raw/02-quickstarts/installation.md",
       "headings": [
         "Quick Decision Matrix",
         "Method 1 — Official Windows Smart Installer (GUI .exe)",
+        "Cryptographic Verification Box (SHA-256 + SLSA Provenance + npm Signatures)",
         "System Requirements",
         "8-Step Setup Wizard Walkthrough",
         "Supported Frontend Stacks (Smart Installer)",
         "Post-Install Verification Checklist (Windows .exe)",
         "Method 2 — Native Rust CLI (hyperii-cli) & PATH Setup",
         "1. Install hyperii-cli from crates.io",
-        "2. Scaffold Any of the 4 Official Presets",
+        "2. Scaffold Projects & Frontends With Full CLI Parity",
         "3. Cross-Platform PATH Configuration (If hyperii Is Not Recognized)",
         "Method 3 — Zero-Rust Node.js Scaffolder (npx @hyperii/client init)",
         "Method 4 — Existing Project SDKs & Docker/GHCR",
@@ -261,7 +317,7 @@
         "Bulletproof Troubleshooting & Recovery",
         "Next Steps After Installation"
       ],
-      "wordCount": 1861
+      "wordCount": 1955
     },
     {
       "id": "02-quickstarts/browser-wasm-client",
@@ -351,18 +407,20 @@
       "htmlUrl": "https://hyperii.pages.dev/02-quickstarts/starter-template/",
       "markdownUrl": "https://hyperii.pages.dev/raw/02-quickstarts/starter-template.md",
       "headings": [
-        "1. Scaffold a Project in One Command",
+        "1. Scaffold a Project in One Command (100% Cross-Platform Parity)",
+        "Interactive Mode vs. Non-Interactive CI / AI Agent Mode",
         "Using the Rust CLI (hyperii-cli)",
         "Using the npm / TypeScript SDK (@hyperii/client)",
-        "2. Choose One of Four Presets",
-        "3. Clear Customization Boundaries",
-        "4. How to Manage & Upgrade a Scaffolded Project",
+        "2. Unified CLI Parity Flag Matrix",
+        "3. Choose One of Four Presets",
+        "4. Clear Customization Boundaries",
+        "5. How to Manage & Upgrade a Scaffolded Project",
         "Upgrade SDKs Without Re-Scaffolding",
         "Keep .hcs Contracts Versioned",
         "Track Baseline & Guide AI Agents",
         "Expected Output (--dry-run)"
       ],
-      "wordCount": 646
+      "wordCount": 1070
     },
     {
       "id": "03-guides/adapter-migration",
@@ -838,20 +896,24 @@
       "title": "Using AI Coding Agents with HyperII",
       "section": "07-agents",
       "sectionTitle": "AI Agent Recipes",
-      "description": "Complete machine-readable AI exploration guide for HyperII v3.0.0 GA — /ai-manifest.json, per-page /raw/*.md Markdown mirrors, <link rel=\"alternate\" type=\"text/markdown\">, /llms.txt, and copy-paste agent prompts.",
+      "description": "Complete machine-readable AI exploration guide for HyperII v3.1.0 GA — 14-file agentskills.io/v1 Universal AI Agent Skill (11 agent targets + ZIP upload), /ai-manifest.json, per-page /raw/*.md Markdown mirrors, and /llms.txt.",
       "htmlUrl": "https://hyperii.pages.dev/07-agents/using-ai-agents/",
       "markdownUrl": "https://hyperii.pages.dev/raw/07-agents/using-ai-agents.md",
       "headings": [
-        "1. Machine-Readable Discovery Endpoints (CORS Enabled)",
+        "1. Official Full-Lifecycle Cross-Agent HyperII Skill (agentskills.io/v1)",
+        "Install in One Command (Every Ecosystem)",
+        "Supported AI Agent Targets (--target)",
+        "Two Zero-Dependency Auditors Included (--json Supported)",
+        "2. Machine-Readable Discovery Endpoints (CORS Enabled)",
         "Example: Deterministic 2-Step Agent Fetch Flow",
-        "2. Copy-Paste Prompts for Popular AI Coding Agents",
+        "3. Copy-Paste Prompts for Popular AI Coding Agents",
         "Cursor / Windsurf",
         "Claude Code / Antigravity (AGY)",
         "GitHub Copilot Workspace / Chat",
-        "3. Non-Negotiable Rules for AI Agents",
-        "4. Agent-Ready Engineering Recipes"
+        "4. Non-Negotiable Rules for AI Agents",
+        "5. Agent-Ready Engineering Recipes"
       ],
-      "wordCount": 420
+      "wordCount": 696
     }
   ]
 }

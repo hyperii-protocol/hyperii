@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/04-specification/versioning-stability-con
 markdown_url: "https://hyperii.pages.dev/raw/04-specification/versioning-stability-contract.md"
 title: "Versioning & Stability Contract"
 section: "Protocol Specification"
-version: "3.0.0"
+version: "3.1.0"
 description: "Semantic Versioning, wire-compatibility policy, MSRV guarantee, and release provenance standards for HyperII crates, npm packages, and OCI images."
 ---
 

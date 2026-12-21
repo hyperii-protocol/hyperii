@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/replay-dropped/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/replay-dropped.md"
 title: "REPLAY_DROPPED"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Layer 2 anti-replay error explaining how HyperII's 64-packet sliding window detects and drops duplicated or out-of-window wire frames automatically."
 ---
 

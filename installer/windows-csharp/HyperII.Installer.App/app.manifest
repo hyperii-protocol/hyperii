@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="3.0.0.0" name="HyperII.Setup.v3.0.0.win-x64" processorArchitecture="amd64" />
-  <description>HyperII v3.0.0 Smart Windows Installer — hyperii-protocol (hyperii-team)</description>
+  <assemblyIdentity version="3.1.0.0" name="HyperII.Setup.v3.1.0.win-x64" processorArchitecture="amd64" />
+  <description>HyperII v3.1.0 Smart Windows Installer — hyperii-protocol (hyperii-team)</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Always Run as Windows Administrator (UAC Elevated) for System PATH & winget provisioning -->
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <!-- Least-Privilege Standard User Mode (asInvoker - zero UAC admin prompt required) -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>

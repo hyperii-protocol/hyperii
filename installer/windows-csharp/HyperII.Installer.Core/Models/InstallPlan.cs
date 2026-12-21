@@ -95,7 +95,7 @@ public sealed record InstallOutcome(
 
 public sealed class InstallPlan
 {
-    public const string HyperIIVersion = "3.0.0";
+    public const string HyperIIVersion = "3.1.0";
 
     // Survey inputs
     public ProjectUseCase UseCase { get; set; } = ProjectUseCase.FullStackWebApp;
@@ -239,7 +239,7 @@ public sealed class InstallPlan
             $"{name}/",
             "  ├─ contracts/app.hcs              (HCS v3 wire contract)",
             InstallRustBackend
-                ? "  ├─ backend/Cargo.toml             (hyperii = \"3.0.0\" Rust workspace)"
+                ? "  ├─ backend/Cargo.toml             (hyperii = \"3.1.0\" Rust workspace)"
                 : "  ├─ TEMPLATE_NOTICE.md             (Customization & upgrade guide)",
             "  ├─ hyperii.install.manifest.json  (Provisioning provenance manifest)"
         };

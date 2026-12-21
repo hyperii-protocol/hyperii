@@ -1,17 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
+const repoRootDir = path.resolve(rootDir, '..');
 const docsDir = path.join(rootDir, 'src', 'content', 'docs');
 const publicDir = path.join(rootDir, 'public');
 const rawDir = path.join(publicDir, 'raw');
+const canonicalSkillDir = path.join(repoRootDir, 'skills', 'hyperii');
+const publicSkillDir = path.join(publicDir, 'skills', 'hyperii');
+const publicSkillZipPath = path.join(publicDir, 'skills', 'hyperii-skill.zip');
 
 const SITE_URL = 'https://hyperii.pages.dev';
 const REPO_URL = 'https://github.com/hyperii-protocol/hyperii';
 const WIN_EXE_URL =
-  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe';
+  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe';
 
 const ORDERED_SECTIONS = [
   'root',
@@ -128,17 +133,18 @@ function loadFaqPlaintext() {
 function cleanMdxBody(body, relPath, faqRendered) {
   if (relPath === 'index.mdx') {
     return [
-      '# HyperII v3.0.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture',
+      '# HyperII v3.1.0 GA — Unified Identity-First, Post-Quantum, Capability-Secured Binary Communication Architecture',
       '',
-      'HyperII gives modern applications fast, end-to-end encrypted communication that blocks stolen-token attacks, stops duplicate transactions, and keeps AI actions under human control automatically.',
+      'HyperII v3.1.0 GA (100% wire-compatible with HyperII v3.0 Protocol) gives modern applications fast, end-to-end encrypted communication that blocks stolen-token attacks, stops duplicate transactions, and keeps AI actions under human control automatically.',
       '',
       '## Quick Install Commands',
       '',
-      `- **Windows Smart Installer (.exe):** ${WIN_EXE_URL}`,
-      '- **Quick Scaffold (Node.js):** `npx @hyperii/client init my-app --preset web-app`',
+      `- **Windows Smart Installer (.exe, asInvoker):** ${WIN_EXE_URL}`,
+      '- **Quick Scaffold (Node.js):** `npx @hyperii/client init my-app --preset web-app --yes`',
       '- **Rust Server / Library:** `cargo add hyperii`',
       '- **Browser WASM & TypeScript SDK:** `npm install @hyperii/client`',
-      '- **Docker / GHCR Distroless Server:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`',
+      '- **Universal AI Agent Skill:** `npx skills add hyperii-protocol/hyperii`',
+      '- **Docker / GHCR Distroless Server:** `docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`',
       '',
       '## Primary Entry Points',
       '',
@@ -157,7 +163,11 @@ function cleanMdxBody(body, relPath, faqRendered) {
     // Convert custom HTML download card to clean Markdown
     .replace(
       /<div class="h2-download-card">[\s\S]*?<\/div>\s*/g,
-      `> **Official Windows Smart Installer (v3.0.0 GA):** [Download HyperII-Setup-v3.0.0-win-x64.exe](${WIN_EXE_URL})\n\n`
+      `> **Official v3.1.0 GA Download:** [HyperII-Setup-v3.1.0-win-x64.exe](${WIN_EXE_URL}) | [hyperii-skill.zip](${SITE_URL}/skills/hyperii-skill.zip)\n\n`
+    )
+    .replace(
+      /<SetupCommandBuilder\s*\/>/g,
+      'Use `npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --dashboard --with-agent-skill auto --yes` or `hyperii init ...` (100% flag parity).'
     )
     // Convert flow boxes to fenced plain-text blocks
     .replace(/<div class="h2-flow-box">\s*([\s\S]*?)\s*<\/div>/g, (_, inner) => {
@@ -226,6 +236,110 @@ if (fs.existsSync(rawDir)) {
 }
 fs.mkdirSync(rawDir, { recursive: true });
 
+// Mirror canonical agentskills.io bundle (skills/hyperii) into public/skills/hyperii
+// and emit a zero-dependency spec-compliant ZIP archive (public/skills/hyperii-skill.zip)
+let mirroredSkillFiles = [];
+function copyDirRecursive(src, dest, base = src) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+    if (entry.isDirectory()) {
+      copyDirRecursive(srcPath, destPath, base);
+    } else {
+      fs.copyFileSync(srcPath, destPath);
+      mirroredSkillFiles.push(path.relative(base, srcPath).replace(/\\/g, '/'));
+    }
+  }
+}
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) {
+      c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function writeSpecZip(zipPath, entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const compressed = zlib.deflateRawSync(data, { level: 9 });
+    const checksum = crc32(data);
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0); // Local file header signature
+    localHeader.writeUInt16LE(20, 4); // Version needed (2.0)
+    localHeader.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+    localHeader.writeUInt16LE(8, 8); // Compression method: Deflate
+    localHeader.writeUInt16LE(0, 10); // Mod time
+    localHeader.writeUInt16LE(0x5a21, 12); // Mod date (deterministic)
+    localHeader.writeUInt32LE(checksum, 14);
+    localHeader.writeUInt32LE(compressed.length, 18);
+    localHeader.writeUInt32LE(data.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+    localParts.push(localHeader, nameBuf, compressed);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0); // Central directory signature
+    centralHeader.writeUInt16LE(20, 4); // Version made by
+    centralHeader.writeUInt16LE(20, 6); // Version needed
+    centralHeader.writeUInt16LE(0x0800, 8); // UTF-8 flag
+    centralHeader.writeUInt16LE(8, 10); // Deflate
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0x5a21, 14);
+    centralHeader.writeUInt32LE(checksum, 16);
+    centralHeader.writeUInt32LE(compressed.length, 20);
+    centralHeader.writeUInt32LE(data.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+    centralParts.push(centralHeader, nameBuf);
+
+    offset += localHeader.length + nameBuf.length + compressed.length;
+  }
+
+  const centralSize = centralParts.reduce((sum, b) => sum + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // End of central directory signature
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  fs.mkdirSync(path.dirname(zipPath), { recursive: true });
+  fs.writeFileSync(zipPath, Buffer.concat([...localParts, ...centralParts, eocd]));
+}
+
+if (fs.existsSync(canonicalSkillDir)) {
+  if (fs.existsSync(publicSkillDir)) {
+    fs.rmSync(publicSkillDir, { recursive: true, force: true });
+  }
+  copyDirRecursive(canonicalSkillDir, publicSkillDir);
+  mirroredSkillFiles.sort();
+
+  const zipEntries = mirroredSkillFiles.map((rel) => {
+    const raw = fs.readFileSync(path.join(canonicalSkillDir, rel), 'utf8').replace(/\r\n/g, '\n');
+    return { name: `hyperii/${rel}`, data: Buffer.from(raw, 'utf8') };
+  });
+  writeSpecZip(publicSkillZipPath, zipEntries);
+}
+
 const allFiles = collectFiles(docsDir).filter((f) => {
   const rel = path.relative(docsDir, f).replace(/\\/g, '/');
   return rel !== '404.md' && rel !== '404.mdx';
@@ -252,16 +366,17 @@ allFiles.sort((a, b) => {
 const faqRendered = loadFaqPlaintext();
 const pages = [];
 const fullCorpusChunks = [
-  '# HyperII v3.0.0 GA — Complete Documentation Corpus (llms-full.txt)',
+  '# HyperII v3.1.0 GA — Complete Documentation Corpus (llms-full.txt)',
   '',
   `> Canonical Site: ${SITE_URL}/`,
   `> AI Manifest (JSON): ${SITE_URL}/ai-manifest.json`,
+  `> Official Agent Skill (SKILL.md): ${SITE_URL}/skills/hyperii/SKILL.md`,
   `> Concise Router: ${SITE_URL}/llms.txt`,
   `> Per-Page Markdown Mirrors: ${SITE_URL}/raw/<slug>.md`,
   `> Agent Rules: ${SITE_URL}/AGENTS.md`,
   `> Repository: ${REPO_URL}`,
-  `> Windows Smart Installer (.exe): ${WIN_EXE_URL}`,
-  '> Rust Facade Crate: hyperii@3.0.0 (12 crates, MSRV 1.93) | npm SDK: @hyperii/client@3.0.0 (SLSA Level 3)',
+  `> Windows Smart Installer (.exe, asInvoker): ${WIN_EXE_URL}`,
+  '> Rust Facade Crate: hyperii@3.1.0 (12 crates, MSRV 1.93) | npm SDK: @hyperii/client@3.1.0 (SLSA Level 3) | Wire Protocol: HyperII v3.0',
   '> License: Dual Apache-2.0 OR MIT',
   '',
 ];
@@ -289,7 +404,7 @@ for (const file of allFiles) {
     `markdown_url: ${escapeYaml(markdownUrl)}`,
     `title: ${escapeYaml(title || slug || 'HyperII v3.0.0 GA Documentation')}`,
     `section: ${escapeYaml(SECTION_TITLES[section] || section)}`,
-    'version: "3.0.0"',
+    'version: "3.1.0"',
     `description: ${escapeYaml(description)}`,
     '---',
     '',
@@ -330,7 +445,8 @@ fs.writeFileSync(llmsFullPath, fullCorpusChunks.join('\n'), 'utf8');
 // Write public/ai-manifest.json
 const manifest = {
   protocol: 'HyperII',
-  version: '3.0.0',
+  version: '3.1.0',
+  protocolVersion: '3.0.0',
   status: 'GA',
   license: 'Apache-2.0 OR MIT',
   msrv: '1.93',
@@ -341,24 +457,69 @@ const manifest = {
   downloads: {
     windowsInstallerExe: WIN_EXE_URL,
     windowsInstallerSha256Url: `${WIN_EXE_URL}.sha256`,
-    windowsInstallerSha256: '4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a',
     installationGuide: `${SITE_URL}/02-quickstarts/installation/`,
     cratesIo: 'https://crates.io/crates/hyperii',
     docsRs: 'https://docs.rs/hyperii',
     npmClient: 'https://www.npmjs.com/package/@hyperii/client',
-    ghcrContainer: 'ghcr.io/hyperii-protocol/hyperii-server:v3.0.0',
+    ghcrContainer: 'ghcr.io/hyperii-protocol/hyperii-server:v3.1.0',
     llmsTxt: `${SITE_URL}/llms.txt`,
     llmsFullTxt: `${SITE_URL}/llms-full.txt`,
     agentsMd: `${SITE_URL}/AGENTS.md`,
+    skillMd: `${SITE_URL}/skills/hyperii/SKILL.md`,
+    skillZip: `${SITE_URL}/skills/hyperii-skill.zip`,
     sitemapIndex: `${SITE_URL}/sitemap-index.xml`,
+  },
+  skill: {
+    name: 'hyperii',
+    version: '3.1.0',
+    protocolVersion: '3.0.0',
+    standard: 'agentskills.io/v1',
+    fileCount: mirroredSkillFiles.length,
+    skillMdUrl: `${SITE_URL}/skills/hyperii/SKILL.md`,
+    skillZipUrl: `${SITE_URL}/skills/hyperii-skill.zip`,
+    references: mirroredSkillFiles
+      .filter((f) => f.startsWith('references/'))
+      .map((f) => `${SITE_URL}/skills/hyperii/${f}`),
+    assets: mirroredSkillFiles
+      .filter((f) => f.startsWith('assets/'))
+      .map((f) => `${SITE_URL}/skills/hyperii/${f}`),
+    scripts: mirroredSkillFiles
+      .filter((f) => f.startsWith('scripts/'))
+      .map((f) => `${SITE_URL}/skills/hyperii/${f}`),
+    verifyScriptUrl: `${SITE_URL}/skills/hyperii/scripts/verify-workspace.mjs`,
+    securityAuditScriptUrl: `${SITE_URL}/skills/hyperii/scripts/audit-security-invariants.mjs`,
+    installCommands: {
+      npxSkillsAdd: 'npx skills add hyperii-protocol/hyperii',
+      rust: 'hyperii skill install --target auto',
+      npm: 'npx @hyperii/client skill install --target auto',
+      globalClaude: 'npx @hyperii/client skill install --target claude --global',
+      allAgents: 'npx @hyperii/client skill install --target all',
+    },
+    supportedTargets: [
+      'auto',
+      'agents',
+      'claude',
+      'cursor',
+      'codex',
+      'agy',
+      'gemini',
+      'windsurf',
+      'copilot',
+      'openclaw',
+      'all',
+    ],
   },
   quickCommands: {
     windowsInstallerDownload: WIN_EXE_URL,
-    scaffoldNpm: 'npx @hyperii/client init my-app --preset web-app',
-    scaffoldRust: 'cargo install hyperii-cli --locked && hyperii init my-app --preset web-app',
+    scaffoldNpm: 'npx @hyperii/client init my-app --preset web-app --yes',
+    scaffoldNpmFullStack:
+      'npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --lang ts --dashboard --db sqlite --with-agent-skill auto --yes',
+    scaffoldRust: 'cargo install hyperii-cli --locked && hyperii init my-app --preset web-app --yes',
+    installSkillNpm: 'npx @hyperii/client skill install --target auto',
+    installSkillRust: 'hyperii skill install --target auto',
     addRustCrate: 'cargo add hyperii',
     addBrowserSdk: 'npm install @hyperii/client',
-    pullDocker: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0',
+    pullDocker: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0',
     verifyVectors: 'hyperii verify-vectors',
     certifyConformance: 'hyperii certify',
     verifySlsaProvenance: 'npm audit signatures',
@@ -373,23 +534,24 @@ fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
 
 // Write public/llms.txt (precision router linking both HTML & clean /raw/*.md)
 const llmsLines = [
-  '# HyperII v3.0.0 GA',
+  '# HyperII v3.1.0 GA (HyperII v3.0 Protocol)',
   '',
-  '> Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Application Communication Architecture (`#![forbid(unsafe_code)]` Rust 12-crate workspace + Browser WebAssembly/TypeScript `@hyperii/client` + official Windows Smart Installer `.exe`).',
+  '> Unified Identity-First, Post-Quantum, Zero-Copy, Capability-Secured, AI-Safe Binary Application Communication Architecture (`#![forbid(unsafe_code)]` Rust 12-crate workspace + Browser WebAssembly/TypeScript `@hyperii/client` + least-privilege `asInvoker` Windows Smart Installer `.exe` + 14-file `agentskills.io/v1` AI Agent Skill).',
   '',
   '## AI Agent Fast-Fetch Protocol',
   '',
-  `- **Structured Discovery (JSON):** Fetch ${SITE_URL}/ai-manifest.json for the complete machine-readable catalog of all pages, headings, download URLs, quick commands, and wire error codes.`,
+  `- **Official Cross-Agent Skill (agentskills.io/v1 — 14 files):** Fetch ${SITE_URL}/skills/hyperii/SKILL.md, download the web-chat uploadable ZIP at ${SITE_URL}/skills/hyperii-skill.zip, or install via \`npx skills add hyperii-protocol/hyperii\` / \`npx @hyperii/client skill install --target all\` / \`hyperii skill install --target all\`.`,
+  `- **Structured Discovery (JSON):** Fetch ${SITE_URL}/ai-manifest.json for the complete machine-readable catalog of all pages, headings, download URLs, quick commands, skill assets, and wire error codes.`,
   `- **Low-Token Per-Page Context (Markdown):** Fetch individual clean Markdown mirrors at ${SITE_URL}/raw/<slug>.md (also linked via \`<link rel="alternate" type="text/markdown">\` on every HTML page).`,
   `- **Full Single-File Corpus:** Fetch ${SITE_URL}/llms-full.txt for chunk-delimited complete documentation.`,
   `- **Engineering Invariants:** Fetch ${SITE_URL}/AGENTS.md before modifying or generating HyperII code.`,
   '',
-  '## Official v3.0.0 GA Distributions',
+  '## Official v3.1.0 GA Distributions',
   '',
-  `- **Windows Smart Installer (.exe):** ${WIN_EXE_URL}`,
+  `- **Windows Smart Installer (.exe, asInvoker):** ${WIN_EXE_URL}`,
   `- **Rust Facade Crate (12 crates, MSRV 1.93):** https://crates.io/crates/hyperii (\`cargo add hyperii\`)`,
   `- **Browser WASM & TypeScript SDK (SLSA Level 3):** https://www.npmjs.com/package/@hyperii/client (\`npm install @hyperii/client\`)`,
-  `- **Distroless OCI Container:** \`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0\``,
+  `- **Distroless OCI Container:** \`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0\``,
   `- **Source Repository:** ${REPO_URL}`,
   '',
 ];
@@ -409,5 +571,5 @@ const llmsTxtPath = path.join(publicDir, 'llms.txt');
 fs.writeFileSync(llmsTxtPath, llmsLines.join('\n'), 'utf8');
 
 console.log(
-  `[ai-assets] Emitted ${pages.length} raw Markdown mirrors in public/raw/, ai-manifest.json (${fs.statSync(manifestPath).size} B), llms.txt (${fs.statSync(llmsTxtPath).size} B), and llms-full.txt (${fs.statSync(llmsFullPath).size} B).`
+  `[ai-assets] Emitted ${pages.length} raw Markdown mirrors in public/raw/, mirrored ${mirroredSkillFiles.length} skill files to public/skills/hyperii/ + hyperii-skill.zip (${fs.existsSync(publicSkillZipPath) ? fs.statSync(publicSkillZipPath).size : 0} B), ai-manifest.json (${fs.statSync(manifestPath).size} B), llms.txt (${fs.statSync(llmsTxtPath).size} B), and llms-full.txt (${fs.statSync(llmsFullPath).size} B).`
 );

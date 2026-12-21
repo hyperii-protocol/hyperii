@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/nginx-tls-hardening/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/nginx-tls-hardening.md"
 title: "Nginx & TLS Hardening"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Configure Nginx, Cloudflare, and reverse proxies in front of HyperII v3.0 servers with proxy_buffering off, gzip off, WebSocket upgrade, and TLS 1.3."
 ---
 

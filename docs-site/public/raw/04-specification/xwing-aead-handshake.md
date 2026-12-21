@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/04-specification/xwing-aead-handshake/"
 markdown_url: "https://hyperii.pages.dev/raw/04-specification/xwing-aead-handshake.md"
 title: "X-Wing Post-Quantum & AEAD Handshake"
 section: "Protocol Specification"
-version: "3.0.0"
+version: "3.1.0"
 description: "Technical specification of HyperII's Layer 1 hybrid X-Wing (ML-KEM-768 + X25519) key encapsulation, Proof-of-Possession, and ChaCha20-Poly1305 key schedule."
 ---
 

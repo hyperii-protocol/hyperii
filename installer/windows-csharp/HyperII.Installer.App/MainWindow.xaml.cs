@@ -96,7 +96,7 @@ public partial class MainWindow : Window
     private void LoadLicenseText()
     {
         LicenseTextBox.Text = """
-            HYPERII v3.0.0 GA — DUAL OPEN-SOURCE LICENSE (APACHE-2.0 OR MIT)
+            HYPERII v3.1.0 GA — DUAL OPEN-SOURCE LICENSE (APACHE-2.0 OR MIT)
             Copyright (c) 2026 hyperii-protocol (hyperii-team)
 
             Permission is hereby granted, free of charge, to any person obtaining a copy of this
@@ -106,8 +106,8 @@ public partial class MainWindow : Window
             conditions of either the MIT License or the Apache License, Version 2.0, at your option.
 
             OFFICIAL OPEN-SOURCE ARTIFACTS INSTALLED BY THIS WIZARD:
-            - Rust Core Workspace: crates.io/crates/hyperii (v3.0.0, #![forbid(unsafe_code)])
-            - Browser WASM & TypeScript SDK: npmjs.com/package/@hyperii/client (v3.0.0, SLSA L3)
+            - Rust Core Workspace: crates.io/crates/hyperii (v3.1.0, #![forbid(unsafe_code)])
+            - Browser WASM & TypeScript SDK: npmjs.com/package/@hyperii/client (v3.1.0, SLSA L3)
             - Optional Frontend Framework & Styling Toolchain fetched from official npm registries
 
             THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
@@ -139,7 +139,7 @@ public partial class MainWindow : Window
             RailAdminBadge.Background = new SolidColorBrush(Color.FromRgb(45, 32, 12));
             RailAdminBadge.BorderBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
             RailAdminText.Foreground = new SolidColorBrush(Color.FromRgb(253, 224, 71));
-            RailAdminText.Text = "! Standard User Context";
+            RailAdminText.Text = "Standard User Mode (asInvoker)";
         }
     }
 
@@ -186,7 +186,7 @@ public partial class MainWindow : Window
             var readyCount = _envReport.Tools.Count(t => t.IsAvailable);
             PreflightSummaryText.Text = $"{readyCount}/{_envReport.Tools.Count} Tools Ready";
             RailRegistryText.Text = _envReport.RegistriesReachable
-                ? "● Registries Online (v3.0.0)"
+                ? "● Registries Online (v3.1.0)"
                 : "● Offline / Local Mode";
 
             var missingNode = !_envReport.Tools.First(t => t.Name == "Node.js").IsAvailable;
@@ -230,7 +230,7 @@ public partial class MainWindow : Window
             SurveyPreviewHeader.Foreground = new SolidColorBrush(Color.FromRgb(196, 181, 253));
             SurveyPreviewHeader.Text = "CUSTOM ARCHITECT STUDIO UNLOCKED (STEPS 4–6)";
             SurveyPreviewText.Text =
-                "Preset templates locked. Proceeding enters the full algorithmic HyperII v3.0.0 Custom Architecture Studio.";
+                "Preset templates locked. Proceeding enters the full algorithmic HyperII v3.1.0 Custom Architecture Studio.";
             SurveyPreviewSubtext.Text =
                 "Configure Rust crate features (client/server/ai-safety/routing/xdp/sim/bridge/ffi), 5-layer wire & runtime tuning, 8 enterprise DBs (PostgreSQL 18, MySQL 8.4, MariaDB 11.4, MongoDB 7, Oracle 23ai, SQLite), Redis/NATS/Kafka, K8s/Docker/DevContainer/Nginx/CI, polyglot Node/Python/C99 FFI clients, 6 frontend stacks & custom .hcs operations.";
         }
@@ -527,22 +527,22 @@ public partial class MainWindow : Window
 
         (HeaderTitle.Text, HeaderSubtitle.Text) = _currentStep switch
         {
-            1 => ("Welcome to HyperII v3.0.0", "Enterprise post-quantum, zero-copy, capability-secured full-stack provisioning."),
+            1 => ("Welcome to HyperII v3.1.0", "Enterprise post-quantum, zero-copy, capability-secured full-stack provisioning."),
             2 => ("License Agreement & System Pre-Flight", "Accept the dual Apache-2.0 OR MIT license and verify local toolchains & registries."),
             3 => ("Smart Project Setup Survey", "Pick a Recommended preset or switch to Custom Manual to unlock the full Architect Studio."),
             4 => isCustom
-                ? ("Custom Architect — Crates & 5-Layer Wire Studio", "Configure exact HyperII v3.0.0 Rust crate features and Layer 1–5 wire security parameters.")
-                : ("Select Components & Features", "Fine-tune every HyperII v3.0.0 workspace module, Git init, and System PATH option."),
+                ? ("Custom Architect — Crates & 5-Layer Wire Studio", "Configure exact HyperII v3.1.0 Rust crate features and Layer 1–5 wire security parameters.")
+                : ("Select Components & Features", "Fine-tune every HyperII v3.1.0 workspace module, Git init, and User PATH option."),
             5 => isCustom
                 ? ("Custom Architect — Storage, DevOps & Destination", "Select persistence, OpenTelemetry/Grafana, Docker/Nginx/CI, and verify target drive capacity.")
                 : ("Workspace Identity & Destination", "Configure your project slug, target drive capacity, and workspace folder layout."),
             6 => isCustom
                 ? ("Custom Architect — Frontend, Polyglot Clients & .hcs", "Mix modern web frameworks with Node/Python clients and custom .hcs contract operations.")
-                : ("Optional frontend/ Stack & Dashboard", "Provision a modern web framework pre-wired to @hyperii/client@3.0.0."),
-            7 => (_isInstalling ? "Installing HyperII v3.0.0 Workspace" : "Review & Confirm Installation",
-                  _isInstalling ? "Provisioning official v3.0.0 GA resources with live stage verification." : "Verify all selected options below and click Install Now to begin."),
+                : ("Optional frontend/ Stack & Dashboard", "Provision a modern web framework pre-wired to @hyperii/client@3.1.0."),
+            7 => (_isInstalling ? "Installing HyperII v3.1.0 Workspace" : "Review & Confirm Installation",
+                  _isInstalling ? "Provisioning official v3.1.0 GA resources with live stage verification." : "Verify all selected options below and click Install Now to begin."),
             8 => (_outcome?.Succeeded == true ? "Setup Completed Successfully" : "Setup Interrupted",
-                  _outcome?.Succeeded == true ? "Your HyperII v3.0.0 workspace is provisioned and verified." : "Review diagnostic details below or click Retry to run again."),
+                  _outcome?.Succeeded == true ? "Your HyperII v3.1.0 workspace is provisioned and verified." : "Review diagnostic details below or click Retry to run again."),
             _ => (string.Empty, string.Empty)
         };
 
@@ -661,8 +661,8 @@ public partial class MainWindow : Window
 
         SumCoreText.Text =
             $"HyperII Baseline: v{InstallPlan.HyperIIVersion} GA\n" +
-            $"Rust Backend: {(_plan.InstallRustBackend ? "Included (hyperii 3.0.0)" : "Contracts only")}\n" +
-            $"WASM SDK: {(_plan.InstallClientSdk ? "@hyperii/client@3.0.0" : "Skipped")}";
+            $"Rust Backend: {(_plan.InstallRustBackend ? "Included (hyperii 3.1.0)" : "Contracts only")}\n" +
+            $"WASM SDK: {(_plan.InstallClientSdk ? "@hyperii/client@3.1.0" : "Skipped")}";
 
         SumFrontendText.Text = _plan.IncludeFrontend
             ? $"Stack: {_plan.FrontendStackDisplayName}\n" +
@@ -673,7 +673,7 @@ public partial class MainWindow : Window
         SumSystemText.Text =
             $"Est. Disk Size: ~{_plan.EstimatedSizeMb} MB\n" +
             $"Git Repo Init: {(_plan.InitializeGitRepository ? "Yes (main)" : "No")} · Build Check: {(_plan.RunFrontendBuildCheck ? "Yes" : "No")}\n" +
-            $"Global CLI / PATH: {(_plan.InstallGlobalCliAndPath ? "Enabled (Admin)" : "Not selected")}";
+            $"Global CLI / PATH: {(_plan.InstallGlobalCliAndPath ? "Enabled (User PATH)" : "Not selected")}";
     }
 
     private void UpdateSystemChangeNoticeBanner()
@@ -1015,7 +1015,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Select Parent Folder for Your HyperII v3.0.0 Workspace",
+            Title = "Select Parent Folder for Your HyperII v3.1.0 Workspace",
             InitialDirectory = Directory.Exists(BaseDirBox.Text)
                 ? BaseDirBox.Text
                 : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
@@ -1172,7 +1172,7 @@ public partial class MainWindow : Window
         if (_isInstalling)
         {
             var confirm = MessageBox.Show(
-                "Abort the active HyperII v3.0.0 installation?",
+                "Abort the active HyperII v3.1.0 installation?",
                 "Abort Installation",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -1190,7 +1190,7 @@ public partial class MainWindow : Window
         }
 
         var exitConfirm = MessageBox.Show(
-            "Exit the HyperII v3.0.0 Smart Setup Wizard?",
+            "Exit the HyperII v3.1.0 Smart Setup Wizard?",
             "Cancel Setup",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);

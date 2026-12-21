@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/04-specification/conformance-vectors/"
 markdown_url: "https://hyperii.pages.dev/raw/04-specification/conformance-vectors.md"
 title: "Golden Conformance Vectors"
 section: "Protocol Specification"
-version: "3.0.0"
+version: "3.1.0"
 description: "Normative test vectors (TV-1 through TV-4) and the 57-point HyperII v3.0 certification suite for verifying interoperability across Rust, WASM, C, Python, and TypeScript."
 ---
 

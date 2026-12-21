@@ -1,13 +1,14 @@
 ---
 const WIN_EXE_URL =
-  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe';
+  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe';
 
 const targets = [
-  { id: 'win-exe', label: 'Windows .exe', command: 'HyperII-Setup-v3.0.0-win-x64.exe (8-Step GUI Wizard + 6 Frontend Stacks)', downloadUrl: WIN_EXE_URL },
-  { id: 'scaffold', label: 'Quick Scaffold', command: 'npx @hyperii/client init my-app --preset web-app' },
-  { id: 'cargo', label: 'Rust', command: 'cargo add hyperii' },
+  { id: 'scaffold', label: 'Quick Scaffold', command: 'npx @hyperii/client init my-app --preset web-app --yes' },
+  { id: 'cargo', label: 'Rust CLI', command: 'cargo install hyperii-cli --locked && hyperii init my-app --yes' },
   { id: 'npm', label: 'Web / TS', command: 'npm install @hyperii/client' },
-  { id: 'docker', label: 'Docker', command: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0' },
+  { id: 'win-exe', label: 'Windows .exe (v3.1.0)', command: 'HyperII-Setup-v3.1.0-win-x64.exe (Least-Privilege asInvoker Wizard + 6 Frontends)', downloadUrl: WIN_EXE_URL },
+  { id: 'ai-skill', label: 'AI Skill', command: 'npx skills add hyperii-protocol/hyperii' },
+  { id: 'docker', label: 'Docker', command: 'docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0' },
 ];
 ---
 
@@ -18,10 +19,10 @@ const targets = [
         type="button"
         role="tab"
         id={`h2-tab-${t.id}`}
-        class={`h2-install-tab h2-btn-touch ${idx === 1 ? 'is-active' : ''}`}
-        aria-selected={idx === 1 ? 'true' : 'false'}
+        class={`h2-install-tab h2-btn-touch ${idx === 0 ? 'is-active' : ''}`}
+        aria-selected={idx === 0 ? 'true' : 'false'}
         aria-controls={`h2-panel-${t.id}`}
-        tabindex={idx === 1 ? '0' : '-1'}
+        tabindex={idx === 0 ? '0' : '-1'}
         data-install-tab={t.id}
       >
         {t.label}
@@ -35,7 +36,7 @@ const targets = [
       role="tabpanel"
       aria-labelledby={`h2-tab-${t.id}`}
       class="h2-install-panel"
-      hidden={idx !== 1}
+      hidden={idx !== 0}
       data-install-panel={t.id}
     >
       <code class="h2-install-code">
@@ -47,7 +48,7 @@ const targets = [
           href={t.downloadUrl}
           rel="noopener noreferrer"
           class="h2-copy-btn h2-btn-touch h2-dl-btn"
-          aria-label="Download HyperII v3.0.0 Smart Windows Installer"
+          aria-label="Download HyperII v3.1.0 Smart Windows Installer"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>

@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/0x04-human-enclave/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/0x04-human-enclave.md"
 title: "0x04 — Human Enclave Gate Violation"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Root cause, TOCTOU defense analysis, and remediation for Layer 5 Human-in-the-Loop (HITL) enclave rejection code 0x04."
 ---
 

@@ -256,8 +256,8 @@ public sealed class CustomArchitectureAndUiTests
             Assert.Contains("handle_create_invoice", handlersRs);
             Assert.Contains("handle_query_ledger", handlersRs);
             Assert.Contains("handle_approve_payout", handlersRs);
-            Assert.Contains("hyperii-bridge = \"3.0.0\"", cargoToml);
-            Assert.Contains("hyperii-ffi = \"3.0.0\"", cargoToml);
+            Assert.Contains("hyperii-bridge = \"3.1.0\"", cargoToml);
+            Assert.Contains("hyperii-ffi = \"3.1.0\"", cargoToml);
             Assert.Contains("op approve_payout", hcs);
             Assert.Contains("human_enclave = REQUIRED;", hcs);
             Assert.Contains("postgres:18-alpine", compose);

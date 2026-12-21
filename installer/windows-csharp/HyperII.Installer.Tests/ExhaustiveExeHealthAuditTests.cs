@@ -15,7 +15,7 @@ namespace HyperII.Installer.Tests;
 
 /// <summary>
 /// Exhaustive EXE Stability, PE/Manifest Health, Full WPF Control Coverage, Cancellation Safety,
-/// and Multi-Scenario Live E2E Provisioning Audit for HyperII-Setup-v3.0.0-win-x64.exe.
+/// and Multi-Scenario Live E2E Provisioning Audit for HyperII-Setup-v3.1.0-win-x64.exe.
 /// </summary>
 [Collection("WpfUi")]
 public sealed class ExhaustiveExeHealthAuditTests
@@ -29,12 +29,12 @@ public sealed class ExhaustiveExeHealthAuditTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            var candidate = Path.Combine(dir.FullName, "dist", "HyperII-Setup-v3.0.0-win-x64.exe");
+            var candidate = Path.Combine(dir.FullName, "dist", "HyperII-Setup-v3.1.0-win-x64.exe");
             if (File.Exists(candidate)) return candidate;
             dir = dir.Parent;
         }
 
-        throw new FileNotFoundException("Could not locate dist/HyperII-Setup-v3.0.0-win-x64.exe from test base directory.");
+        throw new FileNotFoundException("Could not locate dist/HyperII-Setup-v3.1.0-win-x64.exe from test base directory.");
     }
 
     [Fact]
@@ -63,13 +63,13 @@ public sealed class ExhaustiveExeHealthAuditTests
         var vi = FileVersionInfo.GetVersionInfo(exePath);
         Assert.Equal("hyperii-protocol", vi.CompanyName);
         Assert.Equal("HyperII", vi.ProductName);
-        Assert.Equal("3.0.0", vi.ProductVersion);
-        Assert.Equal("HyperII v3.0.0 Smart Windows Installer", vi.FileDescription);
-        Assert.Equal("3.0.0.0", vi.FileVersion);
+        Assert.Equal("3.1.0", vi.ProductVersion);
+        Assert.Equal("HyperII v3.1.0 Smart Windows Installer", vi.FileDescription);
+        Assert.Equal("3.1.0.0", vi.FileVersion);
         Assert.Contains("hyperii-protocol", vi.LegalCopyright ?? string.Empty);
         Assert.Contains("hyperii-team", vi.LegalCopyright ?? string.Empty);
 
-        // 3. Extract and XML-parse embedded Windows Administrator (requireAdministrator) & Win10/11 manifest directly from PE binary
+        // 3. Extract and XML-parse embedded Windows Least-Privilege (asInvoker) & Win10/11 manifest directly from PE binary
         var ascii = Encoding.UTF8.GetString(bytes);
         var startIdx = ascii.LastIndexOf("<assembly manifestVersion=\"1.0\" xmlns=\"urn:schemas-microsoft-com:asm.v1\"", StringComparison.Ordinal);
         Assert.True(startIdx >= 0, "Embedded Windows application manifest not found inside .exe.");
@@ -79,8 +79,8 @@ public sealed class ExhaustiveExeHealthAuditTests
         var manifestXml = ascii.Substring(startIdx, (endIdx - startIdx) + "</assembly>".Length);
         var xdoc = XDocument.Parse(manifestXml);
         Assert.NotNull(xdoc.Root);
-        Assert.Contains("requireAdministrator", manifestXml);
-        Assert.DoesNotContain("asInvoker", manifestXml);
+        Assert.Contains("asInvoker", manifestXml);
+        Assert.DoesNotContain("requireAdministrator", manifestXml);
         Assert.Contains("longPathAware", manifestXml);
         Assert.Contains("SegmentHeap", manifestXml);
         Assert.Contains("PerMonitorV2", manifestXml);
@@ -556,7 +556,7 @@ public sealed class ExhaustiveExeHealthAuditTests
             Assert.True(Directory.Exists(Path.Combine(outcome.TargetDirectory, ".git")));
 
             using var manifestDoc = JsonDocument.Parse(await File.ReadAllTextAsync(outcome.ManifestPath));
-            Assert.Equal("3.0.0", manifestDoc.RootElement.GetProperty("hyperIIVersion").GetString());
+            Assert.Equal("3.1.0", manifestDoc.RootElement.GetProperty("hyperIIVersion").GetString());
             Assert.Equal("api-service", manifestDoc.RootElement.GetProperty("preset").GetString());
             _output.WriteLine($"[PASS] Scenario A Recommended api-service completed in {outcome.ElapsedDuration:mm\\:ss}");
         }
@@ -660,7 +660,7 @@ public sealed class ExhaustiveExeHealthAuditTests
             var c99 = await File.ReadAllTextAsync(Path.Combine(dir, "client-c", "main.c"));
             Assert.Contains("int main(void)", c99);
 
-            // 3. Verify REAL Rust cargo check against crates.io hyperii 3.0.0
+            // 3. Verify REAL Rust cargo check against crates.io hyperii 3.1.0
             var runner = new ProcessRunner();
             var cargoRes = await runner.RunCaptureAsync("cargo", "check --manifest-path backend/Cargo.toml", dir, TimeSpan.FromMinutes(6));
             _output.WriteLine($"[Scenario B] cargo check exit={cargoRes.ExitCode}");

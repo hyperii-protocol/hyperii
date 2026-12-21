@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/hcs-contracts/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/hcs-contracts.md"
 title: "HCS v3 Contracts"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Author, lint, and compile declarative HyperII Contract Schema (.hcs) files that enforce strict binary types, FLIP idempotency, and Layer 5 AI taint rules."
 ---
 

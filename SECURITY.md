@@ -8,8 +8,8 @@ Security is the primary design axis of **HyperII v3.0**. We follow OpenSSF Best 
 
 | Version | Status | Cryptographic Suite | Memory Safety Guarantee |
 | :--- | :--- | :--- | :--- |
-| **`3.0.x` (`v3.0.0` GA)** | **Supported (Actively Maintained)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across protocol, facade, XDP, and CLI crates |
-| `< 3.0.0` (`3.0.0-rc.*`, `2.0.x`, `1.0.x`) | Unsupported | Pre-release / legacy drafts | Upgrade to `3.0.0` GA |
+| **`3.x` (`v3.1.0` GA — HyperII v3.0 Protocol)** | **Supported (Actively Maintained)** | `X-Wing` (`ML-KEM-768` + `X25519`), `ChaCha20-Poly1305` (RFC 8439), `Ed25519`, `Tree-KES`, `BLAKE3` | `#![forbid(unsafe_code)]` across all protocol crates (`unsafe` confined to `hyperii-ffi` & `hyperii-xdp`) |
+| `< 3.0.0` (`3.0.0-rc.*`, `2.0.x`, `1.0.x`) | Unsupported | Pre-release / legacy drafts | Upgrade to `3.1.0` GA |
 
 ---
 
@@ -22,7 +22,7 @@ Report all suspected vulnerabilities privately via **GitHub Private Vulnerabilit
 - **Private Security Advisory Portal:** [`https://github.com/hyperii-protocol/hyperii/security/advisories/new`](https://github.com/hyperii-protocol/hyperii/security/advisories/new)
 
 Please include:
-1. Affected crate, package (`@hyperii/client`), or container version (`3.0.0`).
+1. Affected crate, package (`@hyperii/client`), or container version (`3.1.0`).
 2. Layer or component impacted (`X-Wing` / `AEAD`, `FLIP` / anti-replay, `HCapTokenV3` / `CCBF`, Layer 5 `0x04` / `0x05`, `hyperii-ffi`, or CI/supply chain).
 3. Minimal reproduction steps, proof-of-concept input bytes, or test case.
 4. Estimated security impact.
@@ -69,7 +69,7 @@ In-scope security boundaries include:
 ```bash
 # Verify npm SLSA Build Level 3 provenance attestation & Sigstore signatures
 npm audit signatures
-npm view @hyperii/client@3.0.0 dist.attestations --json
+npm view @hyperii/client@3.1.0 dist.attestations --json
 
 # Verify GitHub SLSA v1.0 build provenance on release artifacts
 gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
@@ -82,22 +82,22 @@ gh attestation verify <artifact-file> --repo hyperii-protocol/hyperii
 Official Windows installer executables (`HyperII-Setup-v*-win-x64.exe`) distributed by **`hyperii-protocol`** (`hyperii-team`) follow least-privilege execution and transparent, cryptographically verifiable build provenance:
 
 ### What Is Cryptographically Live Today
-- **Administrator Elevation (`requireAdministrator`):** `HyperII-Setup-v3.0.0-win-x64.exe` always runs with Windows Administrator elevation (`requireAdministrator` UAC manifest) so optional global `hyperii-cli` System `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional `winget` developer toolchain installs complete cleanly without permission errors.
-- **Reproducible Public CI Builds:** Official Windows installers are built exclusively from public source on `windows-latest` GitHub Actions runners ([`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml)) with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, exact PE VersionInfo parity (`Product=HyperII`, `Company=hyperii-protocol`, `Version=3.0.0`), and embedded Windows 10/11 compliance (`requireAdministrator`, `longPathAware`, `SegmentHeap`, `PerMonitorV2`).
+- **Least-Privilege Standard User Execution (`asInvoker`):** `HyperII-Setup-v3.1.0-win-x64.exe` runs strictly in standard user mode (`asInvoker` manifest — zero UAC Administrator prompt required, matching `rustup`, `uv`, and VS Code User Setup). Optional global `hyperii-cli` `PATH` registration writes strictly to your **User `PATH`** (`%USERPROFILE%\.cargo\bin`).
+- **Reproducible Public CI Builds:** Official Windows installers are built exclusively from public source on `windows-latest` GitHub Actions runners ([`.github/workflows/windows-installer.yml`](.github/workflows/windows-installer.yml)) with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, exact PE VersionInfo parity (`Product=HyperII`, `Company=hyperii-protocol`, `Version=3.1.0`), and embedded Windows 10/11 compliance (`asInvoker`, `longPathAware`, `SegmentHeap`, `PerMonitorV2`).
 - **Cryptographic Checksums & SLSA Build Provenance:** Every official build publishes a matching `.sha256` checksum and a **GitHub SLSA Build Provenance Attestation** (`actions/attest-build-provenance@v2`) verifiable directly against this repository:
 
 ```powershell
 # 1. Verify SHA-256 digest against the published .sha256 release asset
-certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+Get-FileHash .\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256
 
 # 2. Verify GitHub Actions SLSA Build Provenance Attestation
-gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol
+gh attestation verify .\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol
 ```
 
 ### Privacy, Scope & Clean Uninstallation
 - **Zero Telemetry & Zero Background Services:** The installer collects zero telemetry, analytics, crash reports, or personal data, installs zero background Windows services, and creates zero hidden registry persistence.
 - **Strictly Scoped & Clean Artifacts:** Only our benign C# / WPF setup wizard is built and published—no upstream third-party binaries, offensive security scripts, or vulnerability-scanning tools are ever bundled.
-- **Explicit Disclosures & Clean Removal:** Optional System `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional `winget` toolchain installs are clearly announced on Step 4 and Step 7 before installation. Uninstall cleanly anytime by deleting the scaffolded workspace folder, running `cargo uninstall hyperii-cli` if enabled, and removing `%USERPROFILE%\.cargo\bin` from Machine `PATH` if added (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md)).
+- **Explicit Disclosures & Clean Removal:** Optional User `PATH` registration (`%USERPROFILE%\.cargo\bin`) and optional `winget` toolchain installs are clearly announced on Step 4 and Step 7 before installation. Uninstall cleanly anytime by deleting the scaffolded workspace folder, running `cargo uninstall hyperii-cli` if enabled, and removing `%USERPROFILE%\.cargo\bin` from User `PATH` if added (see [`installer/windows-csharp/README.md`](installer/windows-csharp/README.md)).
 
 ### Windows Defender SmartScreen & Future Authenticode Signing Readiness
 - **Current Signing Status (Unsigned Open-Source Binary):** Official Windows binaries are currently **not Authenticode-signed**. Until public download reputation accrues or an open-source / commercial Authenticode certificate is provisioned, Windows Defender SmartScreen may display an unrecognized-app notice on first download. Verify the official download URL, `.sha256` digest, and `gh attestation verify` output above, then select **More info → Run anyway**.

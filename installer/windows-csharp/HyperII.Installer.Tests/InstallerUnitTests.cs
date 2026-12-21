@@ -136,7 +136,7 @@ public sealed class InstallerUnitTests
 
             var json = await File.ReadAllTextAsync(manifestPath);
             using var doc = JsonDocument.Parse(json);
-            Assert.Equal("3.0.0", doc.RootElement.GetProperty("hyperIIVersion").GetString());
+            Assert.Equal("3.1.0", doc.RootElement.GetProperty("hyperIIVersion").GetString());
             Assert.Equal("quantum-portal", doc.RootElement.GetProperty("projectName").GetString());
             Assert.Equal("web-app", doc.RootElement.GetProperty("preset").GetString());
             Assert.Equal("React + Vite", doc.RootElement.GetProperty("frontendFramework").GetString());
@@ -202,7 +202,7 @@ public sealed class InstallerUnitTests
 
             // Dynamic metadata & 5-Layer Defense Explorer present
             Assert.Contains("hyperii-audit-app", bridgeText);
-            Assert.Contains("@hyperii/client@3.0.0", bridgeText);
+            Assert.Contains("@hyperii/client@3.1.0", bridgeText);
             Assert.Contains("X-Wing", bridgeText);
             Assert.Contains("REPLAY_DROPPED", bridgeText);
             Assert.Contains("HES-Aligned v3", bridgeText);

@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/adapter-migration/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/adapter-migration.md"
 title: "Incremental Adapter Migration"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Migrate an existing REST/JSON web application to HyperII v3.0 gradually via a single transport adapter boundary without rewriting your UI or database."
 ---
 

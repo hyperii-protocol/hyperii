@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/06-operations/observability-logging/"
 markdown_url: "https://hyperii.pages.dev/raw/06-operations/observability-logging.md"
 title: "Observability & Structured Logging"
 section: "Operations & Governance"
-version: "3.0.0"
+version: "3.1.0"
 description: "Monitor HyperII v3.0 in production using OpenTelemetry, Prometheus counters, privacy-preserving HMAC trace forking, and safe zero-secret structured logs."
 ---
 

@@ -31,7 +31,7 @@ public sealed class HyperIIProvisioner
         log?.Report(new InstallLogEntry(DateTimeOffset.Now, "INFO",
             $"Scaffolding official HyperII v{InstallPlan.HyperIIVersion} project ({plan.PresetSlug}) into {targetDir}"));
 
-        // Invoke the published @hyperii/client@3.0.0 universal scaffolder (opt-in CLI).
+        // Invoke the published @hyperii/client@3.1.0 universal scaffolder (opt-in CLI).
         var forceFlag = plan.AllowOverwriteExisting ? " --force" : string.Empty;
         var args = $"--yes @hyperii/client@{InstallPlan.HyperIIVersion} init \"{targetDir}\" --preset {plan.PresetSlug}{forceFlag}";
 
@@ -151,7 +151,7 @@ public sealed class HyperIIProvisioner
         }
         else
         {
-            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "INFO", "Installing global hyperii-cli v3.0.0 via cargo..."));
+            log?.Report(new InstallLogEntry(DateTimeOffset.Now, "INFO", "Installing global hyperii-cli v3.1.0 via cargo..."));
             var exit = await _runner.RunStreamingAsync(
                 "cargo",
                 $"install hyperii-cli --version {InstallPlan.HyperIIVersion} --locked",
@@ -166,7 +166,7 @@ public sealed class HyperIIProvisioner
             }
         }
 
-        // Safely register %USERPROFILE%\.cargo\bin in Windows System PATH when elevated (with User PATH fallback).
+        // Safely register %USERPROFILE%\.cargo\bin in Windows Windows User PATH (least-privilege asInvoker - zero admin rights required).
         if (OperatingSystem.IsWindows())
         {
             try
@@ -174,25 +174,7 @@ public sealed class HyperIIProvisioner
                 var cargoBin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo", "bin");
                 if (Directory.Exists(cargoBin))
                 {
-                    if (EnvironmentInspector.IsCurrentProcessAdministrator())
-                    {
-                        using var envKey = Registry.LocalMachine.OpenSubKey(
-                            @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment", writable: true);
-                        if (envKey is not null)
-                        {
-                            var current = envKey.GetValue("Path", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? string.Empty;
-                            var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
-                            if (!parts.Any(p => string.Equals(p.TrimEnd('\\'), cargoBin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
-                            {
-                                var updated = string.IsNullOrEmpty(current) ? cargoBin : $"{current.TrimEnd(';')};{cargoBin}";
-                                envKey.SetValue("Path", updated, RegistryValueKind.ExpandString);
-                                log?.Report(new InstallLogEntry(DateTimeOffset.Now, "OK", $"Registered {cargoBin} in Windows System PATH."));
-                            }
-                        }
-                    }
-                    else
-                    {
-                        var current = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
+                    var current = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User) ?? string.Empty;
                         var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
                         if (!parts.Any(p => string.Equals(p.TrimEnd('\\'), cargoBin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
                         {
@@ -200,7 +182,6 @@ public sealed class HyperIIProvisioner
                             Environment.SetEnvironmentVariable("Path", updated, EnvironmentVariableTarget.User);
                             log?.Report(new InstallLogEntry(DateTimeOffset.Now, "OK", $"Registered {cargoBin} in Windows User PATH."));
                         }
-                    }
                 }
             }
             catch (Exception ex)

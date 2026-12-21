@@ -17,35 +17,75 @@ HyperII **never** uses silent `npm postinstall` scripts or Rust `build.rs` hooks
 Generated files are a **customizable starter template — not a rigid framework**. You own 100% of every generated file and can freely replace sample shells with React, Next.js, Vue, Svelte, Tauri, Electron, Spring Boot, or CLI tooling.
 :::
 
-## 1. Scaffold a Project in One Command
+## 1. Scaffold a Project in One Command (100% Cross-Platform Parity)
+
+Both the **Rust CLI** (`hyperii init`) and **Node.js CLI** (`npx @hyperii/client init`) share the exact same flag matrix, interactive TTY survey, frontend provisioning, Dynamic HyperII Dashboard injection, database configuration stubs, `hyperii.install.manifest.json` schema, and offline **AI Agent Skill** installer as the Windows Smart Installer `.exe`.
+
+### Interactive Mode vs. Non-Interactive CI / AI Agent Mode
+- **Interactive TTY Survey:** Running `hyperii init my-app` or `npx @hyperii/client init my-app` in an interactive terminal without `--yes` launches a guided 6-step survey (Preset, Security Profile, Database, Optional `frontend/` stack/style/language/dashboard, and AI Agent Skill target).
+- **Zero-Hang Automation:** Passing `--yes` (or running with `CI=true` / redirected stdin) skips all prompts immediately so CI pipelines and autonomous AI coding agents never hang.
 
 ### Using the Rust CLI (`hyperii-cli`)
 
 ```bash
-# Default full-stack starter (Rust backend + Browser WASM/TS adapter + HTML shell + .hcs)
-hyperii init my-app
+# Full-stack non-interactive scaffold (React + Vite + Tailwind + Dynamic Dashboard + SQLite + All Agent Skills)
+hyperii init my-app \
+  --preset web-app \
+  --profile security-demo \
+  --db sqlite \
+  --frontend react-vite \
+  --style tailwind \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill all \
+  --yes
 
-# Preview files without touching disk
-hyperii init my-app --preset ai-agent --dry-run
+# Preview planned files without touching disk
+hyperii init my-app --preset ai-agent --frontend nextjs --dry-run
 
-# Choose a specific preset & custom display name
-hyperii init my-service --name "Order Service" --preset api-service
+# Headless Rust microservice with PostgreSQL config stub
+hyperii init my-service --name "Order Service" --preset api-service --db postgres --yes
 ```
 
 ### Using the npm / TypeScript SDK (`@hyperii/client`)
 
 ```bash
-# Default full-stack starter
-npx @hyperii/client init my-app
+# Full-stack non-interactive scaffold (Vue 3 + Vite + Modern CSS + Dynamic Dashboard + Agent Skill)
+npx @hyperii/client init my-app \
+  --preset ai-agent \
+  --frontend vue-vite \
+  --style css \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill auto \
+  --yes
 
-# Or invoke the direct bin alias
-npx hyperii-init my-tool --preset tool-cli
+# Direct bin alias
+npx hyperii-init my-tool --preset tool-cli --yes
 
-# Overwrite existing files explicitly (only if intended)
-npx @hyperii/client init my-app --force
+# Overwrite existing files explicitly (only when intentional)
+npx @hyperii/client init my-app --force --yes
 ```
 
-## 2. Choose One of Four Presets
+## 2. Unified CLI Parity Flag Matrix
+
+| Flag | Values / Default | Behavior |
+| :--- | :--- | :--- |
+| `--name <display-name>` | Defaults to target directory name | Human-readable project display name interpolated into templates, manifest, and dashboard |
+| `--preset <preset>` | `web-app` *(default)*, `api-service`, `tool-cli`, `ai-agent` | Selects starter architecture and Layer 5 AI hooks |
+| `--profile <profile>` | `standard` *(default)*, `security-demo` | `security-demo` writes `hyperii.defense.profile.json` with L1–L5 demo policy metadata |
+| `--components <csv>` | `backend,client,contracts,demo-meta` | Fine-grained component toggles (or use `--no-backend`, `--no-client`, `--demo-meta`) |
+| `--db <db>` / `--storage <db>` | `none` *(default)*, `sqlite`, `postgres`, `mysql`, `mongodb`, `redis` | Writes `config/database.example.toml` and appends safe placeholder vars to `.env.example` |
+| `--frontend <stack>` | `none` *(default)*, `react-vite`, `nextjs`, `vue-vite`, `nuxt3`, `angular`, `svelte-vite` | Scaffolds `frontend/`, installs `@hyperii/client@3.0.0`, and wires `hyperiiBridge` |
+| `--style <style>` | `tailwind` *(default)*, `css`, `css-modules` | Configures Tailwind CSS v4 (or framework-native setup), Modern Custom CSS, or CSS Modules |
+| `--lang <lang>` | `ts` *(default)*, `js` | Selects TypeScript or JavaScript (`--frontend angular` auto-enforces `ts`) |
+| `--dashboard` / `--no-dashboard` | Enabled by default when `--frontend != none` | Replaces framework default page with the Obsidian **Dynamic HyperII Dashboard** |
+| `--with-agent-skill <target>` | `auto` *(default)*, `agents`, `claude`, `cursor`, `codex`, `agy`, `gemini`, `windsurf`, `copilot`, `all`, `none` | Installs the official offline **HyperII AI Agent Skill** bundle & IDE adapters |
+| `-y`, `--yes` | `false` *(auto-enabled on non-TTY / `CI=true`)* | Non-interactive mode with deterministic defaults |
+| `--dry-run` | `false` | Lists every planned file without creating directories or touching disk |
+| `--force` | `false` | Allows writing into an existing non-empty directory / overwriting files |
+
+## 3. Choose One of Four Presets
 
 | Preset | Included Modules | Best For |
 | :--- | :--- | :--- |
@@ -54,7 +94,7 @@ npx @hyperii/client init my-app --force
 | **`tool-cli`** | `contracts/app.hcs`, `client/` (TS/WASM adapter + Node entry), `TEMPLATE_NOTICE.md`, `AGENTS.md` | Desktop apps (Tauri/Electron), automation scripts, and CLI clients |
 | **`ai-agent`** | `contracts/app.hcs`, `backend/` (Rust), `client/` (TS/WASM), pre-wired Layer 5 `0x05` / `0x04` hooks | Agentic workflows requiring `Tainted<T>` quarantine and Human Enclave approval |
 
-## 3. Clear Customization Boundaries
+## 4. Clear Customization Boundaries
 
 Every generated source file begins with a structured header banner and uses three explicit inline markers so both engineers and AI coding assistants know what to preserve versus replace:
 
@@ -64,7 +104,7 @@ Every generated source file begins with a structured header banner and uses thre
 | **`[CUSTOMIZE HERE]`** | `contracts/app.hcs`, `backend/src/handlers.rs`, `backend/Cargo.toml`, `client/package.json`, `.env.example` | **Tailor to your domain.** Plug in PostgreSQL (`sqlx`/`tokio-postgres`), SQLite, MongoDB, Tokio/Axum, or your own operations. |
 | **`[REPLACE FREELY — DEMO SHELL ONLY]`** | `client/src/app/index.ts`, `client/index.html`, demo self-check block in `main.rs` | **Delete or swap freely.** Replace with React, Next.js, Vue, Tauri, Electron, Spring Boot, or production UIs. |
 
-## 4. How to Manage & Upgrade a Scaffolded Project
+## 5. How to Manage & Upgrade a Scaffolded Project
 
 ### Upgrade SDKs Without Re-Scaffolding
 Once your project is customized, **never** overwrite it with `init --force`. Update the underlying HyperII crates and npm package cleanly:
@@ -82,7 +122,7 @@ npm update @hyperii/client
 - Across HyperII `3.x`, evolve schemas additively (new opcodes or optional fields) to keep wire compatibility intact.
 
 ### Track Baseline & Guide AI Agents
-- Every scaffolded project includes **`hyperii.template.json`** (recording template version, preset, and HyperII version) and a tailored **`AGENTS.md`** pointing coding agents to `https://hyperii.pages.dev/llms.txt` and enforcing your `[HYPERII-CORE]` boundaries automatically.
+- Every scaffolded project writes **`hyperii.install.manifest.json`** (matching the Windows Smart Installer schema: installer source, preset, profile, database, frontend stack/style/language, dashboard status, and agent skill target), **`hyperii.template.json`**, a tailored **`AGENTS.md`**, and the offline **`.agents/skills/hyperii/SKILL.md`** bundle (verified deterministically via `node .agents/skills/hyperii/scripts/verify-workspace.mjs .`).
 
 ### Expected Output (`--dry-run`)
 

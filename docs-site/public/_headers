@@ -46,3 +46,27 @@
   Content-Type: text/plain; charset=utf-8
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=3600
+
+/skills/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/skills/hyperii/*.md
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/skills/hyperii/references/*
+  Content-Type: text/markdown; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/skills/hyperii/scripts/*
+  Content-Type: text/javascript; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/skills/hyperii-skill.zip
+  Content-Type: application/zip
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

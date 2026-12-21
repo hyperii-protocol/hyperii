@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/07-agents/recipe-wire-human-enclave/"
 markdown_url: "https://hyperii.pages.dev/raw/07-agents/recipe-wire-human-enclave.md"
 title: "Recipe: Wire a Human Enclave Gate (0x04)"
 section: "AI Agent Recipes"
-version: "3.0.0"
+version: "3.1.0"
 description: "Step-by-step recipe for binding a destructive or AI-triggered operation to a parameter-committed Ed25519 Human-in-the-Loop enclave approval."
 ---
 

@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/01-overview/glossary/"
 markdown_url: "https://hyperii.pages.dev/raw/01-overview/glossary.md"
 title: "Protocol & Security Glossary"
 section: "Overview & Architecture"
-version: "3.0.0"
+version: "3.1.0"
 description: "Authoritative definitions for HyperII v3.0 terms including X-Wing, ML-KEM-768, AEAD, FLIP, HES-Aligned v3, HCapTokenV3, CCBF, 0x04, 0x05, Windows Smart Installer, Dynamic Dashboard, ai-manifest.json, and SLSA Level 3."
 ---
 
@@ -74,8 +74,8 @@ A cryptographic Human-in-the-Loop approval gate for destructive or high-privileg
 
 ## Developer Experience, Installer & AI Discovery
 
-### `HyperII Smart Windows Installer` (`HyperII-Setup-v3.0.0-win-x64.exe`)
-The official standalone C# WPF 8-step setup wizard for Windows 10/11 x64 (`requireAdministrator` UAC elevated). Automates environment pre-flight scanning, optional `winget` installs, official HyperII v3.0.0 scaffolding, optional `frontend/` creation across 6 modern web frameworks, `@hyperii/client@3.0.0` wiring, `hyperii.install.manifest.json` generation, and Dynamic Dashboard injection. See [Installation Guide](/02-quickstarts/installation/).
+### `HyperII Smart Windows Installer` (`HyperII-Setup-v3.1.0-win-x64.exe`)
+The official standalone C# WPF 8-step setup wizard for Windows 10/11 x64 (least-privilege `asInvoker` standard user mode). Automates environment pre-flight scanning, optional `winget` installs, official HyperII v3.1.0 scaffolding, optional `frontend/` creation across 6 modern web frameworks, `@hyperii/client@3.1.0` wiring, `hyperii.install.manifest.json` generation, and Dynamic Dashboard injection. See [Installation Guide](/02-quickstarts/installation/).
 
 ### `Dynamic HyperII Dashboard`
 The custom Obsidian + Angled Blue × Evil Purple landing dashboard automatically injected by the Windows Smart Installer into newly provisioned `frontend/` apps (with zero external icon libraries). Displays dynamic project/stack metadata, an interactive 5-Layer Defense Explorer (`L1`–`L5`), and a 5-stage animated Wire Verification simulator, marked `// [REPLACE FREELY]` so developers can customize or replace it immediately.

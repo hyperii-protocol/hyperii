@@ -74,10 +74,10 @@ jobs:
             -o installer/windows-csharp/dist
           Remove-Item installer/windows-csharp/dist/*.pdb -ErrorAction SilentlyContinue
 
-      - name: Compliance Gate — PE Metadata, Win10/11 requireAdministrator Manifest, Zero Attack Scripts & SHA-256
+      - name: Compliance Gate — PE Metadata, Win10/11 asInvoker Manifest, Zero Attack Scripts & SHA-256
         shell: pwsh
         run: |
-          $exe = "installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe"
+          $exe = "installer/windows-csharp/dist/HyperII-Setup-v3.1.0-win-x64.exe"
           if (-not (Test-Path $exe)) { throw "Published executable not found at $exe" }
 
           # 1. Verify exact PE VersionInfo fields
@@ -90,18 +90,18 @@ jobs:
           Write-Host "LegalCopyright  : $($vi.LegalCopyright)"
 
           if ($vi.ProductName -ne 'HyperII') { throw "Unexpected ProductName: $($vi.ProductName)" }
-          if ($vi.ProductVersion -ne '3.0.0') { throw "Unexpected ProductVersion: $($vi.ProductVersion)" }
+          if ($vi.ProductVersion -ne '3.1.0') { throw "Unexpected ProductVersion: $($vi.ProductVersion)" }
           if ($vi.CompanyName -ne 'hyperii-protocol') { throw "Unexpected CompanyName: $($vi.CompanyName)" }
-          if ($vi.FileDescription -ne 'HyperII v3.0.0 Smart Windows Installer') { throw "Unexpected FileDescription: $($vi.FileDescription)" }
-          if ($vi.FileVersion -ne '3.0.0.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
+          if ($vi.FileDescription -ne 'HyperII v3.1.0 Smart Windows Installer') { throw "Unexpected FileDescription: $($vi.FileDescription)" }
+          if ($vi.FileVersion -ne '3.1.0.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
 
-          # 2. Verify embedded Windows 10/11 Administrator (requireAdministrator) manifest declarations
+          # 2. Verify embedded Windows 10/11 Least-Privilege (asInvoker) manifest declarations
           $raw = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
-          foreach ($token in @('requireAdministrator', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')) {
+          foreach ($token in @('asInvoker', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')) {
             if (-not $raw.Contains($token)) { throw "Embedded PE manifest missing required token: $token" }
           }
-          if ($raw.Contains('asInvoker')) {
-            throw "Embedded PE manifest must declare requireAdministrator (not asInvoker)."
+          if ($raw.Contains('requireAdministrator')) {
+            throw "Embedded PE manifest must declare asInvoker (not requireAdministrator)."
           }
 
           # 3. Verify zero offensive / kali_* scripts exist anywhere under installer/windows-csharp/
@@ -113,7 +113,7 @@ jobs:
 
           # 4. Generate SHA-256 digest file
           $hash = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  HyperII-Setup-v3.0.0-win-x64.exe" | Out-File -FilePath "$exe.sha256" -Encoding ascii -NoNewline
+          "$hash  HyperII-Setup-v3.1.0-win-x64.exe" | Out-File -FilePath "$exe.sha256" -Encoding ascii -NoNewline
           Write-Host "SHA256          : $hash"
 
       - name: Run Post-Publish Binary PE, Manifest & SHA-256 xUnit Health Gate
@@ -126,14 +126,14 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: 'installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe'
+          subject-path: 'installer/windows-csharp/dist/HyperII-Setup-v3.1.0-win-x64.exe'
 
       - name: Upload Unsigned Reproducible Executable Artifact
         id: upload_unsigned
         uses: actions/upload-artifact@v4
         with:
           name: hyperii-setup-unsigned
-          path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe
+          path: installer/windows-csharp/dist/HyperII-Setup-v3.1.0-win-x64.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -141,7 +141,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hyperii-setup-unsigned-sha256
-          path: installer/windows-csharp/dist/HyperII-Setup-v3.0.0-win-x64.exe.sha256
+          path: installer/windows-csharp/dist/HyperII-Setup-v3.1.0-win-x64.exe.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -175,7 +175,7 @@ jobs:
       - name: Verify Authenticode Signature, RFC 3161 Timestamp & Regenerate SHA-256
         shell: pwsh
         run: |
-          $signedExe = Get-ChildItem -Path installer/windows-csharp/dist-signed -Filter "HyperII-Setup-v3.0.0-win-x64.exe" -Recurse | Select-Object -First 1
+          $signedExe = Get-ChildItem -Path installer/windows-csharp/dist-signed -Filter "HyperII-Setup-v3.1.0-win-x64.exe" -Recurse | Select-Object -First 1
           if (-not $signedExe) { throw "Signed executable not found under installer/windows-csharp/dist-signed" }
 
           $sig = Get-AuthenticodeSignature -FilePath $signedExe.FullName
@@ -197,13 +197,13 @@ jobs:
           }
 
           $hash = (Get-FileHash -Path $signedExe.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  HyperII-Setup-v3.0.0-win-x64.exe" | Out-File -FilePath "$($signedExe.FullName).sha256" -Encoding ascii -NoNewline
+          "$hash  HyperII-Setup-v3.1.0-win-x64.exe" | Out-File -FilePath "$($signedExe.FullName).sha256" -Encoding ascii -NoNewline
           Write-Host "Signed SHA-256      : $hash"
 
       - name: Generate GitHub SLSA Build Provenance Attestation (Signed Binary)
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: 'installer/windows-csharp/dist-signed/**/HyperII-Setup-v3.0.0-win-x64.exe'
+          subject-path: 'installer/windows-csharp/dist-signed/**/HyperII-Setup-v3.1.0-win-x64.exe'
 
       - name: Upload Signed Windows Installer Artifact
         uses: actions/upload-artifact@v4

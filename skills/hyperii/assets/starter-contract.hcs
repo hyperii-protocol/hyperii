@@ -1,0 +1,53 @@
+// =============================================================================
+// HYPERII v3.0 — NORMATIVE HCS v3 CONTRACT BLUEPRINT
+// Validate directly with: hyperii contract lint contracts/app.hcs
+// =============================================================================
+
+contract com.example.ledger @version("3.0.0")
+                            @residency(allowed = ["EU", "US"])
+
+type EntryStatus enum {
+    PENDING   = 1;
+    COMMITTED = 2;
+    REVERSED  = 3;
+}
+
+type LedgerEntry struct {
+    1: entry_id     uuid
+    2: owner_hgei   hgei
+    3: amount_cents u64
+    4: status       EntryStatus
+    5: updated_hlc  timestamp
+    reserved 6, 7;
+}
+
+entity LedgerService {
+
+    // 1. Safe read-only query (CPCP P2 / replay-safe, no FLIP lease required)
+    get GetEntry(entry_id: uuid) -> LedgerEntry
+        @capability("ledger.entry.read")
+        @replay_safe(true)
+        @cacheable(max_age = 30s, scope = private)
+        @cost(base = 1)
+        errors { NOT_FOUND }
+
+    // 2. State-mutating command protected by Layer 2 FLIP lease fencing
+    act PostEntry(account_id: uuid, amount_cents: u64) -> LedgerEntry
+        @capability("ledger.entry.write")
+        @idempotent(protocol = FLIP, lease_ttl = 15s, retention = 24h)
+        @receipt(signed = true)
+        @budget(default_us = 2000000)
+        errors { CONFLICT, PRECONDITION_FAILED }
+
+    // 3. Layer 5 AI-native sensitive tool (0x05 tainted<text> + 0x04 HUMAN_ENCLAVE_SIGNATURE)
+    act ExecuteAiTransfer(entry_id: uuid, amount_cents: u64, memo: tainted<text>) -> LedgerEntry
+        @capability("ledger.ai.transfer")
+        @idempotent(protocol = FLIP, lease_ttl = 15s, retention = 7d)
+        @ai_tool(
+            description = "Executes a monetary ledger transfer initiated by an AI workflow.",
+            risk_class  = HIGH,
+            reversible  = false,
+            approval    = HUMAN_ENCLAVE_SIGNATURE,
+            max_rate    = "5/minute"
+        )
+}

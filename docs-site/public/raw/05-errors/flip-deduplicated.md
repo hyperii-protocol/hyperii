@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/05-errors/flip-deduplicated/"
 markdown_url: "https://hyperii.pages.dev/raw/05-errors/flip-deduplicated.md"
 title: "FLIP_DEDUPLICATED"
 section: "Error Catalog"
-version: "3.0.0"
+version: "3.1.0"
 description: "Layer 2 FLIP idempotency signal explaining how HyperII coalesces duplicate API retries, prevents double writes, and returns cached receipts cleanly."
 ---
 

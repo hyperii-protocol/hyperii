@@ -1,6 +1,6 @@
 //! CLI Banner, Golden Vector Verification, Micro-Benchmarks & Command Router for `hyperii-cli`.
 
-use crate::commands::{bridge, call, certify, contract, init, sim, studio, xdp};
+use crate::commands::{bridge, call, certify, contract, init, sim, skill, studio, xdp};
 use hyperii_crypto::{resolve_outbound_trace_id, HgeiV3, MaheChunkPacket};
 use hyperii_hes::{
     decode_hes_record, encode_hes_record, encode_hes_slice_ptr, HesArenaVerifier, HesField,
@@ -289,10 +289,13 @@ pub fn print_help() {
     print_banner();
     println!("Usage: hyperii <command> [options]\n");
     println!("Core Commands:");
-    println!("  init [dir] [--preset web-app|api-service|tool-cli|ai-agent] [--dry-run] [--force]");
     println!(
-        "                                      Scaffold a universal commented HyperII v3 starter project"
+        "  init [dir] [--preset ...] [--frontend ...] [--db ...] [--with-agent-skill ...] [--yes]"
     );
+    println!(
+        "                                      Scaffold a full-stack HyperII v3 project (GUI parity + interactive mode)"
+    );
+    println!("  skill <install|check|print>         Install, verify, or print the official HyperII AI Agent Skill");
     println!(
         "  certify                             Run IETF normative conformance certification (CONF-001..057)"
     );
@@ -334,6 +337,7 @@ pub fn run_cli() {
 
     match cmd {
         "init" => init::cmd_init(&args),
+        "skill" => skill::cmd_skill(&args),
         "verify-vectors" => cmd_verify_vectors(),
         "bench" => cmd_bench(),
         "bench-compare" => cmd_bench_compare(),

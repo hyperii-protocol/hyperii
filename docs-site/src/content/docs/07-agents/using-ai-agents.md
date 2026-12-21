@@ -1,17 +1,86 @@
 ---
 title: Using AI Coding Agents with HyperII
-description: Complete machine-readable AI exploration guide for HyperII v3.0.0 GA — /ai-manifest.json, per-page /raw/*.md Markdown mirrors, <link rel="alternate" type="text/markdown">, /llms.txt, and copy-paste agent prompts.
+description: Complete machine-readable AI exploration guide for HyperII v3.1.0 GA — 14-file agentskills.io/v1 Universal AI Agent Skill (11 agent targets + ZIP upload), /ai-manifest.json, per-page /raw/*.md Markdown mirrors, and /llms.txt.
 ---
 
 :::note[Plain-English Summary]
 **Built for autonomous coding assistants from day one.** Instead of forcing AI agents to scrape messy HTML navigation bars, every single page of `https://hyperii.pages.dev/` publishes a clean, low-token **Markdown mirror (`/raw/*.md`)** plus a structured **`/ai-manifest.json`** index with CORS enabled.
 :::
 
-## 1. Machine-Readable Discovery Endpoints (CORS Enabled)
+## 1. Official Full-Lifecycle Cross-Agent HyperII Skill (`agentskills.io/v1`)
+
+HyperII ships an official, 14-file **Full-Lifecycle AI Agent Skill** (`skills/hyperii/`) following the open [`agentskills.io`](https://agentskills.io) standard — covering architecture design, all 12 Rust crates, `@hyperii/client` WASM/TS & 6 frontend stacks, `.hcs` contracts, `X-Wing`/`FLIP`/`HCapTokenV3`/`CCBF` security, Layer 5 `0x05`/`0x04` AI enclaves, REST/Spring Boot hybrid bridging, wire error triage, and CLI scaffolding with **zero hallucinated APIs**.
+
+<div class="h2-download-card">
+  <div class="h2-download-meta">
+    <span class="h2-download-badge">UNIVERSAL AI AGENT SKILL · agentskills.io/v1 · 14 FILES · v3.1.0</span>
+    <strong>hyperii-skill.zip (Web Chat &amp; Claude.ai Uploadable Archive)</strong>
+    <p>Includes SKILL.md, 7 deep engineering references, 4 source-verified blueprints (.hcs, Rust, TS, Layer 5 AI), and 2 zero-dependency Node.js auditors (verify-workspace.mjs + audit-security-invariants.mjs).</p>
+  </div>
+  <a href="/skills/hyperii-skill.zip" class="h2-download-cta" download>
+    Download hyperii-skill.zip
+  </a>
+</div>
+
+### Install in One Command (Every Ecosystem)
+
+```bash
+# Universal skills CLI (from GitHub skills/hyperii/)
+npx skills add hyperii-protocol/hyperii
+
+# Via npm / Node.js (100% offline bundled — zero Rust required)
+npx @hyperii/client skill install --target all --dir .
+
+# Via Rust CLI (100% offline compile-time embedded)
+hyperii skill install --target all --dir .
+
+# Install globally into your home directory (~/.claude, ~/.agents, ~/.gemini, ~/.codex, ~/.openclaw)
+npx @hyperii/client skill install --target claude --global
+
+# Web-chat UIs (Claude.ai, etc.) — direct uploadable ZIP archive:
+# https://hyperii.pages.dev/skills/hyperii-skill.zip
+
+# Verify installed skill files & version parity
+hyperii skill check --dir .
+
+# Print canonical SKILL.md directly to stdout
+hyperii skill print
+```
+
+### Supported AI Agent Targets (`--target`)
+
+| `--target` Value | Installed Path(s) | Compatible Agents |
+| :--- | :--- | :--- |
+| `auto` *(default)* / `agents` / `agy` | `.agents/skills/hyperii/` | Open Agent Skills Standard, Antigravity (AGY), OpenCode, Goose |
+| `claude` | `.claude/skills/hyperii/` | Claude Code (`--global` → `~/.claude/skills/hyperii/`) |
+| `cursor` | `.cursor/skills/hyperii/` + `.cursor/rules/hyperii.mdc` | Cursor IDE (project-scoped) |
+| `codex` | `.agents/skills/hyperii/` + `.codex/skills/hyperii/` | OpenAI Codex CLI (`--global` supported) |
+| `gemini` | `.gemini/skills/hyperii/` | Google Gemini CLI (`--global` supported) |
+| `copilot` | `.github/skills/hyperii/` + `.github/instructions/hyperii.instructions.md` | GitHub Copilot & VS Code |
+| `windsurf` | `.agents/skills/hyperii/` + `.windsurf/rules/hyperii.md` | Windsurf Cascade |
+| `openclaw` | `.openclaw/skills/hyperii/` | OpenClaw (`--global` supported) |
+| `all` | Full 14-file canonical bundle + native adapters for every agent above | Multi-editor enterprise teams |
+
+### Two Zero-Dependency Auditors Included (`--json` Supported)
+Every installed skill bundle includes two pure Node.js (`20+`, zero `npm install`) verification scripts:
+
+```bash
+# 1. Verify workspace manifest, .hcs contract, .env DB parity, @hyperii/client wiring & zero placeholders
+node .agents/skills/hyperii/scripts/verify-workspace.mjs . --json
+
+# 2. Audit Layer 1-5 security invariants (unsafe code, 0x05 taint bypasses, 0x04 HITL disabled, FLIP=0 mutations, secret leaks)
+node .agents/skills/hyperii/scripts/audit-security-invariants.mjs . --json
+```
+
+---
+
+## 2. Machine-Readable Discovery Endpoints (CORS Enabled)
 
 | Endpoint | Format | Best Used For |
 | :--- | :--- | :--- |
-| **[`/ai-manifest.json`](/ai-manifest.json)** | `application/json` | Deterministic agent discovery: lists every page (`htmlUrl`, `markdownUrl`, `headings`, `wordCount`), official `v3.0.0` GA download links (including the Windows Smart Installer `.exe`), quick install commands, and the full `errorCodeIndex` (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `FLIP_DEDUPLICATED`, `REPLAY_DROPPED`, `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`). |
+| **[`/skills/hyperii/SKILL.md`](/skills/hyperii/SKILL.md)** | `text/markdown` | Hosted mirror of the official 14-file Cross-Agent Skill (`references/01..07-*.md`, `assets/*`, `scripts/*`). |
+| **[`/skills/hyperii-skill.zip`](/skills/hyperii-skill.zip)** | `application/zip` | Ready-to-upload `agentskills.io` ZIP package (`hyperii/SKILL.md` at top level) for Claude.ai & web chat agents. |
+| **[`/ai-manifest.json`](/ai-manifest.json)** | `application/json` | Deterministic agent discovery: lists every page (`htmlUrl`, `markdownUrl`, `headings`, `wordCount`), `skill` asset URLs, official `v3.0.0` GA download links (including the Windows Smart Installer `.exe`), quick install commands, and the full `errorCodeIndex` (`0x04`, `0x05`, `AEAD_TAG_FAIL`, `FLIP_DEDUPLICATED`, `REPLAY_DROPPED`, `HCAP_HOLDER_MISMATCH`, `HCAP_REVOKED_CCBF`). |
 | **[`/raw/<slug>.md`](/raw/01-overview/index.md)** | `text/markdown` | Ultra-clean, zero-JSX per-page Markdown mirrors stripped of HTML/Astro chrome. Every HTML page also advertises its mirror directly via `<link rel="alternate" type="text/markdown" href="...">`. |
 | **[`/llms.txt`](/llms.txt)** | `text/plain` | Concise `llms.txt` directory pairing every HTML page with its `/raw/*.md` link and fast-fetch protocol rules. |
 | **[`/llms-full.txt`](/llms-full.txt)** | `text/plain` | Complete single-file corpus delimited by `================================================================================` page headers for RAG pipelines and offline context injection. |
@@ -29,7 +98,7 @@ curl -s https://hyperii.pages.dev/raw/05-errors/0x04-human-enclave.md
 
 ---
 
-## 2. Copy-Paste Prompts for Popular AI Coding Agents
+## 3. Copy-Paste Prompts for Popular AI Coding Agents
 
 ### Cursor / Windsurf
 ```text
@@ -52,7 +121,7 @@ Generate idiomatic Rust (MSRV 1.93, hyperii 3.0.0) and TypeScript (@hyperii/clie
 
 ---
 
-## 3. Non-Negotiable Rules for AI Agents
+## 4. Non-Negotiable Rules for AI Agents
 
 When instructing an AI coding agent to integrate or modify HyperII code, enforce these five invariants:
 
@@ -64,7 +133,7 @@ When instructing an AI coding agent to integrate or modify HyperII code, enforce
 
 ---
 
-## 4. Agent-Ready Engineering Recipes
+## 5. Agent-Ready Engineering Recipes
 
 - [Recipe: Add a New Protocol Operation](/07-agents/recipe-add-operation/)
 - [Recipe: Wire a Human Enclave Gate](/07-agents/recipe-wire-human-enclave/)

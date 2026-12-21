@@ -1,0 +1,469 @@
+---
+const WIN_EXE_URL =
+  'https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe';
+const WIN_SHA_URL = `${WIN_EXE_URL}.sha256`;
+---
+
+<section class="h2-builder" data-setup-builder aria-label="Interactive HyperII v3.1.0 Setup Command Builder">
+  <div class="h2-builder-head">
+    <div>
+      <span class="h2-builder-kicker">INTERACTIVE SETUP BUILDER · v3.1.0 GA</span>
+      <h3 class="h2-builder-title">Build Your Exact HyperII Scaffold Command</h3>
+    </div>
+    <span class="h2-builder-meta">100% Flag Parity · Zero Telemetry</span>
+  </div>
+
+  <div class="h2-builder-grid">
+    <div class="h2-builder-row">
+      <span class="h2-builder-label">Installer Tool</span>
+      <div class="h2-pill-group" data-group="tool">
+        <button type="button" class="h2-pill-btn is-active" data-val="npm">npx @hyperii/client</button>
+        <button type="button" class="h2-pill-btn" data-val="rust">hyperii-cli (Rust)</button>
+        <button type="button" class="h2-pill-btn" data-val="exe">Windows GUI (.exe)</button>
+      </div>
+    </div>
+
+    <div class="h2-cli-controls" data-cli-controls>
+      <div class="h2-builder-row">
+        <span class="h2-builder-label">Preset</span>
+        <div class="h2-pill-group" data-group="preset">
+          <button type="button" class="h2-pill-btn is-active" data-val="web-app">web-app</button>
+          <button type="button" class="h2-pill-btn" data-val="api-service">api-service</button>
+          <button type="button" class="h2-pill-btn" data-val="ai-agent">ai-agent</button>
+          <button type="button" class="h2-pill-btn" data-val="tool-cli">tool-cli</button>
+        </div>
+      </div>
+
+      <div class="h2-builder-row">
+        <span class="h2-builder-label">Security Profile</span>
+        <div class="h2-pill-group" data-group="profile">
+          <button type="button" class="h2-pill-btn is-active" data-val="standard">standard</button>
+          <button type="button" class="h2-pill-btn" data-val="security-demo">security-demo</button>
+        </div>
+      </div>
+
+      <div class="h2-builder-row">
+        <span class="h2-builder-label">Database Config</span>
+        <div class="h2-pill-group" data-group="db">
+          <button type="button" class="h2-pill-btn is-active" data-val="none">none</button>
+          <button type="button" class="h2-pill-btn" data-val="sqlite">sqlite</button>
+          <button type="button" class="h2-pill-btn" data-val="postgres">postgres</button>
+          <button type="button" class="h2-pill-btn" data-val="mysql">mysql</button>
+          <button type="button" class="h2-pill-btn" data-val="mongodb">mongodb</button>
+        </div>
+      </div>
+
+      <div class="h2-builder-row">
+        <span class="h2-builder-label">Frontend Stack</span>
+        <div class="h2-pill-group" data-group="frontend">
+          <button type="button" class="h2-pill-btn" data-val="none">none</button>
+          <button type="button" class="h2-pill-btn is-active" data-val="react-vite">react-vite</button>
+          <button type="button" class="h2-pill-btn" data-val="nextjs">nextjs</button>
+          <button type="button" class="h2-pill-btn" data-val="vue-vite">vue-vite</button>
+          <button type="button" class="h2-pill-btn" data-val="nuxt3">nuxt3</button>
+          <button type="button" class="h2-pill-btn" data-val="angular">angular</button>
+          <button type="button" class="h2-pill-btn" data-val="svelte-vite">svelte-vite</button>
+        </div>
+      </div>
+
+      <div class="h2-builder-row" data-style-row>
+        <span class="h2-builder-label">Styling &amp; Dashboard</span>
+        <div class="h2-inline-controls">
+          <div class="h2-pill-group" data-group="style">
+            <button type="button" class="h2-pill-btn is-active" data-val="tailwind">tailwind</button>
+            <button type="button" class="h2-pill-btn" data-val="css">css</button>
+            <button type="button" class="h2-pill-btn" data-val="css-modules">css-modules</button>
+          </div>
+          <label class="h2-check-pill" data-dashboard-wrap>
+            <input type="checkbox" checked data-dashboard-toggle />
+            <span>Include HyperII Dashboard</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="h2-builder-row">
+        <span class="h2-builder-label">AI Agent Skill</span>
+        <div class="h2-pill-group" data-group="skill">
+          <button type="button" class="h2-pill-btn is-active" data-val="auto">auto</button>
+          <button type="button" class="h2-pill-btn" data-val="all">all</button>
+          <button type="button" class="h2-pill-btn" data-val="claude">claude</button>
+          <button type="button" class="h2-pill-btn" data-val="cursor">cursor</button>
+          <button type="button" class="h2-pill-btn" data-val="codex">codex</button>
+          <button type="button" class="h2-pill-btn" data-val="gemini">gemini</button>
+          <button type="button" class="h2-pill-btn" data-val="copilot">copilot</button>
+          <button type="button" class="h2-pill-btn" data-val="windsurf">windsurf</button>
+          <button type="button" class="h2-pill-btn" data-val="openclaw">openclaw</button>
+          <button type="button" class="h2-pill-btn" data-val="none">none</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="h2-builder-output" data-cli-output>
+    <pre class="h2-builder-pre"><code data-command-preview>npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --dashboard --with-agent-skill auto --yes</code></pre>
+    <button type="button" class="h2-builder-copy" data-copy-cmd>Copy Command</button>
+  </div>
+
+  <div class="h2-exe-output" data-exe-output hidden>
+    <div class="h2-exe-card">
+      <div>
+        <span class="h2-builder-kicker">LEAST-PRIVILEGE WINDOWS INSTALLER · asInvoker · v3.1.0 GA</span>
+        <strong class="h2-exe-name">HyperII-Setup-v3.1.0-win-x64.exe</strong>
+        <p class="h2-exe-desc">
+          Standalone 64-bit WPF Setup Wizard (zero UAC admin prompt required) with Recommended Presets, Principal-Engineer Custom Architect Studio, 6 frontend stacks, Dynamic HyperII Dashboard, and GitHub SLSA Build Provenance.
+        </p>
+      </div>
+      <div class="h2-exe-actions">
+        <a href={WIN_EXE_URL} rel="noopener noreferrer" class="h2-exe-cta">Download v3.1.0 .exe</a>
+        <a href={WIN_SHA_URL} rel="noopener noreferrer" class="h2-exe-sha">.sha256 Checksum</a>
+      </div>
+    </div>
+    <div class="h2-builder-output">
+      <pre class="h2-builder-pre"><code>Get-FileHash .\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256
+gh attestation verify .\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol</code></pre>
+      <button type="button" class="h2-builder-copy" data-copy-exe-verify>Copy Verify</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-setup-builder]').forEach((root) => {
+    const state = {
+      tool: 'npm',
+      preset: 'web-app',
+      profile: 'standard',
+      db: 'none',
+      frontend: 'react-vite',
+      style: 'tailwind',
+      dashboard: true,
+      skill: 'auto',
+    };
+
+    const cliControls = root.querySelector<HTMLElement>('[data-cli-controls]');
+    const cliOutput = root.querySelector<HTMLElement>('[data-cli-output]');
+    const exeOutput = root.querySelector<HTMLElement>('[data-exe-output]');
+    const preview = root.querySelector<HTMLElement>('[data-command-preview]');
+    const styleGroup = root.querySelector<HTMLElement>('[data-group="style"]');
+    const dashToggle = root.querySelector<HTMLInputElement>('[data-dashboard-toggle]');
+    const dashWrap = root.querySelector<HTMLElement>('[data-dashboard-wrap]');
+    const copyCmdBtn = root.querySelector<HTMLButtonElement>('[data-copy-cmd]');
+    const copyExeBtn = root.querySelector<HTMLButtonElement>('[data-copy-exe-verify]');
+
+    const render = () => {
+      const isExe = state.tool === 'exe';
+      if (cliControls) cliControls.hidden = isExe;
+      if (cliOutput) cliOutput.hidden = isExe;
+      if (exeOutput) exeOutput.hidden = !isExe;
+
+      const noFe = state.frontend === 'none';
+      if (styleGroup) {
+        styleGroup.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+          b.disabled = noFe;
+        });
+      }
+      if (dashToggle) dashToggle.disabled = noFe;
+      if (dashWrap) dashWrap.classList.toggle('is-disabled', noFe);
+
+      if (isExe || !preview) return;
+      const bin = state.tool === 'rust' ? 'hyperii init' : 'npx @hyperii/client init';
+      const parts = [bin, 'my-app', '--preset', state.preset];
+      if (state.profile !== 'standard') parts.push('--profile', state.profile);
+      if (state.db !== 'none') parts.push('--db', state.db);
+      if (!noFe) {
+        parts.push('--frontend', state.frontend, '--style', state.style);
+        parts.push(state.dashboard ? '--dashboard' : '--no-dashboard');
+      } else {
+        parts.push('--frontend', 'none');
+      }
+      parts.push('--with-agent-skill', state.skill, '--yes');
+      preview.textContent = parts.join(' ');
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-group]').forEach((group) => {
+      const key = group.dataset.group as keyof typeof state;
+      group.querySelectorAll<HTMLButtonElement>('button[data-val]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.val;
+          if (!val || btn.disabled) return;
+          (state as Record<string, unknown>)[key] = val;
+          group.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
+          render();
+        });
+      });
+    });
+
+    dashToggle?.addEventListener('change', () => {
+      state.dashboard = Boolean(dashToggle.checked);
+      render();
+    });
+
+    const wireCopy = (btn: HTMLButtonElement | null, getText: () => string, idleLabel: string) => {
+      btn?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          btn.textContent = 'Copied!';
+          btn.classList.add('is-copied');
+          window.setTimeout(() => {
+            btn.textContent = idleLabel;
+            btn.classList.remove('is-copied');
+          }, 1600);
+        } catch {
+          btn.textContent = 'Copy Failed';
+        }
+      });
+    };
+
+    wireCopy(copyCmdBtn, () => preview?.textContent ?? '', 'Copy Command');
+    wireCopy(
+      copyExeBtn,
+      () =>
+        'Get-FileHash .\\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256\ngh attestation verify .\\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol',
+      'Copy Verify',
+    );
+
+    render();
+  });
+</script>
+
+<style>
+  .h2-builder {
+    margin: 1.5rem 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--h2-border-strong);
+    border-top: 2px solid var(--h2-blue);
+    border-radius: var(--h2-radius-panel);
+    background: var(--h2-bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .h2-builder-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--h2-border);
+  }
+
+  .h2-builder-kicker {
+    display: block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--h2-blue);
+    margin-bottom: 0.2rem;
+  }
+
+  .h2-builder-title {
+    margin: 0 !important;
+    font-size: 1.12rem;
+    color: var(--h2-text-primary);
+  }
+
+  .h2-builder-meta {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--h2-text-muted);
+  }
+
+  .h2-builder-grid,
+  .h2-cli-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .h2-cli-controls[hidden],
+  .h2-builder-output[hidden],
+  .h2-exe-output[hidden] {
+    display: none !important;
+  }
+
+  .h2-builder-row {
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .h2-builder-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .h2-inline-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .h2-pill-btn {
+    appearance: none;
+    cursor: pointer;
+    padding: 0.34rem 0.72rem;
+    border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-box);
+    background: var(--h2-bg-canvas);
+    color: var(--h2-text-secondary);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .h2-pill-btn:hover:not(:disabled) {
+    border-color: var(--h2-blue);
+    color: var(--h2-text-primary);
+  }
+
+  .h2-pill-btn.is-active {
+    border-color: var(--h2-purple);
+    background: var(--h2-grad-cta);
+    color: var(--h2-accent-ink);
+    font-weight: 700;
+  }
+
+  .h2-pill-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .h2-check-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--h2-text-primary);
+    cursor: pointer;
+  }
+
+  .h2-check-pill.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .h2-builder-output {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--h2-border-strong);
+    border-radius: var(--h2-radius-box);
+    background: var(--h2-bg-canvas);
+  }
+
+  .h2-builder-pre {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    overflow-x: auto;
+    font-family: var(--sl-font-mono);
+    font-size: 0.81rem;
+    line-height: 1.5;
+    color: var(--h2-text-primary);
+    flex: 1;
+  }
+
+  .h2-builder-copy {
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0.44rem 0.9rem;
+    border: 1px solid var(--h2-border-accent);
+    border-radius: var(--h2-radius-pill);
+    background: var(--h2-bg-surface);
+    color: var(--h2-blue);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .h2-builder-copy.is-copied {
+    background: var(--h2-ok-soft);
+    border-color: var(--h2-ok-border);
+    color: var(--h2-ok);
+  }
+
+  .h2-exe-output {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .h2-exe-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--h2-border-accent);
+    border-radius: var(--h2-radius-box);
+    background: var(--h2-bg-canvas);
+  }
+
+  .h2-exe-name {
+    display: block;
+    font-size: 1rem;
+    color: var(--h2-text-primary);
+    margin-bottom: 0.25rem;
+  }
+
+  .h2-exe-desc {
+    margin: 0 !important;
+    max-width: 38rem;
+    font-size: 0.84rem;
+    color: var(--h2-text-secondary);
+  }
+
+  .h2-exe-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .h2-exe-cta,
+  .h2-exe-sha {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 1.05rem;
+    border-radius: var(--h2-radius-pill);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .h2-exe-cta {
+    background: var(--h2-grad-cta);
+    color: var(--h2-accent-ink) !important;
+  }
+
+  .h2-exe-sha {
+    border: 1px solid var(--h2-border-strong);
+    color: var(--h2-text-primary) !important;
+  }
+
+  @media (max-width: 44rem) {
+    .h2-builder-row {
+      grid-template-columns: 1fr;
+    }
+
+    .h2-builder-output {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

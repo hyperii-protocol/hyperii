@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/ai-taint-and-human-enclave/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/ai-taint-and-human-enclave.md"
 title: "AI Taint Barrier (0x05) & Human Enclave (0x04)"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Enforce protocol-level prompt-injection quarantine via Tainted<T> (0x05) and tamper-proof Ed25519 human approval gates (0x04) for AI agent workflows."
 ---
 

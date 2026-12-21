@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/02-quickstarts/browser-wasm-client/"
 markdown_url: "https://hyperii.pages.dev/raw/02-quickstarts/browser-wasm-client.md"
 title: "Browser WASM & TypeScript Client Quickstart"
 section: "Installation & Quickstarts"
-version: "3.0.0"
+version: "3.1.0"
 description: "Install @hyperii/client to run post-quantum X-Wing handshakes, ChaCha20-Poly1305 AEAD, offline capability delegation, and HITL signing inside the browser."
 ---
 

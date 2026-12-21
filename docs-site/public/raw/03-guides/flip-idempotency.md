@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/flip-idempotency/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/flip-idempotency.md"
 title: "FLIP — Fenced Lease-Idempotency Protocol"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Eliminate duplicate database writes and retry storms using HyperII's BLAKE3 content-bound Layer 2 Fenced Lease-Idempotency Protocol (FLIP)."
 ---
 

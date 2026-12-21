@@ -62,7 +62,7 @@ if ($IncludeLiveE2E) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-Write-Host '==> 3/5 Publishing standalone single-file Administrator (requireAdministrator) .exe...' -ForegroundColor Cyan
+Write-Host '==> 3/5 Publishing standalone single-file Least-Privilege User-Mode (asInvoker) .exe...' -ForegroundColor Cyan
 dotnet publish (Join-Path $root 'HyperII.Installer.App\HyperII.Installer.App.csproj') `
     -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false `
@@ -70,7 +70,7 @@ dotnet publish (Join-Path $root 'HyperII.Installer.App\HyperII.Installer.App.csp
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Remove-Item (Join-Path $dist '*.pdb') -ErrorAction SilentlyContinue
 
-$exe = Join-Path $dist 'HyperII-Setup-v3.0.0-win-x64.exe'
+$exe = Join-Path $dist 'HyperII-Setup-v3.1.0-win-x64.exe'
 
 if (-not [string]::IsNullOrWhiteSpace($CertThumbprint)) {
     Write-Host "==> Signing $exe with RFC 3161 timestamp ($TimestampUrl)..." -ForegroundColor Cyan
@@ -79,7 +79,7 @@ if (-not [string]::IsNullOrWhiteSpace($CertThumbprint)) {
         throw 'signtool.exe not found. Install Windows 10/11 SDK or pass -SignToolPath.'
     }
 
-    & $signTool sign /fd SHA256 /tr $TimestampUrl /td SHA256 /sha1 $CertThumbprint /d 'HyperII v3.0.0 Smart Windows Installer' /du 'https://hyperii.pages.dev/' $exe
+    & $signTool sign /fd SHA256 /tr $TimestampUrl /td SHA256 /sha1 $CertThumbprint /d 'HyperII v3.1.0 Smart Windows Installer' /du 'https://hyperii.pages.dev/' $exe
     if ($LASTEXITCODE -ne 0) { throw "signtool.exe failed with exit code $LASTEXITCODE" }
 
     $sig = Get-AuthenticodeSignature -FilePath $exe
@@ -93,26 +93,26 @@ if (-not [string]::IsNullOrWhiteSpace($CertThumbprint)) {
 Write-Host '==> 4/5 Generating SHA-256 & verifying PE VersionInfo + Windows 10/11 Manifest...' -ForegroundColor Cyan
 $hash = Get-Sha256Hex $exe
 $shaFile = "$exe.sha256"
-Set-Content -Path $shaFile -Value ("$hash  HyperII-Setup-v3.0.0-win-x64.exe") -Encoding Ascii
+Set-Content -Path $shaFile -Value ("$hash  HyperII-Setup-v3.1.0-win-x64.exe") -Encoding Ascii
 
 $fi = Get-Item $exe
 $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 
 if ($vi.ProductName -ne 'HyperII') { throw "PE ProductName mismatch: '$($vi.ProductName)' (expected 'HyperII')" }
-if ($vi.ProductVersion -ne '3.0.0') { throw "PE ProductVersion mismatch: '$($vi.ProductVersion)' (expected '3.0.0')" }
+if ($vi.ProductVersion -ne '3.1.0') { throw "PE ProductVersion mismatch: '$($vi.ProductVersion)' (expected '3.1.0')" }
 if ($vi.CompanyName -ne 'hyperii-protocol') { throw "PE CompanyName mismatch: '$($vi.CompanyName)' (expected 'hyperii-protocol')" }
-if ($vi.FileDescription -ne 'HyperII v3.0.0 Smart Windows Installer') { throw "PE FileDescription mismatch: '$($vi.FileDescription)'" }
-if ($vi.FileVersion -ne '3.0.0.0') { throw "PE FileVersion mismatch: '$($vi.FileVersion)' (expected '3.0.0.0')" }
+if ($vi.FileDescription -ne 'HyperII v3.1.0 Smart Windows Installer') { throw "PE FileDescription mismatch: '$($vi.FileDescription)'" }
+if ($vi.FileVersion -ne '3.1.0.0') { throw "PE FileVersion mismatch: '$($vi.FileVersion)' (expected '3.1.0.0')" }
 
 $rawUtf8 = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe))
-$manifestChecks = @('requireAdministrator', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')
+$manifestChecks = @('asInvoker', 'longPathAware', 'SegmentHeap', 'PerMonitorV2', '{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}')
 foreach ($tok in $manifestChecks) {
     if (-not $rawUtf8.Contains($tok)) {
         throw "Embedded Windows manifest missing required declaration: $tok"
     }
 }
-if ($rawUtf8.Contains('asInvoker')) {
-    throw 'Embedded Windows manifest must declare requireAdministrator (not asInvoker).'
+if ($rawUtf8.Contains('requireAdministrator')) {
+    throw 'Embedded Windows manifest must declare asInvoker (not requireAdministrator).'
 }
 
 Write-Host '==> 5/5 Running Post-Publish Binary PE/Manifest/SHA-256 xUnit Health Gate...' -ForegroundColor Cyan
@@ -125,5 +125,5 @@ Write-Host ("     Product   : {0} {1} (FileVersion {2})" -f $vi.ProductName, $vi
 Write-Host ("     Company   : {0}" -f $vi.CompanyName)
 Write-Host ("     Desc      : {0}" -f $vi.FileDescription)
 Write-Host ("     Copyright : {0}" -f $vi.LegalCopyright)
-Write-Host ("     Manifest  : requireAdministrator (Admin Always) | longPathAware | SegmentHeap | PerMonitorV2 | Win10/11 GUID [PASS]")
+Write-Host ("     Manifest  : asInvoker (Least-Privilege User Mode) | longPathAware | SegmentHeap | PerMonitorV2 | Win10/11 GUID [PASS]")
 Write-Host ("     SHA-256   : {0}" -f $hash)

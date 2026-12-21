@@ -23,7 +23,7 @@ export const HYPERII_FAQ_ITEMS: FaqItem[] = [
   {
     question: 'What is the HyperII Smart Windows Installer (.exe) and what does it set up?',
     answer:
-      'HyperII-Setup-v3.0.0-win-x64.exe is the official standalone 8-step C# WPF Windows Setup Wizard (UAC Administrator elevated, resizable 1040×700 enterprise shell). In Recommended mode it runs a quick Setup Survey and scaffolds official HyperII v3.0.0 contracts, Rust backend, and an optional frontend/ (React+Vite, React+Next.js, Vue 3+Vite, Nuxt 3, Angular+TypeScript, or Svelte+Vite with Tailwind CSS, Modern Custom CSS, or CSS Modules) plus the animated Dynamic HyperII Dashboard. Switching to Custom Manual locks the preset cards and unlocks the Principal-Engineer Custom Architect Studio with an algorithmic constraint solver, 8 enterprise databases (PostgreSQL 18, MySQL 8.4, MariaDB 11.4, MongoDB 7, Oracle 23ai, SQLite, Stateless), 4 cache/message brokers (Redis 7, NATS JetStream, Apache Kafka KRaft), OpenTelemetry LGTM, Kubernetes k8s.yaml, VS Code DevContainer, Nginx TLS 1.3, Distroless Docker, polyglot Node/Python/C99 FFI clients, and JSON profile export/import.',
+      'HyperII-Setup-v3.1.0-win-x64.exe is the official standalone 8-step C# WPF Windows Setup Wizard (least-privilege asInvoker standard user mode, resizable 1040×700 enterprise shell). In Recommended mode it runs a quick Setup Survey and scaffolds official HyperII v3.1.0 contracts, Rust backend, and an optional frontend/ (React+Vite, React+Next.js, Vue 3+Vite, Nuxt 3, Angular+TypeScript, or Svelte+Vite with Tailwind CSS, Modern Custom CSS, or CSS Modules) plus the animated Dynamic HyperII Dashboard. Switching to Custom Manual locks the preset cards and unlocks the Principal-Engineer Custom Architect Studio with an algorithmic constraint solver, 8 enterprise databases (PostgreSQL 18, MySQL 8.4, MariaDB 11.4, MongoDB 7, Oracle 23ai, SQLite, Stateless), 4 cache/message brokers (Redis 7, NATS JetStream, Apache Kafka KRaft), OpenTelemetry LGTM, Kubernetes k8s.yaml, VS Code DevContainer, Nginx TLS 1.3, Distroless Docker, polyglot Node/Python/C99 FFI clients, and JSON profile export/import.',
     relatedHref: '/02-quickstarts/installation/',
     relatedLabel: 'Multi-Path Installation Guide & Windows .exe Download',
   },
@@ -93,7 +93,7 @@ export const HYPERII_FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How do I scaffold a new HyperII project without lock-in?',
     answer:
-      'On Windows, you can run the visual HyperII-Setup-v3.0.0-win-x64.exe Smart Installer, or on any OS run npx @hyperii/client init my-app or hyperii init my-app with one of four opt-in presets: web-app, api-service, tool-cli, or ai-agent. Preview files safely with --dry-run; the CLI scaffolders never run silent postinstall mutations and never overwrite existing files unless you pass --force.',
+      'On Windows, you can run the visual HyperII-Setup-v3.1.0-win-x64.exe Smart Installer, or on any OS run npx @hyperii/client init my-app or hyperii init my-app with one of four opt-in presets: web-app, api-service, tool-cli, or ai-agent. Preview files safely with --dry-run; the CLI scaffolders never run silent postinstall mutations and never overwrite existing files unless you pass --force.',
     relatedHref: '/02-quickstarts/starter-template/',
     relatedLabel: 'Universal Starter Template & Scaffolder',
   },

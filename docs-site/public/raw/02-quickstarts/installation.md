@@ -3,12 +3,14 @@ source_url: "https://hyperii.pages.dev/02-quickstarts/installation/"
 markdown_url: "https://hyperii.pages.dev/raw/02-quickstarts/installation.md"
 title: "Installation Guide (Windows .exe, CLI, Rust, npm & Docker)"
 section: "Installation & Quickstarts"
-version: "3.0.0"
-description: "Complete end-to-end HyperII v3.0.0 GA installation guide — download the official Windows Smart Installer (.exe), run cross-platform CLI scaffolders, configure PATH, verify SLSA L3 provenance, and troubleshoot common setup issues."
+version: "3.1.0"
+description: "Complete end-to-end HyperII v3.1.0 GA installation guide (100% HyperII v3.0 wire-compatible) — interactive Setup Command Builder, least-privilege Windows Smart Installer (.exe), cross-platform CLIs, SLSA L3 verification, and troubleshooting."
 ---
 
-> **Choose Your Fastest Path**
-Every official HyperII v3.0.0 GA package is published directly from GitHub Actions via keyless **OIDC Trusted Publishing** (`SLSA Build Level 3`). Pick the installation method below that matches your operating system and project setup.
+> **Release v3.1.0 GA — 100% Wire-Compatible with HyperII v3.0 Protocol**
+Every official HyperII **v3.1.0 GA** package is published directly from GitHub Actions via keyless **OIDC Trusted Publishing** (`SLSA Build Level 3`). Use the interactive builder below or pick the exact installation method for your platform.
+
+Use `npx @hyperii/client init my-app --preset web-app --frontend react-vite --style tailwind --dashboard --with-agent-skill auto --yes` or `hyperii init ...` (100% flag parity).
 
 ## Quick Decision Matrix
 
@@ -18,18 +20,18 @@ Every official HyperII v3.0.0 GA package is published directly from GitHub Actio
 | **Cross-platform scaffold without installing Rust first** | **`npx @hyperii/client init`** | Node.js `20+` (`npm`) | [Method 3](#method-3--zero-rust-nodejs-scaffolder-npx-hyperiiclient-init) |
 | **Native Rust CLI, contract linter & conformance runner** | **`cargo install hyperii-cli`** | Rust `1.93+` (`rustup`) | [Method 2](#method-2--native-rust-cli-hyperii-cli--path-setup) |
 | **Add HyperII into an existing Rust or JS/TS repository** | **`cargo add hyperii`** / **`npm install @hyperii/client`** | Existing Rust or Node.js project | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
-| **Zero-install production gateway or CI conformance check** | **`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0`** | Docker Engine / Docker Desktop | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
+| **Zero-install production gateway or CI conformance check** | **`docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0`** | Docker Engine / Docker Desktop | [Method 4](#method-4--existing-project-sdks--dockerghcr) |
 
 ---
 
 ## Method 1 — Official Windows Smart Installer (GUI `.exe`)
 
-The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-win-x64.exe`) is a standalone C# / WPF classic Windows setup wizard that inspects your environment, scaffolds official HyperII v3.0.0 contracts and Rust backend, optionally provisions a complete modern `frontend/` stack wired to `@hyperii/client@3.0.0`, and replaces the generic framework welcome page with the animated **Dynamic HyperII Dashboard**.
+The official **HyperII v3.1.0 Smart Windows Installer** (`HyperII-Setup-v3.1.0-win-x64.exe`) is a standalone, least-privilege (`asInvoker`) C# / WPF classic Windows setup wizard that inspects your environment, scaffolds official HyperII v3.1.0 contracts and Rust backend, optionally provisions a complete modern `frontend/` stack wired to `@hyperii/client@3.1.0`, and replaces the generic framework welcome page with the animated **Dynamic HyperII Dashboard**.
 
-> **Official Windows Smart Installer (v3.0.0 GA):** [Download HyperII-Setup-v3.0.0-win-x64.exe](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe)
+> **Official v3.1.0 GA Download:** [HyperII-Setup-v3.1.0-win-x64.exe](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe) | [hyperii-skill.zip](https://hyperii.pages.dev/skills/hyperii-skill.zip)
 
 <a
-    href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe"
+    href="https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe"
     class="h2-download-cta"
     rel="noopener noreferrer"
   >
@@ -37,24 +39,28 @@ The official **HyperII v3.0.0 Smart Windows Installer** (`HyperII-Setup-v3.0.0-w
   </a>
 </div>
 
-**SHA-256 Checksum ([`.sha256` file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe.sha256)) & SLSA Provenance:**
-```powershell
-# Expected: 4c0097f6d97c22b9a4833d8363bc055f6b3939873d4222dfb4e77d9fb48bd77a
-certutil -hashfile HyperII-Setup-v3.0.0-win-x64.exe SHA256
+### Cryptographic Verification Box (SHA-256 + SLSA Provenance + npm Signatures)
 
-# Verify GitHub Actions SLSA Build Provenance Attestation
-gh attestation verify HyperII-Setup-v3.0.0-win-x64.exe --owner hyperii-protocol
+Verify every downloaded artifact before running it ([`.sha256` checksum file](https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe.sha256)):
+```powershell
+# 1. Verify Windows Installer SHA-256 against the published v3.1.0 .sha256 release asset
+Get-FileHash .\HyperII-Setup-v3.1.0-win-x64.exe -Algorithm SHA256
+
+# 2. Verify GitHub Actions SLSA Build Provenance Attestation
+gh attestation verify .\HyperII-Setup-v3.1.0-win-x64.exe --owner hyperii-protocol
+
+# 3. Verify @hyperii/client npm SLSA Level 3 signatures
+npm audit signatures
 ```
 
 ### System Requirements
 - **Operating System:** Windows 10 (64-bit) or Windows 11 (64-bit).
-- **Privileges:** Windows Administrator (`requireAdministrator` UAC manifest) so optional global `hyperii-cli` System `PATH` registration and `winget` prerequisites succeed cleanly without permission errors.
-- **Network Access:** Internet access to fetch official `v3.0.0` GA artifacts from `crates.io` and `npmjs.com`.
+- **Privileges:** Least-privilege Standard User (`asInvoker` manifest — zero UAC Administrator prompt required, matching `rustup`, `uv`, and VS Code User Setup). Optional global CLI `PATH` updates write cleanly to your User `PATH`.
+- **Network Access:** Internet access to fetch official `v3.1.0` GA artifacts from `crates.io` and `npmjs.com`.
 - **Toolchains:** Node.js `20+` (for `npx` / frontend scaffolding) and Rust `1.93+` (for compiling the Rust backend). If Node.js, Rustup, or Git is missing, Step 2 detects it automatically and offers optional one-click `winget` installation checkboxes.
 
-> **Windows SmartScreen, UAC & SLSA Provenance Verification**
-1. **Windows Defender SmartScreen:** Every official `.exe` is built reproducibly on public GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `longPathAware`, `SegmentHeap`, `.sha256` checksums, and **GitHub SLSA Build Provenance** (`gh attestation verify`). Until public download reputation or an OSS Authenticode certificate is active, SmartScreen may show *"Windows protected your PC"* on first download. Verify the download URL, SHA-256, and SLSA attestation above (see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md#windows-binary-integrity--signing-readiness)), then click **More info** → **Run anyway**.
-2. **UAC Administrator Prompt:** The installer declares `requireAdministrator` in its embedded Windows 10/11 PE manifest so optional `winget` installs and System `PATH` updates complete cleanly without permission errors. Click **Yes** when prompted by Windows User Account Control.
+> **Windows SmartScreen & Honest Binary Verification**
+Every official `.exe` is built reproducibly on public GitHub Actions with `Company = hyperii-protocol` (`hyperii-team`), `asInvoker`, `longPathAware`, `SegmentHeap`, `.sha256` checksums, and **GitHub SLSA Build Provenance** (`gh attestation verify`). Official Windows binaries are currently unsigned open-source builds (SignPath Foundation signing hooks are pre-wired for future activation). On first download, Windows Defender SmartScreen may display *"Windows protected your PC"*. Verify the download URL, SHA-256 digest, and `gh attestation verify` output above (see [SECURITY.md](https://github.com/hyperii-protocol/hyperii/blob/main/SECURITY.md#windows-binary-integrity--signing-readiness)), then click **More info** → **Run anyway**.
 
 ### 8-Step Setup Wizard Walkthrough
 
@@ -111,22 +117,36 @@ cargo install hyperii-cli --locked
 
 # Verify installation and version
 hyperii --version
-# Expected output: hyperii 3.0.0
+# Expected output: hyperii 3.1.0
 
 # Run cryptographic golden vectors and 5-layer conformance checks
 hyperii verify-vectors
 hyperii certify
 ```
 
-### 2. Scaffold Any of the 4 Official Presets
+### 2. Scaffold Projects & Frontends With Full CLI Parity
+
+Both `hyperii init` and `npx @hyperii/client init` support an **interactive terminal wizard** (on TTY terminals without `--yes`) and **100% non-interactive flags** (auto-enabled on `CI=true` / pipes or with `--yes`) matching the Windows `.exe` Smart Installer:
 
 ```bash
 # Preview files safely before writing to disk
-hyperii init my-app --preset web-app --dry-run
+hyperii init my-app --preset web-app --frontend react-vite --style tailwind --db sqlite --dry-run
 
-# Create a project using one of the 4 official presets:
-#   web-app | api-service | tool-cli | ai-agent
-hyperii init my-app --preset web-app
+# Non-interactive full-stack scaffold (Rust backend + React/Vite/Tailwind + Dynamic Dashboard + SQLite + AI Skill)
+hyperii init my-app \
+  --preset web-app \
+  --profile security-demo \
+  --db sqlite \
+  --frontend react-vite \
+  --style tailwind \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill all \
+  --yes
+
+# Install or verify the official HyperII AI Agent Skill in any existing repository
+hyperii skill install --target auto
+hyperii skill check
 ```
 
 ### 3. Cross-Platform `PATH` Configuration (If `hyperii` Is Not Recognized)
@@ -177,18 +197,31 @@ which hyperii && hyperii --version
 Best for frontend/TypeScript developers or teams that want to scaffold a complete HyperII project with **only Node.js `20+`** installed (no Rust compiler needed to run the browser WebAssembly driver).
 
 ```bash
-# Option A: Zero-install one-shot scaffolder (recommended)
-npx @hyperii/client init my-app --preset web-app
+# Option A: Interactive TTY setup wizard (or pass --yes for CI / AI agents)
+npx @hyperii/client init my-app
+
+# Full-stack non-interactive scaffold with Vue 3 + Dynamic HyperII Dashboard + AI Agent Skill
+npx @hyperii/client init my-app \
+  --preset ai-agent \
+  --frontend vue-vite \
+  --style css \
+  --lang ts \
+  --dashboard \
+  --with-agent-skill auto \
+  --yes
 
 # Preview files without touching disk
-npx @hyperii/client init my-app --preset ai-agent --dry-run
+npx @hyperii/client init my-app --preset ai-agent --frontend nextjs --dry-run
+
+# Install the official HyperII AI Agent Skill offline into an existing repo
+npx @hyperii/client skill install --target all
 
 # Option B: Install the CLI globally
 npm install -g @hyperii/client
-hyperii-init my-app --preset web-app
+hyperii-init my-app --preset web-app --yes
 ```
 
-**Expected output:** Prints the scaffolded file manifest (`contracts/app.hcs`, `backend/`, `client/`, `TEMPLATE_NOTICE.md`, `AGENTS.md`) and exact next commands. Both `hyperii init` and `npx @hyperii/client init` are 100% opt-in (zero `postinstall` mutations) and refuse to overwrite existing files unless `--force` is passed.
+**Expected output:** Generates `hyperii.install.manifest.json`, `contracts/app.hcs`, optional `backend/`, `client/`, `frontend/` (with the Obsidian **Dynamic HyperII Dashboard** and `hyperiiBridge`), optional `config/database.example.toml`, `hyperii.defense.profile.json`, `AGENTS.md`, and `.agents/skills/hyperii/SKILL.md`. Both CLIs are 100% opt-in (zero `postinstall` mutations) and refuse to overwrite existing files unless `--force` is passed.
 
 ---
 
@@ -212,11 +245,11 @@ Expected `npm audit signatures` result: `verified registry signatures` and `veri
 
 ### Pull & Verify the Hardened Distroless Container (`ghcr.io`)
 ```bash
-docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.0.0
+docker pull ghcr.io/hyperii-protocol/hyperii-server:v3.1.0
 
 # Run built-in cryptographic golden vectors & conformance certification
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 verify-vectors
-docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 verify-vectors
+docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.1.0 certify
 ```
 
 ---
@@ -226,7 +259,7 @@ docker run --rm ghcr.io/hyperii-protocol/hyperii-server:v3.0.0 certify
 | Symptom / Error | Root Cause | Exact Fix |
 | :--- | :--- | :--- |
 | `'hyperii' is not recognized` (Windows) or `command not found: hyperii` (Linux/macOS) | `~/.cargo/bin` is not in the active shell's `PATH`, or terminal was not restarted after installation. | Follow [PATH Setup](#3-cross-platform-path-configuration-if-hyperii-is-not-recognized) above, then **close and reopen** your terminal window. |
-| Windows SmartScreen *"Windows protected your PC"* dialog | Newly published open-source `.exe` binary from GitHub Releases. | Confirm the URL is `https://github.com/hyperii-protocol/hyperii/releases/download/v3.0.0/HyperII-Setup-v3.0.0-win-x64.exe`, then click **More info → Run anyway**. |
+| Windows SmartScreen *"Windows protected your PC"* dialog | Newly published open-source `.exe` binary from GitHub Releases. | Confirm the URL is `https://github.com/hyperii-protocol/hyperii/releases/download/v3.1.0/HyperII-Setup-v3.1.0-win-x64.exe`, verify SHA-256 & `gh attestation verify`, then click **More info → Run anyway**. |
 | PowerShell *"running scripts is disabled on this system"* | Default Windows PowerShell `Restricted` execution policy blocks `.ps1` / `npm.ps1` shims. | Run once in PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Rust build error mentioning MSRV or edition features | Installed `rustc` is older than `1.93`. | Run `rustup update stable && rustc --version` and confirm `>= 1.93.0`. |
 | `npm` / `npx` syntax or ESM errors | Installed Node.js is older than `20.0.0`. | Upgrade to Node.js `20 LTS` or `22/24 LTS` (`winget install OpenJS.NodeJS.LTS` on Windows) and re-run `node -v`. |

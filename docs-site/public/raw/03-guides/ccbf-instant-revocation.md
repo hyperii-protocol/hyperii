@@ -3,7 +3,7 @@ source_url: "https://hyperii.pages.dev/03-guides/ccbf-instant-revocation/"
 markdown_url: "https://hyperii.pages.dev/raw/03-guides/ccbf-instant-revocation.md"
 title: "CCBF — 512-Byte Instant Revocation"
 section: "Engineering Guides"
-version: "3.0.0"
+version: "3.1.0"
 description: "Revoke compromised sessions and delegated capabilities globally in sub-millisecond time using HyperII's fixed 512-byte Cascading Bloom Filter (CCBF) over P0."
 ---
 
